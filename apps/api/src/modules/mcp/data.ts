@@ -7,6 +7,7 @@
  * only ever see its own user's data.
  */
 
+import { ObjectId } from "mongodb";
 import { isAssignedGoalId, uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
 import {
   getEvidenceCollection,
@@ -24,6 +25,7 @@ import {
   syntheticAssignedL1,
 } from "../../lib/assigned-goals.js";
 import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
+import type { CycleArchiveView } from "./analysis.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
@@ -84,6 +86,8 @@ export interface McpData {
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
   countUnreadNotifications(p: McpPrincipal): Promise<number>;
   listPastCycles(p: McpPrincipal): Promise<CycleView[]>;
+  /** One archived cycle with its tree and report card; the newest when id is null. */
+  pastCycle(p: McpPrincipal, id: string | null): Promise<CycleArchiveView | null>;
 }
 
 const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
@@ -188,5 +192,21 @@ export const mongoMcpData: McpData = {
       l2Count: r.l2Count,
       archivedAt: r.archivedAt.toISOString(),
     }));
+  },
+
+  async pastCycle(p, id) {
+    if (id !== null && !ObjectId.isValid(id)) return null;
+    const coll = await getGoalCyclesCollection();
+    const row = id
+      ? await coll.findOne({ ...scopeOf(p), _id: new ObjectId(id) })
+      : await coll.findOne(scopeOf(p), { sort: { archivedAt: -1 } });
+    if (!row) return null;
+    return {
+      id: row._id.toHexString(),
+      label: row.label,
+      archivedAt: row.archivedAt.toISOString(),
+      l1s: row.tree?.l1s ?? [],
+      report: row.report ?? null,
+    };
   },
 };

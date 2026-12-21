@@ -27,6 +27,8 @@ import {
 import { resolveMcpPrincipal } from "./principal.js";
 import type { McpPrincipal } from "./tokens.js";
 import { mongoMcpWrites, type McpWrites } from "./writes.js";
+import type { McpAgents } from "./agents.js";
+import { appMcpAgents } from "./agents-ai.js";
 
 // ─── token management (browser session) ─────────────────────────────
 
@@ -75,6 +77,7 @@ export interface McpHandlerDeps {
   data: McpData;
   audit: McpServerOptions["audit"];
   writes?: McpWrites;
+  agents?: McpAgents;
 }
 
 /** The POST handler, with its IO injected so tests can drive it over real HTTP. */
@@ -98,7 +101,7 @@ export function buildMcpHandler(deps: McpHandlerDeps) {
         principal,
         deps.data,
         { clientName, ip: req.ip ?? null, ua: req.get("user-agent") ?? null },
-        { audit: deps.audit, writes: deps.writes },
+        { audit: deps.audit, writes: deps.writes, agents: deps.agents },
       );
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
@@ -137,6 +140,7 @@ const mcpHandler = buildMcpHandler({
   data: mongoMcpData,
   audit: writeAudit,
   writes: mongoMcpWrites,
+  agents: appMcpAgents,
 });
 mcpRouter.post("/", mcpIpCeiling, mcpCredentialLimiter, (req, res, next) => {
   void mcpHandler(req, res, next);

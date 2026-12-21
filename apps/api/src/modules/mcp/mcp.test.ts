@@ -164,6 +164,7 @@ const data: McpData = {
   async listNotifications(_p, unreadOnly) { return unreadOnly ? [] : [{ id: "n", kind: "x", title: "t", body: "b", createdAt: "2026-12-01T00:00:00.000Z", read: true }]; },
   async countUnreadNotifications() { return 0; },
   async listPastCycles() { return []; },
+  async pastCycle() { return null; },
 };
 
 async function connect() {
@@ -183,12 +184,15 @@ function parse(result: unknown): unknown {
   return JSON.parse(r.content[0]!.text);
 }
 
-test("lists the eight read-only tools", async () => {
+test("without agents, lists the twelve read-only tools", async () => {
   const { client, close } = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
-    ["get_goal", "goal_health", "list_evidence", "list_goals", "list_notifications", "list_past_cycles", "list_snapshots", "whats_next"],
+    [
+      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "goal_health", "list_evidence",
+      "list_goals", "list_notifications", "list_past_cycles", "list_snapshots", "progress_report", "whats_next",
+    ],
   );
   for (const t of tools) assert.equal(t.annotations?.readOnlyHint, true, t.name);
   await close();

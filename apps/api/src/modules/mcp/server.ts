@@ -1,8 +1,9 @@
 /**
  * The eSpace Hubs MCP server: one McpServer per request (the transport is
- * stateless), bound to the caller's principal. Phase 1 exposes read-only
- * tools over the user's own goals, health, evidence, snapshots,
- * notifications and past cycles.
+ * stateless), bound to the caller's principal: read tools over the user's
+ * own goals, health, evidence, snapshots, notifications and past cycles;
+ * analysis and AI agent tools (analysis-tools.ts); and, for a write token,
+ * tools that edit goals and log readings and evidence.
  *
  * Every tool call writes one `mcp.tool_call` audit row (tool name, outcome,
  * duration, client) — never the arguments or the result.
@@ -14,6 +15,8 @@ import { z } from "zod";
 import type { AuditInput } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { primaryRole } from "../../lib/user-roles.js";
+import { AgentBudget, type McpAgents } from "./agents.js";
+import { registerAgentTools, registerAnalysisPrompts, registerAnalysisTools } from "./analysis-tools.js";
 import type { McpData } from "./data.js";
 import { checkReading, loggingGuide } from "./logging.js";
 import type { McpPrincipal } from "./tokens.js";
@@ -28,6 +31,9 @@ const INSTRUCTIONS = `eSpace Hubs tracks a person's performance goals for the cu
 Goals are objectives (L1) that hold measurable goals (L2). Each goal has a tracker spec, logged entries,
 and a tier: not_achieved, achieved, over_achieved or role_model.
 Start with whats_next to see what needs attention, goal_health for every goal's status, and get_goal for one goal in depth.
+To analyze: gap_to_next_tier (what the next tier needs), check_goal_plan (weights, dates, missing trackers),
+progress_report (weekly trends) and compare_cycles (against an archived cycle). The AI tools analyze_goals,
+grade_goal_tier and grade_pr run the app's own agents; they save nothing and are limited per hour.
 All data belongs to the signed-in user. With a read-and-write token you can also add and edit goals,
 record readings (check get_goal's howToLog first), star evidence and answer a goal's context questions.
 Confirm with the user before writing anything they did not ask for.`;
@@ -44,7 +50,13 @@ export interface McpServerOptions {
   audit: (entry: AuditInput) => Promise<void>;
   /** Write layer; write tools are registered only with it AND a goals:write token. */
   writes?: McpWrites;
+  /** The app's AI agents; the agent tools are registered only with them. */
+  agents?: McpAgents;
+  /** Per-token meter for agent calls (a shared default when omitted). */
+  agentBudget?: AgentBudget;
 }
+
+const defaultAgentBudget = new AgentBudget();
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -242,6 +254,12 @@ export function createMcpServer(
     },
     run("list_past_cycles", async () => ({ cycles: await data.listPastCycles(principal) })),
   );
+
+  registerAnalysisTools(server, principal, data, run, now);
+  if (options.agents) {
+    registerAgentTools(server, principal, data, options.agents, options.agentBudget ?? defaultAgentBudget, run);
+  }
+  registerAnalysisPrompts(server);
 
   const writes = options.writes;
   if (writes && principal.scopes.includes("goals:write")) {

@@ -52,6 +52,7 @@ import {
   gradeGoalTierSchema,
   composeWidgetSchema,
   extractAttachmentSchema,
+  type GradePrInput,
 } from "./schemas.js";
 import {
   buildSpec,
@@ -331,6 +332,96 @@ export async function chatHandler(
 
 // ─── POST /api/v1/ai/grade-pr ────────────────────────────────────────
 
+/** Who asked: the request (for the x-ai-provider header) and/or a body hint. */
+export interface AiCallSource {
+  request?: Request;
+  provider?: string | null;
+}
+
+export interface PrGradeResult {
+  verdict: { pass: boolean; reasoning: string; violations: string[] };
+  model: string | undefined;
+  provider: string;
+  usage: unknown;
+}
+
+/**
+ * Grade one PR against a rubric. The model call and normalisation behind
+ * POST /ai/grade-pr, reused by the MCP `grade_pr` tool.
+ */
+export async function runPrGrade(
+  source: AiCallSource,
+  pr: GradePrInput["pr"],
+  rubric: string[],
+): Promise<PrGradeResult> {
+  const userPrompt = buildGraderUserPrompt(pr, rubric);
+  const select = {
+    ...(source.request ? { request: source.request } : {}),
+    bodyProvider: source.provider ?? null,
+  };
+
+  let content: string;
+  let modelName: string | undefined;
+  let usage: unknown;
+  let providerId: string;
+  let providerLabel: string;
+
+  if (isAnthropicId(resolveRequestedId(select))) {
+    const r = await anthropicComplete({
+      system: GRADER_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: userPrompt }],
+      maxTokens: 2048,
+    });
+    content = r.content;
+    modelName = r.model;
+    usage = r.usage;
+    providerId = "anthropic";
+    providerLabel = "Claude";
+  } else {
+    const provider = selectProvider(select);
+    const upstream = await callProvider(provider, {
+      model: provider.model,
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: GRADER_SYSTEM_PROMPT },
+        { role: "user", content: userPrompt },
+      ],
+    });
+    const data = upstream.data as CompletionResponse;
+    content = data.choices?.[0]?.message?.content ?? "";
+    modelName = data.model;
+    usage = data.usage;
+    providerId = provider.id;
+    providerLabel = provider.label;
+  }
+
+  let parsed: { pass?: unknown; reasoning?: unknown; violations?: unknown };
+  try {
+    parsed = parseJsonLoose(content) as typeof parsed;
+  } catch {
+    throw new HttpError(
+      502,
+      "ai_provider_bad_response",
+      `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
+    );
+  }
+
+  // Defensive normalisation — JSON mode is reliable but the model can
+  // still return slightly off-spec shapes (e.g. `pass` as a string).
+  const verdict = {
+    pass: Boolean(parsed?.pass),
+    reasoning:
+      typeof parsed?.reasoning === "string" ? parsed.reasoning.trim() : "",
+    violations: Array.isArray(parsed?.violations)
+      ? (parsed.violations as unknown[])
+          .map((v) => (typeof v === "string" ? v.trim() : ""))
+          .filter(Boolean)
+      : [],
+  };
+  return { verdict, model: modelName, provider: providerId, usage };
+}
+
 export async function gradePrHandler(
   req: Request,
   res: Response,
@@ -342,88 +433,24 @@ export async function gradePrHandler(
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
     const payload = gradePrSchema.parse(req.body);
-    const userPrompt = buildGraderUserPrompt(payload.pr, payload.rubric);
-
-    let content: string;
-    let modelName: string | undefined;
-    let usage: unknown;
-    let providerId: string;
-    let providerLabel: string;
-
-    if (isAnthropicId(resolveRequestedId({ request: req, bodyProvider: payload.provider ?? null }))) {
-      const r = await anthropicComplete({
-        system: GRADER_SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userPrompt }],
-        maxTokens: 2048,
-      });
-      content = r.content;
-      modelName = r.model;
-      usage = r.usage;
-      providerId = "anthropic";
-      providerLabel = "Claude";
-    } else {
-      const provider = selectProvider({
-        request: req,
-        bodyProvider: payload.provider ?? null,
-      });
-      const upstream = await callProvider(provider, {
-        model: provider.model,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: GRADER_SYSTEM_PROMPT },
-          { role: "user", content: userPrompt },
-        ],
-      });
-      const data = upstream.data as CompletionResponse;
-      content = data.choices?.[0]?.message?.content ?? "";
-      modelName = data.model;
-      usage = data.usage;
-      providerId = provider.id;
-      providerLabel = provider.label;
-    }
-
-    let parsed: { pass?: unknown; reasoning?: unknown; violations?: unknown };
-    try {
-      parsed = parseJsonLoose(content) as typeof parsed;
-    } catch {
-      throw new HttpError(
-        502,
-        "ai_provider_bad_response",
-        `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
-      );
-    }
-
-    // Defensive normalisation — JSON mode is reliable but the model can
-    // still return slightly off-spec shapes (e.g. `pass` as a string).
-    const verdict = {
-      pass: Boolean(parsed?.pass),
-      reasoning:
-        typeof parsed?.reasoning === "string" ? parsed.reasoning.trim() : "",
-      violations: Array.isArray(parsed?.violations)
-        ? (parsed.violations as unknown[])
-            .map((v) => (typeof v === "string" ? v.trim() : ""))
-            .filter(Boolean)
-        : [],
-    };
+    const out = await runPrGrade(
+      { request: req, provider: payload.provider ?? null },
+      payload.pr,
+      payload.rubric,
+    );
 
     logger.debug(
       {
         userId: session.userId.toHexString(),
         prId: String(payload.pr.id),
         rubricLen: payload.rubric.length,
-        pass: verdict.pass,
-        provider: providerId,
+        pass: out.verdict.pass,
+        provider: out.provider,
       },
       "[ai] graded pr",
     );
 
-    res.json({
-      verdict,
-      model: modelName,
-      provider: providerId,
-      usage,
-    });
+    res.json(out);
   } catch (err) {
     next(err);
   }
@@ -551,6 +578,108 @@ export async function gradeGoalTierCacheHandler(
   }
 }
 
+export interface TierGradeInput {
+  goalTitle: string;
+  tiers: {
+    notAchieved?: string | null;
+    achieved?: string | null;
+    overAchieved?: string | null;
+    roleModel?: string | null;
+  };
+  currentData: string;
+  periodKey?: string;
+  scope?: "goal" | "window";
+  ladderFallback?: boolean;
+}
+
+export interface TierGradeResult {
+  verdict: GoalTierVerdictBody;
+  model: string | undefined;
+  provider: string;
+}
+
+/**
+ * Grade one goal's tier from its ladder and a summary of its data. The
+ * model call and normalisation behind POST /ai/grade-goal-tier (which adds
+ * the durable cache around it), reused by the MCP `grade_goal_tier` tool.
+ * Persists nothing.
+ */
+export async function runTierGrade(
+  source: AiCallSource,
+  input: TierGradeInput,
+): Promise<TierGradeResult> {
+  const select = {
+    ...(source.request ? { request: source.request } : {}),
+    bodyProvider: source.provider ?? null,
+  };
+  const userPrompt = buildTierUserPrompt(input.goalTitle, input.tiers, input.currentData);
+  const tierSystemPrompt = tierSystemPromptFor(resolveGradeScope(input), {
+    ladderFallback: input.ladderFallback === true,
+  });
+
+  let content: string;
+  let modelName: string | undefined;
+  let providerId: string;
+  let providerLabel: string;
+
+  if (isAnthropicId(resolveRequestedId(select))) {
+    const r = await anthropicComplete({
+      system: tierSystemPrompt,
+      messages: [{ role: "user", content: userPrompt }],
+      maxTokens: 1024,
+    });
+    content = r.content;
+    modelName = r.model;
+    providerId = "anthropic";
+    providerLabel = "Claude";
+  } else {
+    const provider = selectProvider(select);
+    const upstream = await callProvider(provider, {
+      model: provider.model,
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: tierSystemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    });
+    const data = upstream.data as CompletionResponse;
+    content = data.choices?.[0]?.message?.content ?? "";
+    modelName = data.model;
+    providerId = provider.id;
+    providerLabel = provider.label;
+  }
+
+  let parsed: { tier?: unknown; reasoning?: unknown; confidence?: unknown };
+  try {
+    parsed = parseJsonLoose(content) as typeof parsed;
+  } catch {
+    throw new HttpError(
+      502,
+      "ai_provider_bad_response",
+      `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
+    );
+  }
+
+  const verdict: GoalTierVerdictBody = {
+    tier: (typeof parsed?.tier === "string" && VALID_TIERS.includes(parsed.tier)
+      ? parsed.tier
+      : "not_achieved") as GoalTierVerdictBody["tier"],
+    // Clamp to the persistence validator's 4000-char bound — a model that
+    // ignores "one sentence" and returns a long reasoning must not make the
+    // upsert throw (which would 500 and lose an already-paid-for grade).
+    reasoning:
+      typeof parsed?.reasoning === "string"
+        ? parsed.reasoning.trim().slice(0, 4_000)
+        : "",
+    confidence: (typeof parsed?.confidence === "string" &&
+    VALID_CONFIDENCE.includes(parsed.confidence)
+      ? parsed.confidence
+      : "low") as GoalTierVerdictBody["confidence"],
+  };
+  return { verdict, model: modelName, provider: providerId };
+}
+
 /** Stage 2 — the model call (after the limiter). */
 export async function gradeGoalTierHandler(
   req: Request,
@@ -572,79 +701,10 @@ export async function gradeGoalTierHandler(
     const cacheable = staged?.cacheable ?? Boolean(payload.goalId && payload.tierHash);
     const verdicts = await getGoalTierVerdictsCollection();
 
-    const userPrompt = buildTierUserPrompt(
-      payload.goalTitle,
-      payload.tiers,
-      payload.currentData,
+    const { verdict, model: modelName, provider: providerId } = await runTierGrade(
+      { request: req, provider: payload.provider ?? null },
+      payload,
     );
-
-    const tierSystemPrompt = tierSystemPromptFor(resolveGradeScope(payload), {
-      ladderFallback: payload.ladderFallback === true,
-    });
-
-    let content: string;
-    let modelName: string | undefined;
-    let providerId: string;
-    let providerLabel: string;
-
-    if (isAnthropicId(resolveRequestedId({ request: req, bodyProvider: payload.provider ?? null }))) {
-      const r = await anthropicComplete({
-        system: tierSystemPrompt,
-        messages: [{ role: "user", content: userPrompt }],
-        maxTokens: 1024,
-      });
-      content = r.content;
-      modelName = r.model;
-      providerId = "anthropic";
-      providerLabel = "Claude";
-    } else {
-      const provider = selectProvider({
-        request: req,
-        bodyProvider: payload.provider ?? null,
-      });
-      const upstream = await callProvider(provider, {
-        model: provider.model,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: tierSystemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      });
-      const data = upstream.data as CompletionResponse;
-      content = data.choices?.[0]?.message?.content ?? "";
-      modelName = data.model;
-      providerId = provider.id;
-      providerLabel = provider.label;
-    }
-
-    let parsed: { tier?: unknown; reasoning?: unknown; confidence?: unknown };
-    try {
-      parsed = parseJsonLoose(content) as typeof parsed;
-    } catch {
-      throw new HttpError(
-        502,
-        "ai_provider_bad_response",
-        `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
-      );
-    }
-
-    const verdict: GoalTierVerdictBody = {
-      tier: (typeof parsed?.tier === "string" && VALID_TIERS.includes(parsed.tier)
-        ? parsed.tier
-        : "not_achieved") as GoalTierVerdictBody["tier"],
-      // Clamp to the persistence validator's 4000-char bound — a model that
-      // ignores "one sentence" and returns a long reasoning must not make the
-      // upsert throw (which would 500 and lose an already-paid-for grade).
-      reasoning:
-        typeof parsed?.reasoning === "string"
-          ? parsed.reasoning.trim().slice(0, 4_000)
-          : "",
-      confidence: (typeof parsed?.confidence === "string" &&
-      VALID_CONFIDENCE.includes(parsed.confidence)
-        ? parsed.confidence
-        : "low") as GoalTierVerdictBody["confidence"],
-    };
 
     // Persist the fresh verdict under (user, goal, window) keyed by tierHash.
     // Upsert so a data change (new hash) replaces the prior row — only the
