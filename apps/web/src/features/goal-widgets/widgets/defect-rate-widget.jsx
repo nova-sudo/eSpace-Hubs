@@ -12,6 +12,12 @@ import { useGoalInputs } from "@/features/goal-inputs";
 import { disputedFixes } from "@/features/integrations";
 
 const REASONS = { revert: "Revert", label: "Bug label", hotfix: "Hotfix", ticket: "Bug ticket" };
+
+/** A `hotfix` label counts like a bug label; say which one it was. */
+function reasonLabel(d) {
+  if (d.reason === "label" && (d.mr.labels || []).some((l) => /hotfix$/i.test(String(l).trim()))) return "Hotfix label";
+  return REASONS[d.reason];
+}
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /**
@@ -121,7 +127,7 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
               return (
                 <li key={d.mr.id} className="flex items-center gap-2 rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5">
                   <Badge tone={isDisputed ? "lemon" : "peach"} className="shrink-0">
-                    {isDisputed ? "Disputed" : REASONS[d.reason]}
+                    {isDisputed ? "Disputed" : reasonLabel(d)}
                   </Badge>
                   <div className="min-w-0 flex-1">
                     <a
