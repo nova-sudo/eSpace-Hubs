@@ -14,6 +14,8 @@ import type { McpScope, McpToken, User } from "../../db/types.js";
 
 /** Every token starts with this, so it is recognisable in a leak scan. */
 export const MCP_TOKEN_PREFIX = "esh_mcp_";
+/** OAuth access tokens issued through MCP sign-in (oauth-provider.ts). */
+export const OAUTH_ACCESS_PREFIX = "esh_mco_";
 /** Leading characters kept in clear for the Settings list. */
 const DISPLAY_PREFIX_LENGTH = MCP_TOKEN_PREFIX.length + 6;
 /** Active tokens one user may hold at once. */
@@ -41,16 +43,17 @@ export function generateMcpToken(): { plaintext: string; hash: string; prefix: s
 }
 
 /**
- * Pull an MCP token out of an `Authorization` header value. Returns null
- * for anything that is not `Bearer esh_mcp_…`, so a session cookie or a
- * companion token can never be mistaken for one.
+ * Pull an MCP token out of an `Authorization` header value: a personal
+ * token (`esh_mcp_…`) or an OAuth access token (`esh_mco_…`). Returns
+ * null for anything else, so a session cookie or a companion token can
+ * never be mistaken for one.
  */
 export function parseBearerToken(header: unknown): string | null {
   if (typeof header !== "string") return null;
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
   if (!match) return null;
   const token = match[1]!;
-  if (!token.startsWith(MCP_TOKEN_PREFIX)) return null;
+  if (!token.startsWith(MCP_TOKEN_PREFIX) && !token.startsWith(OAUTH_ACCESS_PREFIX)) return null;
   if (token.length < MCP_TOKEN_PREFIX.length + 32 || token.length > 200) return null;
   return token;
 }

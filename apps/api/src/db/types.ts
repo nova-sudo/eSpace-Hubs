@@ -1476,6 +1476,57 @@ export interface McpToken {
 }
 
 /**
+ * An MCP client registered through OAuth dynamic client registration
+ * (RFC 7591), e.g. Claude.ai or ChatGPT adding the MCP link as a custom
+ * connector. `info` is the registered client metadata as the MCP SDK's
+ * auth handlers read it (`client_secret` only for confidential clients).
+ */
+export interface McpOAuthClient {
+  _id: ObjectId;
+  clientId: string;
+  info: Record<string, unknown>;
+  createdAt: Date;
+}
+
+/** Where an OAuth grant is: waiting for consent, a code to redeem, or issued tokens. */
+export type McpOAuthGrantStage = "pending" | "code" | "active";
+
+/**
+ * One OAuth authorization for the MCP endpoint, from the consent request
+ * to the issued tokens. Secrets (request id, code, access and refresh
+ * tokens) are stored as SHA-256 only. `expiresAt` drives a TTL index:
+ * minutes while pending or a code, the refresh token's lifetime once
+ * active.
+ */
+export interface McpOAuthGrant {
+  _id: ObjectId;
+  stage: McpOAuthGrantStage;
+  clientId: string;
+  clientName: string;
+  redirectUri: string;
+  codeChallenge: string;
+  state: string | null;
+  /** Scopes the client asked for (known ones only). */
+  requestedScopes: McpScope[];
+  resource: string | null;
+  requestHash: string | null;
+  codeHash: string | null;
+  accessHash: string | null;
+  refreshHash: string | null;
+  accessExpiresAt: Date | null;
+  /** Set on approval. */
+  userId: ObjectId | null;
+  orgId: ObjectId | null;
+  scopes: McpScope[];
+  createdAt: Date;
+  approvedAt: Date | null;
+  lastUsedAt: Date | null;
+  lastClient: string | null;
+  expiresAt: Date;
+  revokedAt: Date | null;
+}
+
+/**
  * In-flight device pairing. Created when the companion calls
  * /companion/pair/start; consumed (turned into a CompanionDevice) when
  * the user approves it from a logged-in browser tab.
