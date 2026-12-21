@@ -81,6 +81,70 @@ test("a plain automatic spec is left alone", () => {
   assert.deepEqual(spec.tierScale, scale);
 });
 
+const shareSource = { provider: "combined", metric: "assisted_share", window: "quarter", target: { op: ">=", value: 70 } };
+const shareScale = { unit: "%", direction: "higher", achieved: 70, overAchieved: 85, roleModel: 95 };
+const shareSpec = (tiers: Record<string, string | null> | null) =>
+  classify({ kind: "auto", widget: "ASSISTED_SHARE", source: shareSource, tiers, tierScale: shareScale });
+
+test("a tier that asks for more than the number drops the scale", () => {
+  const plain = { notAchieved: "<70% assisted PRs", achieved: "≥70% assisted PRs", overAchieved: "≥85%", roleModel: "≥95%" };
+  // The live reply that would have graded 95% as role model on its own.
+  const live = shareSpec({
+    notAchieved: "Less than 70% of your merged PRs this quarter show agentic-tool assistance, or no baseline/actuals are documented.",
+    achieved: "At least 70% of your merged PRs this quarter are agentic-assisted, with savings reviewed in retrospectives.",
+    overAchieved: "At least 85% assisted share sustained, with quality (defect rate / rework) held stable or improved.",
+    roleModel: "At least 95% assisted share sustained across quarters, with gains validated externally.",
+  });
+  assert.equal(live.tierScale, undefined);
+  assert.match(live.tiers.achieved, /savings reviewed/);
+  // One tier is enough, and it needn't be joined with "and".
+  for (const roleModel of [
+    "≥95% across consecutive quarters",
+    "≥95% and savings documented",
+    "≥95% (validated by a client)",
+    "≥95%; a second team adopted it",
+    "≥95%. Savings reviewed, hours are not measured.",
+    "≥95% مع توثيق الساعات",
+  ]) {
+    assert.equal(shareSpec({ ...plain, roleModel }).tierScale, undefined, roleModel);
+  }
+});
+
+test("tiers that only state the number keep the scale", () => {
+  for (const tiers of [
+    null,
+    { notAchieved: "<70% assisted PRs", achieved: "≥70% assisted PRs", overAchieved: "≥85%", roleModel: null },
+    {
+      notAchieved: "Less than 70% of your merged PRs this quarter are AI-assisted.",
+      achieved: "At least 70% of your merged PRs are made with an AI assistant.",
+      overAchieved: "Between 85% and 95% assisted share.",
+      roleModel: "95% or more of merged PRs carry an assistant label.",
+    },
+    {
+      // A disclaimer isn't a condition.
+      notAchieved: "Less than 70% of my merged PRs this quarter are AI-assisted.",
+      achieved: "At least 70% of my merged PRs this quarter are AI-assisted. Hours saved are not measured.",
+      overAchieved: "At least 85% of my merged PRs this quarter are AI-assisted. Hours saved are not measured.",
+      roleModel: "At least 95% of my merged PRs this quarter are AI-assisted. Hours saved are not measured.",
+    },
+  ]) {
+    assert.deepEqual(shareSpec(tiers).tierScale, shareScale, JSON.stringify(tiers));
+  }
+  const defects = classify({
+    kind: "auto",
+    widget: "DEFECT_RATE",
+    source: defectSource,
+    tiers: {
+      notAchieved: ">10% post-delivery defect rate",
+      achieved: "≤10% post-delivery defects per quarter",
+      overAchieved: "≤5% post-delivery defects",
+      roleModel: "≤2% of merged PRs needed a later fix",
+    },
+    tierScale: scale,
+  });
+  assert.deepEqual(defects.tierScale, scale);
+});
+
 test("SCORECARD keeps hybrid when a component is manual", () => {
   const spec = classify({
     kind: "hybrid",
