@@ -1,6 +1,6 @@
 /**
- * Repairs for automatic trackers the model half-parks. Both shapes pass
- * `validateSpec`, so nothing downstream would catch them:
+ * Repairs for automatic trackers the model gets half right. Every shape here
+ * passes `validateSpec`, so nothing downstream would catch it:
  *
  *   kind "hybrid"   No automatic widget has a place to log by hand; only
  *                   SCORECARD does, through its components. A standalone
@@ -8,6 +8,9 @@
  *                   counting as automatic on the boards.
  *   `untrackable`   On a tracker that runs from the user's tools, this parks
  *                   the whole goal because one part of it isn't measured.
+ *   `tierScale`     Grades on the number alone. When a tier also asks for
+ *                   something the number can't show, 95% would be a role
+ *                   model with the rest unchecked.
  *
  * What the tracker leaves out is stated in `reasoning`, never dropped.
  */
@@ -30,6 +33,36 @@ const PARTLY_MEASURED: Record<string, Obj> = {
   DEFECT_RATE: { metric: "defect_rate", target: { op: "<=", value: 10 } },
   RESTORE_TIME: { metric: "restore_time", target: { op: "<=", value: 120 } },
 };
+
+/**
+ * The words a tier can use and still be about nothing but the number. An
+ * allowlist on purpose: a word missing here only sends the goal to the AI
+ * grader, which reads the whole tier, while a condition slipping past a
+ * blocklist would hand out the tier unchecked.
+ */
+const NUMBER_ONLY_WORDS = new Set(
+  (
+    "a an the of in on to or and by with at is are was were be your my this that per each every all any no zero " +
+    "least most less more fewer than under over below above up between within exceeds exceeded " +
+    "percent quarter quarterly minute minutes min mins hour hours h " +
+    "pr prs mr mrs pull merge request requests merged share rate " +
+    "ai assisted assistance assistant agentic tool tools claude code copilot cursor made carry carrying show label labels labelled " +
+    "post delivery defect defects escaped need needed later fix fixes " +
+    "dev development environment environments restore restores restored restoration restorations restoring time"
+  ).split(" "),
+);
+
+/** A whole sentence like "Hours saved are not measured": it tells, it doesn't ask. */
+const DISCLAIMER = /^[^,:\d]*\b(?:is|are) not (?:measured|tracked)$/i;
+
+function asksForMoreThanTheNumber(criterion: unknown): boolean {
+  return str(criterion)
+    .split(/[.;](?=\s|$)/)
+    .filter((sentence) => !DISCLAIMER.test(sentence.trim()))
+    .some((sentence) =>
+      (sentence.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => !NUMBER_ONLY_WORDS.has(word)),
+    );
+}
 
 function isStandaloneAuto(widget: unknown): widget is string {
   if (typeof widget !== "string" || widget === "SCORECARD") return false;
@@ -75,6 +108,10 @@ export function normalizeAutoSpec(candidate: Obj): Obj {
     if (!validateSpec(spec).ok) {
       spec.source = { provider: "combined", window: "quarter", ...defaults };
     }
+  }
+
+  if (defaults && Object.values(asObj(spec.tiers) ?? {}).some(asksForMoreThanTheNumber)) {
+    spec = { ...spec, tierScale: null };
   }
   return spec;
 }
