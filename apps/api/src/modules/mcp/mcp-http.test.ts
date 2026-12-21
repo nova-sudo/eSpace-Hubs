@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import express from "express";
@@ -12,7 +13,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { User } from "../../db/types.js";
 import type { McpData } from "./data.js";
-import { buildMcpHandler } from "./routes.js";
+import type { McpAgents } from "./agents.js";
+import { buildMcpHandler, type McpHandlerDeps } from "./routes.js";
 import type { McpPrincipal } from "./tokens.js";
 
 const GOOD = "esh_mcp_" + "a".repeat(43);
@@ -38,7 +40,7 @@ const data = {
   listPastCycles: empty,
 } as unknown as McpData;
 
-async function startServer() {
+async function startServer(extra: Partial<McpHandlerDeps> = {}) {
   const clients: Array<string | null> = [];
   const app = express();
   app.use(express.json() as unknown as express.RequestHandler);
@@ -49,6 +51,7 @@ async function startServer() {
     },
     data,
     audit: async () => {},
+    ...extra,
   });
   app.post("/mcp", (req, res, next) => {
     void handler(req, res, next);
@@ -95,4 +98,76 @@ test("a missing or wrong token gets 401 with a Bearer challenge", async () => {
   const body = (await res.json()) as { error: { message: string } };
   assert.match(body.error.message, /Settings, AI assistants/);
   await srv.close();
+});
+
+/**
+ * A stand-in for Next's rewrite proxy, which fronts the API in the split
+ * deploy: an upstream that sends nothing for `idleMs` is cut off, and the
+ * caller gets a bare 500 (next/dist/server/lib/router-utils/proxy-request.js).
+ */
+async function startIdleProxy(target: URL, idleMs: number) {
+  const server = http.createServer((req, res) => {
+    const upstream = http.request(
+      { host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers },
+      (up) => {
+        res.writeHead(up.statusCode ?? 502, up.headers);
+        up.pipe(res);
+      },
+    );
+    upstream.setTimeout(idleMs, () => upstream.destroy());
+    upstream.on("error", () => {
+      if (!res.headersSent) res.statusCode = 500;
+      res.end("Internal Server Error");
+    });
+    req.pipe(upstream);
+  });
+  server.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const url = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`);
+  return { url, close: () => new Promise((r) => server.close(r)) };
+}
+
+test("a tool that outlasts the proxy's idle limit still answers through it", async () => {
+  const idleMs = 300;
+  const srv = await startServer({
+    keepAliveMs: 50,
+    data: {
+      ...data,
+      goalTree: async () => ({
+        l1s: [{ id: "l1", title: "Growth", l2s: [{ id: "g1", title: "PDP" }] }],
+        assigned: [],
+        updatedAt: null,
+      }),
+    } as unknown as McpData,
+    agents: {
+      compose: async () => {
+        await new Promise((r) => setTimeout(r, idleMs * 4));
+        return {
+          spec: { goalId: "g1", kind: "manual", widget: "COMPOSED" },
+          seeded: false,
+          unrepresented: ["slow but complete"],
+        };
+      },
+    } as unknown as McpAgents,
+  });
+  const proxy = await startIdleProxy(srv.url, idleMs);
+  const client = new Client({ name: "http-test", version: "1.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(proxy.url, {
+        requestInit: { headers: { Authorization: `Bearer ${GOOD}` } },
+      }),
+    );
+    const res = (await client.callTool({
+      name: "preview_tracker",
+      arguments: { goal_id: "g1", mode: "describe", description: "track my plan" },
+    })) as { isError?: boolean; content: Array<{ text: string }> };
+    assert.ok(!res.isError, res.content[0]?.text);
+    const body = JSON.parse(res.content[0]!.text) as { notCovered: string[] };
+    assert.deepEqual(body.notCovered, ["slow but complete"]);
+  } finally {
+    await client.close();
+    await proxy.close();
+    await srv.close();
+  }
 });

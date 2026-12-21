@@ -53,7 +53,8 @@ export const appMcpAgents: McpAgents = {
     // AI provider only when the user's engagement allows it.
     if (input.documentText) await assertDocumentEgressAllowed(owner.userId);
     // Streamed upstream (no idle timeout on a long plan) with the larger
-    // budget; an MCP call has no 30s proxy wall in front of it.
+    // budget. The 30s proxy wall is in front of MCP calls too; what lets this
+    // outlast it is the endpoint's SSE keep-alive (MCP_KEEP_ALIVE_MS).
     const r = await runComposeWidget(
       owner,
       {
