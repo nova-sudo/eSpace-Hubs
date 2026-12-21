@@ -398,6 +398,19 @@ em.accent {
   }
 }
 
+/* ── Toasts (sonner) — its own close button is a black disc and its font is
+      the system one; the tones match the tints, the card is set in layout.jsx ── */
+:root [data-sonner-toaster] { font-family: inherit; }
+:root [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button],
+:root [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button]:hover {
+  background: var(--card-alt);
+  border-color: var(--line);
+  color: var(--fg);
+}
+:root [data-sonner-toaster] [data-sonner-toast] [data-description] { color: var(--muted-fg); }
+:root [data-sonner-toaster] [data-sonner-toast][data-type='error'] [data-icon] { color: var(--peach-text); }
+:root [data-sonner-toaster] [data-sonner-toast][data-type='success'] [data-icon] { color: var(--mint-text); }
+
 /* ── User manual (/docs) — Markdown rendered by features/docs ── */
 .docs-prose { font-size: 15px; line-height: 1.65; color: var(--fg); max-width: 76ch; }
 .docs-prose > :first-child { margin-top: 0; }

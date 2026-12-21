@@ -75,7 +75,7 @@ export function Scorecard({ payload, mode = "page" }) {
 
   if (goalCount === 0) {
     return (
-      <div className="px-4 sm:px-0" data-mode={mode}>
+      <div className="px-4 @xl:px-0" data-mode={mode}>
         <Card className="text-[14px] text-muted-fg">Nothing tracked yet.</Card>
       </div>
     );
@@ -85,24 +85,24 @@ export function Scorecard({ payload, mode = "page" }) {
   const initial = reduced ? false : "hidden";
 
   return (
-    <div className="flex flex-col gap-4 px-4 sm:px-0" data-mode={mode}>
-      <motion.div variants={container} initial={initial} animate="show" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="flex flex-col gap-4" data-mode={mode}>
+      <motion.div variants={container} initial={initial} animate="show" className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-6">
         <motion.div variants={item}>
           <Card padding={16} className="h-full">
-            <Label caps>Goals</Label>
+            <Label>Goals</Label>
             <p className="mt-1 text-[28px] font-extrabold leading-none text-fg"><CountUp value={totals.goals} /></p>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card padding={16} className="h-full">
-            <Label caps>Tracked</Label>
+            <Label>Tracked</Label>
             <p className="mt-1 text-[28px] font-extrabold leading-none text-fg"><CountUp value={totals.tracked} /></p>
           </Card>
         </motion.div>
         {TIER_STATS.map((t) => (
           <motion.div key={t.key} variants={item}>
             <Card tone={t.tone} padding={16} className="h-full">
-              <span className="text-[11px] font-bold tracking-[0.06em] uppercase opacity-80">{t.label}</span>
+              <span className="text-[12px] font-semibold">{t.label}</span>
               <p className="mt-1 text-[28px] font-extrabold leading-none"><CountUp value={totals.byTier?.[t.key] ?? 0} /></p>
             </Card>
           </motion.div>
@@ -130,7 +130,7 @@ export function Scorecard({ payload, mode = "page" }) {
 
       {mode === "page" && untracked.length ? (
         <Card className="flex flex-col gap-2">
-          <Label caps>Not yet tracked</Label>
+          <Label>Not yet tracked</Label>
           <ul className="flex flex-col gap-1">
             {untracked.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-fg">

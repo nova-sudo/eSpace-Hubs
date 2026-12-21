@@ -62,7 +62,7 @@ const TIMING_LEGEND = {
   TTFR: "Time to first review — from the PR opening to the first reviewer comment.",
   ATTNR:
     "Average time to next review — the mean gap between one review round and the next (needs two or more rounds).",
-  Idle: "Total time the PR sat waiting on reviewers: TTFR plus every later gap.",
+  Idle: "Total time the PR sat waiting on reviewers: the first wait plus every later gap.",
 };
 
 /**
@@ -154,7 +154,7 @@ export function PrReviewsPage() {
             : "Review log · no PRs in this window"
         }
         title="Where review time goes."
-        subtitle="Every reviewed PR in the window — time to first review, the gap between rounds, total idle time, and the comment threads that drove each round. Line comments show the code they were left on."
+        subtitle="How long each PR waited for a reviewer, round by round, with the comments that drove it."
       />
       <DrillDownNav />
 
@@ -285,7 +285,7 @@ function PrListItem({ row, active, onSelect }) {
         <span>{row.repo}</span>
         <LiveValue status={live} layout="compact" skeleton="w-[16ch]" messageClassName="text-[11.5px] font-medium">
           <span>
-            {t ? `idle ${fmtMs(t.idle || 0)} · ${t.reviewCount || 0} review${t.reviewCount === 1 ? "" : "s"}` : null}
+            {t ? `waited ${fmtMs(t.idle || 0)} · ${t.reviewCount || 0} review${t.reviewCount === 1 ? "" : "s"}` : null}
           </span>
         </LiveValue>
       </div>
@@ -382,15 +382,19 @@ function PrDetail({ row, state }) {
 
       {/* Timing summary band */}
       <div className="border-b border-line px-5 py-4">
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 xl:grid-cols-4">
           <div title={TIMING_LEGEND.TTFR}>
-            <Stat label="TTFR" value={cell(fmtMs(timing?.ttfr))} sub="time to first review" />
+            <Stat label="First review" value={cell(fmtMs(timing?.ttfr))} sub="after the PR opened" />
           </div>
           <div title={TIMING_LEGEND.ATTNR}>
-            <Stat label="ATTNR" value={cell(fmtMs(timing?.attnr))} sub="avg. gap between rounds" />
+            <Stat
+              label="Between rounds"
+              value={cell(fmtMs(timing?.attnr))}
+              sub={timing && timing.attnr == null ? "needs two or more rounds" : "average gap"}
+            />
           </div>
           <div title={TIMING_LEGEND.Idle}>
-            <Stat label="Idle (Σ)" value={cell(fmtMs(timing?.idle || 0))} sub="total waiting on review" />
+            <Stat label="Total wait" value={cell(fmtMs(timing?.idle || 0))} sub="on reviewers" />
           </div>
           <Stat
             label="Reviewers"
@@ -399,9 +403,6 @@ function PrDetail({ row, state }) {
           />
         </div>
         <FreshnessNote status={live} showReasons className="mt-2" />
-        <p className="mt-3 text-[11.5px] leading-[1.5] text-muted-fg">
-          TTFR — {TIMING_LEGEND.TTFR} ATTNR — {TIMING_LEGEND.ATTNR}
-        </p>
       </div>
 
       {/* Per-round breakdown */}
@@ -450,13 +451,13 @@ function PrDetail({ row, state }) {
 }
 
 function RoundBreakdown({ timing }) {
-  // Build the ordered round list: TTFR, then each TT2R/3R/...
+  // The first wait, then the gap before each later round.
   const segments = [];
   if (timing.ttfr != null) {
-    segments.push({ label: "TTFR", ms: timing.ttfr });
+    segments.push({ label: "Round 1", ms: timing.ttfr });
   }
   timing.nthGaps.forEach((ms, i) => {
-    segments.push({ label: `TT${i + 2}R`, ms });
+    segments.push({ label: `Round ${i + 2}`, ms });
   });
   if (segments.length === 0) return null;
 
@@ -612,7 +613,7 @@ function GradeBlock({ pr, details }) {
       <div className="flex items-baseline justify-between gap-3">
         <Label>Quick AI grade</Label>
         <Button size="sm" variant={verdict ? "soft" : "ink"} onClick={handleGrade} disabled={grading}>
-          {grading ? "Grading…" : verdict ? "Re-grade" : "Grade with Claude"}
+          {grading ? "Grading…" : verdict ? "Re-grade" : "Grade this PR"}
         </Button>
       </div>
       {verdict ? (
@@ -636,10 +637,8 @@ function GradeBlock({ pr, details }) {
         </div>
       ) : (
         <p className="mt-2 text-[12.5px] leading-[1.45] text-muted-fg">
-          Runs the PR body + every review comment through Claude against a
-          tiny built-in rubric (description clarity · concerns addressed ·
-          no orphan threads). Useful for deciding if a PR belongs in your
-          evidence packet.
+          Checks for a clear description, answered concerns and no open threads.
+          It helps you pick PRs for your evidence; it doesn&apos;t change any goal&apos;s grade.
         </p>
       )}
     </div>

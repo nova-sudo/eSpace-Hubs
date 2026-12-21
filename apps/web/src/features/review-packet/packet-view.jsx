@@ -24,5 +24,11 @@ export function PacketView({ packet, mode = "page" }) {
       </Card>
     );
   }
-  return <Template payload={packet.payload} mode={mode} submittedAt={packet.submittedAt} />;
+  // The preview sits in a 300px sidebar on a wide screen, so the templates
+  // size themselves to this box, not to the window.
+  return (
+    <div className="@container">
+      <Template payload={packet.payload} mode={mode} submittedAt={packet.submittedAt} />
+    </div>
+  );
 }

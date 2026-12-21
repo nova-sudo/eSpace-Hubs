@@ -43,7 +43,7 @@ function Cover({ payload, objectives, goalCount, mode }) {
     <div className="flex h-full flex-col justify-between gap-6">
       <div className="flex flex-col gap-2">
         <Label caps>{payload?.range?.label ?? "Review packet"}</Label>
-        <h2 className="break-words text-[28px] font-extrabold leading-tight text-fg sm:text-[40px]">
+        <h2 className="break-words text-[28px] font-extrabold leading-tight text-fg @xl:text-[40px]">
           {s.displayName ?? "Review packet"}
         </h2>
         {sub ? <p className="text-[14px] text-muted-fg">{sub}</p> : null}
@@ -51,7 +51,7 @@ function Cover({ payload, objectives, goalCount, mode }) {
           {objectives.length} {objectives.length === 1 ? "objective" : "objectives"}, {goalCount} {goalCount === 1 ? "goal" : "goals"}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
         {TIER_STATS.map((t) => (
           <div key={t.key} className="rounded-[var(--radius-lg)] bg-card-alt px-4 py-3">
             <Badge tone={t.tone}>{t.label}</Badge>
@@ -79,7 +79,7 @@ function GoalCard({ objective, goal }) {
     <div className="flex h-full flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Label>{objective.title}</Label>
-        <h2 className="break-words text-[22px] font-extrabold leading-tight text-fg sm:text-[30px]">{goal.title}</h2>
+        <h2 className="break-words text-[22px] font-extrabold leading-tight text-fg @xl:text-[30px]">{goal.title}</h2>
         {reading || target ? (
           <p className="text-[14px] text-muted-fg">
             {reading ?? "No reading"}
@@ -135,7 +135,7 @@ function Summary({ objectives, untracked, goalCount }) {
       {goalCount === 0 ? (
         <p className="text-[14px] text-muted-fg">Nothing tracked yet.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 @xl:grid-cols-2">
           {objectives.map((o) => {
             const counts = {};
             for (const g of o.goals ?? []) {
@@ -187,7 +187,7 @@ export function Deck({ payload, mode = "page" }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 px-4 sm:px-0" data-mode={mode}>
+    <div className="flex flex-col gap-3 px-4 @xl:px-0" data-mode={mode}>
       <div
         role="region"
         aria-roledescription="carousel"
@@ -211,7 +211,7 @@ export function Deck({ payload, mode = "page" }) {
             aria-roledescription="slide"
             aria-label={`Card ${(preview ? 0 : index) + 1} of ${total}`}
           >
-            <Card className="h-auto overflow-y-auto p-5 sm:aspect-[16/10] sm:max-h-[70vh] sm:p-8">{body}</Card>
+            <Card className="h-auto overflow-y-auto p-5 @xl:aspect-[16/10] @xl:max-h-[70vh] @xl:p-8">{body}</Card>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -220,7 +220,7 @@ export function Deck({ payload, mode = "page" }) {
         <div className="flex items-center justify-between gap-3">
           <Button variant="soft" size="sm" onClick={prev} disabled={index === 0} aria-label="Previous card">
             <ChevronLeft size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Previous</span>
+            <span className="hidden @xl:inline">Previous</span>
           </Button>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {cards.map((_, i) => (
@@ -235,7 +235,7 @@ export function Deck({ payload, mode = "page" }) {
             ))}
           </div>
           <Button variant="soft" size="sm" onClick={next} disabled={index === total - 1} aria-label="Next card">
-            <span className="hidden sm:inline">Next</span>
+            <span className="hidden @xl:inline">Next</span>
             <ChevronRight size={16} aria-hidden="true" />
           </Button>
         </div>

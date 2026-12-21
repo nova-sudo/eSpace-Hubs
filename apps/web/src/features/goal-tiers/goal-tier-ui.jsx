@@ -41,8 +41,10 @@ const CELL_TONE_CLASS = {
  * the fix. An UNCLASSIFIED goal (no spec) still renders nothing: the
  * surfaces that show this badge already mark those as unclassified.
  */
-export function GoalTierBadge({ goalId, spec }) {
+export function GoalTierBadge({ goalId, spec, hideUngraded = false }) {
   const { hasTiers, verdict, loading } = useGoalTier(goalId, spec);
+  // A long list says it once in its own words instead of a chip per row.
+  if (hideUngraded && !verdict?.tier) return null;
   if (!hasTiers) {
     if (!spec) return null;
     return (
