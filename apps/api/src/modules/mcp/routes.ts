@@ -149,7 +149,17 @@ export interface McpHandlerDeps {
   agents?: McpAgents;
   /** Where the 401 challenge points clients to sign in (OAuth discovery). */
   oauthUrls?: () => OAuthUrls;
+  /** Tests shorten this; production uses MCP_KEEP_ALIVE_MS. */
+  keepAliveMs?: number;
 }
+
+/**
+ * How often a call still running writes an SSE comment. In the split deploy
+ * every request reaches this API through the web app's rewrite, and Next cuts
+ * off an upstream that is silent for 30s: the caller gets a bare 500 while the
+ * tool keeps running here. Must stay well under that.
+ */
+const MCP_KEEP_ALIVE_MS = 10_000;
 
 /** The POST handler, with its IO injected so tests can drive it over real HTTP. */
 export function buildMcpHandler(deps: McpHandlerDeps) {
@@ -181,7 +191,11 @@ export function buildMcpHandler(deps: McpHandlerDeps) {
       );
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
-        enableJsonResponse: true,
+        // Answer as an event stream, not one JSON body: a JSON answer sends
+        // no byte until the tool is done, which a slow tool (the composer,
+        // a large analyze_goals) doesn't survive. See MCP_KEEP_ALIVE_MS.
+        enableJsonResponse: false,
+        keepAliveMs: deps.keepAliveMs ?? MCP_KEEP_ALIVE_MS,
       });
       res.on("close", () => {
         void transport.close();
