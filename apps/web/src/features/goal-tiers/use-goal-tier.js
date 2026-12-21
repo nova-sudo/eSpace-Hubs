@@ -72,7 +72,7 @@ import {
   readGoalLiveReading,
   subscribeGoalLiveReadings,
 } from "./live-readings-store";
-import { currentReadings, gradeNumericTier, numericReadingFor } from "./grade-numeric";
+import { currentReadings, gradedReadingFor, gradeNumericTier, latestSnapshotReading } from "./grade-numeric";
 import {
   inferIncidentMode,
   filterByPeriod,
@@ -124,16 +124,6 @@ function hashStr(s) {
   let h = 0;
   for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
-}
-
-/** Most recent snapshot reading for a goal (snapshots are newest-first). */
-function latestReadingFor(snapshots, goalId) {
-  if (!Array.isArray(snapshots) || !goalId) return null;
-  for (const s of snapshots) {
-    const r = s?.goalReadings?.[goalId];
-    if (r) return r;
-  }
-  return null;
 }
 
 /** Compact, model-friendly summary of a goal's current reading. */
@@ -838,7 +828,7 @@ export function useGoalTier(goalId, spec) {
   }, [cadence, goalId, entries, lockTick, spec]);
 
   const latestSnapshot = useMemo(
-    () => latestReadingFor(snapshots, goalId),
+    () => latestSnapshotReading(snapshots, goalId),
     [snapshots, goalId],
   );
 
@@ -876,10 +866,7 @@ export function useGoalTier(goalId, spec) {
   // A published live score outranks the (possibly stale) snapshot reading.
   const reading = useMemo(() => {
     if (!tierScale) return null;
-    if (liveReading && Number.isFinite(liveReading.score)) {
-      return { value: liveReading.score, unit: liveReading.unit || "%" };
-    }
-    return numericReadingFor(spec, entries, snapReading);
+    return gradedReadingFor(spec, entries, { live: liveReading, snapshot: snapReading });
   }, [tierScale, spec, entries, snapReading, liveReading]);
   // INCIDENT_LOG grades the CURRENT cadence period (buildCurrentData windows to
   // it), so "has data" must mean "has a current-period reading" — otherwise at a
@@ -1325,8 +1312,11 @@ export function readCappedGoalTier(goalId, spec, entries, lockedKeys, snapReadin
   // number the widget shows (grade-numeric.js). No consistency cap for numeric.
   if (tierScale) {
     const live = readGoalLiveReading(goalId);
-    const { snapshot } = currentReadings(spec, live?.widget === spec.widget ? live : null, snapReading);
-    const reading = numericReadingFor(spec, entries, snapshot);
+    const reading = gradedReadingFor(
+      spec,
+      entries,
+      currentReadings(spec, live?.widget === spec.widget ? live : null, snapReading),
+    );
     const v = reading ? gradeNumericTier(reading.value, tierScale) : null;
     return v ? { tier: v.tier, reasoning: v.reasoning || "" } : null;
   }

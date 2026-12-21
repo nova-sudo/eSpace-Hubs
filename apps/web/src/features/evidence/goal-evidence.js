@@ -10,9 +10,8 @@
 
 import {
   countStatuses,
-  isMeasurable,
-  loggedPercent,
   loggedTotals,
+  unmeasuredLine,
   objectiveProgress,
   objectiveStatus,
   statusMeta,
@@ -139,18 +138,16 @@ export function buildGoalEvidenceGroups(readings, untrackedGoals = []) {
     const list = g.goals.map((row) => row.status).filter(Boolean);
     const key = objectiveStatus(list.map((st) => st.status));
     g.status = key ? { status: key, ...statusMeta(key) } : null;
-    g.pct = objectiveProgress(list.map((st) => loggedPercent({ goal: st })));
+    g.pct = objectiveProgress(list.map((st) => st.pct ?? null));
   }
 
   const untracked = (untrackedGoals || []).filter((goal) => goal && goal.kind !== "L1");
-  const unmeasuredTracked = statuses.filter((st) => !isMeasurable(st.status)).length;
   const summary = {
     total: statuses.length,
     counts: countStatuses(statuses.map((st) => st.status)),
     pct: weightedProgress(shelves.map((g) => ({ pct: g.pct, weight: g.l1?.weightage }))),
     logged: loggedTotals(statuses),
-    // Not in the number: no tracker at all + trackers that can't be scored.
-    unmeasured: untracked.length + unmeasuredTracked,
+    unmeasured: unmeasuredLine(statuses, untracked.length),
     untracked: untracked.map((goal) => ({ id: goal.id, title: goal.title })),
   };
 

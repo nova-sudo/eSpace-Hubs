@@ -16,7 +16,7 @@
  */
 
 import { Badge, Card, ProgressRing, ProgressSummary } from "@/components/ui";
-import { unmeasuredLine } from "@/features/goal-inputs";
+import { loggedLine } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
 import { tierDotColor } from "./goal-status";
 import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
@@ -29,15 +29,15 @@ const HEADLINE_HELP =
  * The headline — "Logged so far", the SAME number Home leads with (both read
  * goal-inputs `loggedPercent`), plus the line naming what isn't in it.
  */
-export function GoalsSummary({ weighted, logged, unmeasured = 0, counts }) {
+export function GoalsSummary({ weighted, logged, unmeasured, counts }) {
   // The Home layout (components/ui ProgressSummary): headline + badges, then
   // the bar with its note at full width — both pages read the same.
   return (
     <ProgressSummary
       percent={weighted}
-      logged={logged}
+      detail={loggedLine(logged)}
       counts={counts}
-      note={unmeasuredLine(unmeasured) ?? "Every goal with a tracker is in this number."}
+      note={unmeasured ?? "Every goal with a tracker is in this number."}
       help={HEADLINE_HELP}
       emptyBadge="No goals yet"
     />

@@ -12,8 +12,8 @@
 import {
   GOAL_STATUS,
   STATUS_META,
-  loggedPercent,
   loggedTotals,
+  unmeasuredLine,
   objectiveProgress,
   objectiveStatus,
   weightedProgress,
@@ -32,10 +32,7 @@ export function statusOf(card) {
  * measured. The same number the Goals page shows.
  */
 export function goalProgressPercent(card) {
-  return loggedPercent({
-    goal: card?.status,
-    hasData: Boolean(card?.health?.fill?.hasData),
-  });
+  return card?.status?.pct ?? null;
 }
 
 /**
@@ -65,11 +62,9 @@ export function loggedCheckIns(groups) {
   return loggedTotals((groups || []).flatMap((g) => (g.cards || []).map((c) => c.status)));
 }
 
-/** Goals that aren't in the headline number (no tracker, setup, auto, nothing due). */
-export function unmeasuredCount(groups, unclassified = 0) {
-  let n = unclassified || 0;
-  for (const g of groups || []) for (const c of g.cards || []) if (goalProgressPercent(c) == null) n += 1;
-  return n;
+/** The line naming what isn't in the headline number, or null. */
+export function unmeasuredNote(groups, unclassified = 0) {
+  return unmeasuredLine((groups || []).flatMap((g) => (g.cards || []).map((c) => c.status)), unclassified);
 }
 
 /**

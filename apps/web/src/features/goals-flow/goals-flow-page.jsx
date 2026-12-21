@@ -36,10 +36,18 @@ import { useHubLink } from "@/features/hubs";
 import { useGoalWidgetItems } from "@/features/goal-widgets";
 import { useAllGoalInputs } from "@/features/goal-inputs";
 import { useGoalLocks } from "@/features/goal-locks";
+import { useSnapshots } from "@/features/snapshots";
 import {
+  getGoalLiveReadingsServerSnapshot,
+  getGoalLiveReadingsSnapshot,
   getGoalTiersSnapshot,
   getGoalTiersServerSnapshot,
+  getManagerVerdictsServerSnapshot,
+  getManagerVerdictsSnapshot,
+  latestSnapshotReading,
+  subscribeGoalLiveReadings,
   subscribeGoalTiers,
+  subscribeManagerVerdicts,
 } from "@/features/goal-tiers";
 import { useAnalystOptional, ANALYST_MODES } from "@/features/analyst";
 import { ASSIGNED_GROUP_LABEL } from "@/features/assigned-goals";
@@ -50,7 +58,7 @@ import { FocusView } from "./focus-view";
 import { TimelineView } from "./timeline-view";
 import { BoardView } from "./board-view";
 import { goalStatusFor, objectiveRollup, statusCounts, weightedProgress } from "./goal-status";
-import { loggedTotals } from "@/features/goal-inputs";
+import { loggedTotals, unmeasuredLine } from "@/features/goal-inputs";
 import { useGoalsView } from "./use-goals-view";
 
 const DENSITY_OPTIONS = [
@@ -101,6 +109,17 @@ export function GoalsFlowPage() {
     getGoalTiersSnapshot,
     getGoalTiersServerSnapshot,
   );
+  const managerTick = useSyncExternalStore(
+    subscribeManagerVerdicts,
+    getManagerVerdictsSnapshot,
+    getManagerVerdictsServerSnapshot,
+  );
+  const liveTick = useSyncExternalStore(
+    subscribeGoalLiveReadings,
+    getGoalLiveReadingsSnapshot,
+    getGoalLiveReadingsServerSnapshot,
+  );
+  const { snapshots } = useSnapshots();
 
   // Merge in unclassified ("ghost") L2s next to their classified siblings —
   // `useGoalWidgetItems().groupedItems` only includes goals that already
@@ -147,14 +166,14 @@ export function GoalsFlowPage() {
               parentL1Rubric: g.l1?.rubric || null,
               ...(assignedRoot ? { parentL1Title: ASSIGNED_GROUP_LABEL } : {}),
             },
-            status: goalStatusFor(it.goal.id, it.spec),
+            status: goalStatusFor(it.goal.id, it.spec, latestSnapshotReading(snapshots, it.goal.id)),
           }));
         const l1 = assignedRoot ? { ...g.l1, title: ASSIGNED_GROUP_LABEL } : g.l1;
         return { l1, l2s, rollup: objectiveRollup(l2s.map((x) => x.status)) };
       }),
     // The status reads live stores; the ticks are what make this honest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mergedGroups, inputsTick, locksTick, tiersTick],
+    [mergedGroups, inputsTick, locksTick, tiersTick, managerTick, liveTick, snapshots],
   );
 
   const allStatuses = useMemo(() => rows.flatMap((r) => r.l2s.map((x) => x.status)), [rows]);
@@ -168,7 +187,7 @@ export function GoalsFlowPage() {
   );
   // "N of M check-ins" under the headline, and the goals that aren't in it.
   const logged = useMemo(() => loggedTotals(allStatuses), [allStatuses]);
-  const unmeasured = useMemo(() => allStatuses.filter((s) => s.pct == null).length, [allStatuses]);
+  const unmeasured = useMemo(() => unmeasuredLine(allStatuses), [allStatuses]);
   const owedCount = useMemo(() => allStatuses.filter((s) => s.owed).length, [allStatuses]);
   const totalGoals = allStatuses.length;
   const objectiveCount = rows.length;

@@ -22,7 +22,7 @@ import {
   GOAL_STATUS,
   STATUS_META,
   goalStatus,
-  loggedPercent,
+  withLogged,
   objectiveProgress,
   objectiveStatus,
   weightedProgress as weightedProgressCanonical,
@@ -30,8 +30,8 @@ import {
 } from "@/features/goal-inputs";
 import { readLocks } from "@/features/goal-locks";
 import { isContextComplete } from "@/features/goal-context";
-import { readCappedGoalTier, numericReadingFor } from "@/features/goal-tiers";
-import { SPEC_KINDS, SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
+import { readCappedGoalTier } from "@/features/goal-tiers";
+import { SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
 import { isGoalReady } from "@/features/goal-widgets";
 import { cadenceWindowsFor, tierColor } from "./flow-row-meta";
 
@@ -60,68 +60,14 @@ function lockedKeysFor(goalId) {
   return keys;
 }
 
-function clampPercent(n) {
-  if (!Number.isFinite(n)) return null;
-  return Math.max(0, Math.min(100, Math.round(n)));
-}
-
-/**
- * How far through this goal we are, 0–100, or null when the goal has no
- * honest number to give (a qualitative tracker with no ladder scale). A
- * cadenced goal counts its logged windows; a numeric one is measured against
- * its own "achieved" threshold, which is the only target the app stores.
- */
-/**
- * A checklist's done ÷ total, from its latest snapshot — or null when this
- * isn't a checklist goal / nothing is logged. Recurring checklists reset per
- * period, so the latest entry is still the honest read for "right now".
- */
-function checklistFraction(spec, entries) {
-  const kind = spec?.widget;
-  if (kind !== SPEC_KINDS.MILESTONE && kind !== SPEC_KINDS.RECURRING_MILESTONE) return null;
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    const items = entries[i]?.value?.items;
-    if (Array.isArray(items) && items.length > 0) {
-      return items.filter((it) => it && it.done).length / items.length;
-    }
-  }
-  return null;
-}
-
-function progressPercent(spec, entries, goal) {
-  // "Logged so far" is canonical — the same number Home and Evidence show.
-  // Only a goal with no window model AND no checklist falls back to reading
-  // its value against the achieved threshold (a ratio with no equivalent
-  // elsewhere, so it stays local).
-  const fraction = checklistFraction(spec, entries);
-  const canonical = loggedPercent({
-    goal,
-    hasData: entries.length > 0,
-    ...(fraction != null ? { fraction } : {}),
-  });
-  if (goal?.logged || fraction != null) return canonical;
-  if (goal && goal.status !== GOAL_STATUS.ON_PACE && goal.status !== GOAL_STATUS.BEHIND) {
-    return canonical;
-  }
-  const scale = spec?.tierScale;
-  const achieved = scale?.achieved;
-  if (!scale || !Number.isFinite(achieved)) return canonical;
-  const reading = numericReadingFor(spec, entries, null);
-  if (!reading || !Number.isFinite(reading.value)) return canonical;
-  if (scale.direction === "lower") {
-    if (reading.value <= 0) return 100;
-    return clampPercent((achieved / reading.value) * 100);
-  }
-  if (achieved <= 0) return canonical;
-  return clampPercent((reading.value / achieved) * 100);
-}
-
 /**
  * `{ status, tone, label, description, reason, logged, tier, cyc, pct, owed }`
  * for one goal — the shared `goalStatus` (goal-inputs), fed from this page's
  * stores: the cadence windows with locks applied and the capped tier.
+ * `snapReading` is the goal's latest snapshot reading, the number an
+ * auto-tracked goal is graded on until its tile has published a live one.
  */
-export function goalStatusFor(goalId, spec) {
+export function goalStatusFor(goalId, spec, snapReading = null) {
   if (!goalId || !spec) {
     return {
       ...goalStatus({ hasTracker: false }),
@@ -146,24 +92,26 @@ export function goalStatusFor(goalId, spec) {
     };
   }
 
-  const verdict = readCappedGoalTier(goalId, spec, entries, lockedKeysFor(goalId), null);
+  const verdict = readCappedGoalTier(goalId, spec, entries, lockedKeysFor(goalId), snapReading);
   const tier = verdict?.tier || null;
 
   // AUTO widgets read from the code hosts — there is nothing to log.
   const auto =
     SPEC_KIND_META[spec.widget]?.variant === SPEC_VARIANTS.AUTO && spec.kind !== SPEC_VARIANTS.HYBRID;
   const cyc = auto ? null : cadenceWindowsFor(goalId, spec);
-  const goal = goalStatus({
-    hasTracker: true,
-    auto,
-    cycle: cyc,
-    hasData: entries.length > 0,
-    tier,
-    cadence: cyc?.cadence ?? null,
-  });
+  const goal = withLogged(
+    goalStatus({
+      hasTracker: true,
+      auto,
+      cycle: cyc,
+      hasData: entries.length > 0,
+      tier,
+      cadence: cyc?.cadence ?? null,
+    }),
+    { spec, entries },
+  );
   const owed = goal.logged ? goal.logged.owed > 0 : false;
-  const pct = auto ? null : progressPercent(spec, entries, goal);
-  return { ...goal, tier, cyc, pct, expected: pct == null ? null : 100, owed };
+  return { ...goal, tier, cyc, expected: goal.pct == null ? null : 100, owed };
 }
 
 /** The dot color for a goal's tier on a plain surface — the tint's `-text`

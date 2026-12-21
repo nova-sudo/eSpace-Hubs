@@ -18,16 +18,14 @@ import { PacedBar } from "./paced-bar";
 /**
  * @param {object} props
  * @param {number|null} props.percent   the headline, or null when nothing is due yet
- * @param {{done:number, due:number}} [props.logged]
+ * @param {string|null} [props.detail]  "15 of 15 check-ins", what the headline counts
  * @param {Array<{status:string, tone:string, label:string, count:number, description?:string}>} [props.counts]
  * @param {string} props.note           the line under the bar
  * @param {string} [props.help]         tooltip on the headline
  * @param {string} [props.emptyBadge]   badge shown when `counts` is empty (omit for none)
  */
-export function ProgressSummary({ percent, logged, counts, note, help, emptyBadge, className }) {
+export function ProgressSummary({ percent, detail, counts, note, help, emptyBadge, className }) {
   const measurable = percent != null && Number.isFinite(percent);
-  const due = logged?.due ?? 0;
-  const done = logged?.done ?? 0;
   const badges = counts || [];
   return (
     <Card padding={20} className={className}>
@@ -43,7 +41,7 @@ export function ProgressSummary({ percent, logged, counts, note, help, emptyBadg
                 {measurable ? `${percent}%` : "—"}
               </span>
               <span className="text-[12.5px] text-muted-fg">
-                {measurable && due > 0 ? `of what was due · ${done} of ${due} check-ins` : "nothing due yet"}
+                {measurable ? (detail ? `of what was due · ${detail}` : "of what was due") : "nothing due yet"}
               </span>
             </div>
           </div>

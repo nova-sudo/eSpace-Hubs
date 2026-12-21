@@ -75,6 +75,29 @@ export function currentReadings(spec, live, snapshot, now = Date.now()) {
   return { live: liveNow, snapshot: usable ? snapshot : null };
 }
 
+/** Most recent snapshot reading for a goal (snapshots are newest-first). */
+export function latestSnapshotReading(snapshots, goalId) {
+  if (!Array.isArray(snapshots) || !goalId) return null;
+  for (const s of snapshots) {
+    const r = s?.goalReadings?.[goalId];
+    if (r) return r;
+  }
+  return null;
+}
+
+/**
+ * The ONE number a numeric ladder is graded on, or null while there isn't one.
+ * The value the goal's own tile last published outranks a snapshot, which may
+ * hold a single week. A tile that says its data is incomplete is never graded.
+ *
+ * `live` and `snapshot` are what `currentReadings` let through.
+ */
+export function gradedReadingFor(spec, entries, { live, snapshot } = {}) {
+  if (live?.incomplete) return null;
+  if (live && Number.isFinite(live.score)) return { value: live.score, unit: live.unit || "%" };
+  return numericReadingFor(spec, entries, snapshot);
+}
+
 /**
  * Extract the single numeric reading a widget should be graded on.
  * Returns { value, unit } or null when there's no usable number yet

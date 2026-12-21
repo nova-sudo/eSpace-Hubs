@@ -8,13 +8,13 @@
  */
 
 import { Badge, Button, Card, Stat } from "@/components/ui";
-import { unmeasuredLine } from "@/features/goal-inputs";
+import { loggedLine } from "@/features/goal-inputs";
 
 export function EvidenceSummary({ rangeLabel, summary, onCompile, loading, lastPacket }) {
   const pct = loading ? null : (summary?.pct ?? null);
-  const logged = summary?.logged ?? { done: 0, due: 0 };
+  const logged = summary?.logged ?? null;
   const counts = summary?.counts ?? [];
-  const unmeasured = loading ? null : unmeasuredLine(summary?.unmeasured ?? 0);
+  const unmeasured = loading ? null : (summary?.unmeasured ?? null);
 
   return (
     <Card className="flex flex-col gap-4">
@@ -26,9 +26,7 @@ export function EvidenceSummary({ rangeLabel, summary, onCompile, loading, lastP
         sub={
           loading
             ? "—"
-            : logged.due > 0
-              ? `${logged.done} of ${logged.due} check-ins that were due`
-              : "Nothing was due yet"
+            : (loggedLine(logged) ?? "Nothing was due yet")
         }
         size="lg"
       />

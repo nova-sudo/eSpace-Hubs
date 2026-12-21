@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { currentReadings, gradeNumericTier, numericReadingFor } from "./grade-numeric.js";
+import { currentReadings, gradedReadingFor, gradeNumericTier, numericReadingFor } from "./grade-numeric.js";
 import { SPEC_KINDS } from "@/features/goal-specs";
 
 const SCALE = {
@@ -72,4 +72,14 @@ test("a quarterly goal is never graded on last quarter's reading", () => {
   assert.equal(currentReadings(spec, live("Q4 2026", { score: 4 }), fresh, now).live, null);
   assert.equal(currentReadings(spec, live("Q1 2027"), fresh, now).snapshot, null, "no number yet is an answer");
   assert.equal(currentReadings({ widget: SPEC_KINDS.MERGED_COUNT }, null, old, now).snapshot, old);
+});
+
+test("every page grades the number the tile shows, not an older snapshot's", () => {
+  const spec = { widget: SPEC_KINDS.MERGED_COUNT };
+  const live = { widget: SPEC_KINDS.MERGED_COUNT, score: 169 };
+  const snapshot = { weekContribution: 2 };
+  assert.equal(gradedReadingFor(spec, [], { live, snapshot }).value, 169);
+  assert.equal(gradedReadingFor(spec, [], { live: null, snapshot }).value, 2);
+  assert.equal(gradedReadingFor(spec, [], { live: { ...live, incomplete: true }, snapshot }), null, "incomplete data is never graded");
+  assert.equal(gradedReadingFor(spec, [], {}), null);
 });

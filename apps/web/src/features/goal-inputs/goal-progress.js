@@ -44,6 +44,9 @@ import {
   statusMeta,
   worstStatus,
   countStatuses,
+  SPEC_KINDS,
+  SPEC_KIND_META,
+  SPEC_VARIANTS,
 } from "@espace-devhub/shared/goal-specs";
 
 export {
@@ -178,22 +181,90 @@ export function loggedPercent({ goal, fraction, hasData = false } = {}) {
   return null;
 }
 
-/** Totals across goals for the "N of M check-ins" sub-line. */
-export function loggedTotals(goals) {
-  let done = 0;
-  let due = 0;
-  for (const g of goals || []) {
-    if (!g?.logged || !isMeasurable(g.status)) continue;
-    done += g.logged.done;
-    due += g.logged.due;
+/**
+ * A checklist's `{ done, total }` steps from its latest entry, or null when
+ * the goal isn't a checklist or has nothing saved. A recurring checklist
+ * starts over each period, so the latest entry is still the honest read.
+ */
+function checklistSteps(spec, entries) {
+  const kind = spec?.widget;
+  if (kind !== SPEC_KINDS.MILESTONE && kind !== SPEC_KINDS.RECURRING_MILESTONE) return null;
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    const items = entries[i]?.value?.items;
+    if (Array.isArray(items) && items.length > 0) {
+      return { done: items.filter((it) => it && it.done).length, total: items.length };
+    }
   }
-  return { done, due };
+  return null;
 }
 
-/** "10 goals aren't measured yet — they're not in this number." (or null) */
-export function unmeasuredLine(count) {
-  if (!count) return null;
-  return count === 1
-    ? "1 goal isn't measured yet — it's not in this number."
-    : `${count} goals aren't measured yet — they're not in this number.`;
+/**
+ * A goalStatus() result with its "logged so far" attached: `pct` (0–100 or
+ * null when it isn't in the number) and `steps` (the checklist it came from,
+ * or null). Home, Goals and Evidence all build their rows through this, so a
+ * checklist can't count as half done on one page and finished on another.
+ * An auto-tracked goal has nothing to log, whatever its grade says, so it is
+ * never in the number.
+ */
+export function withLogged(goal, { spec, entries } = {}) {
+  const list = Array.isArray(entries) ? entries : [];
+  const auto =
+    SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO && spec.kind !== SPEC_VARIANTS.HYBRID;
+  if (auto) return { ...goal, auto, pct: null, steps: null };
+  const steps = goal?.logged ? null : checklistSteps(spec, list);
+  const pct = loggedPercent({
+    goal,
+    hasData: list.length > 0,
+    ...(steps ? { fraction: steps.done / steps.total } : {}),
+  });
+  return { ...goal, auto, pct, steps: pct == null ? null : steps };
+}
+
+/** Totals across goals for the "N of M check-ins" sub-line, checklists apart. */
+export function loggedTotals(goals) {
+  const out = { done: 0, due: 0, steps: { done: 0, total: 0 } };
+  for (const g of goals || []) {
+    if (g?.steps) {
+      out.steps.done += g.steps.done;
+      out.steps.total += g.steps.total;
+    }
+    if (!g?.logged || !isMeasurable(g.status)) continue;
+    out.done += g.logged.done;
+    out.due += g.logged.due;
+  }
+  return out;
+}
+
+/** "15 of 15 check-ins, 3 of 5 checklist steps", or null when nothing was due. */
+export function loggedLine(logged) {
+  const parts = [];
+  if (logged?.due > 0) parts.push(`${logged.done} of ${logged.due} check-ins`);
+  if (logged?.steps?.total > 0) parts.push(`${logged.steps.done} of ${logged.steps.total} checklist steps`);
+  return parts.length ? parts.join(", ") : null;
+}
+
+/**
+ * What isn't in the headline, by reason: "Not in this number: 22 auto-tracked,
+ * 3 waiting on setup, 2 without a tracker." An auto-tracked goal IS measured,
+ * just not by check-ins, so "not measured yet" was wrong for most of them.
+ *
+ * @param {Array} goals        withLogged() results
+ * @param {number} [untracked] goals with no tracker that aren't in `goals`
+ */
+export function unmeasuredLine(goals, untracked = 0) {
+  const n = { auto: 0, setup: 0, none: untracked || 0, notDue: 0 };
+  for (const g of goals || []) {
+    if (!g || g.pct != null) continue;
+    if (g.status === GOAL_STATUS.UNCLASSIFIED) n.none += 1;
+    else if (g.status === GOAL_STATUS.NEEDS_SETUP) n.setup += 1;
+    else if (g.auto) n.auto += 1;
+    else n.notDue += 1;
+  }
+  const parts = [
+    n.auto && `${n.auto} auto-tracked`,
+    n.setup && `${n.setup} waiting on setup`,
+    n.none && `${n.none} without a tracker`,
+    n.notDue && `${n.notDue} with nothing due yet`,
+  ].filter(Boolean);
+  return parts.length ? `Not in this number: ${parts.join(", ")}.` : null;
 }

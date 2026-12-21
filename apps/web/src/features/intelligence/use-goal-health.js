@@ -25,6 +25,7 @@ import {
   useAllGoalInputs,
   composedCycleBounds,
   goalStatus,
+  withLogged,
   GOAL_STATUS,
 } from "@/features/goal-inputs";
 import { useSnapshots } from "@/features/snapshots";
@@ -40,6 +41,10 @@ import { specCadence } from "@/features/goal-specs";
 import { GOAL_READINESS } from "@/features/goal-widgets";
 import {
   readCappedGoalTier,
+  latestSnapshotReading,
+  subscribeGoalLiveReadings,
+  getGoalLiveReadingsSnapshot,
+  getGoalLiveReadingsServerSnapshot,
   hydrateGoalTiers,
   subscribeGoalTiers,
   getGoalTiersSnapshot,
@@ -85,17 +90,6 @@ function lockedKeysFor(allLocks, goalId) {
   return set;
 }
 
-/** Newest snapshot reading for a goal (snapshots are newest-first) — the numeric
- *  source for AUTO goals when grading a tier inline. */
-function latestSnapReading(snapshots, goalId) {
-  if (!Array.isArray(snapshots)) return null;
-  for (const s of snapshots) {
-    const r = s?.goalReadings?.[goalId];
-    if (r) return r;
-  }
-  return null;
-}
-
 /**
  * @param {Array<{ l1: object, items: Array<{goal,spec}> }>} groupedItems
  *        Output of useGoalWidgetItems().groupedItems.
@@ -126,6 +120,12 @@ export function useGoalHealth(groupedItems) {
     subscribeManagerVerdicts,
     getManagerVerdictsSnapshot,
     getManagerVerdictsServerSnapshot,
+  );
+  // Auto-tracked goals grade on the number their tile last published.
+  const liveTick = useSyncExternalStore(
+    subscribeGoalLiveReadings,
+    getGoalLiveReadingsSnapshot,
+    getGoalLiveReadingsServerSnapshot,
   );
   // The Intelligence page can be the first thing loaded (home "/"), with the
   // full board collapsed — so no tier badge mounts to seed the verdict cache.
@@ -185,7 +185,7 @@ export function useGoalHealth(groupedItems) {
               spec,
               entries,
               lockedKeys,
-              latestSnapReading(snapshots, goal.id),
+              latestSnapshotReading(snapshots, goal.id),
             )
           : null;
         const tier = verdict?.tier ?? null;
@@ -196,15 +196,18 @@ export function useGoalHealth(groupedItems) {
         // board). `health` stays as this page's chore signal — does the
         // CURRENT window still want an entry — but every label, tint and
         // count a person reads comes from `status`.
-        const status = goalStatus({
-          hasTracker: true,
-          ready: health.status !== HEALTH.NEEDS_SETUP,
-          auto: health.status === HEALTH.AUTO,
-          cycle: health.cycle ?? null,
-          hasData: entries.length > 0,
-          tier,
-          cadence,
-        });
+        const status = withLogged(
+          goalStatus({
+            hasTracker: true,
+            ready: health.status !== HEALTH.NEEDS_SETUP,
+            auto: health.status === HEALTH.AUTO,
+            cycle: health.cycle ?? null,
+            hasData: entries.length > 0,
+            tier,
+            cadence,
+          }),
+          { spec, entries },
+        );
         const card = {
           goal,
           spec,
@@ -284,5 +287,5 @@ export function useGoalHealth(groupedItems) {
     // snapshots identity changes when the snapshot store updates; locksTick
     // bumps when a window is locked/unlocked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupedItems, inputsTick, snapshots, locksTick, contextTick, tiersTick, mgrTick]);
+  }, [groupedItems, inputsTick, snapshots, locksTick, contextTick, tiersTick, mgrTick, liveTick]);
 }

@@ -33,7 +33,7 @@ import { ObjectiveBands } from "./objective-bands";
 import {
   loggedCheckIns,
   statusCounts,
-  unmeasuredCount,
+  unmeasuredNote,
   weightedProgressPercent,
 } from "./progress";
 import { SummaryStrip } from "./summary-strip";
@@ -88,7 +88,7 @@ export function IntelligencePage() {
   const counts = statusCounts(groups, unclassifiedGoals.length);
   const progress = weightedProgressPercent(groups);
   const logged = loggedCheckIns(groups);
-  const unmeasured = unmeasuredCount(groups, unclassifiedGoals.length);
+  const unmeasured = unmeasuredNote(groups, unclassifiedGoals.length);
   // Same bucket the badges call "on pace" (+ exceeding) — auto-tracked goals
   // have their own badge and aren't folded in any more.
   const onPaceCount = summary.onPace;

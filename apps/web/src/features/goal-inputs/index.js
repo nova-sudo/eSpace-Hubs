@@ -57,6 +57,8 @@ export {
   quietWindows,
   statusMeta,
   loggedPercent,
+  withLogged,
+  loggedLine,
   loggedTotals,
   unmeasuredLine,
 } from "./goal-progress";
