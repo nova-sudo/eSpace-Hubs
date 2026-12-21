@@ -128,6 +128,8 @@ function setup(scopes: McpPrincipal["scopes"], opts: { budget?: AgentBudget; sav
     appendReading: noop,
     upsertEvidence: noop,
     putContext: noop,
+    replaceTree: noop,
+    removeTracker: noop,
     async saveTracker(_p, goalId, spec) {
       calls.push({ fn: "saveTracker", arg: { goalId, spec } });
       const pending = spec.widget === "COMPOSED";
