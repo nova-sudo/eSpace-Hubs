@@ -30,7 +30,6 @@ import { SPEC_KINDS, specCadence, isSingleRecordWidget, resolveLadders } from "@
 import { fieldsForPeriodKey } from "./composed-field-resolution.js";
 import { useEvidenceManifest, evidenceManifestToText } from "./use-evidence-manifest.js";
 import { readLocks, useGoalLocks } from "@/features/goal-locks";
-import { getAiProvider } from "@/features/analyst";
 import {
   gradeGoalTier,
   getGoalTiersServerSnapshot,
@@ -1152,7 +1151,6 @@ export function useGoalTier(goalId, spec) {
           key,
           criteriaKey,
           gradedDay: today,
-          aiProvider: getAiProvider(),
           force: fillIntent || undefined,
         });
       } else if (fillIntent && !dataChanged) {
@@ -1318,7 +1316,6 @@ export function useGoalTier(goalId, spec) {
         key,
         criteriaKey,
         gradedDay: localDayStamp(),
-        aiProvider: getAiProvider(),
         force: true,
       }),
   };
@@ -1400,7 +1397,6 @@ export function useGoalWindowTier(goalId, spec, periodKey, windowStart, windowEn
         key,
         criteriaKey,
         gradedDay: localDayStamp(),
-        aiProvider: getAiProvider(),
         periodKey,
         scope: "window",
         ...(cadenceFallback ? { ladderFallback: true } : {}),

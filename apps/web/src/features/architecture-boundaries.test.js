@@ -13,7 +13,6 @@ const featuresRoot = path.dirname(thisFile);
 //
 // Items formerly here that are now promoted:
 //   analyst/reclassify-one-goal  → analyst/index.js
-//   analyst/use-ai-provider      → analyst/index.js
 //   dashboard/date-range         → dashboard/index.js
 //   prefs/prefs-store            → prefs/index.js
 const allowedDeepImports = new Set([

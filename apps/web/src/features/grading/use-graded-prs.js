@@ -46,10 +46,9 @@ import {
 import { normalizeRubric, rubricHash } from "./rubric-hash";
 import { firstReviewComments } from "./first-review-comments";
 import { isRateLimitStatus, sleep } from "@/lib/rate-limit";
-import { getAiProvider } from "@/features/analyst";
 import { gradePrPauseMs, gradeProgressLabel, MAX_PAUSES_PER_PR } from "./grade-pause";
 
-/** Concurrency cap for grading calls — honour Mistral rate limits. */
+/** Concurrency cap for grading calls — keeps us under the model's rate limits. */
 const GRADE_CONCURRENCY = 3;
 
 /** Stable empty list so `prs` keeps its identity while nothing is loaded. */
@@ -63,7 +62,7 @@ const EMPTY = Object.freeze([]);
  * last response is returned and the caller leaves the PR ungraded for a
  * later run. Throws AbortError when the run is cancelled mid-wait.
  */
-async function postGradeWithPause({ body, aiProvider, token, pause }) {
+async function postGradeWithPause({ body, token, pause }) {
   for (let attempt = 0; ; attempt += 1) {
     await pause.wait();
     if (token.aborted) throw new DOMException("Aborted", "AbortError");
@@ -72,7 +71,6 @@ async function postGradeWithPause({ body, aiProvider, token, pause }) {
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        "x-ai-provider": aiProvider,
       },
       body,
       signal: token.controller?.signal,
@@ -304,7 +302,6 @@ export function useGradedPrs(spec, options = {}) {
                 ? await gitlabApi.mrDetails(pr.projectId, pr.iid)
                 : await githubApi.pullDetails(pr.owner, pr.repo, pr.number);
             if (token.aborted) return;
-            const aiProvider = getAiProvider();
             // Phase F: when firstReviewOnly is set, clip comments
             // to the first-review cluster BEFORE sending. The grader
             // sees only the PR body + the first reviewer comment
@@ -328,9 +325,7 @@ export function useGradedPrs(spec, options = {}) {
                   comments: commentsForGrading,
                 },
                 rubric,
-                provider: aiProvider,
               }),
-              aiProvider,
               token,
               pause,
             });

@@ -1,10 +1,10 @@
 /**
  * /api/v1/ai/* controllers — chat + grade-pr.
  *
- * Both handlers are stateless proxies to the active OpenAI-compatible
- * provider. The session-bearing user is logged for ops visibility (in
- * the audit + pino), but the model never sees auth context — only the
- * conversation / PR data the caller submitted.
+ * Both handlers are stateless proxies to Claude (see anthropic.ts). The
+ * session-bearing user is logged for ops visibility (in the audit + pino),
+ * but the model never sees auth context — only the conversation / PR data
+ * the caller submitted.
  *
  * Streaming endpoints (classify-goals + the wider analyst classifier)
  * land in M3.2 — that's a 600-line subsystem move out of
@@ -15,11 +15,6 @@ import type { NextFunction, Request, Response } from "express";
 import type { ObjectId } from "mongodb";
 import { resolveGradeScope, tierSystemPromptFor } from "./tier-prompts.js";
 import { logger } from "../../lib/logger.js";
-import {
-  fetchWithRateLimitRetry,
-  isRateLimited,
-  retryAfterMsFromHeaders,
-} from "../../lib/rate-limit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import {
   getGoalTierVerdictsCollection,
@@ -33,8 +28,7 @@ import {
   type GoalTierVerdictBody,
 } from "../../db/types.js";
 import { assertDocumentUploadAllowed } from "../../lib/ai-document-policy.js";
-import { resolveRequestedId, selectProvider } from "./provider.js";
-import { anthropicComplete, isAnthropicId } from "./anthropic.js";
+import { ANTHROPIC_ID, anthropicComplete } from "./anthropic.js";
 import { openSse, wantsSse, type SseChannel } from "../../lib/sse.js";
 // Import from the leaf `limits` module, NOT from ./extract/index.js — the
 // latter reaches run-in-worker.ts and its `new Worker(...)` call, which
@@ -67,11 +61,9 @@ import {
 import { cycleTotalPattern, findCrossScopeTiers, settleScopedLadders } from "./compose-ladders.js";
 
 export { findCrossScopeTiers };
-import { aiUnconfigured } from "./unconfigured.js";
 import { isRegradeThrottled } from "./tier-throttle.js";
 
-/** Parse a model's JSON reply, tolerating stray prose / markdown fences
- *  (the OpenAI path uses json_object mode; Claude relies on the prompt). */
+/** Parse the model's JSON reply, tolerating stray prose / markdown fences. */
 function parseJsonLoose(content: string): unknown {
   try {
     return JSON.parse(content);
@@ -167,111 +159,6 @@ function buildGraderUserPrompt(
   ].join("\n");
 }
 
-/**
- * Shared upstream-call wrapper. Maps fetch failures to HttpError so the
- * error middleware shapes them consistently. Never leaks the API key
- * (logger redacts authorization, but we keep an extra safety: never
- * spread headers into anything we log).
- */
-async function callProvider(
-  provider: ReturnType<typeof selectProvider>,
-  body: object,
-  /**
-   * Wall-clock budget for the round trip. Set it on any call that can produce
-   * a long reply: without one, a slow generation outlives the proxy in front
-   * of this API and the caller is severed with no status and nothing to show
-   * the user. Failing first, on our terms, gives them a real message.
-   */
-  timeoutMs?: number,
-): Promise<{ data: unknown; raw: string }> {
-  if (!provider.apiKey) {
-    throw aiUnconfigured(
-      `${provider.label} has no API key. Set ${provider.keyEnv} in apps/api/.env.local and restart.`,
-    );
-  }
-
-  // NOTE: deliberately untyped. Annotating `upstream: Response` would
-  // resolve to Express's Response (imported above), not the global
-  // fetch Response. Inference picks up the right shape from `fetch()`.
-  //
-  // Bounded retry on rate limits: model-tier 429s tend to clear in a
-  // few seconds, so we wait the upstream-indicated `Retry-After` and
-  // retry within the function budget. If it's still limited after that,
-  // we surface the wait time to the caller (see below) so the browser
-  // can resume in the background rather than failing the batch.
-  let upstream;
-  try {
-    upstream = await fetchWithRateLimitRetry(
-      () =>
-        fetch(provider.url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${provider.apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            ...provider.extraHeaders,
-          },
-          body: JSON.stringify(body),
-          ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
-        }),
-      { maxAttempts: 3, maxTotalWaitMs: 20_000 },
-    );
-  } catch (err) {
-    // Our own budget running out, not the provider being unreachable — the
-    // model was still writing. Distinguish it so the user gets advice that
-    // helps ("shorter document") rather than a network error they can't act on.
-    if ((err as { name?: unknown })?.name === "TimeoutError") {
-      throw new HttpError(
-        504,
-        "ai_response_timeout",
-        "That took too long to turn into a tracker. A shorter document — or just the part you actually want tracked — will come back quickly.",
-      );
-    }
-    throw new HttpError(
-      502,
-      "ai_provider_unreachable",
-      `Network error reaching ${provider.label}: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    );
-  }
-
-  const raw = await upstream.text();
-  if (!upstream.ok) {
-    // Surface the upstream status verbatim — useful for ops debugging
-    // model-tier rate limits or quota errors. On a persistent rate
-    // limit, attach the retry delay so the client can back off and
-    // resume the batch in the background.
-    const rateLimited = isRateLimited(upstream.status, upstream.headers);
-    throw new HttpError(
-      upstream.status,
-      rateLimited ? "ai_provider_rate_limited" : "ai_provider_error",
-      `${provider.label} ${upstream.status}: ${raw.slice(0, 500)}`,
-      undefined,
-      rateLimited
-        ? (retryAfterMsFromHeaders(upstream.headers) ?? 30_000)
-        : undefined,
-    );
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new HttpError(
-      502,
-      "ai_provider_bad_response",
-      `${provider.label} returned a non-JSON envelope.`,
-    );
-  }
-  return { data, raw };
-}
-
-interface CompletionResponse {
-  choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
-  model?: string;
-  usage?: unknown;
-}
-
 // ─── POST /api/v1/ai/chat ────────────────────────────────────────────
 
 export async function chatHandler(
@@ -286,44 +173,16 @@ export async function chatHandler(
     }
     const payload = chatSchema.parse(req.body);
 
-    // Claude (native SDK) branch — system goes in its own param, not the
-    // message list.
-    if (isAnthropicId(resolveRequestedId({ request: req, bodyProvider: payload.provider ?? null }))) {
-      const r = await anthropicComplete({
-        system: CHAT_SYSTEM_PROMPT,
-        messages: payload.messages,
-        maxTokens: 4096,
-      });
-      res.json({
-        content: r.content,
-        model: r.model,
-        provider: "anthropic",
-        usage: r.usage,
-      });
-      return;
-    }
-
-    const provider = selectProvider({
-      request: req,
-      bodyProvider: payload.provider ?? null,
+    const r = await anthropicComplete({
+      system: CHAT_SYSTEM_PROMPT,
+      messages: payload.messages,
+      maxTokens: 4096,
     });
-
-    const upstream = await callProvider(provider, {
-      model: provider.model,
-      temperature: 0.4,
-      messages: [
-        { role: "system", content: CHAT_SYSTEM_PROMPT },
-        ...payload.messages,
-      ],
-    });
-
-    const data = upstream.data as CompletionResponse;
-    const content = data.choices?.[0]?.message?.content ?? "";
     res.json({
-      content: content.trim(),
-      model: data.model,
-      provider: provider.id,
-      usage: data.usage,
+      content: r.content,
+      model: r.model,
+      provider: ANTHROPIC_ID,
+      usage: r.usage,
     });
   } catch (err) {
     next(err);
@@ -331,12 +190,6 @@ export async function chatHandler(
 }
 
 // ─── POST /api/v1/ai/grade-pr ────────────────────────────────────────
-
-/** Who asked: the request (for the x-ai-provider header) and/or a body hint. */
-export interface AiCallSource {
-  request?: Request;
-  provider?: string | null;
-}
 
 export interface PrGradeResult {
   verdict: { pass: boolean; reasoning: string; violations: string[] };
@@ -350,51 +203,16 @@ export interface PrGradeResult {
  * POST /ai/grade-pr, reused by the MCP `grade_pr` tool.
  */
 export async function runPrGrade(
-  source: AiCallSource,
   pr: GradePrInput["pr"],
   rubric: string[],
 ): Promise<PrGradeResult> {
   const userPrompt = buildGraderUserPrompt(pr, rubric);
-  const select = {
-    ...(source.request ? { request: source.request } : {}),
-    bodyProvider: source.provider ?? null,
-  };
 
-  let content: string;
-  let modelName: string | undefined;
-  let usage: unknown;
-  let providerId: string;
-  let providerLabel: string;
-
-  if (isAnthropicId(resolveRequestedId(select))) {
-    const r = await anthropicComplete({
-      system: GRADER_SYSTEM_PROMPT,
-      messages: [{ role: "user", content: userPrompt }],
-      maxTokens: 2048,
-    });
-    content = r.content;
-    modelName = r.model;
-    usage = r.usage;
-    providerId = "anthropic";
-    providerLabel = "Claude";
-  } else {
-    const provider = selectProvider(select);
-    const upstream = await callProvider(provider, {
-      model: provider.model,
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: GRADER_SYSTEM_PROMPT },
-        { role: "user", content: userPrompt },
-      ],
-    });
-    const data = upstream.data as CompletionResponse;
-    content = data.choices?.[0]?.message?.content ?? "";
-    modelName = data.model;
-    usage = data.usage;
-    providerId = provider.id;
-    providerLabel = provider.label;
-  }
+  const { content, model, usage } = await anthropicComplete({
+    system: GRADER_SYSTEM_PROMPT,
+    messages: [{ role: "user", content: userPrompt }],
+    maxTokens: 2048,
+  });
 
   let parsed: { pass?: unknown; reasoning?: unknown; violations?: unknown };
   try {
@@ -403,7 +221,7 @@ export async function runPrGrade(
     throw new HttpError(
       502,
       "ai_provider_bad_response",
-      `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
+      `Claude returned non-JSON content: ${content.slice(0, 200)}`,
     );
   }
 
@@ -419,7 +237,7 @@ export async function runPrGrade(
           .filter(Boolean)
       : [],
   };
-  return { verdict, model: modelName, provider: providerId, usage };
+  return { verdict, model, provider: ANTHROPIC_ID, usage };
 }
 
 export async function gradePrHandler(
@@ -434,7 +252,6 @@ export async function gradePrHandler(
     }
     const payload = gradePrSchema.parse(req.body);
     const out = await runPrGrade(
-      { request: req, provider: payload.provider ?? null },
       payload.pr,
       payload.rubric,
     );
@@ -605,50 +422,18 @@ export interface TierGradeResult {
  * Persists nothing.
  */
 export async function runTierGrade(
-  source: AiCallSource,
   input: TierGradeInput,
 ): Promise<TierGradeResult> {
-  const select = {
-    ...(source.request ? { request: source.request } : {}),
-    bodyProvider: source.provider ?? null,
-  };
   const userPrompt = buildTierUserPrompt(input.goalTitle, input.tiers, input.currentData);
   const tierSystemPrompt = tierSystemPromptFor(resolveGradeScope(input), {
     ladderFallback: input.ladderFallback === true,
   });
 
-  let content: string;
-  let modelName: string | undefined;
-  let providerId: string;
-  let providerLabel: string;
-
-  if (isAnthropicId(resolveRequestedId(select))) {
-    const r = await anthropicComplete({
-      system: tierSystemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
-      maxTokens: 1024,
-    });
-    content = r.content;
-    modelName = r.model;
-    providerId = "anthropic";
-    providerLabel = "Claude";
-  } else {
-    const provider = selectProvider(select);
-    const upstream = await callProvider(provider, {
-      model: provider.model,
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: tierSystemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    });
-    const data = upstream.data as CompletionResponse;
-    content = data.choices?.[0]?.message?.content ?? "";
-    modelName = data.model;
-    providerId = provider.id;
-    providerLabel = provider.label;
-  }
+  const { content, model } = await anthropicComplete({
+    system: tierSystemPrompt,
+    messages: [{ role: "user", content: userPrompt }],
+    maxTokens: 1024,
+  });
 
   let parsed: { tier?: unknown; reasoning?: unknown; confidence?: unknown };
   try {
@@ -657,7 +442,7 @@ export async function runTierGrade(
     throw new HttpError(
       502,
       "ai_provider_bad_response",
-      `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
+      `Claude returned non-JSON content: ${content.slice(0, 200)}`,
     );
   }
 
@@ -677,7 +462,7 @@ export async function runTierGrade(
       ? parsed.confidence
       : "low") as GoalTierVerdictBody["confidence"],
   };
-  return { verdict, model: modelName, provider: providerId };
+  return { verdict, model, provider: ANTHROPIC_ID };
 }
 
 /** Stage 2 — the model call (after the limiter). */
@@ -701,8 +486,7 @@ export async function gradeGoalTierHandler(
     const cacheable = staged?.cacheable ?? Boolean(payload.goalId && payload.tierHash);
     const verdicts = await getGoalTierVerdictsCollection();
 
-    const { verdict, model: modelName, provider: providerId } = await runTierGrade(
-      { request: req, provider: payload.provider ?? null },
+    const { verdict, model: modelName, provider } = await runTierGrade(
       payload,
     );
 
@@ -725,7 +509,7 @@ export async function gradeGoalTierHandler(
             verdict,
             gradedAt,
             model: modelName ?? null,
-            provider: providerId ?? null,
+            provider,
           },
           $setOnInsert: {
             orgId: session.orgId,
@@ -741,7 +525,7 @@ export async function gradeGoalTierHandler(
     res.json({
       verdict,
       model: modelName,
-      provider: providerId,
+      provider,
       cached: false,
       periodKey,
       gradedAt: gradedAt.toISOString(),
@@ -2446,62 +2230,30 @@ export async function composeWidgetHandler(
 
     type ComposeTurn = { role: "user" | "assistant"; content: string };
     // One closure for every compose round trip, so the scope-check retry below
-    // goes out exactly the way the first call did (same provider, same system
-    // prompt, same ceiling).
+    // goes out exactly the way the first call did (same system prompt,
+    // same ceiling).
     const askModel = async (
       messages: ComposeTurn[],
       timeoutMs: number,
     ): Promise<{
       content: string;
-      model?: string;
-      providerId: string;
-      providerLabel: string;
+      model: string;
       // Set when the model hit its output ceiling. A cut-off reply is a
       // half-written JSON object, which would otherwise surface as the
       // misleading "returned non-JSON content".
       truncated: boolean;
     }> => {
-      if (
-        isAnthropicId(
-          resolveRequestedId({ request: req, bodyProvider: payload.provider ?? null }),
-        )
-      ) {
-        const r = await anthropicComplete({
-          system: COMPOSE_WIDGET_SYSTEM_PROMPT,
-          messages,
-          maxTokens,
-          timeoutMs,
-          ...(sse ? { onDelta: (t: string) => sse?.tick(t.length) } : {}),
-        });
-        return {
-          content: r.content,
-          model: r.model,
-          providerId: "anthropic",
-          providerLabel: "Claude",
-          truncated: r.stopReason === "max_tokens",
-        };
-      }
-      const provider = selectProvider({
-        request: req,
-        bodyProvider: payload.provider ?? null,
+      const r = await anthropicComplete({
+        system: COMPOSE_WIDGET_SYSTEM_PROMPT,
+        messages,
+        maxTokens,
+        timeoutMs,
+        ...(sse ? { onDelta: (t: string) => sse?.tick(t.length) } : {}),
       });
-      const upstream = await callProvider(provider, {
-        model: provider.model,
-        temperature: 0.2,
-        max_tokens: maxTokens,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: COMPOSE_WIDGET_SYSTEM_PROMPT },
-          ...messages,
-        ],
-      }, timeoutMs);
-      const data = upstream.data as CompletionResponse;
       return {
-        content: data.choices?.[0]?.message?.content ?? "",
-        model: data.model,
-        providerId: provider.id,
-        providerLabel: provider.label,
-        truncated: data.choices?.[0]?.finish_reason === "length",
+        content: r.content,
+        model: r.model,
+        truncated: r.stopReason === "max_tokens",
       };
     };
 
@@ -2510,8 +2262,6 @@ export async function composeWidgetHandler(
     const {
       content,
       model: modelName,
-      providerId,
-      providerLabel,
       truncated,
     } = await askModel(firstTurn, budgetMs);
 
@@ -2534,7 +2284,7 @@ export async function composeWidgetHandler(
           {
             userId: session.userId.toHexString(),
             goalId: payload.goalId,
-            provider: providerId,
+            provider: ANTHROPIC_ID,
             chars: content.length,
             attachmentChars: payload.attachment?.text.length ?? 0,
           },
@@ -2549,7 +2299,7 @@ export async function composeWidgetHandler(
       throw new HttpError(
         502,
         "ai_provider_bad_response",
-        `${providerLabel} returned non-JSON content: ${content.slice(0, 200)}`,
+        `Claude returned non-JSON content: ${content.slice(0, 200)}`,
       );
     }
 
@@ -2737,7 +2487,7 @@ export async function composeWidgetHandler(
         {
           userId: session.userId.toHexString(),
           goalId: payload.goalId,
-          provider: providerId,
+          provider: ANTHROPIC_ID,
           // W9: shape only. Never the attachment text, never the prompt.
           attachmentChars: payload.attachment?.text.length ?? 0,
         },
@@ -2748,7 +2498,7 @@ export async function composeWidgetHandler(
         seeded: true,
         unrepresented,
         model: modelName,
-        provider: providerId,
+        provider: ANTHROPIC_ID,
       });
       return;
     }
@@ -2764,7 +2514,7 @@ export async function composeWidgetHandler(
         questions: usedQuestions.length,
         degradedSources: cleanCtx.degraded.length,
         cadence: composed?.cadence ?? null,
-        provider: providerId,
+        provider: ANTHROPIC_ID,
         // W9: counts and types only — no document text, no prompt.
         sourceType: payload.attachment?.sourceType ?? null,
         attachmentChars: payload.attachment?.text.length ?? 0,
@@ -2777,7 +2527,7 @@ export async function composeWidgetHandler(
       seeded,
       unrepresented,
       model: modelName,
-      provider: providerId,
+      provider: ANTHROPIC_ID,
     });
   } catch (err) {
     // Once the stream is open the status line is already sent, so the
@@ -2863,7 +2613,7 @@ function toExtractHttpError(err: unknown): HttpError {
  * This MUST be called from both handlers, and the reason is not obvious:
  * `/compose-widget/extract` is purely local (bytes in, text out, nothing
  * persisted, no provider call), while `/compose-widget` is the one that
- * actually posts the text to Anthropic/Mistral/OpenRouter. Guarding only the
+ * actually posts the text to Claude. Guarding only the
  * upload route would leave the egress wide open — `attachment` is a plain
  * client-supplied JSON field with no binding to a prior extraction, so a
  * blocked user could simply skip the upload and POST the document text

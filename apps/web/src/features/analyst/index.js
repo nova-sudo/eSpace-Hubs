@@ -34,4 +34,3 @@ export {
   ATTACHMENT_ACCEPT,
   ATTACHMENT_MAX_BYTES,
 } from "./compose-widget";
-export { AI_PROVIDERS, setAiProvider, useAiProvider, getAiProvider } from "./use-ai-provider";

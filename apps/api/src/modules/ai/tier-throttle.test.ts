@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { isRegradeThrottled, localDayKey } from "./tier-throttle.js";
 
 const NOW = new Date("2026-10-01T12:00:00Z");
-const hit = (gradedAt: string, provider: string | null = "mistral") => ({
+const hit = (gradedAt: string, provider: string | null = "anthropic") => ({
   tierHash: "old",
   gradedAt: new Date(gradedAt),
   provider,

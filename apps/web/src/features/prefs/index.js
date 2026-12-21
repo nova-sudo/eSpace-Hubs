@@ -5,6 +5,5 @@ export {
   getPrefsTick,
   getPrefsServerSnapshot,
   subscribePrefs,
-  setAiProviderPref,
   setLastReviewDatePref,
 } from "./prefs-store";

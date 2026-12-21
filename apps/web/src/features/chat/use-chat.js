@@ -10,7 +10,6 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { getAiProvider } from "@/features/analyst";
 
 const STORAGE_KEY = "espace-devhub:chat";
 const CHANGE_EVENT = "chat:change";
@@ -99,7 +98,7 @@ export function clearMessages() {
 /**
  * How many of the most recent turns to send as context to the model. Keeps
  * payload size bounded and stops the occasional rambling thread from
- * pushing us past Mistral's context window or racking up tokens.
+ * pushing us past the model's context window or racking up tokens.
  */
 const CONTEXT_WINDOW_TURNS = 12;
 
@@ -128,19 +127,13 @@ export async function sendChatMessage(_userMessage) {
     throw new Error("Nothing to send — write a message first.");
   }
 
-  // Read the user's provider preference and ship it via BOTH the header
-  // and the body — server-side `selectProvider()` checks header first,
-  // body second, env third. Sourced from the synced prefs store (C7).
-  const provider = getAiProvider();
-
   const res = await fetch("/api/v1/ai/chat", {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      "x-ai-provider": provider,
     },
-    body: JSON.stringify({ messages, provider }),
+    body: JSON.stringify({ messages }),
   });
 
   const body = await res.json().catch(() => ({}));

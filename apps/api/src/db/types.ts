@@ -251,8 +251,7 @@ export interface User {
    * C7: synced user preferences — small, additive, self-service
    * (the user edits these about themselves via PATCH /auth/me).
    * Readers apply defaults so pre-C7 rows (missing/null) keep working.
-   *   aiProvider     — chat/classify/grade model provider id
-   *                    ("anthropic" | "mistral" | "glm" | "openrouter")
+   *   aiProvider     — retired, may linger on older rows; never read
    *   lastReviewDate — ISO date of the user's last formal review,
    *                    driving the "Since review" date-range preset.
    *                    "" / absent = unset.
@@ -467,7 +466,7 @@ export interface GoalSpecRecord {
    *  happens at the route layer. */
   spec: Record<string, unknown>;
   generatedAt: Date;
-  /** Free-form provenance tag, e.g. "mistral-medium-latest@2026-05".
+  /** Free-form provenance tag, e.g. "claude-sonnet-5@2026-05".
    *  Lets us re-classify when the model upgrades. */
   classifierVersion: string | null;
 }
@@ -822,7 +821,7 @@ export interface Snapshot {
  * The key insight: this is a cache, not a record. The 180-day TTL on
  * `gradedAt` lets Mongo evict stale entries automatically — when a
  * user comes back to a year-old PR they'll just re-grade it (cost:
- * one Mistral call). M-later raises the TTL once we observe real
+ * one Claude call). M-later raises the TTL once we observe real
  * usage.
  */
 

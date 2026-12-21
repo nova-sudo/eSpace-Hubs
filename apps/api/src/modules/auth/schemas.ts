@@ -131,14 +131,12 @@ export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
  */
 /**
  * C7: synced user preferences. PARTIAL by design — the client sends
- * only the key it's changing (e.g. `{ aiProvider }`), and the
+ * only the key it's changing (e.g. `{ lastReviewDate }`), and the
  * controller merges it over the stored prefs. `lastReviewDate` accepts
  * "" to clear it.
  */
-const aiProviderId = z.enum(["anthropic", "mistral", "glm", "openrouter"]);
 export const prefsSchema = z
   .object({
-    aiProvider: aiProviderId.optional(),
     // ISO date (yyyy-mm-dd or full ISO) or "" to unset. Kept loose —
     // the date-range preset tolerates an unparseable value by falling
     // back to a 90-day window.
@@ -284,7 +282,6 @@ export interface PublicUser {
    * hydrates from this.
    */
   prefs: {
-    aiProvider: string | null;
     lastReviewDate: string | null;
   };
 }

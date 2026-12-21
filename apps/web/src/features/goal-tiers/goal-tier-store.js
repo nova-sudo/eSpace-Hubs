@@ -155,7 +155,6 @@ export function gradeRequestBody({
   tiers,
   currentData,
   key,
-  aiProvider,
   periodKey,
   scope,
   ladderFallback,
@@ -166,7 +165,6 @@ export function gradeRequestBody({
     goalTitle: goalTitle || "",
     tiers,
     currentData: currentData || "",
-    provider: aiProvider || undefined,
     // Durable-cache coordinates: the server returns a persisted verdict
     // for a matching hash instead of re-calling the model, and persists
     // fresh grades under (goalId, periodKey, tierHash). `force` bypasses it.
@@ -199,7 +197,6 @@ export async function gradeGoalTier({
   key,
   criteriaKey,
   gradedDay,
-  aiProvider,
   periodKey,
   scope,
   ladderFallback = false,
@@ -243,7 +240,7 @@ export async function gradeGoalTier({
   // and offer the same call again (forced, so the freshness guard can't
   // swallow the retry).
   let failure = null;
-  const retryArgs = { goalId, goalTitle, tiers, currentData, key, criteriaKey, gradedDay, aiProvider, periodKey, scope, ladderFallback };
+  const retryArgs = { goalId, goalTitle, tiers, currentData, key, criteriaKey, gradedDay, periodKey, scope, ladderFallback };
   try {
     // Whether the CRITERIA really changed since the grade we hold — the
     // server's once-a-day re-grade throttle lets a criteria edit through.
@@ -261,7 +258,6 @@ export async function gradeGoalTier({
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          "x-ai-provider": aiProvider || "mistral",
         },
         body: JSON.stringify(
           gradeRequestBody({
@@ -270,7 +266,6 @@ export async function gradeGoalTier({
             tiers,
             currentData,
             key,
-            aiProvider,
             periodKey,
             scope,
             ladderFallback,

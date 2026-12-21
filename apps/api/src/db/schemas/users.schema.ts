@@ -134,6 +134,8 @@ export const usersValidator: Document = {
         bsonType: ["object", "null"],
         additionalProperties: false,
         properties: {
+          // Retired: Claude is the only AI provider. Nothing reads or writes
+          // it, but older rows still carry it and must keep validating.
           aiProvider: { bsonType: "string", maxLength: 32 },
           lastReviewDate: { bsonType: "string", maxLength: 40 },
         },

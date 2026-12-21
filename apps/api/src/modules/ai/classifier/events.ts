@@ -3,10 +3,6 @@
  * UI. The classifier emits these; the analyst page reads them. The UI
  * NEVER reaches into the adapter's native message shapes.
  *
- * Swapping Mistral for Anthropic, OpenAI, or a local model is a matter
- * of writing a new adapter that emits `AnalysisEvent`s. Nothing
- * downstream changes.
- *
  * Ported from apps/web/src/features/analyst/ai/analysis-events.js
  * (M3.2). The shape is identical so the existing UI code consumes the
  * stream from the new API endpoint without modification.

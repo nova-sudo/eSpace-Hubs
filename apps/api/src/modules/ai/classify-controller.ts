@@ -15,7 +15,7 @@
  * Abort propagation:
  *   When the client closes the connection, Express fires `req.on('close')`
  *   while res isn't writable. We abort the AbortController which the
- *   classifier honours — every in-flight Mistral fetch sees its
+ *   classifier honours — every in-flight Claude call sees its
  *   `signal.aborted = true` and tears down.
  */
 
@@ -57,7 +57,6 @@ const classifyGoalsSchema = z.object({
     )
     .min(1)
     .max(100),
-  provider: z.string().min(2).max(40).optional(),
 });
 
 // ─── handler ─────────────────────────────────────────────────────────
@@ -82,10 +81,7 @@ export async function classifyGoalsHandler(
 
   let classifier;
   try {
-    classifier = createDefaultClassifier({
-      request: req,
-      bodyProvider: parsed.provider ?? null,
-    });
+    classifier = createDefaultClassifier();
   } catch (err) {
     return next(aiUnconfigured(err instanceof Error ? err.message : String(err)));
   }

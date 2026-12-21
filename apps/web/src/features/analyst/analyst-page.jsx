@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { Button, IconButton, Select, Field, Label, Badge, useFocusTrap } from "@/components/ui";
+import { Button, IconButton, Label, Badge, useFocusTrap } from "@/components/ui";
 import { ComposeWidgetModal, GoalWidgetsGrid, useGoalWidgetItems } from "@/features/goal-widgets";
 import { useHubLink } from "@/features/hubs";
 import { useAnalyst, ANALYST_MODES } from "./analyst-provider";
@@ -12,14 +12,13 @@ import { ReviewPane } from "./review-pane";
 import { useClassifyGoals, flattenGoalsForClassification } from "./use-classify-goals";
 import { AnalystChatMode } from "./analyst-chat-mode";
 import { GoalPicker } from "./goal-picker";
-import { AI_PROVIDERS, useAiProvider } from "./use-ai-provider";
 import { useGoals } from "@/features/goals";
 
 /**
  * Full-viewport analyst overlay. Swipes in from the right at the AppShell
  * level (see the transform below, mirrored by AppShell's dashboard-body
  * translate). A themed page: a header, a left column of mode pills + the
- * AI provider picker + the run/re-analyze action, and a white card
+ * run/re-analyze action, and a white card
  * workspace holding whatever the current mode renders:
  *   - "widgets"   → grid of GoalWidget cards (Launch CTA when empty)
  *   - "analysis"  → the process-reveal log while classification runs
@@ -31,7 +30,6 @@ export function AnalystPage() {
   const { goals } = useGoals();
   const { items, hasGoals, hasSpecs, lastAnalyzedAt, unclassifiedGoals } =
     useGoalWidgetItems();
-  const { provider, setProvider } = useAiProvider();
   const {
     events,
     phase,
@@ -187,8 +185,6 @@ export function AnalystPage() {
         <AnalystSidebar
           mode={mode}
           onMode={setMode}
-          provider={provider}
-          setProvider={setProvider}
           inProgress={inProgress}
           onAbort={abort}
           hasGoals={hasGoals}
@@ -261,7 +257,7 @@ export function AnalystPage() {
   );
 }
 
-/* ─── Sidebar: mode pills + AI provider + run action ────────────────────── */
+/* ─── Sidebar: mode pills + run action ──────────────────────────────────── */
 
 const MODE_OPTIONS = [
   [ANALYST_MODES.WIDGETS, "Widgets"],
@@ -273,8 +269,6 @@ const MODE_OPTIONS = [
 function AnalystSidebar({
   mode,
   onMode,
-  provider,
-  setProvider,
   inProgress,
   onAbort,
   hasGoals,
@@ -306,20 +300,6 @@ function AnalystSidebar({
           </Button>
         ))}
       </div>
-
-      <Field label="AI provider">
-        <Select
-          value={provider}
-          onChange={(e) => setProvider(e.target.value)}
-          aria-label="AI provider"
-        >
-          {AI_PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
 
       {inProgress ? (
         <Button variant="soft" size="sm" onClick={onAbort}>

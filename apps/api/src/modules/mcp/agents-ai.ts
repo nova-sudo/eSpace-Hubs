@@ -1,6 +1,6 @@
 /**
  * Production wiring of `McpAgents` to the app's own AI agents. Kept apart
- * from agents.ts so tests never load the provider stack.
+ * from agents.ts so tests never load the AI stack.
  */
 
 import { ANALYSIS, createDefaultClassifier } from "../ai/classifier/index.js";
@@ -15,7 +15,7 @@ export const appMcpAgents: McpAgents = {
   async classify(goals) {
     let classifier;
     try {
-      classifier = createDefaultClassifier({ bodyProvider: null });
+      classifier = createDefaultClassifier();
     } catch (err) {
       throw aiUnconfigured(err instanceof Error ? err.message : String(err));
     }
@@ -44,12 +44,12 @@ export const appMcpAgents: McpAgents = {
   },
 
   async gradeTier(input) {
-    const r = await runTierGrade({}, input);
+    const r = await runTierGrade(input);
     return { verdict: r.verdict, model: r.model ?? null };
   },
 
   async gradePr(pr, rubric) {
-    const r = await runPrGrade({}, pr, rubric);
+    const r = await runPrGrade(pr, rubric);
     return { verdict: r.verdict, model: r.model ?? null };
   },
 };

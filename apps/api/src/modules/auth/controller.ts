@@ -153,7 +153,6 @@ export function toPublicUser(u: User): PublicUser {
     // C7: normalise prefs to an always-present object with null for
     // unset fields, so the frontend store reads a stable shape.
     prefs: {
-      aiProvider: u.prefs?.aiProvider ?? null,
       lastReviewDate: u.prefs?.lastReviewDate ?? null,
     },
   };
@@ -471,7 +470,7 @@ export async function updateMeHandler(
       after.department = payload.department;
     }
     // C7: prefs are PARTIAL — merge the sent keys over the stored prefs
-    // so a `{ aiProvider }` patch doesn't wipe `lastReviewDate`. Only
+    // so a patch never wipes the keys it left out. Only
     // write when the merged result actually differs.
     if (payload.prefs !== undefined) {
       const current = user.prefs ?? {};

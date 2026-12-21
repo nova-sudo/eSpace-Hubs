@@ -2,9 +2,6 @@
  * Stable event contract between any ClassifierPort implementation and the
  * UI. The port emits these; the analyst page reads them. The UI NEVER
  * reaches into the adapter's native message shapes.
- *
- * Swapping Mistral for Anthropic, OpenAI, or a local model is a matter of
- * writing a new adapter that emits `AnalysisEvent`s. Nothing else changes.
  */
 
 export const ANALYSIS = Object.freeze({

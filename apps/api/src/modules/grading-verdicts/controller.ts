@@ -7,7 +7,7 @@
  * need a 180-day-from-most-recent-read window, that's a different
  * shape (sliding TTL via touch on read), and the trade-off isn't
  * obviously worth it for AI grading where re-grading a stale cache
- * miss is one Mistral call.
+ * miss is one Claude call.
  *
  * Hot path: /lookup (called by the rubric widget on every render).
  * Cool paths: POST (after a successful grade), prune (after a rubric
