@@ -9,6 +9,7 @@
  */
 
 import { HttpError } from "../../middleware/error-handler.js";
+import type { ObjectId } from "mongodb";
 import type { GoalTierVerdictBody } from "../../db/types.js";
 
 export interface ClassifyGoalInput {
@@ -38,8 +39,30 @@ export interface PrForGrading {
   comments: Array<{ user?: string; body: string }>;
 }
 
+export interface ComposeTrackerInput {
+  goalId: string;
+  goalTitle: string;
+  /** What the user wants tracked, in their words. */
+  description: string;
+  /** Text of a plan document (already extracted), when there is one. */
+  documentText?: string;
+}
+
+export interface ComposeTrackerOutcome {
+  spec: Record<string, unknown>;
+  /** The agent fell back to the default fields. */
+  seeded: boolean;
+  /** Parts of the description or document the tracker could not carry. */
+  unrepresented: string[];
+}
+
 export interface McpAgents {
   classify(goals: ClassifyGoalInput[]): Promise<ClassifyOutcome[]>;
+  /** The "Build my own" composer: a COMPOSED tracker from a description. */
+  compose(
+    owner: { orgId: ObjectId; userId: ObjectId },
+    input: ComposeTrackerInput,
+  ): Promise<ComposeTrackerOutcome>;
   gradeTier(input: { goalTitle: string; tiers: TierLadder; currentData: string }): Promise<{
     verdict: GoalTierVerdictBody;
     model: string | null;

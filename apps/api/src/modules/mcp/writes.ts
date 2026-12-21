@@ -31,6 +31,7 @@ import {
 import { primaryRole } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { goalsUpsertSchema } from "../goals/schemas.js";
+import { saveGoalSpec } from "../goal-specs/save-spec.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export interface TreeEditResult<T> {
@@ -55,12 +56,24 @@ export interface EvidenceInput {
   impact: string;
 }
 
+export interface SavedTracker {
+  spec: Record<string, unknown>;
+  /** A tracker was already stored for this goal and was replaced. */
+  replaced: boolean;
+  /** The approval block as stored (null for trackers that need none). */
+  approval: Record<string, unknown> | null;
+  /** Who was asked to approve it by this save, if anyone. */
+  sentTo: { scope: "manager" | "admins"; name: string | null } | null;
+}
+
 export interface McpWrites {
   /** Read-modify-write the own tree under the optimistic-concurrency guard. */
   editTree<T>(p: McpPrincipal, edit: (l1s: GoalL1[]) => TreeEditResult<T>): Promise<T>;
   appendReading(p: McpPrincipal, input: ReadingInput): Promise<{ id: string }>;
   upsertEvidence(p: McpPrincipal, input: EvidenceInput): Promise<{ created: boolean }>;
   putContext(p: McpPrincipal, goalId: string, answers: Record<string, unknown>): Promise<void>;
+  /** Save a tracker through the website's own save path (goal-specs/save-spec). */
+  saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
 }
 
 const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
@@ -182,5 +195,33 @@ export const mongoMcpWrites: McpWrites = {
     );
     await audit(p, "goal_context.upsert", "goal_context", goalId, null, { keys: Object.keys(answers) });
   },
-};
 
+  async saveTracker(p, goalId, spec) {
+    // A build-your-own tracker always goes (back) to the approver, as the
+    // website's "Build my own" does; the stored decision is server-owned,
+    // so this can only submit, never approve.
+    const candidate: Record<string, unknown> = { ...spec };
+    delete candidate.approval;
+    if (candidate.widget === "COMPOSED") {
+      candidate.approval = { status: "pending", submittedAt: Date.now() };
+    }
+    const saved = await saveGoalSpec(
+      { orgId: p.orgId, userId: p.userId, role: primaryRole(p.user) },
+      goalId,
+      candidate,
+      { submit: true, auditExtra: { via: "mcp" } },
+    );
+    const approval = (saved.spec.approval as Record<string, unknown> | undefined) ?? null;
+    return {
+      spec: saved.spec as unknown as Record<string, unknown>,
+      replaced: saved.replaced,
+      approval,
+      sentTo: saved.routed
+        ? {
+            scope: saved.routed.routedToManager ? "manager" : "admins",
+            name: saved.routed.managerName,
+          }
+        : null,
+    };
+  },
+};

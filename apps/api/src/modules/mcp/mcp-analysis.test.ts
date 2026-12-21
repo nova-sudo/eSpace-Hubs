@@ -232,6 +232,10 @@ function stubAgents() {
           : { goalId: g.id, error: "boom" },
       );
     },
+    async compose(_owner, input) {
+      calls.push({ fn: "compose", arg: input });
+      return { spec: {}, seeded: false, unrepresented: [] };
+    },
     async gradeTier(input) {
       calls.push({ fn: "gradeTier", arg: input });
       return { verdict: { tier: "over_achieved", reasoning: "Six a week.", confidence: "medium" }, model: "stub" };

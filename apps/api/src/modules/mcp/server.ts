@@ -22,6 +22,7 @@ import { checkReading, loggingGuide } from "./logging.js";
 import type { McpPrincipal } from "./tokens.js";
 import { addGoal, checkContextKeys, evidenceId, findGoal, newGoalId, updateGoal } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { registerTrackerTools } from "./tracker-tools.js";
 import type { McpWrites } from "./writes.js";
 
 export const MCP_SERVER_NAME = "espace-hubs";
@@ -34,8 +35,11 @@ Start with whats_next to see what needs attention, goal_health for every goal's 
 To analyze: gap_to_next_tier (what the next tier needs), check_goal_plan (weights, dates, missing trackers),
 progress_report (weekly trends) and compare_cycles (against an archived cycle). The AI tools analyze_goals,
 grade_goal_tier and grade_pr run the app's own agents; they save nothing and are limited per hour.
+To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
+description or plan document), show the preview, then save_tracker once the user agrees. Build-your-own
+trackers wait for the manager's approval.
 All data belongs to the signed-in user. With a read-and-write token you can also add and edit goals,
-record readings (check get_goal's howToLog first), star evidence and answer a goal's context questions.
+save trackers, record readings (check get_goal's howToLog first), star evidence and answer a goal's context questions.
 Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
@@ -262,6 +266,11 @@ export function createMcpServer(
   registerAnalysisPrompts(server);
 
   const writes = options.writes;
+  registerTrackerTools(server, principal, data, run, {
+    agents: options.agents,
+    budget: options.agentBudget ?? defaultAgentBudget,
+    writes,
+  });
   if (writes && principal.scopes.includes("goals:write")) {
     registerWriteTools(server, principal, data, writes, run, now);
   }
@@ -339,7 +348,7 @@ function registerWriteTools(
     {
       title: "Create goal",
       description:
-        "Add an objective, or a goal under an objective (pass parent_id, an objective id from list_goals). The new goal has no tracker until one is set up on the Goals page.",
+        "Add an objective, or a goal under an objective (pass parent_id, an objective id from list_goals). The new goal has no tracker until one is set up (preview_tracker, then save_tracker).",
       inputSchema: {
         title: z.string().trim().min(1).max(1000),
         parent_id: z.string().max(200).optional().describe("Objective id. Omit to create an objective."),

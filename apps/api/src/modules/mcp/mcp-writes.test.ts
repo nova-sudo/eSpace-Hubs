@@ -137,6 +137,10 @@ function setup(scopes: McpPrincipal["scopes"]) {
     async appendReading(_p, input) { calls.push(["appendReading", input]); return { id: "r1" }; },
     async upsertEvidence(_p, input) { calls.push(["upsertEvidence", input]); return { created: true }; },
     async putContext(_p, goalId, answers) { calls.push(["putContext", { goalId, answers }]); },
+    async saveTracker(_p, goalId, spec) {
+      calls.push(["saveTracker", { goalId, spec }]);
+      return { spec, replaced: false, approval: null, sentTo: null };
+    },
   };
   const server = createMcpServer(principalWith(scopes), data, { clientName: null, ip: null, ua: null }, {
     now: () => new Date("2026-12-21T10:00:00Z"),
@@ -158,7 +162,7 @@ async function connect(scopes: McpPrincipal["scopes"]) {
   return { ...s, client, call, close: () => Promise.all([client.close(), s.server.close()]) };
 }
 
-const WRITE_TOOLS = ["answer_goal_context", "create_goal", "log_evidence", "record_reading", "update_goal"];
+const WRITE_TOOLS = ["answer_goal_context", "create_goal", "log_evidence", "record_reading", "save_tracker", "update_goal"];
 
 test("read-only tokens don't see write tools; read-write tokens do", async () => {
   const ro = await connect(["goals:read"]);
@@ -171,7 +175,7 @@ test("read-only tokens don't see write tools; read-write tokens do", async () =>
   for (const n of WRITE_TOOLS) assert.ok(tools.some((t) => t.name === n), n);
   assert.equal(tools.find((t) => t.name === "update_goal")!.annotations?.readOnlyHint, false);
   const prompts = (await rw.client.listPrompts()).prompts.map((p) => p.name).sort();
-  assert.deepEqual(prompts, ["plan_to_clear_goal", "prepare_my_review", "weekly_check_in"]);
+  assert.deepEqual(prompts, ["plan_to_clear_goal", "prepare_my_review", "set_up_my_trackers", "weekly_check_in"]);
   await rw.close();
 });
 
