@@ -72,6 +72,11 @@ const VIEW_OPTIONS = [
   { value: "board", label: "Board" },
 ];
 
+/** A link to one goal lands on that goal, not on the summary above it. */
+function showDetail() {
+  document.getElementById("goal-detail")?.scrollIntoView({ block: "start" });
+}
+
 export function GoalsFlowPage() {
   const { groupedItems, unclassifiedGoals, hasGoals, ready, loadError, retryLoad } =
     useGoalWidgetItems();
@@ -262,7 +267,7 @@ export function GoalsFlowPage() {
     setView("focus");
     requestAnimationFrame(() => {
       const el = rowRefs.current.get(deepLinkedId);
-      el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      showDetail();
       el?.focus?.({ preventScroll: true });
     });
   }, [deepLinkedId, ready, rowIds, setView]);
@@ -277,9 +282,7 @@ export function GoalsFlowPage() {
       setSelectedId(id);
       setFocusedId(id);
       setView("focus");
-      requestAnimationFrame(() => {
-        rowRefs.current.get(id)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-      });
+      requestAnimationFrame(showDetail);
     }
     const params = new URLSearchParams(searchParams?.toString() || "");
     params.delete("from");
@@ -319,18 +322,6 @@ export function GoalsFlowPage() {
     setAnnouncement(
       `${VIEW_OPTIONS.find((o) => o.value === next)?.label || next} view`,
     );
-  }
-
-  /** A goal named on an objective tile: filter to its objective AND open it. */
-  function openGoalFromTile(l1Id, goalId) {
-    setObjectiveId(l1Id);
-    setCollapsedL1Ids((prev) => {
-      if (!prev.has(l1Id)) return prev;
-      const next = new Set(prev);
-      next.delete(l1Id);
-      return next;
-    });
-    selectGoal(goalId);
   }
 
   function toggleObjective(l1Id) {
@@ -401,6 +392,8 @@ export function GoalsFlowPage() {
     }
   }
 
+  const listHiddenOnPhone = view === "focus" ? "max-lg:hidden" : undefined;
+
   function openAnalyst() {
     analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS);
   }
@@ -441,17 +434,21 @@ export function GoalsFlowPage() {
                   Missed only
                   {owedCount > 0 ? <Badge tone="peach">{owedCount}</Badge> : null}
                 </Button>
-                <SegmentedControl as="radiogroup" ariaLabel="Density"
-                  options={DENSITY_OPTIONS}
-                  value={density}
-                  onChange={setDensity}
-                  size="sm"
-                />
+                {/* The phone focus view is one picker: no list to compact or collapse. */}
+                <span className={listHiddenOnPhone}>
+                  <SegmentedControl as="radiogroup" ariaLabel="Density"
+                    options={DENSITY_OPTIONS}
+                    value={density}
+                    onChange={setDensity}
+                    size="sm"
+                  />
+                </span>
                 {/* Kept in place (disabled) on the board, which has no
                     objective groups — so the row doesn't shift between views. */}
                 <Button
                   variant="soft"
                   size="sm"
+                  className={listHiddenOnPhone}
                   onClick={toggleAllGroups}
                   disabled={view === "board"}
                   title={view === "board" ? "The board has no objective groups to collapse" : undefined}
@@ -511,9 +508,6 @@ export function GoalsFlowPage() {
                   rows={tileRows}
                   selectedId={activeObjectiveId}
                   onSelect={toggleObjective}
-                  onSelectGoal={openGoalFromTile}
-                  selectedGoalId={selected?.goal.id || null}
-                  collapsedIds={collapsedL1Ids}
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

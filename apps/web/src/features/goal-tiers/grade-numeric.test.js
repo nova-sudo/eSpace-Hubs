@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { currentReadings, gradedReadingFor, gradeNumericTier, numericReadingFor } from "./grade-numeric.js";
+import { currentReadings, gradedReadingFor, gradeNumericTier, numericReadingFor, tierRangeText } from "./grade-numeric.js";
 import { SPEC_KINDS } from "@/features/goal-specs";
 
 const SCALE = {
@@ -82,4 +82,11 @@ test("every page grades the number the tile shows, not an older snapshot's", () 
   assert.equal(gradedReadingFor(spec, [], { live: null, snapshot }).value, 2);
   assert.equal(gradedReadingFor(spec, [], { live: { ...live, incomplete: true }, snapshot }), null, "incomplete data is never graded");
   assert.equal(gradedReadingFor(spec, [], {}), null);
+});
+
+test("a ladder with only thresholds still says what each level takes", () => {
+  assert.equal(tierRangeText(SCALE, "not_achieved"), "Under 30 merged PRs");
+  assert.equal(tierRangeText(SCALE, "role_model"), "60 merged PRs or more");
+  assert.equal(tierRangeText({ direction: "lower", achieved: 10, unit: "%" }, "achieved"), "10% or less");
+  assert.equal(tierRangeText({ direction: "lower", achieved: 10, unit: "%" }, "role_model"), null);
 });

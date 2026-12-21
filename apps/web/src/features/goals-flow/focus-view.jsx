@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * Focus — the split master/detail view: a thin index rail of every goal,
- * grouped under its objective, and the selected goal in full on the right.
+ * Focus — the split master/detail view: an index rail of every goal, grouped
+ * under its objective, and the selected goal in full on the right. The rail
+ * scrolls on its own and stays in view, so forty goals don't push the page
+ * down past the one you picked. On a phone the rail is a single picker.
  *
  * The detail pane does NOT reimplement widget content. It mounts the same
  * `<GoalWidget>` + `<GoalTierLadder>` every other surface uses, so filling a
@@ -11,16 +13,17 @@
  * only.
  */
 
+import { useEffect, useRef } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { Badge, Button, Card, Label } from "@/components/ui";
-import { GoalTierBadge, GoalTierLadder } from "@/features/goal-tiers";
+import { GoalTierBadge, GoalTierLadder, TIER_LABELS } from "@/features/goal-tiers";
 import {
   GoalWidget,
   goalReadiness,
   readinessHint,
   readinessShortLabel,
 } from "@/features/goal-widgets";
-import { specCadence } from "@/features/goal-specs";
+import { SPEC_KIND_META, SPEC_VARIANTS, specCadence } from "@/features/goal-specs";
 import { useIsContextComplete } from "@/features/goal-context";
 import { cn } from "@/lib/cn";
 import { humanizeKind } from "./flow-row-meta";
@@ -42,9 +45,35 @@ export function FocusView({
   onClassify,
 }) {
   const compact = density === "dense";
+  const detailRef = useRef(null);
+  const railRef = useRef(null);
+  const shownId = useRef(selectedId);
+  // Picking a goal while scrolled into another one's detail left you halfway
+  // down the new one. Bring its top back when it is off screen.
+  useEffect(() => {
+    if (shownId.current === selectedId) return;
+    shownId.current = selectedId;
+    const el = detailRef.current;
+    if (el && el.getBoundingClientRect().top < 72) el.scrollIntoView({ block: "start" });
+  }, [selectedId]);
+
+  // Keep the picked row visible inside the rail, without moving the page.
+  useEffect(() => {
+    const rail = railRef.current;
+    const row = rail?.querySelector('[aria-current="true"]');
+    if (!row) return;
+    const r = rail.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    if (b.top < r.top || b.bottom > r.bottom) rail.scrollTop += b.top - r.top - r.height / 3;
+  }, [selectedId]);
+
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
-      <Card padding={10} className="flex flex-col gap-0.5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <GoalPicker rows={rows} selectedId={selectedId} onSelect={onSelect} />
+      <div
+        ref={railRef}
+        className="sticky top-[84px] hidden max-h-[calc(100dvh-100px)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[var(--radius-xl)] bg-card p-2.5 shadow-[var(--shadow-card)] lg:flex"
+      >
         {rows.map((row) => {
           const collapsed = collapsedIds.has(row.l1.id);
           return (
@@ -84,24 +113,25 @@ export function FocusView({
                         aria-current={on ? "true" : undefined}
                         onClick={() => onSelect(it.goal.id)}
                         className={cn(
-                          "flex items-center gap-2 rounded-[var(--radius-md)] px-2.5 text-left",
+                          "flex items-start gap-2.5 rounded-[var(--radius-md)] px-2.5 text-left hover:bg-card-alt",
                           compact ? "py-1.5" : "py-2",
                           on ? "bg-card-alt" : "",
                         )}
                       >
                         <span
                           aria-hidden="true"
-                          className="h-[5px] w-[5px] shrink-0 rounded-full"
+                          className="mt-[5px] h-2 w-2 shrink-0 rounded-full"
                           style={{ background: tierDotColor(it.status.tier) }}
                         />
                         <span
                           className={cn(
-                            "min-w-0 flex-1 truncate text-[12.5px]",
+                            "line-clamp-2 min-w-0 flex-1 text-[12.5px] leading-[1.4]",
                             on ? "font-bold text-fg" : "font-medium text-muted-fg",
                           )}
-                          title={it.goal.title || it.spec?.title || "(untitled)"}
+                          title={`${goalName(it)} · ${tierName(it.status.tier)}`}
                         >
-                          {it.goal.title || it.spec?.title || "(untitled)"}
+                          {goalName(it)}
+                          <span className="sr-only">, {tierName(it.status.tier)}</span>
                         </span>
                       </button>
                     );
@@ -109,16 +139,46 @@ export function FocusView({
             </div>
           );
         })}
-      </Card>
+      </div>
 
       {selected ? (
-        <GoalDetail item={selected} compact={compact} onClassify={onClassify} />
+        <div ref={detailRef} id="goal-detail" className="min-w-0 scroll-mt-[148px] lg:scroll-mt-[84px]">
+          <GoalDetail item={selected} compact={compact} onClassify={onClassify} />
+        </div>
       ) : (
         <Card padding={24} className="text-[13px] text-muted-fg">
           Select a goal from the list to see it in full.
         </Card>
       )}
     </div>
+  );
+}
+
+const goalName = (it) => it.goal.title || it.spec?.title || "(untitled)";
+const tierName = (tier) => (tier ? TIER_LABELS[tier] : "Not graded yet");
+
+/** The rail on a phone: one native picker, so the goal itself comes first. */
+function GoalPicker({ rows, selectedId, onSelect }) {
+  return (
+    <label className="relative flex min-w-0 items-center lg:hidden">
+      <span className="sr-only">Goal</span>
+      <select
+        value={selectedId ?? ""}
+        onChange={(e) => onSelect(e.target.value)}
+        className="h-11 w-full min-w-0 appearance-none truncate rounded-[var(--radius-lg)] border border-field-line bg-card pl-3.5 pr-10 text-[16px] font-semibold text-fg outline-none focus:ring-2 focus:ring-ink"
+      >
+        {rows.map((row) => (
+          <optgroup key={row.l1.id} label={row.l1.title || "Untitled objective"}>
+            {row.l2s.map((it) => (
+              <option key={it.goal.id} value={it.goal.id}>
+                {goalName(it)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3.5 text-muted-fg" />
+    </label>
   );
 }
 
@@ -137,6 +197,7 @@ function GoalDetail({ item, compact, onClassify }) {
   // badge already says "Needs setup" for these, so only the readiness
   // badge is shown then — two badges saying the same thing is noise.)
   const notReady = readiness !== "ready" && !!spec;
+  const hasStepper = !notReady && SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.MANUAL;
   const readinessTone =
     readiness === "needs-context" || readiness === "pending-approval" || readiness === "changes-requested"
       ? "lemon"
@@ -170,7 +231,8 @@ function GoalDetail({ item, compact, onClassify }) {
           <p className="text-[12.5px] leading-[1.5] text-muted-fg">{readinessHint(readiness)}</p>
         ) : null}
 
-        {status.cyc ? (
+        {/* A manual tracker shows its own windows, with the way to fill them. */}
+        {status.cyc && !hasStepper ? (
           <div className="flex flex-col gap-2 rounded-[var(--radius-lg)] bg-card-alt p-3.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[12.5px] font-bold text-fg">This cycle</span>
@@ -189,7 +251,7 @@ function GoalDetail({ item, compact, onClassify }) {
       </Card>
 
       {spec ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           {/* `bare`: the card above already names the goal — the widget
               doesn't print the title a second time. */}
           <Card padding={20} className="min-w-0">

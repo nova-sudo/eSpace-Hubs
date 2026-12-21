@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button } from "@/components/ui";
-import { shortDate } from "@/lib/date";
+import { fullDate, shortDate } from "@/lib/date";
 import { WidgetShell, TargetChip } from "../widget-shell";
 import { useDataSource } from "../data-sources/use-data-source";
 import { lowerIsBetterVerdict } from "../partial-verdict";
@@ -21,6 +21,15 @@ function runbookText(runbook) {
   if (state === "current") return `Runbook changed ${shortDate(runbook.changedAt)}`;
   if (state === "old") return `Runbook not changed since ${shortDate(runbook.changedAt)}`;
   return state === "missing" ? "Runbook file not found" : "No runbook set";
+}
+
+/**
+ * The same facts for the tile: once the headline has said nothing was
+ * deployed, a row only adds when the last deploy was.
+ */
+function rowText(row, summary) {
+  if (row.problem || summary) return `${outageText(row, summary)}.`;
+  return row.lastDeployAt ? `Last deploy ${fullDate(row.lastDeployAt)}.` : "No deploys found.";
 }
 
 /** What happened to one environment this quarter, in a few words. */
@@ -49,6 +58,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
   const target = spec.source?.target;
   const worst = summary?.worstMinutes ?? null;
   const problems = rows.filter((r) => r.problem);
+  const silent = summary ? rows.filter((r) => summary.silent.includes(r.name)) : rows.filter((r) => !r.problem);
   const down = summary?.open > 0;
   const gaps = [...(data?.gaps ?? []), ...(down ? ["an outage has not ended"] : [])];
   const verdict = lowerIsBetterVerdict({ value: worst, target, loosest: spec.tierScale?.achieved, gaps });
@@ -96,6 +106,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
       label={`Restore time · ${windowLabel}`}
       title={goal?.title || spec.title}
       rightChip={<TargetChip target={target} unit=" min" variant={variant} />}
+      about="An outage runs from the first failed deploy to the next good one. One that starts between deploys can't be seen."
       onRetry={onRetry}
       className={className}
     >
@@ -149,16 +160,29 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
                     {outage ? <Badge tone="peach">Down</Badge> : r.problem ? <Badge tone="lemon">Not read</Badge> : null}
                   </div>
                   <p className="text-[12px] leading-snug text-muted-fg">
-                    {outageText(r, summary)}. {r.problem ? null : `${runbookText(r.runbook)}.`}
+                    {rowText(r, summary)} {r.problem ? null : `${runbookText(r.runbook)}.`}
                   </p>
                 </li>
               );
             })}
           </ul>
 
-          <p className="text-[11.5px] leading-snug text-muted-fg">
-            Counted from the first failed deploy to the next good one. On-call cover: not measured.
-          </p>
+          {data && !error && silent.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[var(--radius-lg)] bg-lemon p-3 text-lemon-ink">
+              <p className="min-w-[180px] flex-1 text-[12.5px] leading-[1.45]">
+                <strong>Still deploying?</strong>{" "}
+                {silent.length === 1 ? `${silent[0].name} may` : "These environments may"} have been renamed or replaced. Check
+                which one this goal reads.
+              </p>
+              {onEditSetup ? (
+                <Button size="sm" variant="soft" onClick={onEditSetup}>
+                  Change environment
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          <p className="text-[12.5px] leading-snug text-muted-fg">On-call cover: not measured.</p>
           <ComplianceLine goalId={goal?.id} variant={variant} />
         </div>
       )}

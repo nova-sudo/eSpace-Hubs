@@ -57,6 +57,25 @@ export function gradeNumericTier(value, tierScale) {
   };
 }
 
+/**
+ * One rung of a numeric ladder in words ("30 merged PRs or more"), for a goal
+ * whose levels were never written out. Null when that rung has no threshold.
+ */
+export function tierRangeText(tierScale, tier) {
+  if (!tierScale) return null;
+  const lower = tierScale.direction === "lower";
+  const unit = tierScale.unit === "%" ? "%" : tierScale.unit ? ` ${tierScale.unit}` : "";
+  const at = {
+    not_achieved: tierScale.achieved,
+    achieved: tierScale.achieved,
+    over_achieved: tierScale.overAchieved,
+    role_model: tierScale.roleModel,
+  }[tier];
+  if (at == null || !Number.isFinite(at)) return null;
+  if (tier === "not_achieved") return `${lower ? "Over" : "Under"} ${fmt(at)}${unit}`;
+  return `${fmt(at)}${unit} or ${lower ? "less" : "more"}`;
+}
+
 /** Kinds whose number belongs to one calendar quarter and starts over in the next. */
 const QUARTERLY_KINDS = new Set([SPEC_KINDS.ASSISTED_SHARE, SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
 

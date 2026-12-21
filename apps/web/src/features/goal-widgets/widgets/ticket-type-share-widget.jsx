@@ -94,7 +94,8 @@ export function TicketTypeShareWidget({ spec, goal, variant = "light", className
       rightChip={<TargetChip target={target} unit={unit} variant={variant} />}
       onRetry={onRetry}
       className={className}
-      footer={<SourceLinks links={checkLinks} />}
+      about={`Counts merged PRs whose Jira ticket is ${watched.join(" or ") || "the chosen type"}. PRs with no ticket stay in the total, so the real share may be higher.`}
+      sourceLinks={<SourceLinks links={checkLinks} />}
     >
       <div className="flex h-full flex-col justify-between gap-2">
         <WidgetHeadline
@@ -115,33 +116,26 @@ export function TicketTypeShareWidget({ spec, goal, variant = "light", className
           {headline == null ? null : mode === "count" ? headline : `${headline}%`}
         </WidgetHeadline>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-fg">
-          <span>
-            matched: <strong className="text-fg">{matched}</strong>
-          </span>
-          <span className="text-dim-fg">·</span>
-          <span>
-            unresolved: <strong className="text-fg">{unresolved}</strong>
-          </span>
-          <span className="text-dim-fg">·</span>
-          <span>
-            of <strong className="text-fg">{total}</strong> merged
-          </span>
-        </div>
+        {headline != null ? (
+          <p className="text-[12.5px] text-muted-fg">
+            <strong className="text-fg">{matched}</strong> of <strong className="text-fg">{total}</strong> merged PRs
+            {unresolved > 0 ? `, ${unresolved} with no ticket we could read` : ""}
+          </p>
+        ) : null}
 
         <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
           <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
         </div>
 
-        <p className="text-[11.5px] leading-snug text-muted-fg">
-          {!jiraConnected
-            ? "Jira isn't connected, so no ticket can be typed. Connect it in settings."
-            : noneMatched
-              ? `No merged PR linked a ${watched.join(" or ")} ticket. That may mean none were, or the tickets are of another type.`
-              : `Counting PRs whose Jira key is ${watched.join(" or ")}. Unlinked PRs count against the share and can't be typed.`}
-        </p>
+        {!jiraConnected || noneMatched ? (
+          <p className="text-[12.5px] leading-snug text-fg">
+            {!jiraConnected
+              ? "Jira isn't connected, so ticket types can't be read. Connect it in Settings."
+              : `No merged PR linked a ${watched.join(" or ")} ticket. Either none were, or the tickets have another type.`}
+          </p>
+        ) : null}
 
-        <ComplianceLine goalId={goal?.id} variant={variant} />
+        {mode === "count" ? null : <ComplianceLine goalId={goal?.id} variant={variant} />}
       </div>
     </WidgetShell>
   );

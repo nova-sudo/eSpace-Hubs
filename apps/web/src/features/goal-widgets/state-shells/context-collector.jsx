@@ -146,7 +146,11 @@ export function ContextCollector({
   return (
     <WidgetShell
       spec={spec}
-      label="Define before tracking"
+      label={
+        questions.length > 1
+          ? `Set up tracking · question ${activeStep + 1} of ${questions.length}`
+          : "Set up tracking"
+      }
       title={goal?.title || spec.title}
       onRetry={onRetry}
       className={className}
@@ -177,15 +181,6 @@ export function ContextCollector({
           }
         }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <Label>Define before tracking</Label>
-          {questions.length > 1 ? (
-            <Label>
-              {activeStep + 1} / {questions.length}
-              {unansweredCount > 0 ? ` · ${unansweredCount} unanswered` : ""}
-            </Label>
-          ) : null}
-        </div>
         <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
           {questions[activeStep] ? (
             <QuestionField

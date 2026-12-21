@@ -81,6 +81,12 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
       label={`Defects · ${windowLabel}`}
       title={goal?.title || spec.title}
       rightChip={<TargetChip target={target} unit="%" variant={variant} />}
+      about={[
+        "Counts reverts, bug and hotfix PRs against the PR they repair.",
+        data?.plainFixes ? `${data.plainFixes} titled only "fix:" not counted.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onRetry={onRetry}
       className={className}
     >
@@ -148,13 +154,11 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
           </ul>
         ) : null}
 
-        <p className="text-[11.5px] leading-snug text-muted-fg">
+        <p className="text-[12.5px] leading-snug text-muted-fg">
           {data
             ? [
-                "Counts reverts, bug and hotfix PRs against the PR they repair.",
-                data.unmatched ? `${data.unmatched} could not be traced.` : null,
-                data.plainFixes ? `${data.plainFixes} titled only "fix:" not counted.` : null,
                 gaps.length ? `Not final: ${gaps.join("; ")}.` : data.jiraConnected ? null : "Connect Jira to include bug tickets.",
+                data.unmatched ? `${data.unmatched} fix${data.unmatched === 1 ? "" : "es"} could not be traced to a PR.` : null,
                 "Preventive actions: not measured.",
               ]
                 .filter(Boolean)

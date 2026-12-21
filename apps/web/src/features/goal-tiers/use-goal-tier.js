@@ -88,7 +88,7 @@ import {
 const AWAITING_VERDICT = Object.freeze({
   tier: null,
   awaiting: true,
-  reasoning: "Awaiting data — fill the check-in or connect the source.",
+  reasoning: "Not graded yet. This goal needs a complete reading first.",
   confidence: "low",
 });
 

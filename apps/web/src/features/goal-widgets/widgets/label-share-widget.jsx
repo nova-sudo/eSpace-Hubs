@@ -137,7 +137,14 @@ export function LabelShareWidget({
       rightChip={<TargetChip target={target} unit={unit} variant={variant} />}
       onRetry={onRetry}
       className={className}
-      footer={<SourceLinks links={checkLinks} />}
+      about={
+        needsLabels
+          ? null
+          : signature
+            ? "Counts merged PRs with an assistant label or Claude Code's signature in the description. Unmarked work can't be seen, so the real share may be higher."
+            : `Counts merged PRs labelled ${(matched.length ? matched : watched).join(" or ")}. Unlabelled ones can't be seen, so the real number may be higher.`
+      }
+      sourceLinks={<SourceLinks links={checkLinks} />}
     >
       <div className="flex h-full flex-col justify-between gap-2">
         <WidgetHeadline
@@ -154,15 +161,11 @@ export function LabelShareWidget({
           {headline == null ? null : mode === "count" ? headline : `${headline}%`}
         </WidgetHeadline>
 
-        <div className="flex items-center gap-3 text-[12.5px] text-muted-fg">
-          <span>
-            {noun}: <strong className="text-fg">{hits}</strong>
-          </span>
-          <span className="text-dim-fg">·</span>
-          <span>
-            of <strong className="text-fg">{total}</strong> merged
-          </span>
-        </div>
+        {headline != null ? (
+          <p className="text-[12.5px] text-muted-fg">
+            <strong className="text-fg">{hits}</strong> of <strong className="text-fg">{total}</strong> merged PRs {noun}
+          </p>
+        ) : null}
 
         <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
           <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
@@ -184,19 +187,19 @@ export function LabelShareWidget({
           </p>
         ) : null}
 
-        <p className="text-[11.5px] leading-snug text-muted-fg">
-          {needsLabels
-            ? "No labels chosen yet. Pick which PR labels this goal should count — edit setup, or answer the label question."
-            : signature
-              ? "Counts PRs with an assistant label or Claude Code's signature in the description. Unmarked work can't be seen, so this is a lower bound."
-              : noneMatched
-              ? `No merged PR carried ${watched.join(" or ")}. That may mean nothing qualified, or a label this goal isn't watching.`
-              : matched.length
-                ? `Counting ${matched.join(", ")}. Unlabelled ${noun} merges can't be seen, so this is a lower bound.`
-                : `Counts merged PRs labelled ${watched.join(" or ")}.`}
-        </p>
+        {needsLabels || noneMatched ? (
+          <p className="text-[12.5px] leading-snug text-fg">
+            {needsLabels
+              ? "No labels chosen yet. Pick which PR labels this goal should count in Edit setup."
+              : signature
+                ? "No merged PR carried an assistant label or signature."
+                : `No merged PR carried ${watched.join(" or ")}. Either nothing qualified, or your team uses another label.`}
+          </p>
+        ) : null}
 
-        <ComplianceLine goalId={goal?.id} variant={variant} />
+        {/* One week never meets a count set for the year, so "0 of 1 week" under
+            an "On target" tile would be a contradiction, not history. */}
+        {mode === "count" ? null : <ComplianceLine goalId={goal?.id} variant={variant} />}
       </div>
     </WidgetShell>
   );
