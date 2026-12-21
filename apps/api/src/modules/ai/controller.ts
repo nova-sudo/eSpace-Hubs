@@ -46,6 +46,7 @@ import {
   gradeGoalTierSchema,
   composeWidgetSchema,
   extractAttachmentSchema,
+  type ComposeWidgetInput,
   type GradePrInput,
 } from "./schemas.js";
 import {
@@ -2178,6 +2179,355 @@ function scopeRetryPrompt(notes: string[]): string {
   ].join("\n");
 }
 
+export interface ComposeWidgetResult {
+  spec: Record<string, unknown>;
+  seeded: boolean;
+  unrepresented: string[];
+  model: string;
+  provider: string;
+}
+
+/**
+ * The compose agent ("Build my own"): a description, and optionally a
+ * document's text, in; a validated COMPOSED spec out. Nothing is saved.
+ * Shared by POST /compose-widget and the MCP preview_tracker tool. The
+ * caller owns the data-residency check for `payload.attachment`.
+ */
+export async function runComposeWidget(
+  session: { orgId: ObjectId; userId: ObjectId },
+  payload: ComposeWidgetInput,
+  opts: {
+    streaming?: boolean;
+    onModelStart?: () => void;
+    onDelta?: (text: string) => void;
+  } = {},
+): Promise<ComposeWidgetResult> {
+  const streaming = opts.streaming === true;
+  // A shared goal (asg_… ids, including the editor's draft id) is filled by
+  // its assignees with their own tokens — see connectedRepoHostsForOrg.
+  const shared = isAssignedGoalId(payload.goalId);
+  const connectedHosts = shared
+    ? await connectedRepoHostsForOrg(session.orgId)
+    : await connectedRepoHosts(session.orgId, session.userId);
+  const userPrompt = buildComposeUserPrompt(
+    payload.goalTitle,
+    payload.description,
+    payload.attachment ?? null,
+    connectedHosts,
+    shared,
+  );
+
+  // From here on the work can outlast the proxy's idle ceiling, so the
+  // caller starts its stream before the model call rather than after it.
+  opts.onModelStart?.();
+  // Both move together. A streaming client can afford a bigger reply
+  // because it can afford the time to receive it; a plain-JSON client can
+  // do neither, and still has the proxy's ~30s wall in front of it.
+  const budgetMs = streaming ? COMPOSE_STREAM_TIMEOUT_MS : COMPOSE_TIMEOUT_MS;
+  const maxTokens = streaming ? COMPOSE_STREAM_MAX_TOKENS : COMPOSE_MAX_TOKENS;
+
+  type ComposeTurn = { role: "user" | "assistant"; content: string };
+  // One closure for every compose round trip, so the scope-check retry below
+  // goes out exactly the way the first call did (same system prompt,
+  // same ceiling).
+  const askModel = async (
+    messages: ComposeTurn[],
+    timeoutMs: number,
+  ): Promise<{
+    content: string;
+    model: string;
+    // Set when the model hit its output ceiling. A cut-off reply is a
+    // half-written JSON object, which would otherwise surface as the
+    // misleading "returned non-JSON content".
+    truncated: boolean;
+  }> => {
+    const r = await anthropicComplete({
+      system: COMPOSE_WIDGET_SYSTEM_PROMPT,
+      messages,
+      maxTokens,
+      timeoutMs,
+      ...(opts.onDelta ? { onDelta: opts.onDelta } : {}),
+    });
+    return {
+      content: r.content,
+      model: r.model,
+      truncated: r.stopReason === "max_tokens",
+    };
+  };
+
+  const startedAt = Date.now();
+  const firstTurn: ComposeTurn[] = [{ role: "user", content: userPrompt }];
+  const {
+    content,
+    model: modelName,
+    truncated,
+  } = await askModel(firstTurn, budgetMs);
+
+  let parsed: {
+    fields?: unknown;
+    composed?: unknown;
+    context?: unknown;
+    tiers?: unknown;
+    cadenceTiers?: unknown;
+    unrepresented?: unknown;
+  };
+  try {
+    parsed = parseJsonLoose(content) as typeof parsed;
+  } catch {
+    if (truncated) {
+      // Distinct from "the model wrote prose": the reply was well-formed and
+      // simply ran out of room, so the fix is a shorter plan rather than a
+      // re-roll. Say that, instead of blaming the JSON.
+      logger.warn(
+        {
+          userId: session.userId.toHexString(),
+          goalId: payload.goalId,
+          provider: ANTHROPIC_ID,
+          chars: content.length,
+          attachmentChars: payload.attachment?.text.length ?? 0,
+        },
+        "[ai] compose-widget response hit the token ceiling",
+      );
+      throw new HttpError(
+        502,
+        "ai_response_truncated",
+        "That plan was too long to turn into one tracker in a single pass. Trim the document to the part you want tracked — or describe just that part — and try again.",
+      );
+    }
+    throw new HttpError(
+      502,
+      "ai_provider_bad_response",
+      `Claude returned non-JSON content: ${content.slice(0, 200)}`,
+    );
+  }
+
+  // Questions first: a field's `source` is only usable if the answer it
+  // points at is one we actually ask, so the question set has to exist before
+  // any field is judged.
+  const questions = cleanContextQuestions(parsed?.context);
+  const cleanCtx: ComposeCleanCtx = {
+    questionIds: new Set(questions.map((q) => q.id)),
+    hasProviderChoice: questions.some(isProviderChoice),
+    referenced: new Set(),
+    usesAskProvider: false,
+    degraded: [],
+  };
+
+  const composed = cleanComposedBlock(parsed?.composed, cleanCtx);
+  // Each ladder must be written for its own scope (see findCrossScopeTiers).
+  // One corrective round trip — the original turns plus the notes — and only
+  // while the budget still has room for it; a timed-out retry would cost the
+  // user the whole compose over two ladders.
+  const settled = await settleScopedLadders({
+    tiers: cleanTiers(parsed?.tiers),
+    cadenceTiers: cleanTiers(parsed?.cadenceTiers),
+    retry: async (notes) => {
+      const retryBudgetMs = budgetMs - (Date.now() - startedAt);
+      if (retryBudgetMs < COMPOSE_SCOPE_RETRY_MIN_MS) return null;
+      try {
+        const retry = await askModel(
+          [
+            ...firstTurn,
+            { role: "assistant", content },
+            { role: "user", content: scopeRetryPrompt(notes) },
+          ],
+          retryBudgetMs,
+        );
+        const fixed = parseJsonLoose(retry.content) as {
+          tiers?: unknown;
+          cadenceTiers?: unknown;
+        };
+        return {
+          tiers: cleanTiers(fixed?.tiers),
+          cadenceTiers: cleanTiers(fixed?.cadenceTiers),
+        };
+      } catch (err) {
+        logger.warn(
+          {
+            userId: session.userId.toHexString(),
+            goalId: payload.goalId,
+            err: (err as Error).message,
+          },
+          "[ai] compose-widget tier scope retry failed",
+        );
+        throw err;
+      }
+    },
+  });
+  const { tiers, cadenceTiers } = settled;
+  const scopeNotes = settled.notes;
+  // Only meaningful when a document was attached — a model that volunteers
+  // omissions for a hand-typed sentence is answering a question nobody
+  // asked, and the UI has nothing to warn about.
+  const unrepresented = payload.attachment
+    ? cleanUnrepresented(parsed?.unrepresented)
+    : [];
+  let fields: Array<Record<string, unknown>> = cleanComposedFields(
+    parsed?.fields,
+    cleanCtx,
+  );
+  let seeded = false;
+  if (fields.length === 0) {
+    fields = DEFAULT_COMPOSED_FIELDS.map((f) => ({ ...f }));
+    seeded = true;
+  }
+
+  // Every source we refused becomes a visible manual field. Routed through
+  // the same channel as document omissions rather than a new one, so "this
+  // tracker is weaker than you asked for" keeps a single meaning.
+  for (const note of cleanCtx.degraded) {
+    if (unrepresented.length >= 6 || unrepresented.includes(note)) break;
+    unrepresented.push(note);
+  }
+
+  // Enforce the two rules the prompt states but a model can drift on. Both
+  // produce trackers that look correct and degrade quietly, so neither is
+  // safe to leave to instruction-following alone.
+  const periodEcho = dropPeriodEchoFields(fields, composed?.cadence);
+  fields = periodEcho.fields;
+  for (const label of periodEcho.dropped) {
+    logger.debug(
+      { userId: session.userId.toHexString(), goalId: payload.goalId, label },
+      "[ai] dropped a period-echo field from a composed tracker",
+    );
+  }
+  // Surfaced, never silently rewritten — the user's real bar may well be the
+  // whole-cycle one; they just can't grade it from this tracker. Checked for
+  // hand-typed descriptions too, unlike the model's own `unrepresented`
+  // list: an ungradeable tier is a defect however the tracker was described.
+  for (const note of findUngradeableTiers(tiers, composed?.periods)) {
+    if (unrepresented.length >= 6 || unrepresented.includes(note)) break;
+    unrepresented.push(note);
+  }
+  // Still crossed after the retry: settleScopedLadders kept the whole-plan
+  // ladder and swapped a bad per-period one for the derived ladder; the
+  // notes are surfaced, like the check above.
+  if (scopeNotes.length > 0) {
+    for (const note of scopeNotes) {
+      if (unrepresented.length >= 6) break;
+      if (unrepresented.includes(note)) continue;
+      unrepresented.push(note);
+    }
+  }
+
+  // Keep only the questions something still consumes — computed from the
+  // FINAL field list, after the drops above, not from what the model asked
+  // for. A question whose answer no surviving source reads is a wall the user
+  // has to climb for nothing, and since `required: true` blocks the tracker
+  // until every question is answered, an orphan isn't noise: it's a tracker
+  // that can never be used. The provider question survives whenever any
+  // source still defers its host.
+  const referenced = collectReferencedQuestionIds(fields, composed?.periods);
+  const usedQuestions = questions.filter(
+    (q) =>
+      referenced.ids.has(q.id) ||
+      (referenced.usesAskProvider && isProviderChoice(q)),
+  );
+  const context =
+    usedQuestions.length > 0
+      ? { required: true, questions: usedQuestions }
+      : null;
+
+  const built = buildSpec({
+    goalId: payload.goalId,
+    title: payload.goalTitle || "Custom tracker",
+    kind: "manual",
+    widget: "COMPOSED",
+    reasoning: "User-described custom tracker (compose-widget).",
+    composed,
+    context,
+    fields,
+    tiers,
+    cadenceTiers,
+  });
+
+  if (!built.ok) {
+    // Retry once with the safe default field set — covers the rare case
+    // where the model's fields passed our cleaner but tripped the shared
+    // validator (e.g. a duplicate that survived slugging).
+    const seededFields = DEFAULT_COMPOSED_FIELDS.map((f) => ({ ...f }));
+    // The defaults carry no sources, so re-derive the questions from what
+    // this spec actually contains. Otherwise a seeded tracker would inherit a
+    // "which repository?" question that nothing left in it reads, and the
+    // fallback meant to rescue the compose would block it instead.
+    const seededRefs = collectReferencedQuestionIds(
+      seededFields,
+      composed?.periods,
+    );
+    const seededQuestions = questions.filter(
+      (q) =>
+        seededRefs.ids.has(q.id) ||
+        (seededRefs.usesAskProvider && isProviderChoice(q)),
+    );
+    const fallback = buildSpec({
+      goalId: payload.goalId,
+      title: payload.goalTitle || "Custom tracker",
+      kind: "manual",
+      widget: "COMPOSED",
+      reasoning: "User-described custom tracker (compose-widget, seeded).",
+      composed,
+      context:
+        seededQuestions.length > 0
+          ? { required: true, questions: seededQuestions }
+          : null,
+      fields: seededFields,
+      tiers,
+      cadenceTiers,
+    });
+    if (!fallback.ok) {
+      throw new HttpError(
+        422,
+        "compose_failed",
+        "Couldn't turn that into a tracker. Try describing the specific things you'd log each period.",
+      );
+    }
+    logger.debug(
+      {
+        userId: session.userId.toHexString(),
+        goalId: payload.goalId,
+        provider: ANTHROPIC_ID,
+        // W9: shape only. Never the attachment text, never the prompt.
+        attachmentChars: payload.attachment?.text.length ?? 0,
+      },
+      "[ai] compose-widget seeded default fields",
+    );
+    return {
+      spec: fallback.spec as unknown as Record<string, unknown>,
+      seeded: true,
+      unrepresented,
+      model: modelName,
+      provider: ANTHROPIC_ID,
+    };
+  }
+
+  logger.debug(
+    {
+      userId: session.userId.toHexString(),
+      goalId: payload.goalId,
+      fields: fields.length,
+      // W9: counts only. A template id is our own vocabulary, never user
+      // content, so it is safe — but params never are, so they stay out.
+      automatic: fields.filter((f) => f.source).length,
+      questions: usedQuestions.length,
+      degradedSources: cleanCtx.degraded.length,
+      cadence: composed?.cadence ?? null,
+      provider: ANTHROPIC_ID,
+      // W9: counts and types only — no document text, no prompt.
+      sourceType: payload.attachment?.sourceType ?? null,
+      attachmentChars: payload.attachment?.text.length ?? 0,
+      unrepresented: unrepresented.length,
+    },
+    "[ai] composed a custom widget",
+  );
+  return {
+    spec: built.spec as unknown as Record<string, unknown>,
+    seeded,
+    unrepresented,
+    model: modelName,
+    provider: ANTHROPIC_ID,
+  };
+}
+
 export async function composeWidgetHandler(
   req: Request,
   res: Response,
@@ -2205,341 +2555,27 @@ export async function composeWidgetHandler(
     if (payload.attachment?.text) {
       await assertDocumentEgressAllowed(session.userId);
     }
-    // A shared goal (asg_… ids, including the editor's draft id) is filled by
-    // its assignees with their own tokens — see connectedRepoHostsForOrg.
-    const shared = isAssignedGoalId(payload.goalId);
-    const connectedHosts = shared
-      ? await connectedRepoHostsForOrg(session.orgId)
-      : await connectedRepoHosts(session.orgId, session.userId);
-    const userPrompt = buildComposeUserPrompt(
-      payload.goalTitle,
-      payload.description,
-      payload.attachment ?? null,
-      connectedHosts,
-      shared,
-    );
-
-    // From here on the work can outlast the proxy's idle ceiling, so start
-    // the stream before the model call rather than after it.
-    if (streaming) sse = openSse(res);
-    // Both move together. A streaming client can afford a bigger reply
-    // because it can afford the time to receive it; a plain-JSON client can
-    // do neither, and still has the proxy's ~30s wall in front of it.
-    const budgetMs = streaming ? COMPOSE_STREAM_TIMEOUT_MS : COMPOSE_TIMEOUT_MS;
-    const maxTokens = streaming ? COMPOSE_STREAM_MAX_TOKENS : COMPOSE_MAX_TOKENS;
-
-    type ComposeTurn = { role: "user" | "assistant"; content: string };
-    // One closure for every compose round trip, so the scope-check retry below
-    // goes out exactly the way the first call did (same system prompt,
-    // same ceiling).
-    const askModel = async (
-      messages: ComposeTurn[],
-      timeoutMs: number,
-    ): Promise<{
-      content: string;
-      model: string;
-      // Set when the model hit its output ceiling. A cut-off reply is a
-      // half-written JSON object, which would otherwise surface as the
-      // misleading "returned non-JSON content".
-      truncated: boolean;
-    }> => {
-      const r = await anthropicComplete({
-        system: COMPOSE_WIDGET_SYSTEM_PROMPT,
-        messages,
-        maxTokens,
-        timeoutMs,
-        ...(sse ? { onDelta: (t: string) => sse?.tick(t.length) } : {}),
-      });
-      return {
-        content: r.content,
-        model: r.model,
-        truncated: r.stopReason === "max_tokens",
-      };
-    };
-
-    const startedAt = Date.now();
-    const firstTurn: ComposeTurn[] = [{ role: "user", content: userPrompt }];
-    const {
-      content,
-      model: modelName,
-      truncated,
-    } = await askModel(firstTurn, budgetMs);
-
-    let parsed: {
-      fields?: unknown;
-      composed?: unknown;
-      context?: unknown;
-      tiers?: unknown;
-      cadenceTiers?: unknown;
-      unrepresented?: unknown;
-    };
-    try {
-      parsed = parseJsonLoose(content) as typeof parsed;
-    } catch {
-      if (truncated) {
-        // Distinct from "the model wrote prose": the reply was well-formed and
-        // simply ran out of room, so the fix is a shorter plan rather than a
-        // re-roll. Say that, instead of blaming the JSON.
-        logger.warn(
-          {
-            userId: session.userId.toHexString(),
-            goalId: payload.goalId,
-            provider: ANTHROPIC_ID,
-            chars: content.length,
-            attachmentChars: payload.attachment?.text.length ?? 0,
-          },
-          "[ai] compose-widget response hit the token ceiling",
-        );
-        throw new HttpError(
-          502,
-          "ai_response_truncated",
-          "That plan was too long to turn into one tracker in a single pass. Trim the document to the part you want tracked — or describe just that part — and try again.",
-        );
-      }
-      throw new HttpError(
-        502,
-        "ai_provider_bad_response",
-        `Claude returned non-JSON content: ${content.slice(0, 200)}`,
-      );
-    }
-
-    // Questions first: a field's `source` is only usable if the answer it
-    // points at is one we actually ask, so the question set has to exist before
-    // any field is judged.
-    const questions = cleanContextQuestions(parsed?.context);
-    const cleanCtx: ComposeCleanCtx = {
-      questionIds: new Set(questions.map((q) => q.id)),
-      hasProviderChoice: questions.some(isProviderChoice),
-      referenced: new Set(),
-      usesAskProvider: false,
-      degraded: [],
-    };
-
-    const composed = cleanComposedBlock(parsed?.composed, cleanCtx);
-    // Each ladder must be written for its own scope (see findCrossScopeTiers).
-    // One corrective round trip — the original turns plus the notes — and only
-    // while the budget still has room for it; a timed-out retry would cost the
-    // user the whole compose over two ladders.
-    const settled = await settleScopedLadders({
-      tiers: cleanTiers(parsed?.tiers),
-      cadenceTiers: cleanTiers(parsed?.cadenceTiers),
-      retry: async (notes) => {
-        const retryBudgetMs = budgetMs - (Date.now() - startedAt);
-        if (retryBudgetMs < COMPOSE_SCOPE_RETRY_MIN_MS) return null;
-        try {
-          const retry = await askModel(
-            [
-              ...firstTurn,
-              { role: "assistant", content },
-              { role: "user", content: scopeRetryPrompt(notes) },
-            ],
-            retryBudgetMs,
-          );
-          const fixed = parseJsonLoose(retry.content) as {
-            tiers?: unknown;
-            cadenceTiers?: unknown;
-          };
-          return {
-            tiers: cleanTiers(fixed?.tiers),
-            cadenceTiers: cleanTiers(fixed?.cadenceTiers),
-          };
-        } catch (err) {
-          logger.warn(
-            {
-              userId: session.userId.toHexString(),
-              goalId: payload.goalId,
-              err: (err as Error).message,
-            },
-            "[ai] compose-widget tier scope retry failed",
-          );
-          throw err;
-        }
+    const result = await runComposeWidget(session, payload, {
+      streaming,
+      onModelStart: () => {
+        if (streaming) sse = openSse(res);
       },
+      ...(streaming ? { onDelta: (t: string) => sse?.tick(t.length) } : {}),
     });
-    const { tiers, cadenceTiers } = settled;
-    const scopeNotes = settled.notes;
-    // Only meaningful when a document was attached — a model that volunteers
-    // omissions for a hand-typed sentence is answering a question nobody
-    // asked, and the UI has nothing to warn about.
-    const unrepresented = payload.attachment
-      ? cleanUnrepresented(parsed?.unrepresented)
-      : [];
-    let fields: Array<Record<string, unknown>> = cleanComposedFields(
-      parsed?.fields,
-      cleanCtx,
-    );
-    let seeded = false;
-    if (fields.length === 0) {
-      fields = DEFAULT_COMPOSED_FIELDS.map((f) => ({ ...f }));
-      seeded = true;
-    }
-
-    // Every source we refused becomes a visible manual field. Routed through
-    // the same channel as document omissions rather than a new one, so "this
-    // tracker is weaker than you asked for" keeps a single meaning.
-    for (const note of cleanCtx.degraded) {
-      if (unrepresented.length >= 6 || unrepresented.includes(note)) break;
-      unrepresented.push(note);
-    }
-
-    // Enforce the two rules the prompt states but a model can drift on. Both
-    // produce trackers that look correct and degrade quietly, so neither is
-    // safe to leave to instruction-following alone.
-    const periodEcho = dropPeriodEchoFields(fields, composed?.cadence);
-    fields = periodEcho.fields;
-    for (const label of periodEcho.dropped) {
-      logger.debug(
-        { userId: session.userId.toHexString(), goalId: payload.goalId, label },
-        "[ai] dropped a period-echo field from a composed tracker",
-      );
-    }
-    // Surfaced, never silently rewritten — the user's real bar may well be the
-    // whole-cycle one; they just can't grade it from this tracker. Checked for
-    // hand-typed descriptions too, unlike the model's own `unrepresented`
-    // list: an ungradeable tier is a defect however the tracker was described.
-    for (const note of findUngradeableTiers(tiers, composed?.periods)) {
-      if (unrepresented.length >= 6 || unrepresented.includes(note)) break;
-      unrepresented.push(note);
-    }
-    // Still crossed after the retry: settleScopedLadders kept the whole-plan
-    // ladder and swapped a bad per-period one for the derived ladder; the
-    // notes are surfaced, like the check above.
-    if (scopeNotes.length > 0) {
-      for (const note of scopeNotes) {
-        if (unrepresented.length >= 6) break;
-        if (unrepresented.includes(note)) continue;
-        unrepresented.push(note);
-      }
-    }
-
-    // Keep only the questions something still consumes — computed from the
-    // FINAL field list, after the drops above, not from what the model asked
-    // for. A question whose answer no surviving source reads is a wall the user
-    // has to climb for nothing, and since `required: true` blocks the tracker
-    // until every question is answered, an orphan isn't noise: it's a tracker
-    // that can never be used. The provider question survives whenever any
-    // source still defers its host.
-    const referenced = collectReferencedQuestionIds(fields, composed?.periods);
-    const usedQuestions = questions.filter(
-      (q) =>
-        referenced.ids.has(q.id) ||
-        (referenced.usesAskProvider && isProviderChoice(q)),
-    );
-    const context =
-      usedQuestions.length > 0
-        ? { required: true, questions: usedQuestions }
-        : null;
-
-    const built = buildSpec({
-      goalId: payload.goalId,
-      title: payload.goalTitle || "Custom tracker",
-      kind: "manual",
-      widget: "COMPOSED",
-      reasoning: "User-described custom tracker (compose-widget).",
-      composed,
-      context,
-      fields,
-      tiers,
-      cadenceTiers,
-    });
-
-    if (!built.ok) {
-      // Retry once with the safe default field set — covers the rare case
-      // where the model's fields passed our cleaner but tripped the shared
-      // validator (e.g. a duplicate that survived slugging).
-      const seededFields = DEFAULT_COMPOSED_FIELDS.map((f) => ({ ...f }));
-      // The defaults carry no sources, so re-derive the questions from what
-      // this spec actually contains. Otherwise a seeded tracker would inherit a
-      // "which repository?" question that nothing left in it reads, and the
-      // fallback meant to rescue the compose would block it instead.
-      const seededRefs = collectReferencedQuestionIds(
-        seededFields,
-        composed?.periods,
-      );
-      const seededQuestions = questions.filter(
-        (q) =>
-          seededRefs.ids.has(q.id) ||
-          (seededRefs.usesAskProvider && isProviderChoice(q)),
-      );
-      const fallback = buildSpec({
-        goalId: payload.goalId,
-        title: payload.goalTitle || "Custom tracker",
-        kind: "manual",
-        widget: "COMPOSED",
-        reasoning: "User-described custom tracker (compose-widget, seeded).",
-        composed,
-        context:
-          seededQuestions.length > 0
-            ? { required: true, questions: seededQuestions }
-            : null,
-        fields: seededFields,
-        tiers,
-        cadenceTiers,
-      });
-      if (!fallback.ok) {
-        throw new HttpError(
-          422,
-          "compose_failed",
-          "Couldn't turn that into a tracker. Try describing the specific things you'd log each period.",
-        );
-      }
-      logger.debug(
-        {
-          userId: session.userId.toHexString(),
-          goalId: payload.goalId,
-          provider: ANTHROPIC_ID,
-          // W9: shape only. Never the attachment text, never the prompt.
-          attachmentChars: payload.attachment?.text.length ?? 0,
-        },
-        "[ai] compose-widget seeded default fields",
-      );
-      respond({
-        spec: fallback.spec,
-        seeded: true,
-        unrepresented,
-        model: modelName,
-        provider: ANTHROPIC_ID,
-      });
-      return;
-    }
-
-    logger.debug(
-      {
-        userId: session.userId.toHexString(),
-        goalId: payload.goalId,
-        fields: fields.length,
-        // W9: counts only. A template id is our own vocabulary, never user
-        // content, so it is safe — but params never are, so they stay out.
-        automatic: fields.filter((f) => f.source).length,
-        questions: usedQuestions.length,
-        degradedSources: cleanCtx.degraded.length,
-        cadence: composed?.cadence ?? null,
-        provider: ANTHROPIC_ID,
-        // W9: counts and types only — no document text, no prompt.
-        sourceType: payload.attachment?.sourceType ?? null,
-        attachmentChars: payload.attachment?.text.length ?? 0,
-        unrepresented: unrepresented.length,
-      },
-      "[ai] composed a custom widget",
-    );
-    respond({
-      spec: built.spec,
-      seeded,
-      unrepresented,
-      model: modelName,
-      provider: ANTHROPIC_ID,
-    });
+    respond(result);
   } catch (err) {
     // Once the stream is open the status line is already sent, so the
     // normal error handler cannot do its job — report in-band instead, and
     // keep the shape the client would have received from it.
-    if (sse) {
+    // Opened inside a callback, which TypeScript's narrowing can't see.
+    const opened = sse as SseChannel | null;
+    if (opened) {
       const e = err as { code?: string; message?: string };
       logger.warn(
         { err: e.message, path: "/api/v1/ai/compose-widget" },
         "[ai] compose-widget failed after the stream opened",
       );
-      sse.fail(e.code ?? "compose_failed", e.message ?? "Compose failed.");
+      opened.fail(e.code ?? "compose_failed", e.message ?? "Compose failed.");
       return;
     }
     next(err);
@@ -2627,7 +2663,7 @@ function toExtractHttpError(err: unknown): HttpError {
  * codebase treats legacy rows (the field is nullable for backward-compat, see
  * db/types.ts). That is fail-open for the unset case, by convention.
  */
-async function assertDocumentEgressAllowed(userId: ObjectId): Promise<void> {
+export async function assertDocumentEgressAllowed(userId: ObjectId): Promise<void> {
   const users = await getUsersCollection();
   const user = await users.findOne(
     { _id: userId },

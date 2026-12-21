@@ -18,18 +18,15 @@ import {
 import { networkMeta, writeAudit } from "../../lib/audit.js";
 import { effectiveSpecDocs } from "../../lib/assigned-goals.js";
 import { HttpError } from "../../middleware/error-handler.js";
-import { isAssignedGoalId, validateSpec } from "@espace-devhub/shared/goal-specs";
+import { isAssignedGoalId } from "@espace-devhub/shared/goal-specs";
 import {
-  applyComposedGate,
   hasOpenApproval,
   isActiveManager,
   managerLabel,
-  resolveStoredApproval,
   withApprovalRouting,
 } from "./approval.js";
 import { notifyApprovalRoute, resolveApprovalRoute } from "./route-approval.js";
-import { preserveLockedLadders } from "./preserve-locked-ladders.js";
-import type { ValidatedSpec } from "@espace-devhub/shared/goal-specs";
+import { assertNotAssigned, saveGoalSpec } from "./save-spec.js";
 
 const goalIdParam = (req: Request): string => {
   const { goalId } = req.params;
@@ -41,17 +38,6 @@ const goalIdParam = (req: Request): string => {
   }
   return goalId;
 };
-
-/** A shared goal's plan belongs to its creator — assignees can't change it. */
-function assertNotAssigned(goalId: string): void {
-  if (isAssignedGoalId(goalId)) {
-    throw new HttpError(
-      403,
-      "assigned_goal_readonly",
-      "This goal was shared with you; its plan can only be changed by the person who shared it.",
-    );
-  }
-}
 
 /**
  * POST /:goalId/submit-approval — a dev submits their just-composed
@@ -230,157 +216,16 @@ export async function putGoalSpecHandler(
     const goalId = goalIdParam(req);
     assertNotAssigned(goalId);
 
-    // The body must contain the spec object. We validate via
-    // validateSpec — same code path the classifier uses, so we can't
-    // accidentally accept a shape grading would reject later.
+    // The body is the spec object; saveGoalSpec validates it with the same
+    // validateSpec the classifier uses and owns the approval rules.
     const candidate = (req.body && typeof req.body === "object"
       ? req.body
       : {}) as Record<string, unknown>;
-
-    // The classifier always sets goalId on the spec. If the caller
-    // supplied one, prefer the URL parameter — they should match, but
-    // a mismatch should be an error rather than silently picking the
-    // body's value.
-    if (
-      typeof candidate.goalId === "string" &&
-      candidate.goalId.length > 0 &&
-      candidate.goalId !== goalId
-    ) {
-      throw new HttpError(
-        400,
-        "validation_error",
-        `Body goalId "${candidate.goalId}" does not match URL goalId "${goalId}".`,
-      );
-    }
-
-    const col = await getGoalSpecsCollection();
-
-    // `approval` is server-owned (see resolveStoredApproval): the client may
-    // only (re)submit — never approve, reject, or revert a decision. The
-    // ladder fields ride along so a locked (manager-edited) ladder survives
-    // a stale tab's unrelated save — only `?tiersEdit=1` may change it.
-    const stored = await col.findOne(
-      { orgId: session.orgId, userId: session.userId, goalId },
-      {
-        projection: {
-          "spec.approval": 1,
-          "spec.widget": 1,
-          "spec.tiers": 1,
-          "spec.cadenceTiers": 1,
-          "spec.tiersLocked": 1,
-        },
-      },
-    );
-    const tiersEdit = req.query?.tiersEdit === "1";
-    const merged = preserveLockedLadders(
-      stored?.spec as Record<string, unknown> | undefined,
-      { ...candidate, goalId },
-      { tiersEdit },
-    );
-
-    const result = validateSpec(merged);
-    if (!result.ok) {
-      throw new HttpError(
-        400,
-        "validation_error",
-        "Spec failed validation.",
-        result.errors,
-      );
-    }
-
-    const now = new Date();
-    const classifierVersion =
-      typeof candidate.classifierVersion === "string"
-        ? (candidate.classifierVersion as string).slice(0, 200)
-        : null;
-
-    const resolved = resolveStoredApproval(
-      stored?.spec?.approval,
-      (result.spec as { approval?: unknown }).approval,
-      now.getTime(),
-    );
-    // Hard BYO gate (see applyComposedGate for the per-flow exemptions): a
-    // NEW COMPOSED tracker is stored pending whatever the body says, and —
-    // because the client skipped the hand-off — routed here.
-    const gate = applyComposedGate({
-      widget: result.spec.widget,
-      storedWidget: stored?.spec?.widget,
-      storedExists: Boolean(stored),
-      resolved,
-      now: now.getTime(),
+    const saved = await saveGoalSpec(session, goalId, candidate, {
+      tiersEdit: req.query?.tiersEdit === "1",
+      req,
     });
-    let approval = gate.approval;
-    const forcedRoute = gate.forced ? await resolveApprovalRoute(session) : null;
-    if (forcedRoute && approval) {
-      approval = { ...forcedRoute.response.approval, submittedAt: approval.submittedAt };
-    }
-    const { approval: _clientApproval, ...withoutApproval } =
-      result.spec as ValidatedSpec & { approval?: unknown };
-    const spec = (
-      approval ? { ...withoutApproval, approval } : withoutApproval
-    ) as ValidatedSpec;
-
-    // Compare-and-set on the approval status we resolved against, so a
-    // decision landing between the read above and this write isn't
-    // overwritten. A mismatch on an existing row makes the upsert collide
-    // with the unique (org,user,goal) index → 409, and the client refetches.
-    const storedStatus = (stored?.spec?.approval as { status?: unknown } | undefined)
-      ?.status;
-    let upserted;
-    try {
-      upserted = await col.findOneAndUpdate(
-        {
-          orgId: session.orgId,
-          userId: session.userId,
-          goalId,
-          "spec.approval.status":
-            typeof storedStatus === "string" ? storedStatus : { $exists: false },
-        },
-        {
-          $set: {
-            spec: spec as unknown as Record<string, unknown>,
-            generatedAt: now,
-            classifierVersion,
-          },
-          $setOnInsert: {
-            orgId: session.orgId,
-            userId: session.userId,
-            goalId,
-          },
-        },
-        { upsert: true, returnDocument: "after" },
-      );
-    } catch (err) {
-      if ((err as { code?: number })?.code === 11000) {
-        throw new HttpError(
-          409,
-          "approval_changed",
-          "This goal's approval changed while you were editing. Reload and try again.",
-        );
-      }
-      throw err;
-    }
-
-    if (forcedRoute) {
-      await notifyApprovalRoute({ req, session, goalId, route: forcedRoute });
-    }
-
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "goal_specs.upsert",
-      targetType: "goal_spec",
-      targetId: goalId,
-      after: {
-        widget: spec.widget,
-        kind: spec.kind,
-        ...(gate.forced ? { approvalForced: true } : {}),
-      },
-      ...networkMeta(req),
-    });
-
-    res.json({ spec: upserted?.spec ?? spec, generatedAt: now.toISOString() });
+    res.json({ spec: saved.spec, generatedAt: saved.generatedAt.toISOString() });
   } catch (err) {
     next(err);
   }

@@ -4,7 +4,12 @@
  */
 
 import { ANALYSIS, createDefaultClassifier } from "../ai/classifier/index.js";
-import { runPrGrade, runTierGrade } from "../ai/controller.js";
+import {
+  assertDocumentEgressAllowed,
+  runComposeWidget,
+  runPrGrade,
+  runTierGrade,
+} from "../ai/controller.js";
 import { aiUnconfigured } from "../ai/unconfigured.js";
 import type { ClassifyOutcome, McpAgents } from "./agents.js";
 
@@ -41,6 +46,25 @@ export const appMcpAgents: McpAgents = {
     return goals.map(
       (g) => out.get(g.id) ?? { goalId: g.id, error: abort.signal.aborted ? "Timed out." : "No result." },
     );
+  },
+
+  async compose(owner, input) {
+    // Same data-residency rule as the website: document text leaves for the
+    // AI provider only when the user's engagement allows it.
+    if (input.documentText) await assertDocumentEgressAllowed(owner.userId);
+    // Streamed upstream (no idle timeout on a long plan) with the larger
+    // budget; an MCP call has no 30s proxy wall in front of it.
+    const r = await runComposeWidget(
+      owner,
+      {
+        goalId: input.goalId,
+        goalTitle: input.goalTitle,
+        description: input.description,
+        ...(input.documentText ? { attachment: { text: input.documentText } } : {}),
+      },
+      { streaming: true, onDelta: () => undefined },
+    );
+    return { spec: r.spec, seeded: r.seeded, unrepresented: r.unrepresented };
   },
 
   async gradeTier(input) {

@@ -68,7 +68,7 @@ test("a client with a valid token initializes, lists tools and calls one over HT
     }),
   );
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 12);
+  assert.equal(tools.length, 13);
   const res = (await client.callTool({ name: "whats_next", arguments: {} })) as {
     content: Array<{ text: string }>;
   };

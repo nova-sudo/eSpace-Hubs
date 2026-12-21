@@ -130,7 +130,7 @@ export function registerAgentTools(
     "analyze_goals",
     {
       title: "Analyze goals",
-      description: `Run the eSpace Hubs goal analyst on up to ${MAX_ANALYZE} goals and return the tracker it suggests for each: what to measure, cadence, target and tier criteria. With no goal_ids it analyzes the goals that have no tracker yet. Nothing is saved: apply a suggestion on the Goals page.`,
+      description: `Run the eSpace Hubs goal analyst on up to ${MAX_ANALYZE} goals and return the tracker it suggests for each: what to measure, cadence, target and tier criteria. With no goal_ids it analyzes the goals that have no tracker yet. Nothing is saved: to set one up, call preview_tracker and save_tracker for that goal.`,
       inputSchema: {
         goal_ids: z.array(z.string().min(1).max(200)).max(MAX_ANALYZE).optional(),
       },
@@ -204,7 +204,7 @@ export function registerAgentTools(
         failed: results
           .filter((r): r is { goalId: string; error: string } => "error" in r)
           .map((r) => ({ goalId: r.goalId, title: titleOf(r.goalId), error: r.error })),
-        message: "Suggestions only. Open the Goals page and run Analyze to apply a tracker.",
+        message: "Suggestions only. To save one, call preview_tracker (mode \"analyze\") for the goal, show it to the user, then save_tracker.",
       };
     }),
   );
