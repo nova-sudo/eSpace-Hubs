@@ -1,17 +1,22 @@
 /**
- * Resolve `Authorization: Bearer esh_mcp_…` into the principal every MCP
- * tool runs as. Custody mirrors companion devices
+ * Resolve `Authorization: Bearer esh_mcp_…` (personal token) or
+ * `esh_mco_…` (OAuth access token) into the principal every MCP tool runs as. Custody mirrors companion devices
  * (modules/companion/bearer-auth.ts): only the token's SHA-256 is stored.
  * A token is refused when it is revoked, expired, or its user is no
  * longer active.
  */
 
+import type { ObjectId } from "mongodb";
 import {
+  getMcpOAuthGrantsCollection,
   getMcpTokensCollection,
   getUsersCollection,
 } from "../../db/collections.js";
+import type { McpScope } from "../../db/types.js";
 import { logger } from "../../lib/logger.js";
+import { mongoGrantStore } from "./oauth-store.js";
 import {
+  OAUTH_ACCESS_PREFIX,
   hashMcpToken,
   isTokenUsable,
   isUserAllowed,
@@ -34,10 +39,26 @@ export async function resolveMcpPrincipal(
   const plaintext = parseBearerToken(authorization);
   if (!plaintext) return null;
 
-  const tokens = await getMcpTokensCollection();
-  const row = await tokens.findOne({ tokenHash: hashMcpToken(plaintext) });
   const now = new Date();
-  if (!row || !isTokenUsable(row, now)) return null;
+  const hash = hashMcpToken(plaintext);
+  let row: { _id: ObjectId; userId: ObjectId; orgId: ObjectId; scopes: McpScope[] } | null = null;
+  let touch: (set: Record<string, unknown>) => Promise<unknown>;
+
+  if (plaintext.startsWith(OAUTH_ACCESS_PREFIX)) {
+    // An access token from MCP sign-in (OAuth): the grant must be active,
+    // unrevoked, and its 1-hour access token still live.
+    const grant = await mongoGrantStore.findByAccess(hash, now);
+    if (grant?.userId && grant.orgId) {
+      row = { _id: grant._id, userId: grant.userId, orgId: grant.orgId, scopes: grant.scopes };
+    }
+    touch = (set) => getMcpOAuthGrantsCollection().then((c) => c.updateOne({ _id: grant!._id }, { $set: set }));
+  } else {
+    const tokens = await getMcpTokensCollection();
+    const t = await tokens.findOne({ tokenHash: hash });
+    if (t && isTokenUsable(t, now)) row = t;
+    touch = (set) => tokens.updateOne({ _id: t!._id }, { $set: set });
+  }
+  if (!row) return null;
 
   const users = await getUsersCollection();
   const user = await users.findOne({ _id: row.userId, orgId: row.orgId });
@@ -47,17 +68,14 @@ export async function resolveMcpPrincipal(
   const last = lastUsedTouch.get(key) ?? 0;
   if (now.getTime() - last >= LAST_USED_THROTTLE_MS) {
     lastUsedTouch.set(key, now.getTime());
-    void tokens
-      .updateOne(
-        { _id: row._id },
-        { $set: { lastUsedAt: now, ...(clientName ? { lastClient: clientName.slice(0, 200) } : {}) } },
-      )
-      .catch((err: unknown) => {
+    void touch({ lastUsedAt: now, ...(clientName ? { lastClient: clientName.slice(0, 200) } : {}) }).catch(
+      (err: unknown) => {
         logger.warn(
           { err: err instanceof Error ? err.message : String(err) },
           "[mcp.token] lastUsedAt bump failed",
         );
-      });
+      },
+    );
   }
 
   return {

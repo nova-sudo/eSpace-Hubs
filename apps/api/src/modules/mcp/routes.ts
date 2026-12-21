@@ -29,6 +29,20 @@ import type { McpPrincipal } from "./tokens.js";
 import { mongoMcpWrites, type McpWrites } from "./writes.js";
 import type { McpAgents } from "./agents.js";
 import { appMcpAgents } from "./agents-ai.js";
+import { ObjectId } from "mongodb";
+import { getUsersCollection } from "../../db/collections.js";
+import { appOrigin } from "../../lib/app-url.js";
+import { networkMeta } from "../../lib/audit.js";
+import { HttpError } from "../../middleware/error-handler.js";
+import { bearerChallenge, oauthUrls, type OAuthUrls } from "./oauth-core.js";
+import { McpOAuthProvider } from "./oauth-provider.js";
+import { buildOAuthConsentRouter, buildOAuthPublicRouter } from "./oauth-routes.js";
+import {
+  listConnections,
+  mongoGrantStore,
+  revokeConnection,
+  toPublicConnection,
+} from "./oauth-store.js";
 
 // ─── token management (browser session) ─────────────────────────────
 
@@ -40,7 +54,62 @@ mcpTokensRouter.post(
   buildLimiter({ windowMs: 60 * 60 * 1000, max: 20, label: "token creation" }),
   createTokenHandler,
 );
+// Apps connected through MCP sign-in (OAuth) — listed and revoked here too.
+mcpTokensRouter.get("/connections", requireAuth(), (req, res, next) => {
+  void (async () => {
+    try {
+      const s = req.session!;
+      const rows = await listConnections(s.orgId, s.userId, new Date());
+      res.json({ connections: rows.map(toPublicConnection) });
+    } catch (err) {
+      next(err);
+    }
+  })();
+});
+mcpTokensRouter.delete("/connections/:id", requireAuth(), (req, res, next) => {
+  void (async () => {
+    try {
+      const s = req.session!;
+      const id = String(req.params.id ?? "");
+      if (!ObjectId.isValid(id)) throw new HttpError(404, "not_found", "No such connection.");
+      const row = await revokeConnection(s.orgId, s.userId, new ObjectId(id), new Date());
+      if (!row) throw new HttpError(404, "not_found", "No such connection.");
+      await writeAudit({
+        orgId: s.orgId,
+        actorUserId: s.userId,
+        actorRole: s.role,
+        action: "mcp.oauth_revoke",
+        targetType: "mcp_oauth_grant",
+        targetId: id,
+        before: { client: row.clientName, scopes: row.scopes },
+        after: null,
+        ...networkMeta(req),
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  })();
+});
 mcpTokensRouter.delete("/:id", requireAuth(), revokeTokenHandler);
+
+// ─── MCP sign-in (OAuth) ────────────────────────────────────────────
+
+/** Public URLs of the flow, from APP_URL (read per call so tests and env changes apply). */
+export const mcpOAuthUrls = (): OAuthUrls => oauthUrls(appOrigin());
+export const mcpOAuthProvider = new McpOAuthProvider(mongoGrantStore, mcpOAuthUrls);
+/** Mounted at the app root, before the global CORS policy. */
+export const mcpOAuthPublicRouter: Router = buildOAuthPublicRouter(mcpOAuthProvider, mcpOAuthUrls);
+/** Mounted at /api/v1/oauth, after the session middleware. */
+export const mcpOAuthConsentRouter: Router = buildOAuthConsentRouter({
+  provider: mcpOAuthProvider,
+  loadUser: async (req) => {
+    const s = req.session;
+    if (!s) return null;
+    return getUsersCollection().then((c) => c.findOne({ _id: s.userId, orgId: s.orgId }));
+  },
+  audit: writeAudit,
+});
 
 // ─── the MCP endpoint (bearer token) ────────────────────────────────
 
@@ -78,6 +147,8 @@ export interface McpHandlerDeps {
   audit: McpServerOptions["audit"];
   writes?: McpWrites;
   agents?: McpAgents;
+  /** Where the 401 challenge points clients to sign in (OAuth discovery). */
+  oauthUrls?: () => OAuthUrls;
 }
 
 /** The POST handler, with its IO injected so tests can drive it over real HTTP. */
@@ -87,12 +158,17 @@ export function buildMcpHandler(deps: McpHandlerDeps) {
       const clientName = clientNameOf(req.body);
       const principal = await deps.resolvePrincipal(req.headers["authorization"], clientName);
       if (!principal) {
-        res.setHeader("WWW-Authenticate", 'Bearer realm="eSpace Hubs MCP"');
+        res.setHeader(
+          "WWW-Authenticate",
+          deps.oauthUrls
+            ? bearerChallenge(deps.oauthUrls(), Boolean(req.headers["authorization"]))
+            : 'Bearer realm="eSpace Hubs MCP"',
+        );
         jsonRpcError(
           res,
           401,
           -32001,
-          "Missing or invalid token. Create one in eSpace Hubs under Settings, AI assistants.",
+          "Missing or invalid token. Sign in when your assistant asks, or create a token in eSpace Hubs under Settings, AI assistants.",
         );
         return;
       }
@@ -141,6 +217,7 @@ const mcpHandler = buildMcpHandler({
   audit: writeAudit,
   writes: mongoMcpWrites,
   agents: appMcpAgents,
+  oauthUrls: mcpOAuthUrls,
 });
 mcpRouter.post("/", mcpIpCeiling, mcpCredentialLimiter, (req, res, next) => {
   void mcpHandler(req, res, next);

@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Settings → AI assistants. Connect Claude Code, Cursor or any MCP client
- * to eSpace Hubs: the endpoint URL, a personal access token (shown once),
- * copy-paste setup, and the list of active tokens with revoke.
+ * Settings → AI assistants. Connect Claude.ai, ChatGPT, Claude Code, Cursor
+ * or any MCP client to eSpace Hubs: the endpoint URL (assistants that
+ * support sign-in need nothing else), a personal access token (shown once)
+ * for the rest, copy-paste setup, and the connected apps and active
+ * tokens with revoke.
  *
  * A token is read-only by default. "Read and write" also lets the
  * assistant add and edit goals, record readings, star evidence and answer
@@ -33,6 +35,7 @@ import {
   jsonConfig,
   mcpUrl,
 } from "./mcp-setup.js";
+import { useMcpConnections } from "./use-mcp-connections.js";
 import { useMcpTokens } from "./use-mcp-tokens.js";
 
 async function copy(text, what) {
@@ -67,6 +70,8 @@ export function AiAssistantsPanel() {
   const origin = useOrigin();
   const url = mcpUrl(origin);
   const { tokens, error, create, revoke } = useMcpTokens();
+  const { connections, error: connError, disconnect } = useMcpConnections();
+  const [disconnectingId, setDisconnectingId] = useState(null);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("90");
   const [access, setAccess] = useState("read");
@@ -105,6 +110,19 @@ export function AiAssistantsPanel() {
     toast.success(`${t.name} revoked.`);
   }
 
+  async function handleDisconnect(c) {
+    const ok = window.confirm(`Disconnect ${c.clientName}? It loses access right away.`);
+    if (!ok) return;
+    setDisconnectingId(c.id);
+    const r = await disconnect(c.id);
+    setDisconnectingId(null);
+    if (!r.ok) {
+      toast.error(r.error);
+      return;
+    }
+    toast.success(`${c.clientName} disconnected.`);
+  }
+
   const token = fresh || undefined;
 
   return (
@@ -118,6 +136,20 @@ export function AiAssistantsPanel() {
           evidence for you.
         </p>
         <CodeBlock text={url} label="link" />
+        <p className="mb-0 mt-3 max-w-[640px] text-[13px] leading-[1.5] text-muted-fg">
+          In Claude.ai or ChatGPT, add a custom connector with just this link. You&apos;ll be
+          asked to sign in here and choose what it may do. For Claude Code, Cursor and other
+          tools, create a token below.
+        </p>
+      </Section>
+
+      <Section title="Connected apps">
+        <ConnectionList
+          connections={connections}
+          error={connError}
+          busyId={disconnectingId}
+          onDisconnect={handleDisconnect}
+        />
       </Section>
 
       <Section title="Create a token">
@@ -178,9 +210,6 @@ export function AiAssistantsPanel() {
             </div>
             <CodeBlock text={jsonConfig(url, token)} label="config" />
           </div>
-          <p className="m-0 text-[12.5px] text-muted-fg">
-            Signing in from Claude.ai and ChatGPT connectors with just the link is coming next.
-          </p>
         </div>
       </Section>
 
@@ -188,6 +217,59 @@ export function AiAssistantsPanel() {
         <TokenList tokens={tokens} error={error} revokingId={revokingId} onRevoke={handleRevoke} />
       </Section>
     </div>
+  );
+}
+
+function ConnectionList({ connections, error, busyId, onDisconnect }) {
+  if (connections === null) return <TileState kind="loading" message="Loading connected apps…" />;
+  if (error) return <TileState kind="error" message={error} />;
+  if (connections.length === 0) {
+    return (
+      <TileState
+        kind="empty"
+        message="No connected apps."
+        sub="Add the link above as a connector in Claude.ai or ChatGPT and approve it."
+      />
+    );
+  }
+  return (
+    <Card className="p-0">
+      {connections.map((c, i) => (
+        <div
+          key={c.id}
+          className={cn(
+            "flex items-center justify-between gap-4 px-5 py-4",
+            i > 0 && "border-t border-line",
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[14.5px] font-bold text-fg">{c.clientName}</span>
+              <Badge tone={c.scopes?.includes("goals:write") ? "lav" : "sky"}>
+                {accessLabel(c.scopes)}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-muted-fg">
+              <span>
+                Connected: {c.connectedAt ? new Date(c.connectedAt).toLocaleDateString() : "Unknown"}
+              </span>
+              <span>
+                Last used: {c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleString() : "Never"}
+                {c.lastClient ? ` · ${c.lastClient}` : ""}
+              </span>
+            </div>
+          </div>
+          <IconButton
+            label={busyId === c.id ? "Disconnecting…" : `Disconnect ${c.clientName}`}
+            onCard
+            onClick={() => onDisconnect(c)}
+            disabled={busyId === c.id}
+          >
+            <Trash2 size={15} />
+          </IconButton>
+        </div>
+      ))}
+    </Card>
   );
 }
 

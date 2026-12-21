@@ -22,6 +22,8 @@ import type {
   AuthToken,
   CompanionDevice,
   CompanionPairing,
+  McpOAuthClient,
+  McpOAuthGrant,
   McpToken,
   EvidenceItem,
   GithubLink,
@@ -182,6 +184,16 @@ export async function getCompanionPairingsCollection(): Promise<
 export async function getMcpTokensCollection(): Promise<Collection<McpToken>> {
   const db = await getDb();
   return db.collection<McpToken>("mcp_tokens");
+}
+
+export async function getMcpOAuthClientsCollection(): Promise<Collection<McpOAuthClient>> {
+  const db = await getDb();
+  return db.collection<McpOAuthClient>("mcp_oauth_clients");
+}
+
+export async function getMcpOAuthGrantsCollection(): Promise<Collection<McpOAuthGrant>> {
+  const db = await getDb();
+  return db.collection<McpOAuthGrant>("mcp_oauth_grants");
 }
 
 export async function getNotificationsCollection(): Promise<
@@ -645,6 +657,24 @@ async function ensureIndexes(): Promise<void> {
     },
   ]);
 
+  const mcpOAuthClients = await getMcpOAuthClientsCollection();
+  await mcpOAuthClients.createIndexes([
+    { key: { clientId: 1 }, name: "mcp_oauth_clients_id_uniq", unique: true },
+  ]);
+
+  const mcpOAuthGrants = await getMcpOAuthGrantsCollection();
+  await mcpOAuthGrants.createIndexes([
+    // Each secret is looked up by its hash; absent until that stage.
+    { key: { requestHash: 1 }, name: "mcp_oauth_grants_request", unique: true, partialFilterExpression: { requestHash: { $type: "string" } } },
+    { key: { codeHash: 1 }, name: "mcp_oauth_grants_code", unique: true, partialFilterExpression: { codeHash: { $type: "string" } } },
+    { key: { accessHash: 1 }, name: "mcp_oauth_grants_access", unique: true, partialFilterExpression: { accessHash: { $type: "string" } } },
+    { key: { refreshHash: 1 }, name: "mcp_oauth_grants_refresh", unique: true, partialFilterExpression: { refreshHash: { $type: "string" } } },
+    // Settings → AI assistants: the user's connected apps.
+    { key: { userId: 1, stage: 1, approvedAt: -1 }, name: "mcp_oauth_grants_user" },
+    // Pending requests and codes die in minutes, issued grants with their refresh token.
+    { key: { expiresAt: 1 }, name: "mcp_oauth_grants_ttl", expireAfterSeconds: 0 },
+  ]);
+
   const companionPairings = await getCompanionPairingsCollection();
   await companionPairings.createIndexes([
     {
@@ -857,7 +887,7 @@ async function ensureIndexes(): Promise<void> {
   ]);
 
   logger.debug(
-    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, mcp_tokens, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, github_links",
+    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, mcp_tokens, mcp_oauth_clients, mcp_oauth_grants, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, github_links",
   );
 }
 

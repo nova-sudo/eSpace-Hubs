@@ -25,6 +25,7 @@ import { hubConfigsValidator } from "./hub-configs.schema.js";
 import { companionDevicesValidator } from "./companion-devices.schema.js";
 import { companionPairingsValidator } from "./companion-pairings.schema.js";
 import { mcpTokensValidator } from "./mcp-tokens.schema.js";
+import { mcpOAuthClientsValidator, mcpOAuthGrantsValidator } from "./mcp-oauth.schema.js";
 import { notificationsValidator } from "./notifications.schema.js";
 import {
   managerGoalVerdictEventsValidator,
@@ -66,6 +67,8 @@ export const COLLECTION_DEFS: readonly CollectionDef[] = [
   { name: "companion_devices", validator: companionDevicesValidator },
   { name: "companion_pairings", validator: companionPairingsValidator },
   { name: "mcp_tokens", validator: mcpTokensValidator },
+  { name: "mcp_oauth_clients", validator: mcpOAuthClientsValidator },
+  { name: "mcp_oauth_grants", validator: mcpOAuthGrantsValidator },
   { name: "notifications", validator: notificationsValidator },
   { name: "manager_goal_verdicts", validator: managerGoalVerdictsValidator },
   {

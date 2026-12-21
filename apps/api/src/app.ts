@@ -59,7 +59,12 @@ import { tierPoliciesRouter } from "./modules/tier-policies/routes.js";
 import { assignedGoalsRouter } from "./modules/assigned-goals/routes.js";
 import { companionRouter } from "./modules/companion/routes.js";
 import { githubLinksRouter } from "./modules/github-links/routes.js";
-import { mcpRouter, mcpTokensRouter } from "./modules/mcp/routes.js";
+import {
+  mcpOAuthConsentRouter,
+  mcpOAuthPublicRouter,
+  mcpRouter,
+  mcpTokensRouter,
+} from "./modules/mcp/routes.js";
 
 /**
  * Cast a connect-style middleware to Express's RequestHandler. helmet,
@@ -91,6 +96,12 @@ export function buildApp(): Application {
       }),
     ),
   );
+
+  // MCP sign-in (OAuth): discovery, authorize, token, register, revoke.
+  // Before the CORS policy below — AI platforms call these from their own
+  // servers and browser-based MCP clients from any origin. The handlers
+  // parse their own bodies and set their own (open, credential-less) CORS.
+  app.use(mcpOAuthPublicRouter);
 
   app.use(
     cors({
@@ -196,6 +207,8 @@ export function buildApp(): Application {
   // MCP endpoint (bearer token) + its token management (session).
   app.use("/api/v1/mcp", mcpRouter);
   app.use("/api/v1/mcp-tokens", mcpTokensRouter);
+  // The website's consent page for MCP sign-in (session).
+  app.use("/api/v1/oauth", mcpOAuthConsentRouter);
 
   // ─── tail handlers ─────────────────────────────────────────────────
   app.use(notFoundHandler);
