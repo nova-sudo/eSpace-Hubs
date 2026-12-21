@@ -66,7 +66,7 @@ import {
   readGoalLiveReading,
   subscribeGoalLiveReadings,
 } from "./live-readings-store";
-import { gradeNumericTier, numericReadingFor } from "./grade-numeric";
+import { currentReadings, gradeNumericTier, numericReadingFor } from "./grade-numeric";
 import {
   inferIncidentMode,
   filterByPeriod,
@@ -960,7 +960,7 @@ export function useGoalTier(goalId, spec) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cadence, goalId, entries, lockTick, spec]);
 
-  const snapReading = useMemo(
+  const latestSnapshot = useMemo(
     () => latestReadingFor(snapshots, goalId),
     [snapshots, goalId],
   );
@@ -981,7 +981,7 @@ export function useGoalTier(goalId, spec) {
     getGoalLiveReadingsSnapshot,
     getGoalLiveReadingsServerSnapshot,
   );
-  const liveReading = useMemo(() => {
+  const { live: liveReading, snapshot: snapReading } = useMemo(() => {
     const live = readGoalLiveReading(goalId);
     // Accept the reading ONLY when it was published for the CURRENT widget kind.
     // The store is never cleared on reclassification, so a goal that used to be
@@ -990,9 +990,9 @@ export function useGoalTier(goalId, spec) {
     // This is what lets AUTO widgets (first-pass rate, merged count, linkage, …)
     // grade on the value the MOUNTED widget computes — instead of "awaiting data"
     // until a snapshot is captured (a fresh setup has none).
-    return live?.widget === spec?.widget ? live : null;
+    return currentReadings(spec, live?.widget === spec?.widget ? live : null, latestSnapshot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec?.widget, goalId, liveTick]);
+  }, [spec?.widget, goalId, liveTick, latestSnapshot]);
 
   // W1: the single numeric reading the widget is graded on, when a numeric
   // ladder (tierScale) exists. Null for qualitative widgets / no data yet.
@@ -1013,8 +1013,16 @@ export function useGoalTier(goalId, spec) {
   // INCIDENT_LOG case (snapReading is never legitimately set for it) and
   // liveReading is scorecard-only, so OR-ing them could only let a stale reading
   // left by a reclassified goal inflate the gate.
-  const hasAnyData =
-    spec?.widget === SPEC_KINDS.INCIDENT_LOG
+  // DEFECT_RATE and RESTORE_TIME are read, not logged: the only entry they can
+  // hold is a disputed match, which is not evidence that anything was measured.
+  const isMeasuredOnly = spec?.widget === SPEC_KINDS.DEFECT_RATE || spec?.widget === SPEC_KINDS.RESTORE_TIME;
+  // `incomplete`: the widget has a number but not all the data behind it, so
+  // grading it could reward what is missing. It waits, like having no data.
+  const hasAnyData = liveReading?.incomplete
+    ? false
+    : isMeasuredOnly
+    ? liveReading != null || Number.isFinite(snapReading?.cumulative)
+    : spec?.widget === SPEC_KINDS.INCIDENT_LOG
       ? incidentHasCurrentData(spec, entries)
       : (Array.isArray(entries) && entries.length > 0) ||
         snapReading != null ||
@@ -1439,7 +1447,9 @@ export function readCappedGoalTier(goalId, spec, entries, lockedKeys, snapReadin
   // persisted, so hydration can't supply them on a fresh device. Matches the
   // number the widget shows (grade-numeric.js). No consistency cap for numeric.
   if (tierScale) {
-    const reading = numericReadingFor(spec, entries, snapReading);
+    const live = readGoalLiveReading(goalId);
+    const { snapshot } = currentReadings(spec, live?.widget === spec.widget ? live : null, snapReading);
+    const reading = numericReadingFor(spec, entries, snapshot);
     const v = reading ? gradeNumericTier(reading.value, tierScale) : null;
     return v ? { tier: v.tier, reasoning: v.reasoning || "" } : null;
   }

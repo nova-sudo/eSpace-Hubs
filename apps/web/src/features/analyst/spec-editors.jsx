@@ -34,6 +34,7 @@ import {
   parseTicketTypes,
 } from "@/features/integrations";
 import { isoDaysAgo } from "@/lib/date";
+import { EnvironmentsEditor } from "./environments-editor";
 
 /**
  * Apply a `source.filter[key]` change to a spec.source, returning the
@@ -362,7 +363,7 @@ const SCORECARD_MIN_COMPONENTS = 2;
  * component, each exposing widget kind, weight, target threshold, and
  * (for code-host components) repo scope. Add/remove respect the 2–3 cap.
  */
-export function ScorecardEditor({ scorecard, repoOptions = [], onChange }) {
+export function ScorecardEditor({ scorecard, repoOptions = [], jobOptions = [], onChange }) {
   const components = scorecard?.components || [];
 
   function setComponentAt(index, patch) {
@@ -422,6 +423,7 @@ export function ScorecardEditor({ scorecard, repoOptions = [], onChange }) {
           index={i}
           component={c}
           repoOptions={repoOptions}
+          jobOptions={jobOptions}
           onPatch={(patch) => setComponentAt(i, patch)}
           onRemove={() => removeAt(i)}
           canRemove={components.length > SCORECARD_MIN_COMPONENTS}
@@ -441,6 +443,7 @@ export function ComponentEditorRow({
   index,
   component,
   repoOptions = [],
+  jobOptions = [],
   onPatch,
   onRemove,
   canRemove,
@@ -448,8 +451,10 @@ export function ComponentEditorRow({
   const target =
     component?.source?.target || component?.manual?.target || null;
   const provider = component?.source?.provider;
+  const isRestoreTime = component?.widget === "RESTORE_TIME" && Boolean(component.source);
   const supportsRepoScope =
     component?.kind === "auto" &&
+    !isRestoreTime &&
     (provider === "github" ||
       provider === "gitlab" ||
       provider === "combined" ||
@@ -558,6 +563,14 @@ export function ComponentEditorRow({
       {supportsRepoScope ? (
         <RepoPicker value={currentRepo} options={repoOptions} onChange={onChangeRepo} />
       ) : null}
+      {isRestoreTime ? (
+        <EnvironmentsEditor
+          source={component.source}
+          repoOptions={repoOptions}
+          jobOptions={jobOptions}
+          onChange={(source) => onPatch({ source })}
+        />
+      ) : null}
       {component.widget === "CODE_RUBRIC" ? (
         <RubricCriteriaEditor
           criteria={component.manual?.items || []}
@@ -651,6 +664,18 @@ export function defaultSourceFor(widget) {
       return { provider: "github_actions", metric: "lead_time", window, target: null };
     case "BUILD_PASS_RATE":
       return { provider: "github_actions", metric: "build_pass_rate", window, target: null };
+    // The three PR-share kinds used to fall through to merged_count, so
+    // picking one by hand saved a tracker that counted the wrong thing.
+    case "ASSISTED_SHARE":
+      return { provider: "combined", metric: "assisted_share", window: "quarter", target: { op: ">=", value: 70 } };
+    case "LABEL_SHARE":
+      return { provider: "combined", metric: "label_share", window, target: null };
+    case "TICKET_TYPE_SHARE":
+      return { provider: "combined", metric: "ticket_type_share", window, target: null };
+    case "DEFECT_RATE":
+      return { provider: "combined", metric: "defect_rate", window: "quarter", target: { op: "<=", value: 10 } };
+    case "RESTORE_TIME":
+      return { provider: "combined", metric: "restore_time", window: "quarter", target: { op: "<=", value: 120 } };
     default:
       return { provider: "combined", metric: "merged_count", window, target: null };
   }
@@ -688,6 +713,8 @@ const PERCENT_WIDGETS = new Set([
   "FIRST_PASS_RATE",
   "LINKAGE",
   "BUILD_PASS_RATE",
+  "ASSISTED_SHARE",
+  "DEFECT_RATE",
   "MILESTONE",
   "RECURRING_MILESTONE",
   "CODE_RUBRIC",
@@ -699,6 +726,7 @@ function unitForWidget(widget) {
   if (PERCENT_WIDGETS.has(widget)) return "%";
   if (DAY_WIDGETS.has(widget)) return "d";
   if (widget === "LEAD_TIME") return "m";
+  if (widget === "RESTORE_TIME") return "minutes";
   return "";
 }
 
@@ -802,6 +830,7 @@ export function SpecSetupEditor({ spec, onChange }) {
       <ScorecardEditor
         scorecard={spec.scorecard}
         repoOptions={repoOptions}
+        jobOptions={jobOptions}
         onChange={(nextScorecard) => {
           // Keep the outer kind in sync with the components (validator
           // cross-check): hybrid if any MANUAL component, else auto.
@@ -819,8 +848,10 @@ export function SpecSetupEditor({ spec, onChange }) {
   }
 
   const provider = spec.source?.provider;
+  const showEnvironments = Boolean(spec.source) && spec.widget === "RESTORE_TIME";
   const showRepo =
     spec.kind !== "manual" &&
+    !showEnvironments &&
     (provider === "github" ||
       provider === "gitlab" ||
       provider === "combined" ||
@@ -844,6 +875,14 @@ export function SpecSetupEditor({ spec, onChange }) {
   return (
     <div className="flex flex-col gap-2">
       <TargetEditor spec={spec} onChange={onChange} />
+      {showEnvironments ? (
+        <EnvironmentsEditor
+          source={spec.source}
+          repoOptions={repoOptions}
+          jobOptions={jobOptions}
+          onChange={(source) => onChange({ ...spec, source })}
+        />
+      ) : null}
       {showRepo ? (
         <RepoPicker
           value={spec.source?.filter?.repo || null}

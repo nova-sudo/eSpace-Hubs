@@ -26,6 +26,8 @@ import { FirstPassRateWidget } from "./first-pass-rate-widget";
 import { AssistedShareWidget } from "./assisted-share-widget";
 import { LabelShareWidget } from "./label-share-widget";
 import { TicketTypeShareWidget } from "./ticket-type-share-widget";
+import { DefectRateWidget } from "./defect-rate-widget";
+import { RestoreTimeWidget } from "./restore-time-widget";
 import { DeployFrequencyWidget } from "./deploy-frequency-widget";
 import { LeadTimeWidget } from "./lead-time-widget";
 import { BuildPassRateWidget } from "./build-pass-rate-widget";
@@ -79,7 +81,7 @@ registerWidget(SPEC_KINDS.ASSISTED_SHARE, {
   variant: SPEC_VARIANTS.AUTO,
   Component: AssistedShareWidget,
   description:
-    "% of merged PRs carrying an assistant label (claude-code-assisted and friends). A lower bound — unlabelled assisted work can't be seen.",
+    "% of merged PRs made with an AI assistant, by label or by the signature Claude Code leaves in the description. A lower bound: assisted work with neither can't be seen.",
 });
 registerWidget(SPEC_KINDS.LABEL_SHARE, {
   variant: SPEC_VARIANTS.AUTO,
@@ -92,6 +94,18 @@ registerWidget(SPEC_KINDS.TICKET_TYPE_SHARE, {
   Component: TicketTypeShareWidget,
   description:
     "% (or count) of merged PRs whose linked Jira ticket is a Bug (or another type). Needs Jira; unlinked PRs are reported as unresolved, so this is a floor.",
+});
+registerWidget(SPEC_KINDS.DEFECT_RATE, {
+  variant: SPEC_VARIANTS.AUTO,
+  Component: DefectRateWidget,
+  description:
+    "Post-delivery defects per merged PR this quarter: reverts, bug and hotfix PRs matched to the PR they repair, with root cause where it was written down.",
+});
+registerWidget(SPEC_KINDS.RESTORE_TIME, {
+  variant: SPEC_VARIANTS.AUTO,
+  Component: RestoreTimeWidget,
+  description:
+    "How long each dev environment stayed broken this quarter, from its first failed deploy to the next good one, plus whether its runbook exists and is current.",
 });
 registerWidget(SPEC_KINDS.DEPLOY_FREQUENCY, {
   variant: SPEC_VARIANTS.AUTO,

@@ -39,8 +39,10 @@ import {
   avgReviewerComments,
   filterMrsByRepo,
   firstPassRatePct,
-  labelSharePct,
+  assistedSharePct,
+  quarterOf,
   resolveWatchedLabels,
+  watchesSignature,
   linkagePct,
   medianTurnaroundDays,
 } from "@/features/integrations";
@@ -59,6 +61,7 @@ const WEEK = 7 * DAY;
  *   goals:     { l1s: [...] }, // user's goal tree
  *   specs:     Map<goalId, spec>, // classified specs
  *   mrs:       Array<MR>,      // merged PRs visible in this snapshot's window
+ *   allMrs?:   Array<MR>,      // every merged PR fetched, when `mrs` is one week's
  *   events:    Array<Event>,   // event-feed entries (90d-capped)
  *   tickets:   Array<JiraIssue>,
  *   allInputs: { [goalId]: Array<entry> },
@@ -149,6 +152,8 @@ function readGoal(spec, goal, ctx) {
     // can't re-fetch — the last needs Jira issue types) — freeze whatever
     // the widget last published.
     case SPEC_KINDS.TICKET_TYPE_SHARE:
+    case SPEC_KINDS.DEFECT_RATE:
+    case SPEC_KINDS.RESTORE_TIME:
     case SPEC_KINDS.DEPLOY_FREQUENCY:
     case SPEC_KINDS.LEAD_TIME:
     case SPEC_KINDS.BUILD_PASS_RATE:
@@ -268,14 +273,20 @@ function readRubric(spec, ctx) {
  * else the legacy single filter, else the user's `label_select` answer,
  * else (assisted only) the assistant defaults. A LABEL_SHARE spec with
  * nothing to watch freezes null, not 0 — nothing was measured.
+ *
+ * ASSISTED_SHARE is a quarterly number, so its reading is the quarter up to
+ * this week. Freezing the week alone put "100" under a tile saying 96%.
  */
 function readLabelShare(spec, ctx, { assisted }) {
-  const inWindow = mrsInWindow(specMrs(spec, ctx), ctx.weekStart, ctx.weekEnd);
-  const labels = resolveWatchedLabels(spec.source, {
-    assisted,
-    ctxLabels: labelSelectAnswers(spec),
-  });
-  const result = labels.length > 0 ? labelSharePct(inWindow, labels) : null;
+  const from = assisted ? new Date(quarterFor(ctx).startMs) : ctx.weekStart;
+  const mrs = assisted ? filterMrsByRepo(ctx.allMrs || ctx.mrs, spec?.source?.filter?.repo) : specMrs(spec, ctx);
+  const inWindow = mrsInWindow(mrs, from, ctx.weekEnd);
+  const opts = { assisted, ctxLabels: labelSelectAnswers(spec) };
+  const labels = resolveWatchedLabels(spec.source, opts);
+  const result =
+    labels.length > 0
+      ? assistedSharePct(inWindow, labels, { signature: watchesSignature(spec.source, opts) })
+      : null;
   const value =
     spec.source?.labelMode === "count"
       ? result
@@ -289,6 +300,9 @@ function readLabelShare(spec, ctx, { assisted }) {
     windowMet: evalMet(value, target, "recompute"),
   });
 }
+
+/** `weekEnd` is exclusive: a week ending 1 January 00:00 is still last quarter's. */
+const quarterFor = (ctx) => quarterOf(ctx.weekEnd.getTime() - 1);
 
 /** The spec's `label_select` context answers, flattened and lower-cased. */
 function labelSelectAnswers(spec) {
@@ -328,12 +342,21 @@ function readFirstPass(spec, ctx) {
  * ("87%", "3.2/wk"); we keep the leading number for trend surfaces but
  * never judge windowMet off it — display provenance isn't a measurement.
  */
+/**
+ * These publish a sentence, and may have no number at all ("no failed deploys
+ * in 42 deploys"). Taking the leading number would freeze 42 as the minutes.
+ */
+const SCORE_ONLY = new Set([SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
+
 function readFromLive(spec, goal, ctx) {
   const envelope =
     typeof ctx.readLive === "function" ? ctx.readLive(goal.id) : null;
+  // A quarter's number seen after it rolled over is the next quarter's.
+  const sameQuarter =
+    !SCORE_ONLY.has(spec.widget) || envelope?.provenance?.window === quarterFor(ctx).label;
   const value =
-    envelope && (!envelope.widget || envelope.widget === spec.widget)
-      ? leadingNumber(envelope.value)
+    envelope && sameQuarter && (!envelope.widget || envelope.widget === spec.widget)
+      ? leadingNumber(SCORE_ONLY.has(spec.widget) ? envelope.score : envelope.value)
       : null;
   return baseReading(spec, ctx, {
     weekContribution: null,
@@ -525,11 +548,12 @@ function resolveCadence(spec) {
 }
 
 function baseReading(spec, ctx, fields) {
-  const cadence = resolveCadence(spec);
+  const quarterly = SCORE_ONLY.has(spec.widget) || spec.widget === SPEC_KINDS.ASSISTED_SHARE;
+  const cadence = quarterly ? "quarterly" : resolveCadence(spec);
   const target = spec.manual?.target || spec.source?.target || null;
   return {
     cadence,
-    cadenceWindow: cadenceWindowFor(cadence, ctx.weekEnd),
+    cadenceWindow: quarterly ? quarterFor(ctx).key : cadenceWindowFor(cadence, ctx.weekEnd),
     weekContribution: fields.weekContribution ?? null,
     cumulative: fields.cumulative ?? null,
     target: target ? { op: target.op, value: target.value } : null,

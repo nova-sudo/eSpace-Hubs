@@ -39,6 +39,15 @@ export const SPEC_KINDS = Object.freeze({
   // `source.filter.ticketType` names the type(s); the widget hydrates
   // issue types from Jira for the keys it finds in PR titles/branches.
   TICKET_TYPE_SHARE: "TICKET_TYPE_SHARE",
+  // Post-delivery defects: merged PRs (by anyone) that repair a PR this
+  // person merged, over the PRs they merged this quarter. Unlike the two
+  // shares above it charges a defect to whoever's work broke, not to
+  // whoever fixed it.
+  DEFECT_RATE: "DEFECT_RATE",
+  // How long a dev environment stays broken: first failed deploy to the end
+  // of the next good one, over the environments named in
+  // `source.environments` (see environments.js).
+  RESTORE_TIME: "RESTORE_TIME",
   // Phase D3: CI/CD delivery widgets. Each is an AUTO widget that
   // reads from a single Jenkins job (`source.filter.job`) OR a
   // single GitHub Actions repo (`source.filter.repo`). Driven by
@@ -156,6 +165,8 @@ export const SOURCE_METRICS = Object.freeze({
   ASSISTED_SHARE: "assisted_share",
   LABEL_SHARE: "label_share",
   TICKET_TYPE_SHARE: "ticket_type_share",
+  DEFECT_RATE: "defect_rate",
+  RESTORE_TIME: "restore_time",
   DEPLOY_FREQUENCY: "deploy_frequency",
   LEAD_TIME: "lead_time",
   BUILD_PASS_RATE: "build_pass_rate",
@@ -507,6 +518,14 @@ export const SPEC_KIND_META = Object.freeze({
   },
   [SPEC_KINDS.TICKET_TYPE_SHARE]: {
     label: "Ticket-type PRs",
+    variant: SPEC_VARIANTS.AUTO,
+  },
+  [SPEC_KINDS.DEFECT_RATE]: {
+    label: "Post-delivery defects",
+    variant: SPEC_VARIANTS.AUTO,
+  },
+  [SPEC_KINDS.RESTORE_TIME]: {
+    label: "Environment restore time",
     variant: SPEC_VARIANTS.AUTO,
   },
   [SPEC_KINDS.DEPLOY_FREQUENCY]: {

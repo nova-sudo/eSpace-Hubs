@@ -13,6 +13,9 @@
  *     id:         string   // provider-native unique id
  *     name?:      string   // human-readable label
  *     url?:       string   // link out for the row
+ *     cancelled?: true     // stopped by someone; status still says "failure",
+ *                          // which the pass-rate widgets rely on. Restore time
+ *                          // skips these: they say nothing about the deploy.
  *   }
  *
  * Status mapping
@@ -58,6 +61,7 @@ export function normalizeJenkinsBuild(build, jobName) {
     ref: typeof build.displayName === "string" ? build.displayName : "—",
     id: build.number != null ? `jenkins:${jobName}:${build.number}` : `jenkins:${jobName}:${ts}`,
     name: build.displayName || `#${build.number ?? "?"}`,
+    ...(String(build.result).toUpperCase() === "ABORTED" ? { cancelled: true } : {}),
   };
 }
 
@@ -101,7 +105,57 @@ export function normalizeGithubActionsRun(run) {
     id: `gh_actions:${run.id ?? ts}`,
     name: run.name || run.display_title || `Run ${run.run_number ?? ""}`.trim(),
     url: run.html_url || undefined,
+    ...(run.conclusion === "cancelled" ? { cancelled: true } : {}),
   };
+}
+
+/**
+ * Normalise a GitLab deployment or pipeline into a BuildEvent. Both carry
+ * created_at / updated_at / status; a deployment's job has the real times.
+ */
+export function normalizeGitlabRun(run) {
+  if (!run || typeof run !== "object") return null;
+  const job = run.deployable || {};
+  const ts = Date.parse(job.started_at || run.created_at);
+  if (!Number.isFinite(ts)) return null;
+  const end = Date.parse(job.finished_at || run.updated_at);
+  const raw = String(run.status || "").toLowerCase();
+  const status =
+    raw === "success" ? "success" : raw === "failed" ? "failure" : raw === "running" ? "running" : "unknown";
+  return {
+    ts,
+    status,
+    durationMs: status === "running" || !(end > ts) ? 0 : end - ts,
+    ref: run.ref || "—",
+    id: `gitlab:${run.id ?? ts}`,
+    name: job.name || `#${run.id}`,
+    url: run.web_url || job.web_url || undefined,
+    ...(raw === "canceled" ? { cancelled: true } : {}),
+  };
+}
+
+/**
+ * One pipeline as deploy events. Retrying a pipeline keeps its id and turns it
+ * green, so its own status hides the failure; the failed jobs still show it.
+ * They become a failure from the pipeline's start, followed by a run that
+ * starts at the last failure and ends when the pipeline did.
+ *
+ * @param failedJobs the pipeline's failed jobs, retried ones included
+ */
+export function pipelineEvents(pipeline, failedJobs) {
+  const run = normalizeGitlabRun(pipeline);
+  if (!run) return [];
+  const ends = (Array.isArray(failedJobs) ? failedJobs : [])
+    .filter((j) => j?.status === "failed" && !j.allow_failure)
+    .map((j) => Date.parse(j.finished_at || j.created_at))
+    .filter(Number.isFinite);
+  if (run.status === "failure" || ends.length === 0) return [run];
+  const failedAt = Math.max(run.ts + 1, ...ends);
+  const end = run.ts + run.durationMs;
+  return [
+    { ...run, id: `${run.id}:failed`, status: "failure", durationMs: failedAt - run.ts },
+    { ...run, ts: failedAt, durationMs: run.status === "running" ? 0 : Math.max(0, end - failedAt) },
+  ];
 }
 
 function mapGithubActionsStatus(status, conclusion) {

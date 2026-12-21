@@ -16,6 +16,7 @@ import {
   aggregateScore,
   passingCount,
   extractValue,
+  isUnproven,
 } from "./scorecard-aggregate";
 import { ScorecardComponentModal } from "./scorecard-component-modal";
 
@@ -93,7 +94,8 @@ export function ScorecardWidget({
     () =>
       components.map((c, i) => ({
         weight: Number.isFinite(c.weight) ? c.weight : 0,
-        score: componentScore(c, rows[i]?.data),
+        // After an error the data may be one host's half of the work.
+        score: rows[i]?.error ? null : componentScore(c, rows[i]?.data),
         loading: rows[i]?.isLoading,
         error: rows[i]?.error,
       })),
@@ -114,7 +116,10 @@ export function ScorecardWidget({
   const goalId = goal?.id ?? null;
   const liveJson = useMemo(() => {
     if (!goalId) return null;
-    if (rows.some((r) => r?.isLoading)) return null;
+    if (rows.some((r) => r?.isLoading || r?.error)) return null;
+    // One component that can't be proven would leave the others to speak for
+    // it, so the composite waits too.
+    const incomplete = components.some((c, i) => isUnproven(c, rows[i]?.data));
     const comps = components.map((c, i) => ({
       label:
         c?.label?.trim() ||
@@ -126,10 +131,10 @@ export function ScorecardWidget({
       score: scoredEntries[i]?.score ?? null,
       weight: Number.isFinite(c?.weight) ? c.weight : null,
     }));
-    const hasAny = score != null || comps.some((c) => c.value != null);
+    const hasAny = incomplete || score != null || comps.some((c) => c.value != null);
     return JSON.stringify(
       hasAny
-        ? { widget: "SCORECARD", aggregate, score, pass, total, components: comps }
+        ? { widget: "SCORECARD", aggregate, score: incomplete ? null : score, ...(incomplete ? { incomplete } : {}), pass, total, components: comps }
         : null,
     );
     // rows/scoredEntries are rebuilt per render; the JSON string is the
@@ -272,7 +277,7 @@ function ComponentRow({ component, data, score, loading, error, live, rubric, on
             hasValue: value != null && !loading,
             pending: Boolean(loading) || Boolean(live?.pending),
             error: error || null,
-            emptyLabel: "No data yet",
+            emptyLabel: data?.summary?.outages === 0 ? "No failed deploys" : "No data yet",
           }}
           layout="compact"
           skeleton="w-[3ch]"
@@ -356,6 +361,7 @@ function isPercentMetric(widget) {
     widget === "FIRST_PASS_RATE" ||
     widget === "LINKAGE" ||
     widget === "BUILD_PASS_RATE" ||
+    widget === "DEFECT_RATE" ||
     widget === "MILESTONE" ||
     widget === "RECURRING_MILESTONE" ||
     widget === "CODE_RUBRIC"
@@ -478,12 +484,13 @@ function mergeRubricIntoRow(row, component, rubric) {
  */
 function formatValue(value, widget) {
   if (value == null || !Number.isFinite(value)) return "—";
+  if (widget === "DEFECT_RATE") return `${value}%`;
   if (isPercentMetric(widget)) return `${Math.round(value)}%`;
   if (widget === "LEAD_TIME") return `${Math.round(value)}m`;
   if (widget === "TURNAROUND" || widget === "TICKET_CYCLE") {
     return `${value < 10 ? value.toFixed(1) : Math.round(value)}d`;
   }
-  if (widget === "INCIDENT_LOG") return `${Math.round(value)}m`;
+  if (widget === "INCIDENT_LOG" || widget === "RESTORE_TIME") return `${Math.round(value)}m`;
   if (Number.isInteger(value)) return String(value);
   return value < 10 ? value.toFixed(1) : String(Math.round(value));
 }

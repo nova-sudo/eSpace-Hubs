@@ -22,6 +22,10 @@ export function providersForSource(source) {
   const metric = source?.metric;
   if (!metric) return [];
   if (metric === SOURCE_METRICS.TICKET_CYCLE_TIME) return ["jira"];
+  if (metric === SOURCE_METRICS.RESTORE_TIME) {
+    const used = (source.environments || []).map((e) => (e.provider === "github_actions" ? "github" : e.provider));
+    return [...new Set(used)];
+  }
   if (CI_METRICS.has(metric)) return [source.provider === "jenkins" ? "jenkins" : "github"];
   const hosts =
     source.provider === "github" ? ["github"] : source.provider === "gitlab" ? ["gitlab"] : ["github", "gitlab"];

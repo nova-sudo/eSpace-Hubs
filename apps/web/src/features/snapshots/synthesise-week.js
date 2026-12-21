@@ -129,6 +129,7 @@ export function synthesiseWeek({
     goals,
     specs,
     mrs: mrsThisWeek,
+    allMrs: mrs || [],
     events: eventsThisWeek,
     tickets: tickets || [],
     allInputs: allInputs || {},

@@ -12,6 +12,7 @@
  */
 
 import { SPEC_KINDS, SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
+import { quarterOf } from "@/lib/quarter";
 
 const TIER_LABELS = {
   not_achieved: "not achieved",
@@ -54,6 +55,24 @@ export function gradeNumericTier(value, tierScale) {
     reasoning: `${fmt(value)}${u} → ${TIER_LABELS[tier]}${achievedTxt}.`,
     confidence: "high",
   };
+}
+
+/** Kinds whose number belongs to one calendar quarter and starts over in the next. */
+const QUARTERLY_KINDS = new Set([SPEC_KINDS.ASSISTED_SHARE, SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
+
+/**
+ * The stored readings that still describe today: `{ live, snapshot }`.
+ *
+ * Only quarterly kinds are filtered. Last quarter's number is not this
+ * quarter's grade, and a live reading with no score means "no number yet",
+ * which an older snapshot must not fill in.
+ */
+export function currentReadings(spec, live, snapshot, now = Date.now()) {
+  if (!QUARTERLY_KINDS.has(spec?.widget)) return { live: live ?? null, snapshot: snapshot ?? null };
+  const quarter = quarterOf(now);
+  const liveNow = live && live.provenance?.window === quarter.label ? live : null;
+  const usable = snapshot?.cadenceWindow === quarter.key && !(liveNow && !Number.isFinite(liveNow.score));
+  return { live: liveNow, snapshot: usable ? snapshot : null };
 }
 
 /**

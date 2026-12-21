@@ -23,6 +23,7 @@ import {
   MANUAL_CADENCES,
   normalizeCadence,
   NOTES_MAX,
+  SOURCE_METRICS,
   SOURCE_WINDOWS,
   LABEL_MODES,
   MAX_SOURCE_LABELS,
@@ -34,6 +35,7 @@ import {
   TARGET_OPS,
 } from "./types.js";
 import { validateQuerySource } from "./query-templates.js";
+import { validateEnvironments } from "./environments.js";
 
 function isNonEmptyString(v) {
   return typeof v === "string" && v.trim().length > 0;
@@ -125,6 +127,10 @@ function validateSource(source, errors) {
   if (labels.length > 0) out.labels = labels;
   if (LABEL_MODES.includes(source.labelMode) && source.labelMode !== "share") {
     out.labelMode = source.labelMode;
+  }
+  if (source.metric === SOURCE_METRICS.RESTORE_TIME) {
+    const environments = validateEnvironments(source.environments, errors);
+    if (environments.length > 0) out.environments = environments;
   }
   const target = validateTarget(source.target, "source", errors);
   if (target) out.target = target;

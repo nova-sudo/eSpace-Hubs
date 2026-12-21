@@ -50,7 +50,10 @@ import {
   patchLabels,
   TicketTypePicker,
   useTicketTypeOptions,
+  defaultSourceFor,
 } from "./spec-editors";
+import { switchSource } from "./switch-source";
+import { EnvironmentsEditor } from "./environments-editor";
 
 /** Human labels for the raw variant values in the Kind dropdown. */
 const KIND_LABEL = {
@@ -301,6 +304,20 @@ export function ReviewPane({
               if (widget !== "SCORECARD" && spec.scorecard) {
                 patch.scorecard = null;
               }
+              // The source has to follow the widget: keeping the old one
+              // saved a tracker that measured the previous widget's metric.
+              if (
+                SPEC_KIND_META[widget]?.variant === SPEC_VARIANTS.AUTO &&
+                widget !== "CODE_RUBRIC" &&
+                widget !== "SCORECARD"
+              ) {
+                const source = switchSource(defaultSourceFor(widget), spec.source);
+                if (source !== spec.source) {
+                  patch.source = source;
+                  // Its thresholds are in the old metric's units and direction.
+                  patch.tierScale = null;
+                }
+              }
               updatePendingSpec(goalId, patch);
             }}
             onChangeKind={(kind) => updatePendingSpec(goalId, { kind })}
@@ -329,6 +346,7 @@ export function ReviewPane({
                 source: patchFilter(spec.source, "ticketType", ticketType),
               });
             }}
+            onChangeSource={(source) => updatePendingSpec(goalId, { source })}
             onChangeScorecard={(nextScorecard) => {
               // Patch the whole scorecard block. Also derives the
               // outer `kind` from the components (auto if all-AUTO,
@@ -407,6 +425,7 @@ function PendingCard({
   onChangeJob,
   onChangeLabels,
   onChangeTicketType,
+  onChangeSource,
   onChangeScorecard,
   impact = null,
 }) {
@@ -423,8 +442,10 @@ function PendingCard({
   // hidden for SCORECARD because the components own their own
   // sources (the editor surfaces them inline per component).
   const sourceProvider = spec.source?.provider;
+  const showEnvironments = !isUntrackable && Boolean(spec.source) && spec.widget === "RESTORE_TIME";
   const showRepoPicker =
     !isUntrackable &&
+    !showEnvironments &&
     !isScorecard &&
     (sourceProvider === "github" ||
       sourceProvider === "gitlab" ||
@@ -518,6 +539,15 @@ function PendingCard({
         <RepoPicker value={currentRepo} options={repoOptions} onChange={onChangeRepo} />
       ) : null}
 
+      {showEnvironments ? (
+        <EnvironmentsEditor
+          source={spec.source}
+          repoOptions={repoOptions}
+          jobOptions={jobOptions}
+          onChange={onChangeSource}
+        />
+      ) : null}
+
       {/* Jenkins job picker — required for the three CI/CD widgets
           when source.provider === "jenkins". Dropdown when we
           enumerated jobs over the Jenkins API; free-text fallback
@@ -561,6 +591,7 @@ function PendingCard({
         <ScorecardEditor
           scorecard={spec.scorecard}
           repoOptions={repoOptions}
+          jobOptions={jobOptions}
           onChange={onChangeScorecard}
         />
       ) : null}

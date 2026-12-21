@@ -11,6 +11,20 @@ export {
   ticketCycleHistogram,
 } from "./ticket-cycle";
 export { avgReviewerComments } from "./rounds";
+export { quarterOf, quartersToDate, mergedInQuarter } from "./quarter";
+export {
+  classifyFix,
+  defectGaps,
+  disputedFixes,
+  escapedDefects,
+  isPlainFix,
+  mrKey,
+  pickOrigin,
+  repairedPaths,
+  revertedNumber,
+  rootCauseFrom,
+} from "./escaped-defects";
+export { restoreGaps, restorations, restoreSummary, runbookState } from "./restore-time";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {
@@ -20,10 +34,14 @@ export {
   labelSharePct,
   listLabelsFromMrs,
   resolveWatchedLabels,
+  watchesSignature,
+  assistedByQuarter,
+  assistedTurnaround,
 } from "./assisted";
 export {
   normalizeJenkinsBuild,
   normalizeGithubActionsRun,
+  normalizeGitlabRun,
   deployFrequency,
   leadTimeStats,
   buildPassRate,

@@ -18,7 +18,7 @@
  *   expect based on `spec.source.metric`.
  */
 
-import { startOfYearIso, startOfYearMs, DAY_MS } from "@/lib/date";
+import { isoDaysAgo, startOfYearIso, startOfYearMs, DAY_MS } from "@/lib/date";
 import {
   useCombinedMergedSince,
   useGitlabMergedSince,
@@ -31,9 +31,20 @@ import {
   firstPassRatePct,
   labelSharePct,
   resolveWatchedLabels,
+  watchesSignature,
+  assistedSharePct,
+  assistedByQuarter,
+  assistedTurnaround,
+  mergedInQuarter,
+  quarterOf,
+  restoreGaps,
   ticketTypeSharePct,
   parseTicketTypes,
   useJiraIssueTypes,
+  useEscapedDefects,
+  useEnvironmentRuns,
+  restoreSummary,
+  escapedDefects,
   medianTurnaroundDays,
   mergedWithin,
   mergedTrend,
@@ -135,7 +146,10 @@ export function useDataSource(source) {
 
   // One pair of merged-list hooks serves merged_count, avg_rounds,
   // median_turnaround, and linkage_pct.
-  const merged = useMergedByProvider(provider, sinceIso);
+  // A defect found this quarter may be in work merged last year, so defects
+  // look a full year back. Same shared fetch either way.
+  const isDefects = metric === SOURCE_METRICS.DEFECT_RATE;
+  const merged = useMergedByProvider(provider, isDefects ? isoDaysAgo(365) : sinceIso);
   const filteredMerged = repoFilter
     ? filterMrsByRepo(merged.data, repoFilter)
     : merged.data;
@@ -166,6 +180,15 @@ export function useDataSource(source) {
   const issueTypes = useJiraIssueTypes(
     metricNeedsJiraIssueTypes(metric) ? windowedMerged : null,
   );
+
+  // RESTORE_TIME reads the deploys of the dev environments the spec names.
+  const environments = useEnvironmentRuns(
+    metric === SOURCE_METRICS.RESTORE_TIME ? source.environments : null,
+  );
+
+  // DEFECT_RATE reads everyone's fixes in the repos this person ships to.
+  // Waits for the whole merged list: half of it would name half the repos.
+  const defects = useEscapedDefects(isDefects && !merged.isLoading ? filteredMerged : null);
 
   if (!source || !metric) {
     return {
@@ -295,10 +318,47 @@ export function useDataSource(source) {
     };
   }
 
-  if (
-    metric === SOURCE_METRICS.ASSISTED_SHARE ||
-    metric === SOURCE_METRICS.LABEL_SHARE
-  ) {
+  if (metric === SOURCE_METRICS.ASSISTED_SHARE) {
+    // Adoption is judged per quarter, so the headline is the current one and
+    // the earlier quarters ride along. A merge counts on its label or, while
+    // the goal watches the defaults, on Claude Code's own signature: tooling
+    // signs far more pull requests than anyone remembers to label.
+    const quarter = quarterOf();
+    const labels = resolveWatchedLabels(source, { assisted: true });
+    const signature = watchesSignature(source, { assisted: true });
+    const mrs = mergedInQuarter(windowedMerged, quarter);
+    return {
+      data: {
+        ...(assistedSharePct(mrs, labels, { signature }) || {}),
+        mode: source.labelMode === "count" ? "count" : "share",
+        watchedLabels: labels,
+        needsLabels: false,
+        signature,
+        quarters: assistedByQuarter(windowedMerged, labels, { signature }),
+        turnaround: assistedTurnaround(mrs, labels, { signature }),
+        rawMrs: mrs,
+      },
+      isLoading: merged.isLoading,
+      error: merged.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      provenance: provenanceFor({
+        sample: windowedMerged ? mrs.length : null,
+        unit: "MRs",
+        window: quarter.label,
+        fetchedAt: merged.fetchedAt,
+        truncated: true,
+        note:
+          (signature
+            ? "counts merged PRs with an assistant label or Claude Code's signature"
+            : `counts merged PRs labelled ${labels.join(" / ")}`) +
+          "; unmarked assisted work can't be seen, so this is a lower bound",
+        error: merged.error,
+      }),
+    };
+  }
+
+  if (metric === SOURCE_METRICS.LABEL_SHARE) {
     // Reads the SAME merged-MR list every other PR metric reads, and looks at
     // the labels that were already riding along on it. That is the whole
     // integration: a label is a claim someone made ON the pull request —
@@ -307,13 +367,12 @@ export function useDataSource(source) {
     // were X" is a filter over data this app has fetched since day one. No
     // new provider, token, scope or consent conversation.
     //
-    // ASSISTED_SHARE is the assistant preset; LABEL_SHARE watches whatever
-    // the spec names (`source.labels`) or the user picked (`label_select`,
-    // resolved into `source.labels` by the widget before it gets here).
-    const assisted = metric === SOURCE_METRICS.ASSISTED_SHARE;
+    // LABEL_SHARE watches whatever the spec names (`source.labels`) or the
+    // user picked (`label_select`, resolved into `source.labels` by the
+    // widget before it gets here).
     const mode = source.labelMode === "count" ? "count" : "share";
     const mrs = windowedMerged || [];
-    const labels = resolveWatchedLabels(source, { assisted });
+    const labels = resolveWatchedLabels(source);
     const value = mrs.length > 0 && labels.length > 0 ? labelSharePct(mrs, labels) : null;
     return {
       data: {
@@ -394,6 +453,59 @@ export function useDataSource(source) {
           .join("; "),
         error: merged.error || issueTypes.error,
       }),
+    };
+  }
+
+  if (isDefects) {
+    const quarter = quarterOf();
+    const data = defects.data ? escapedDefects({ mrs: filteredMerged, fixes: defects.data }) : null;
+    return {
+      data: data && { ...data, gaps: defects.gaps, plainFixes: defects.plainFixes, jiraConnected: defects.jiraConnected },
+      isLoading: merged.isLoading || defects.isLoading,
+      error: merged.error || defects.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      provenance: provenanceFor({
+        sample: data ? data.deliverables : null,
+        unit: "MRs",
+        window: quarter.label,
+        fetchedAt: defects.fetchedAt || merged.fetchedAt,
+        // Only what someone marked as a defect can be counted.
+        truncated: true,
+        note: [
+          ...defects.gaps,
+          "counts only fixes marked as a revert, bug or hotfix, so this is the fewest there can be",
+        ]
+          .join("; "),
+        error: merged.error || defects.error,
+      }),
+    };
+  }
+
+  if (metric === SOURCE_METRICS.RESTORE_TIME) {
+    const quarter = quarterOf();
+    const rows = environments.data;
+    const readable = (rows || []).filter((r) => !r.problem);
+    const limit = source.target?.op === "<=" ? source.target.value : undefined;
+    const summary = rows ? restoreSummary(readable, { limit }) : null;
+    return {
+      data: rows ? { summary, gaps: restoreGaps(rows), environments: rows, needsScope: false } : { needsScope: !source.environments?.length },
+      isLoading: environments.isLoading,
+      error: environments.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      // Nothing is being fetched before setup, so there is no "loading" to show.
+      provenance: source.environments?.length ? provenanceFor({
+        sample: rows ? (summary?.deploys ?? 0) : null,
+        unit: "deploys",
+        window: quarter.label,
+        fetchedAt: environments.fetchedAt,
+        truncated: true,
+        note:
+          restoreGaps(rows).map((gap) => `${gap}; `).join("") +
+          "sees outages a failed deploy started, not ones that began between deploys",
+        error: environments.error,
+      }) : null,
     };
   }
 

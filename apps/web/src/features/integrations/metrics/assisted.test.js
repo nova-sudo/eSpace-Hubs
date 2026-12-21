@@ -159,3 +159,72 @@ test("listLabelsFromMrs: every label seen, most frequent first, once per PR", ()
     { label: "open-too", count: 1 },
   ]);
 });
+
+// ── Claude Code's own signature, quarters, delivery time ─────────────
+
+import {
+  assistedByQuarter,
+  assistedTurnaround,
+  hasAssistantSignature,
+  watchesSignature,
+} from "./assisted.js";
+
+const SIGNED = "Adds retries.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+
+test("Claude Code's signature counts; talking about Claude Code does not", () => {
+  assert.equal(hasAssistantSignature({ description: SIGNED }), true);
+  assert.equal(hasAssistantSignature({ description: "Fix\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" }), true);
+  assert.equal(hasAssistantSignature({ description: "Adds a Claude Code setup page to settings" }), false);
+  assert.equal(hasAssistantSignature({ description: "Co-Authored-By: Claudette Roy <c@example.com>" }), false);
+  assert.equal(hasAssistantSignature({ description: "Docs: PRs generated with Claude Code need a second reviewer" }), false);
+  assert.equal(hasAssistantSignature({ description: "<sub>🤖 Generated with Claude Code</sub>" }), true);
+  assert.equal(hasAssistantSignature({}), false);
+});
+
+test("a signed PR with no label counts only when signatures are watched", () => {
+  const mrs = [
+    { ...merged([], 0), description: SIGNED },
+    { ...merged(["claude-code-assisted"], 1), description: SIGNED },
+    merged([], 2),
+    merged([], 3),
+  ];
+  assert.equal(assistedSharePct(mrs).assisted, 1);
+  const out = assistedSharePct(mrs, undefined, { signature: true });
+  assert.equal(out.assisted, 2, "label and signature on one PR count once");
+  assert.equal(out.bySignature, 1, "only the PR no label would have found");
+  assert.equal(out.pct, 50);
+});
+
+test("a goal that names its own labels does not count signatures", () => {
+  assert.equal(watchesSignature({}, { assisted: true }), true);
+  assert.equal(watchesSignature({ labels: ["copilot-assisted"] }, { assisted: true }), false);
+  assert.equal(watchesSignature({ filter: { label: "x" } }, { assisted: true }), false);
+  assert.equal(watchesSignature({}, { assisted: true, ctxLabels: ["x"] }), false);
+  assert.equal(watchesSignature({}, { assisted: false }), false);
+});
+
+test("quarters run up to now, and one with no merges is null rather than 0%", () => {
+  const at = (month, day, labels) => ({ merged_at: new Date(2026, month, day).toISOString(), labels });
+  const out = assistedByQuarter(
+    [at(1, 3, ["claude-code-assisted"]), at(1, 4, []), at(7, 2, [])],
+    undefined,
+    { now: new Date(2026, 8, 30).getTime() },
+  );
+  assert.deepEqual(
+    out.map((q) => [q.key, q.pct, q.assisted, q.total]),
+    [["2026-Q1", 50, 1, 2], ["2026-Q2", null, 0, 0], ["2026-Q3", 0, 0, 1]],
+  );
+});
+
+test("delivery time is split by whether Claude was used, null when a side is empty", () => {
+  const pr = (days, labels) => ({
+    created_at: "2026-03-01T00:00:00.000Z",
+    merged_at: new Date(Date.UTC(2026, 2, 1 + days)).toISOString(),
+    labels,
+  });
+  assert.deepEqual(
+    assistedTurnaround([pr(1, ["claude-code-assisted"]), pr(3, ["claude-code-assisted"]), pr(5, [])]),
+    { assistedDays: 2, otherDays: 5 },
+  );
+  assert.deepEqual(assistedTurnaround([pr(1, ["claude-code-assisted"])]), { assistedDays: 1, otherDays: null });
+});
