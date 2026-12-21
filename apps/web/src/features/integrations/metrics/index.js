@@ -24,7 +24,7 @@ export {
   revertedNumber,
   rootCauseFrom,
 } from "./escaped-defects";
-export { restoreGaps, restorations, restoreSummary, runbookState } from "./restore-time";
+export { byActivity, noDeploysText, restoreGaps, restorations, restoreSummary, runbookState } from "./restore-time";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {

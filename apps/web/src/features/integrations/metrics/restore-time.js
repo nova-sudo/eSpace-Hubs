@@ -1,5 +1,5 @@
 import { mixesBranches } from "@espace-devhub/shared/goal-specs";
-import { DAY_MS } from "@/lib/date";
+import { DAY_MS, fullDate } from "@/lib/date";
 import { quarterOf } from "./quarter";
 
 /**
@@ -97,6 +97,30 @@ export function restoreGaps(rows, now = Date.now()) {
     if (r.partial || (r.truncated && oldest > startMs)) return [`${r.name} has more deploys than could be read`];
     return [];
   });
+}
+
+/**
+ * A silent environment, with its last deploy when there ever was one. Hosts
+ * rename environments (Vercel drops the project from the name once a repo has
+ * only one), and the old name stays on GitHub's list with nothing new under it.
+ */
+export function noDeploysText(lastDeployAt) {
+  return `No deploys this quarter${lastDeployAt ? `, the last was ${fullDate(lastDeployAt)}` : ""}`;
+}
+
+/**
+ * Environment names for the picker, most recently deployed first. `idle` marks
+ * one with none of the repo's latest deployments; null deployments means they
+ * could not be read, which marks nothing.
+ */
+export function byActivity(names, deployments) {
+  const list = Array.isArray(names) ? names : [];
+  if (!Array.isArray(deployments)) return list.map((name) => ({ name, idle: false }));
+  const recent = [...new Set(deployments.map((d) => d?.environment))].filter((name) => list.includes(name));
+  return [
+    ...recent.map((name) => ({ name, idle: false })),
+    ...list.filter((name) => !recent.includes(name)).map((name) => ({ name, idle: true })),
+  ];
 }
 
 /** "not set" · "missing" · "current" · "old", from `{ missing?, changedAt? }`. */

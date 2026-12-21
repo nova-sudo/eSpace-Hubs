@@ -11,6 +11,7 @@ import {
   pipelineEvents,
 } from "../metrics/build-events";
 import { DAY_MS } from "@/lib/date";
+import { byActivity } from "../metrics/restore-time";
 import { quarterOf } from "../metrics/quarter";
 import { useIntegrations } from "../use-integrations";
 import { createPool, readCachedItem, writeCachedItem } from "./per-item-cache";
@@ -78,7 +79,7 @@ async function githubEvents(env, isoSince, cache) {
 
 /** Deployments to a GitHub environment. The result is on a separate record. */
 async function githubDeployments(env, isoSince, cache) {
-  const { rows, truncated } = await githubActionsApi.deployments(env.repo, { ...env, isoSince });
+  const { rows, truncated, lastDeployAt } = await githubActionsApi.deployments(env.repo, { ...env, isoSince });
   const { answers, partial } = await lookUp(
     rows,
     cache,
@@ -88,7 +89,7 @@ async function githubDeployments(env, isoSince, cache) {
     // A failed or running one can still be repaired in place.
     (statuses) => statuses.some((s) => s.state === "success"),
   );
-  return { events: rows.flatMap((d, i) => deploymentEvents(d, answers[i])), truncated, partial };
+  return { events: rows.flatMap((d, i) => deploymentEvents(d, answers[i])), truncated, partial, lastDeployAt };
 }
 
 /** A branch's pipelines, with the failures a retry has since turned green. */
@@ -135,8 +136,8 @@ async function runbookFor(env, isConnected) {
  * Deploy runs and runbook status for each dev environment.
  *
  * `data` is one row per environment: `{ name, env, events, truncated, partial,
- * runbook, problem }`, names unique. `partial` says some deploys were not looked
- * at. `problem` is set when it can't be read for good (not connected, not
+ * runbook, problem, lastDeployAt? }`, names unique. `partial` says some deploys
+ * were not looked at. `lastDeployAt` is known for GitHub environments only. `problem` is set when it can't be read for good (not connected, not
  * found), so the tile can name it. A failure that may pass (rate limit,
  * network) throws instead and leaves the last good answer on screen.
  *
@@ -189,7 +190,8 @@ export function useEnvironmentRuns(environments) {
 
 /**
  * Environment names (GitHub, GitLab) or deploy workflows (GitHub Actions) to
- * pick from. `noneFound` says the repo was read and has nothing to pick.
+ * pick from. An environment is `{ name, idle }`: `idle` when none of the repo's
+ * latest deploys went to it, so it is likely a retired name. `noneFound` says the repo was read and has nothing to pick.
  */
 export function useEnvironmentOptions(env) {
   const { isConnected } = useIntegrations();
@@ -200,12 +202,17 @@ export function useEnvironmentOptions(env) {
   const workflows = useSwrIf(actions, actions ? `gh_actions:workflows:${repo}` : null, () =>
     githubActionsApi.workflows(repo),
   );
-  const githubNames = useSwrIf(github, github ? `github:environments:${repo}` : null, () =>
-    githubActionsApi.environmentNames(repo),
-  );
-  const gitlabNames = useSwrIf(gitlab, gitlab ? `gitlab:environments:${repo}` : null, async () => {
+  const githubNames = useSwrIf(github, github ? `github:environment-activity:${repo}` : null, async () => {
+    const [names, deployments] = await Promise.all([
+      githubActionsApi.environmentNames(repo),
+      // Only sorts the list, so a failure must not empty it.
+      githubActionsApi.latestDeployments(repo).catch(() => null),
+    ]);
+    return byActivity(names, deployments);
+  });
+  const gitlabNames = useSwrIf(gitlab, gitlab ? `gitlab:environment-activity:${repo}` : null, async () => {
     const id = await gitlabApi.projectIdForSlug(repo);
-    return id == null ? [] : gitlabApi.environmentNames(id);
+    return id == null ? [] : byActivity(await gitlabApi.environmentNames(id), null);
   });
   const list = actions ? workflows : github ? githubNames : gitlabNames;
   // The previous repo's list stays while the next one loads; it isn't this one's.

@@ -89,21 +89,24 @@ export const githubActionsApi = {
   /**
    * Deployments to one named environment since a date, newest first. The API
    * has no date filter, so this walks back until it passes the date. Capped at
-   * 5 pages; `truncated` says older ones were left out.
+   * 5 pages; `truncated` says older ones were left out. `lastDeployAt` is the
+   * newest of all, even before the date.
    */
   deployments: async (repo, { environment, isoSince }) => {
     const MAX_PAGES = 5;
     const since = Date.parse(isoSince);
     const rows = [];
+    let lastDeployAt = null;
     for (let page = 1; page <= MAX_PAGES; page++) {
       const qs = new URLSearchParams({ environment, per_page: "100", page: String(page) });
       const res = await proxyFetch("github", `repos/${encodeURI(repo)}/deployments?${qs}`);
       const batch = Array.isArray(res) ? res : [];
+      if (page === 1) lastDeployAt = batch[0]?.created_at ?? null;
       const inRange = batch.filter((d) => Date.parse(d.created_at) >= since);
       rows.push(...inRange);
-      if (batch.length < 100 || inRange.length < batch.length) return { rows, truncated: false };
+      if (batch.length < 100 || inRange.length < batch.length) return { rows, truncated: false, lastDeployAt };
     }
-    return { rows, truncated: true };
+    return { rows, truncated: true, lastDeployAt };
   },
 
   /** Everything reported about one deployment: whether it worked, and when. */
@@ -115,6 +118,9 @@ export const githubActionsApi = {
     const res = await proxyFetch("github", `repos/${encodeURI(repo)}/environments?per_page=100`);
     return (Array.isArray(res?.environments) ? res.environments : []).map((e) => e?.name).filter(Boolean);
   },
+
+  /** The repo's latest deployments, whatever they went to. */
+  latestDeployments: (repo) => proxyFetch("github", `repos/${encodeURI(repo)}/deployments?per_page=100`),
 
   /** A repo's workflows as `{ file, name }`, for the setup picker. */
   workflows: async (repo) => {
