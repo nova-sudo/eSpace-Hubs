@@ -1,16 +1,18 @@
 /**
  * The dev environments a RESTORE_TIME tracker watches — `source.environments`.
  *
- * One entry is one thing that gets deployed: a GitHub Actions workflow on a
- * branch, a GitLab environment (or the pipelines of a branch), or a Jenkins
+ * One entry is one thing that gets deployed: a GitHub environment (which Vercel
+ * and other hosts record their deploys under, as Actions jobs can), a GitHub
+ * Actions workflow on a branch, a GitLab environment (or the pipelines of a branch), or a Jenkins
  * job. `runbook` is the web address of a file, so it can live in any repo.
  */
 
-export const ENVIRONMENT_PROVIDERS = Object.freeze(["github_actions", "gitlab", "jenkins"]);
+export const ENVIRONMENT_PROVIDERS = Object.freeze(["github", "github_actions", "gitlab", "jenkins"]);
 export const MAX_ENVIRONMENTS = 8;
 
 const TEXT_FIELDS = ["repo", "branch", "workflow", "environment", "job", "runbook"];
 const FIELDS_BY_PROVIDER = {
+  github: ["repo", "environment", "runbook"],
   github_actions: ["repo", "branch", "workflow", "runbook"],
   gitlab: ["repo", "branch", "environment", "runbook"],
   jenkins: ["job", "runbook"],
@@ -72,10 +74,20 @@ export function environmentNames(envs) {
   });
 }
 
+/**
+ * True for the environment Vercel files every branch's preview under. Its
+ * records don't say which branch, so one branch's good deploy looks like the
+ * repair of another's failed one.
+ */
+export function mixesBranches(env) {
+  return env?.provider === "github" && /^preview\b/i.test(env.environment || "");
+}
+
 /** What an entry still needs before it can be read, or null when complete. */
 export function environmentGap(env) {
   if (env?.provider === "jenkins") return env.job ? null : "pick a Jenkins job";
   if (!env?.repo) return "pick a repo";
+  if (env.provider === "github") return env.environment ? null : "pick a GitHub environment";
   if (env.provider === "github_actions") {
     if (!env.workflow) return "pick the deploy workflow";
     // Without one, a good run on another branch would end this one's outage.

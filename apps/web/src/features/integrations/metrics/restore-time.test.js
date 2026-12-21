@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { restorations, restoreGaps, restoreSummary, runbookState } from "./restore-time.js";
-import { normalizeGithubActionsRun, normalizeGitlabRun, normalizeJenkinsBuild, pipelineEvents } from "./build-events.js";
+import { deploymentEvents, normalizeGithubActionsRun, normalizeGitlabRun, normalizeJenkinsBuild, pipelineEvents } from "./build-events.js";
 
 const MIN = 60_000;
 const NOW = new Date(2026, 10, 20, 12).getTime();
@@ -144,4 +144,39 @@ test("gaps: unreadable, partly read, or cut short inside the quarter", () => {
   assert.equal(gaps({ partial: true }), 1);
   assert.equal(gaps({ truncated: true }), 1);
   assert.equal(gaps({ truncated: true, events: before }), 0, "the whole quarter was read");
+});
+
+const at = (mins) => new Date(T0 + mins * MIN).toISOString();
+const deployment = (id, mins) => ({ id, created_at: at(mins), environment: "Staging", ref: "dev" });
+
+test("a failed GitHub deployment is an outage until the next good one", () => {
+  const events = [
+    ...deploymentEvents(deployment(1, 0), [{ state: "in_progress", created_at: at(1) }, { state: "failure", created_at: at(4) }]),
+    ...deploymentEvents(deployment(2, 30), [{ state: "inactive", created_at: at(90) }, { state: "success", created_at: at(36) }]),
+  ];
+  const [o, ...rest] = restorations(events, NOW);
+  assert.equal(rest.length, 0);
+  assert.equal(o.minutes, 36, "from the start of the failed one to the end of the good one");
+});
+
+test("a deployment repaired in place still shows its failure", () => {
+  const events = deploymentEvents(deployment(1, 0), [
+    { state: "success", created_at: at(50) },
+    { state: "error", created_at: at(5) },
+  ]);
+  assert.deepEqual(events.map((e) => e.status), ["failure", "success"]);
+  assert.equal(restorations(events, NOW)[0].minutes, 50);
+});
+
+test("a deployment with no result yet proves nothing", () => {
+  for (const statuses of [[], undefined, [{ state: "queued", created_at: at(1) }], [{ state: "inactive", created_at: at(1) }]]) {
+    assert.deepEqual(deploymentEvents(deployment(1, 0), statuses).map((e) => e.status), ["running"]);
+  }
+  assert.deepEqual(deploymentEvents({ id: 1 }, []), []);
+});
+
+test("an environment that mixes branches is never complete enough to pass", () => {
+  const row = { name: "app · Preview", env: { provider: "github", repo: "a/b", environment: "Preview" }, events: [run(0, "success")] };
+  assert.deepEqual(restoreGaps([row], NOW), ["app · Preview mixes every branch's deploys"]);
+  assert.deepEqual(restoreGaps([{ ...row, env: { ...row.env, environment: "Staging" } }], NOW), []);
 });

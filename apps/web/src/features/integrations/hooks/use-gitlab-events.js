@@ -9,6 +9,7 @@ import {
   canonicalMergedSinceIso,
   filterEventsSince,
   resolveFetchWindow,
+  windowKey,
 } from "./provider-windows";
 
 /**
@@ -22,7 +23,7 @@ export function useGitlabEventsSince(since) {
   const win = resolveFetchWindow(since, [canonicalEventsSinceIso(), canonicalMergedSinceIso()]);
   const fetchIso = win?.fetchIso ?? null;
   const filterIso = win?.filterIso ?? null;
-  const swr = useSwrIf(isConnected("gitlab") && Boolean(fetchIso), `gitlab:events:${fetchIso}`, () =>
+  const swr = useSwrIf(isConnected("gitlab") && Boolean(fetchIso), `gitlab:events:${windowKey(fetchIso)}`, () =>
     gitlabApi.myEventsSince(fetchIso),
   );
   const data = useMemo(

@@ -9,7 +9,7 @@
  *                flight — a placeholder the size of the number, never "—"
  *                or 0 (a zero is a claim).
  *   value        a number to show. The note says how fresh it is:
- *                  refreshing  → "updating…"
+ *                  refreshing  → "as of 10:42 · updating…"
  *                  rate limit  → "as of 10:42 · GitHub rate limit — refreshing at 11:05"
  *                  error       → "as of 10:42 · Couldn't reach GitLab" (+ retry)
  *                  otherwise   → "updated 5 min ago"
@@ -164,7 +164,7 @@ export function resolveLiveState(input = {}, now = Date.now()) {
 
   if (hasValue) {
     if (refreshing) {
-      return { kind: "value", tone: "updating", note: "updating…", title, canRetry: false, message: null };
+      return { kind: "value", tone: "updating", note: [asOfLabel(at, now), "updating…"].filter(Boolean).join(" · "), title, canRetry: false, message: null };
     }
     return {
       kind: "value",

@@ -5,6 +5,18 @@ import { githubApi, gitlabApi } from "../api-clients";
 import { useIntegrations } from "../use-integrations";
 import { useSwrIf } from "./use-swr-if";
 
+/** What the grading list reads. Whole search rows are too big to be cached. */
+const slim = (pr) => ({
+  id: pr.id,
+  number: pr.number,
+  title: pr.title,
+  state: pr.state,
+  html_url: pr.html_url,
+  repository_url: pr.repository_url,
+  created_at: pr.created_at,
+  pull_request: { merged_at: pr.pull_request?.merged_at || null },
+});
+
 /**
  * The user's authored PRs/MRs since `sinceIso` — the CODE_RUBRIC grading
  * list (GitHub: open + merged, no drafts — `myPrsSince`, two paginated
@@ -23,7 +35,7 @@ export function useAuthoredPrsSince(sinceIso, { enabled = true } = {}) {
   const github = useSwrIf(
     on && isConnected("github"),
     `github:graded-prs:${sinceIso}`,
-    () => githubApi.myPrsSince(sinceIso),
+    async () => (await githubApi.myPrsSince(sinceIso)).map(slim),
   );
   const gitlab = useSwrIf(
     on && isConnected("gitlab"),

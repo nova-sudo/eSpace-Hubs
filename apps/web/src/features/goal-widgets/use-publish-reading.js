@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { publishGoalLiveReading } from "@/features/goal-tiers";
+import { isLastKnown } from "@/features/integrations";
 
 /**
  * The part of a provenance record that is worth carrying, and safe to.
@@ -51,9 +52,11 @@ function provenanceDigest(p) {
  *        "resolved, nothing graded". Clearing on that transient state churns
  *        the tier grader's cache key (grade → re-grade) and flickers the goal
  *        in/out of the Intelligence "needs you" queue. Holding avoids both.
+ *        A number saved by an earlier visit is held the same way until this
+ *        visit has refreshed it: it is on screen, but not graded.
  */
 export function usePublishGoalReading(goalId, widget, reading, options) {
-  const hold = options?.hold === true;
+  const hold = options?.hold === true || isLastKnown(reading?.provenance?.fetchedAt);
   // Serialize so the effect only fires on a real value change, not on each
   // render's fresh object identity.
   const json =

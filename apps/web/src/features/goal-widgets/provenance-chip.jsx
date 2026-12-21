@@ -20,13 +20,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
-import { Badge, absoluteTime, clockTime, relativeAgo } from "@/components/ui";
+import { Badge, absoluteTime, asOfLabel, clockTime, relativeAgo } from "@/components/ui";
 import { refreshIntegrationData, useProviderActivity } from "@/features/integrations";
 import { providersForSource } from "./use-source-live-status";
 
 /**
- * Same words as <LiveValue> for the same situation: "updating…" while a
- * refresh runs, "rate limited until 11:05" / "last refresh failed" when the
+ * Same words as <LiveValue> for the same situation: "as of 10:42, updating…"
+ * while a refresh runs, "rate limited until 11:05" / "last refresh failed" when the
  * number on screen is last-known, "updated 5 min ago" otherwise.
  */
 export function ProvenanceChip({ provenance, source }) {
@@ -57,7 +57,7 @@ export function ProvenanceChip({ provenance, source }) {
     parts.push(`n=${sample}${unit ? ` ${unit}` : ""}${truncated ? " (partial)" : ""}`);
   }
   if (window) parts.push(window);
-  if (activity.isRefreshing && sample != null) parts.push("updating…");
+  if (activity.isRefreshing && sample != null) parts.push([asOfLabel(fetchedAt), "updating…"].filter(Boolean).join(", "));
   else if (limitedUntil) parts.push(`rate limited until ${clockTime(limitedUntil)}`);
   else if (error) parts.push("last refresh failed");
   else if (fetchedAt) parts.push(`updated ${relativeAgo(fetchedAt)}`);

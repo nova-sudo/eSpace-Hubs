@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { ALL_SPEC_KINDS, SPEC_KIND_META, buildSpec, environmentName, environmentNames, parseRunbookUrl } from "./index.js";
+import { ALL_SPEC_KINDS, SPEC_KIND_META, buildSpec, environmentName, environmentNames, mixesBranches, parseRunbookUrl } from "./index.js";
 
 const check = (environments) =>
   buildSpec({
@@ -93,4 +93,20 @@ test("environments that would share a name are told apart", () => {
 
 test("an older GitLab address without the dash is still GitLab", () => {
   assert.equal(parseRunbookUrl("https://git.acme.io/team/app/blob/dev/RUNBOOK.md").provider, "gitlab");
+});
+
+test("a GitHub environment is kept by name, and needs one", () => {
+  const out = check([{ provider: "github", repo: "Acme/App", environment: "Staging", branch: "dev", workflow: "x.yml" }]);
+  assert.equal(out.ok, true, out.errors?.join("; "));
+  assert.deepEqual(out.spec.source.environments, [{ provider: "github", repo: "acme/app", environment: "Staging" }]);
+  assert.equal(environmentName(out.spec.source.environments[0]), "app · Staging");
+  assert.match(errorsOf([{ provider: "github", repo: "a/b" }]), /pick a GitHub environment/);
+});
+
+test("Vercel's Preview is known to mix branches; a named environment is not", () => {
+  const gh = (environment) => ({ provider: "github", repo: "a/b", environment });
+  assert.equal(mixesBranches(gh("Preview")), true);
+  assert.equal(mixesBranches(gh("Preview – web-api")), true);
+  assert.equal(mixesBranches(gh("Production")), false);
+  assert.equal(mixesBranches({ provider: "gitlab", repo: "a/b", environment: "Preview" }), false);
 });

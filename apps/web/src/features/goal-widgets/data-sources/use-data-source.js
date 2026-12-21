@@ -438,7 +438,8 @@ export function useDataSource(source) {
         sample: windowedMerged ? mrs.length : null,
         unit: "MRs",
         window: windowLabel,
-        fetchedAt: issueTypes.fetchedAt || merged.fetchedAt,
+        // Issue types are kept for good, so only the PR list says how old this is.
+        fetchedAt: merged.fetchedAt,
         // A PR with no key, or a key Jira didn't return, cannot be typed —
         // it is counted in the denominator and reported as unresolved, so
         // the share is a floor over linked work, never a census.

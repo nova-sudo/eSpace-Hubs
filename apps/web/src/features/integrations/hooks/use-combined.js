@@ -67,6 +67,7 @@ export function useCombinedEventsSince(since) {
     data,
     isLoading: gl.isLoading || gh.isLoading || ghPr.isLoading,
     error: gl.error || gh.error || ghPr.error || null,
+    fetchedAt: oldestFetchedAt(oldestFetchedAt(gl.fetchedAt, gh.fetchedAt), ghPr.fetchedAt),
     sources: { gitlab: gl, github: gh, githubPrSynth: ghPr },
   };
 }

@@ -16,7 +16,8 @@ test("a refresh with a value on screen keeps the value and says updating", () =>
   const s = resolveLiveState({ hasValue: true, refreshing: true, fetchedAt: TEN_42 }, NOW);
   assert.equal(s.kind, "value");
   assert.equal(s.tone, "updating");
-  assert.equal(s.note, "updating…");
+  assert.match(s.note, /^as of .*10.?42.* · updating…$/);
+  assert.equal(resolveLiveState({ hasValue: true, refreshing: true }, NOW).note, "updating…");
 });
 
 test("an up-to-date value carries a relative stamp with an absolute tooltip", () => {

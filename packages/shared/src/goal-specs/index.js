@@ -51,6 +51,7 @@ export {
 export {
   ENVIRONMENT_PROVIDERS,
   environmentGap,
+  mixesBranches,
   environmentName,
   environmentNames,
   MAX_ENVIRONMENTS,

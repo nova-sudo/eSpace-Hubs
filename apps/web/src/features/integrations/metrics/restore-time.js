@@ -1,3 +1,4 @@
+import { mixesBranches } from "@espace-devhub/shared/goal-specs";
 import { DAY_MS } from "@/lib/date";
 import { quarterOf } from "./quarter";
 
@@ -85,12 +86,13 @@ export function restoreSummary(envs, { limit = 120, now = Date.now() } = {}) {
  * What stops these rows from proving a limit was kept, in words. Empty when
  * everything the quarter holds was read.
  *
- * @param rows `{ name, events, truncated, partial, problem }[]`
+ * @param rows `{ name, env, events, truncated, partial, problem }[]`
  */
 export function restoreGaps(rows, now = Date.now()) {
   const { startMs } = quarterOf(now);
   return (Array.isArray(rows) ? rows : []).flatMap((r) => {
     if (r.problem) return [`${r.name} could not be read`];
+    if (mixesBranches(r.env)) return [`${r.name} mixes every branch's deploys`];
     const oldest = Math.min(...(r.events || []).map((e) => e.ts));
     if (r.partial || (r.truncated && oldest > startMs)) return [`${r.name} has more deploys than could be read`];
     return [];

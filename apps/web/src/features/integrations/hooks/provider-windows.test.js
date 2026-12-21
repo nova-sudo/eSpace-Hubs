@@ -10,6 +10,7 @@ import {
   localMidnight,
   resolveFetchWindow,
   snapSinceIso,
+  windowKey,
 } from "./provider-windows.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -115,4 +116,15 @@ test("filterEventsSince / filterAuthoredSince trim to the cutoff", () => {
   assert.equal(filterEventsSince(events, since).length, 1);
   const authored = [{ created_at: "2026-09-01T01:00:00Z" }, { created_at: "2026-08-31T23:00:00Z" }];
   assert.equal(filterAuthoredSince(authored, since).length, 1);
+});
+
+test("a shared window keeps its key from one day to the next, so saved data is found", () => {
+  const tomorrow = new Date(NOW.getTime() + DAY);
+  assert.notEqual(canonicalMergedSinceIso(NOW), canonicalMergedSinceIso(tomorrow));
+  assert.equal(windowKey(canonicalMergedSinceIso(NOW), NOW), "year");
+  assert.equal(windowKey(canonicalMergedSinceIso(tomorrow), tomorrow), "year");
+  assert.equal(windowKey(canonicalEventsSinceIso(NOW), NOW), "recent");
+  // A caller's own older window is not the shared one.
+  const own = snapSinceIso(new Date(2024, 0, 1), NOW);
+  assert.equal(windowKey(own, NOW), own);
 });

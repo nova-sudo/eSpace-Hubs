@@ -86,6 +86,36 @@ export const githubActionsApi = {
   runAttempt: (repo, runId, attempt) =>
     proxyFetch("github", `repos/${encodeURI(repo)}/actions/runs/${runId}/attempts/${attempt}`),
 
+  /**
+   * Deployments to one named environment since a date, newest first. The API
+   * has no date filter, so this walks back until it passes the date. Capped at
+   * 5 pages; `truncated` says older ones were left out.
+   */
+  deployments: async (repo, { environment, isoSince }) => {
+    const MAX_PAGES = 5;
+    const since = Date.parse(isoSince);
+    const rows = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const qs = new URLSearchParams({ environment, per_page: "100", page: String(page) });
+      const res = await proxyFetch("github", `repos/${encodeURI(repo)}/deployments?${qs}`);
+      const batch = Array.isArray(res) ? res : [];
+      const inRange = batch.filter((d) => Date.parse(d.created_at) >= since);
+      rows.push(...inRange);
+      if (batch.length < 100 || inRange.length < batch.length) return { rows, truncated: false };
+    }
+    return { rows, truncated: true };
+  },
+
+  /** Everything reported about one deployment: whether it worked, and when. */
+  deploymentStatuses: (repo, id) =>
+    proxyFetch("github", `repos/${encodeURI(repo)}/deployments/${id}/statuses?per_page=100`),
+
+  /** Names of a repo's environments, for the setup picker. */
+  environmentNames: async (repo) => {
+    const res = await proxyFetch("github", `repos/${encodeURI(repo)}/environments?per_page=100`);
+    return (Array.isArray(res?.environments) ? res.environments : []).map((e) => e?.name).filter(Boolean);
+  },
+
   /** A repo's workflows as `{ file, name }`, for the setup picker. */
   workflows: async (repo) => {
     const res = await proxyFetch("github", `repos/${encodeURI(repo)}/actions/workflows?per_page=100`);

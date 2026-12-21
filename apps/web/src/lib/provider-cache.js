@@ -38,7 +38,8 @@ export const LS_KEY = "espace-devhub:provider-cache";
 const DAY_MS = 24 * 60 * 60_000;
 
 export const DEFAULT_LIMITS = Object.freeze({
-  idb: { maxTotalBytes: 8 * 1024 * 1024, maxEntryBytes: 2 * 1024 * 1024 },
+  // Room for a year of PRs with their descriptions, which the metrics read.
+  idb: { maxTotalBytes: 24 * 1024 * 1024, maxEntryBytes: 6 * 1024 * 1024 },
   localStorage: { maxTotalBytes: 1536 * 1024, maxEntryBytes: 512 * 1024 },
   memory: { maxTotalBytes: 8 * 1024 * 1024, maxEntryBytes: 2 * 1024 * 1024 },
   maxAgeMs: 7 * DAY_MS,
