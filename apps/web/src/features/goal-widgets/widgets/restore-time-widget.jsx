@@ -4,7 +4,7 @@ import { Badge, Button } from "@/components/ui";
 import { shortDate } from "@/lib/date";
 import { WidgetShell, TargetChip } from "../widget-shell";
 import { useDataSource } from "../data-sources/use-data-source";
-import { evalTarget } from "./merged-count-widget";
+import { lowerIsBetterVerdict } from "../partial-verdict";
 import { ComplianceLine } from "../compliance-line";
 import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
@@ -20,7 +20,7 @@ function runbookText(runbook) {
   const state = runbookState(runbook);
   if (state === "current") return `Runbook changed ${shortDate(runbook.changedAt)}`;
   if (state === "old") return `Runbook not changed since ${shortDate(runbook.changedAt)}`;
-  return state === "missing" ? "Runbook file is missing" : "No runbook set";
+  return state === "missing" ? "Runbook file not found" : "No runbook set";
 }
 
 /** What happened to one environment this quarter, in a few words. */
@@ -49,8 +49,10 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
   const target = spec.source?.target;
   const worst = summary?.worstMinutes ?? null;
   const problems = rows.filter((r) => r.problem);
-  const meets =
-    worst == null ? null : summary.open > 0 ? false : target ? evalTarget(worst, target) : null;
+  const down = summary?.open > 0;
+  const gaps = [...(data?.gaps ?? []), ...(down ? ["an outage has not ended"] : [])];
+  const verdict = lowerIsBetterVerdict({ value: worst, target, loosest: spec.tierScale?.achieved, gaps });
+  const meets = error ? null : down ? false : verdict.meets;
   const live = useSourceLiveStatus(spec.source, ds, {
     hasValue: summary != null,
     emptyLabel: problems.length ? "Could not read deploys" : "No deploys yet",
@@ -61,7 +63,8 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
         worst == null
           ? `no failed deploys in ${count(summary.deploys, "deploy")} in ${windowLabel}`
           : `longest outage ${span(worst)} (${worst} minutes) in ${windowLabel} · ${summary.within} of ${count(summary.outages, "outage")} restored within ${summary.limit} minutes`,
-        summary.open ? `${count(summary.open, "environment")} still down` : null,
+        down ? `${count(summary.open, "environment")} still down` : null,
+        verdict.incomplete ? `not final: ${gaps.join(", ")}` : null,
         ...rows.map((r) => `${r.name}: ${outageText(r, summary)}, ${runbookText(r.runbook)}`),
         "on-call cover: not measured, a manager has to confirm it",
       ]
@@ -75,9 +78,10 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
     !isLoading && !error && value
       ? {
           value,
-          ...(worst != null ? { score: worst, unit: "min" } : {}),
+          ...(verdict.score != null ? { score: verdict.score, unit: "min" } : {}),
+          ...(verdict.incomplete ? { incomplete: true } : {}),
           statusTone: meets === true ? "ok" : meets === false ? "warn" : "accent",
-          statusLabel: meets === true ? "on target" : meets === false ? "above target" : "tracked",
+          statusLabel: meets === true ? "on target" : down ? "still down" : meets === false ? "above target" : verdict.incomplete ? "not final" : "tracked",
           provenance,
         }
       : null,
@@ -114,7 +118,11 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
             after={
               meets != null ? (
                 <Badge tone={meets ? "mint" : "peach"} className="ml-auto">
-                  {summary.open ? "Still down" : meets ? "On target" : "Above target"}
+                  {down ? "Still down" : meets ? "On target" : "Above target"}
+                </Badge>
+              ) : summary && !error && verdict.incomplete ? (
+                <Badge tone="lemon" className="ml-auto">
+                  Not final
                 </Badge>
               ) : null
             }
@@ -131,14 +139,14 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
 
           <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1 text-[13px]">
             {rows.map((r) => {
-              const down = summary?.list.find((o) => o.env === r.name && o.open);
+              const outage = summary?.list.find((o) => o.env === r.name && o.open);
               return (
-                <li key={JSON.stringify(r.env)} className="rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5">
+                <li key={r.name} className="rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-bold text-fg" title={r.name}>
                       {r.name}
                     </span>
-                    {down ? <Badge tone="peach">Down</Badge> : r.problem ? <Badge tone="lemon">Not read</Badge> : null}
+                    {outage ? <Badge tone="peach">Down</Badge> : r.problem ? <Badge tone="lemon">Not read</Badge> : null}
                   </div>
                   <p className="text-[12px] leading-snug text-muted-fg">
                     {outageText(r, summary)}. {r.problem ? null : `${runbookText(r.runbook)}.`}

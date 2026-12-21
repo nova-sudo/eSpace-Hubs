@@ -159,8 +159,12 @@ export function componentScore(component, data) {
     component?.manual?.target ||
     defaultTargetFor(component?.widget);
   if (!target) return null;
+  // Still down: not restored within any limit, however young the outage is.
+  if (component?.widget === "RESTORE_TIME" && data?.summary?.open > 0) return 0;
   const value = extractValue(component, data);
-  return pctOfTarget(value, target);
+  const score = pctOfTarget(value, target);
+  // With data missing, a miss stands but a full score is not proven.
+  return data?.gaps?.length && score === 100 ? null : score;
 }
 
 /**
@@ -202,6 +206,11 @@ export function passingCount(entries) {
     if (score >= 100) pass += 1;
   }
   return { pass, total };
+}
+
+/** True when missing data keeps a component from being scored. */
+export function isUnproven(component, data) {
+  return Boolean(data?.gaps?.length) && componentScore(component, data) == null;
 }
 
 // Local helper — Number() that returns null on NaN / non-number.

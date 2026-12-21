@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { ALL_SPEC_KINDS, SPEC_KIND_META, buildSpec, environmentName, parseRunbookUrl } from "./index.js";
+import { ALL_SPEC_KINDS, SPEC_KIND_META, buildSpec, environmentName, environmentNames, parseRunbookUrl } from "./index.js";
 
 const check = (environments) =>
   buildSpec({
@@ -72,4 +72,25 @@ test("runbook addresses from both hosts are read, nested GitLab groups included"
 test("environmentName", () => {
   assert.equal(environmentName({ provider: "github_actions", repo: "acme/app", branch: "dev", workflow: "d.yml" }), "app · dev");
   assert.equal(environmentName({ provider: "jenkins", job: "Deploy" }), "Deploy");
+});
+
+test("a GitHub environment needs its branch, or other branches' runs would end its outages", () => {
+  assert.match(errorsOf([{ provider: "github_actions", repo: "a/b", workflow: "d.yml" }]), /name the branch/);
+});
+
+test("environments that would share a name are told apart", () => {
+  const gh = (repo, workflow) => ({ provider: "github_actions", repo, branch: "dev", workflow });
+  assert.deepEqual(environmentNames([gh("a/app", "x.yml"), gh("b/app", "x.yml"), gh("a/api", "x.yml")]), [
+    "a/app · dev · x.yml",
+    "b/app · dev · x.yml",
+    "api · dev",
+  ]);
+  assert.deepEqual(environmentNames([gh("a/app", "x.yml"), gh("a/app", "x.yml")]), [
+    "a/app · dev · x.yml",
+    "a/app · dev · x.yml (2)",
+  ]);
+});
+
+test("an older GitLab address without the dash is still GitLab", () => {
+  assert.equal(parseRunbookUrl("https://git.acme.io/team/app/blob/dev/RUNBOOK.md").provider, "gitlab");
 });

@@ -18,6 +18,8 @@ import { normalizeGitlabMrDetails } from "./gitlab-normalize";
  */
 const GL_PER_PAGE = 100;
 const GL_MAX_PAGES = 10; // 1000 MRs — matches GitHub's search ceiling
+/** A list this long was cut short, on either provider. */
+export const LIST_CAP = GL_PER_PAGE * GL_MAX_PAGES;
 async function gitlabPaginate(buildPath) {
   const out = [];
   for (let page = 1; page <= GL_MAX_PAGES; page++) {
@@ -110,23 +112,30 @@ export const gitlabApi = {
     return hit?.id ?? null;
   },
 
-  /** Deployments to one named environment, newest first (last 100). */
+  /** Deployments to one named environment, newest first. */
   deployments: (projectId, { environment, isoSince }) => {
     const qs = new URLSearchParams({
       environment,
       updated_after: isoSince,
       order_by: "updated_at",
       sort: "desc",
-      per_page: "100",
+      per_page: String(GL_PER_PAGE),
     });
-    return proxyFetch("gitlab", `projects/${projectId}/deployments?${qs}`);
+    return gitlabPaginate((page) => `projects/${projectId}/deployments?${qs}&page=${page}`);
   },
 
-  /** Pipelines on one branch, newest first (last 100). */
+  /** Pipelines on one branch, newest first. */
   pipelines: (projectId, { branch, isoSince }) => {
-    const qs = new URLSearchParams({ ref: branch, updated_after: isoSince, per_page: "100" });
-    return proxyFetch("gitlab", `projects/${projectId}/pipelines?${qs}`);
+    const qs = new URLSearchParams({ ref: branch, updated_after: isoSince, per_page: String(GL_PER_PAGE) });
+    return gitlabPaginate((page) => `projects/${projectId}/pipelines?${qs}&page=${page}`);
   },
+
+  /** A pipeline's failed jobs, including ones a retry has since replaced. */
+  failedJobs: (projectId, pipelineId) =>
+    proxyFetch(
+      "gitlab",
+      `projects/${projectId}/pipelines/${pipelineId}/jobs?include_retried=true&scope[]=failed&per_page=100`,
+    ),
 
   /** Names of a project's environments, for the setup picker. */
   environmentNames: async (projectId) => {
@@ -137,15 +146,15 @@ export const gitlabApi = {
   /** When a file last changed, or `{ missing: true }` when it isn't there. */
   fileStatus: async (projectId, path, ref) => {
     const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    const tree = new URLSearchParams({ ref, path: dir, per_page: "100" });
+    const tree = new URLSearchParams({ ref, path: dir, per_page: String(GL_PER_PAGE) });
     let files;
     try {
-      files = await proxyFetch("gitlab", `projects/${projectId}/repository/tree?${tree}`);
+      files = await gitlabPaginate((page) => `projects/${projectId}/repository/tree?${tree}&page=${page}`);
     } catch (err) {
       if (err?.status === 404) return { missing: true };
       throw err;
     }
-    if (!(Array.isArray(files) ? files : []).some((f) => f?.path === path)) return { missing: true };
+    if (!files.some((f) => f?.path === path)) return { missing: true };
     const qs = new URLSearchParams({ ref_name: ref, path, per_page: "1" });
     const rows = await proxyFetch("gitlab", `projects/${projectId}/repository/commits?${qs}`);
     return { changedAt: rows?.[0]?.committed_date || null };

@@ -1,15 +1,18 @@
 "use client";
 
-import { environmentName, parseRunbookUrl } from "@espace-devhub/shared/goal-specs";
-import { githubActionsApi, githubApi, gitlabApi, jenkinsApi } from "../api-clients";
+import { useSWRConfig } from "swr";
+import { environmentNames, parseRunbookUrl } from "@espace-devhub/shared/goal-specs";
+import { LIST_CAP, githubActionsApi, githubApi, gitlabApi, jenkinsApi } from "../api-clients";
 import {
   normalizeGithubActionsRun,
   normalizeGitlabRun,
   normalizeJenkinsBuild,
+  pipelineEvents,
 } from "../metrics/build-events";
+import { DAY_MS } from "@/lib/date";
 import { quarterOf } from "../metrics/quarter";
 import { useIntegrations } from "../use-integrations";
-import { DAY_MS } from "./provider-windows";
+import { createPool, readCachedItem, writeCachedItem } from "./per-item-cache";
 import { useSwrIf } from "./use-swr-if";
 
 const PROVIDER = { github_actions: "github", gitlab: "gitlab", jenkins: "jenkins" };
@@ -23,21 +26,82 @@ const listed = (rows, normalize, cap) => ({
   truncated: Array.isArray(rows) && rows.length >= cap,
 });
 
-async function runsFor(env, isoSince) {
+/** Extra look-ups per environment, to find failures a re-run has painted over. */
+const MAX_RERUN_LOOKUPS = 200;
+const pool = createPool(4);
+const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row?.[k]]));
+
+/**
+ * `ask` for each item, newest first. A finished attempt never changes, so each
+ * answer is cached for good. `partial` says some could not be looked up.
+ */
+async function lookUp(items, cache, keyOf, ask) {
+  let partial = items.length > MAX_RERUN_LOOKUPS;
+  const answers = await Promise.all(
+    items.slice(0, MAX_RERUN_LOOKUPS).map(async (item) => {
+      const key = `combined:deploy-rerun:${keyOf(item)}`;
+      const known = cache.read(key);
+      if (known !== undefined) return known;
+      try {
+        const answer = await pool(() => ask(item));
+        cache.write(key, answer);
+        return answer;
+      } catch (err) {
+        if (err?.status !== 404 || err.rateLimited) throw err;
+        partial = true;
+        return null;
+      }
+    }),
+  );
+  return { answers, partial };
+}
+
+const ATTEMPT_FIELDS = ["id", "run_started_at", "created_at", "updated_at", "status", "conclusion", "head_branch", "name", "html_url"];
+const JOB_FIELDS = ["status", "allow_failure", "created_at", "finished_at"];
+
+/** Every attempt of every run. A re-run replaces the failed run it repeats. */
+async function githubEvents(env, isoSince, cache) {
+  const { runs, truncated } = await githubActionsApi.runsForWorkflow(env.repo, { ...env, isoSince });
+  const earlier = runs.flatMap((run) =>
+    Array.from({ length: Math.max(0, (run.run_attempt || 1) - 1) }, (_, i) => ({ id: run.id, attempt: i + 1 })),
+  );
+  const { answers, partial } = await lookUp(
+    earlier,
+    cache,
+    (e) => `github:${env.repo}:${e.id}:${e.attempt}`,
+    async (e) => pick(await githubActionsApi.runAttempt(env.repo, e.id, e.attempt), ATTEMPT_FIELDS),
+  );
+  return { ...listed([...runs, ...answers], normalizeGithubActionsRun, Infinity), truncated, partial };
+}
+
+/** A branch's pipelines, with the failures a retry has since turned green. */
+async function pipelineRuns(projectId, env, isoSince, cache) {
+  const pipelines = await gitlabApi.pipelines(projectId, { branch: env.branch, isoSince });
+  const green = pipelines.filter((p) => p.status === "success" || p.status === "running");
+  const { answers, partial } = await lookUp(
+    green,
+    cache,
+    (p) => `gitlab:${projectId}:${p.id}:${p.updated_at}`,
+    async (p) => (await gitlabApi.failedJobs(projectId, p.id)).map((j) => pick(j, JOB_FIELDS)),
+  );
+  const failedJobs = new Map(green.map((p, i) => [p.id, answers[i]]));
+  return {
+    events: pipelines.flatMap((p) => pipelineEvents(p, failedJobs.get(p.id))),
+    truncated: pipelines.length >= LIST_CAP,
+    partial,
+  };
+}
+
+async function runsFor(env, isoSince, cache) {
   if (env.provider === "jenkins") {
     const res = await jenkinsApi.buildsForJob(env.job);
     return listed(res?.builds, (b) => normalizeJenkinsBuild(b, env.job), 100);
   }
-  if (env.provider === "github_actions") {
-    const { runs, truncated } = await githubActionsApi.runsForWorkflow(env.repo, { ...env, isoSince });
-    return { ...listed(runs, normalizeGithubActionsRun, Infinity), truncated };
-  }
+  if (env.provider === "github_actions") return githubEvents(env, isoSince, cache);
   const id = await gitlabApi.projectIdForSlug(env.repo);
   if (id == null) throw Object.assign(new Error("project not found"), { status: 404 });
-  const rows = env.environment
-    ? await gitlabApi.deployments(id, { environment: env.environment, isoSince })
-    : await gitlabApi.pipelines(id, { branch: env.branch, isoSince });
-  return listed(rows, normalizeGitlabRun, 100);
+  if (!env.environment) return pipelineRuns(id, env, isoSince, cache);
+  return listed(await gitlabApi.deployments(id, { environment: env.environment, isoSince }), normalizeGitlabRun, LIST_CAP);
 }
 
 async function runbookFor(env, isConnected) {
@@ -52,15 +116,17 @@ async function runbookFor(env, isConnected) {
 /**
  * Deploy runs and runbook status for each dev environment.
  *
- * `data` is one row per environment: `{ name, env, events, truncated, runbook,
- * problem }`. `problem` is set when it can't be read for good (not connected,
- * not found), so the tile can name it. A failure that may pass (rate limit,
+ * `data` is one row per environment: `{ name, env, events, truncated, partial,
+ * runbook, problem }`, names unique. `partial` says some deploys were not looked
+ * at. `problem` is set when it can't be read for good (not connected, not
+ * found), so the tile can name it. A failure that may pass (rate limit,
  * network) throws instead and leaves the last good answer on screen.
  *
  * Pass null to skip.
  */
 export function useEnvironmentRuns(environments) {
   const { isConnected } = useIntegrations();
+  const swrConfig = useSWRConfig();
   const envs = Array.isArray(environments) ? environments : [];
   const isoSince = new Date(quarterOf().startMs - LEAD_IN_DAYS * DAY_MS).toISOString();
   const connected = Object.values(PROVIDER).filter((p) => isConnected(p));
@@ -69,13 +135,18 @@ export function useEnvironmentRuns(environments) {
     : null;
 
   const swr = useSwrIf(Boolean(key), key, async () => {
+    const names = environmentNames(envs);
+    const cache = {
+      read: (k) => readCachedItem(swrConfig, k),
+      write: (k, value) => writeCachedItem(swrConfig.mutate, k, value),
+    };
     const rows = await Promise.all(
-      envs.map(async (env) => {
-        const row = { name: environmentName(env), env, events: [], truncated: false, runbook: null, problem: null };
+      envs.map(async (env, i) => {
+        const row = { name: names[i], env, events: [], truncated: false, partial: false, runbook: null, problem: null };
         const provider = PROVIDER[env.provider];
         if (!connected.includes(provider)) return { ...row, problem: `${LABEL[provider]} is not connected` };
         try {
-          const [runs, runbook] = await Promise.all([runsFor(env, isoSince), runbookFor(env, isConnected)]);
+          const [runs, runbook] = await Promise.all([runsFor(env, isoSince, cache), runbookFor(env, isConnected)]);
           return { ...row, ...runs, runbook };
         } catch (err) {
           if (err?.status === 404 && !err.rateLimited) {

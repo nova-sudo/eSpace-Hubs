@@ -134,6 +134,30 @@ export function normalizeGitlabRun(run) {
   };
 }
 
+/**
+ * One pipeline as deploy events. Retrying a pipeline keeps its id and turns it
+ * green, so its own status hides the failure; the failed jobs still show it.
+ * They become a failure from the pipeline's start, followed by a run that
+ * starts at the last failure and ends when the pipeline did.
+ *
+ * @param failedJobs the pipeline's failed jobs, retried ones included
+ */
+export function pipelineEvents(pipeline, failedJobs) {
+  const run = normalizeGitlabRun(pipeline);
+  if (!run) return [];
+  const ends = (Array.isArray(failedJobs) ? failedJobs : [])
+    .filter((j) => j?.status === "failed" && !j.allow_failure)
+    .map((j) => Date.parse(j.finished_at || j.created_at))
+    .filter(Number.isFinite);
+  if (run.status === "failure" || ends.length === 0) return [run];
+  const failedAt = Math.max(run.ts + 1, ...ends);
+  const end = run.ts + run.durationMs;
+  return [
+    { ...run, id: `${run.id}:failed`, status: "failure", durationMs: failedAt - run.ts },
+    { ...run, ts: failedAt, durationMs: run.status === "running" ? 0 : Math.max(0, end - failedAt) },
+  ];
+}
+
 function mapGithubActionsStatus(status, conclusion) {
   if (status === "in_progress" || status === "queued" || status === "waiting")
     return "running";

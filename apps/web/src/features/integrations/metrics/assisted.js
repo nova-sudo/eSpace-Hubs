@@ -56,11 +56,11 @@ function labelSet(labels) {
 
 /**
  * What Claude Code writes on the work it helps with: the "Generated with"
- * footer and the co-author line. Matched as those exact shapes, because a
+ * footer and the co-author line. Matched only at the start of a line, because a
  * pull request that merely DISCUSSES Claude Code must not count as made by it.
  */
 const SIGNATURES = [
-  /generated with \[?claude code\b/i,
+  /^(?:<[^>\n]+>|[^\w\n])*generated with \[?claude code\b/im,
   /^\s*co-authored-by:\s*claude\b[^<\n]*<[^>\n]*@anthropic\.com>/im,
 ];
 

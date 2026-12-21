@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { gradeNumericTier, numericReadingFor } from "./grade-numeric.js";
+import { currentReadings, gradeNumericTier, numericReadingFor } from "./grade-numeric.js";
 import { SPEC_KINDS } from "@/features/goal-specs";
 
 const SCALE = {
@@ -59,4 +59,17 @@ test("numericReadingFor manual kinds are unaffected", () => {
     numericReadingFor(counter, [{ value: 2 }, { value: 3 }], null),
     { value: 5, unit: "docs" },
   );
+});
+
+test("a quarterly goal is never graded on last quarter's reading", () => {
+  const now = new Date(2027, 0, 10).getTime();
+  const spec = { widget: SPEC_KINDS.DEFECT_RATE };
+  const old = { cadenceWindow: "2026-Q4", cumulative: 4 };
+  const fresh = { cadenceWindow: "2027-Q1", cumulative: 6 };
+  const live = (label, over) => ({ widget: SPEC_KINDS.DEFECT_RATE, provenance: { window: label }, ...over });
+  assert.deepEqual(currentReadings(spec, null, old, now), { live: null, snapshot: null });
+  assert.equal(currentReadings(spec, null, fresh, now).snapshot, fresh);
+  assert.equal(currentReadings(spec, live("Q4 2026", { score: 4 }), fresh, now).live, null);
+  assert.equal(currentReadings(spec, live("Q1 2027"), fresh, now).snapshot, null, "no number yet is an answer");
+  assert.equal(currentReadings({ widget: SPEC_KINDS.MERGED_COUNT }, null, old, now).snapshot, old);
 });

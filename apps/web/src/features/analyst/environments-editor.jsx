@@ -38,9 +38,15 @@ function PickOrType({ label, value, options, placeholder, typeHint, onChange }) 
       <option value={TYPE_IT}>Type another…</option>
     </Select>
   ) : (
+    // Saved on leaving the field: each repo name is looked up, half-typed ones
+    // would all come back "not found".
     <Input
-      value={value || ""}
-      onChange={(e) => onChange(e.target.value)}
+      key={value || ""}
+      defaultValue={value || ""}
+      onBlur={(e) => e.target.value !== (value || "") && onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
       placeholder={typeHint || placeholder}
       aria-label={label}
       className="h-9 min-w-0 max-w-[220px]"

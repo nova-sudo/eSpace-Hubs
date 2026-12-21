@@ -52,6 +52,23 @@ export function classifyFix(mr) {
   return null;
 }
 
+/**
+ * Why the defects found may be fewer than there are, in words; empty when every
+ * fix that could be seen was followed up.
+ */
+export function defectGaps({ fixesBeyondCap = 0, reposBeyondCap = 0, listCapped = false, ticketsUnread = 0, jiraConnected = true } = {}) {
+  return [
+    fixesBeyondCap > 0 ? `older fixes not traced: ${fixesBeyondCap}` : null,
+    reposBeyondCap > 0 ? `repos not searched: ${reposBeyondCap}` : null,
+    listCapped ? "more merged PRs than could be read" : null,
+    ticketsUnread > 0
+      ? jiraConnected
+        ? `tickets not looked up: ${ticketsUnread}`
+        : `Jira is not connected, so ${ticketsUnread} PRs that name a ticket can't be checked`
+      : null,
+  ].filter(Boolean);
+}
+
 /** A conventional "fix:" title. Reported when it is all a PR has. */
 export function isPlainFix(mr) {
   return /^(?:bug)?fix(?:\([^)]*\))?!?:/i.test((mr?.title || "").trim());
@@ -130,6 +147,29 @@ export function disputedFixes(entries) {
   return out;
 }
 
+/** What says two fixes repair the same bug: its Bug ticket, or a telling title. */
+function bugIds(mr) {
+  const tickets = Object.entries(mr?.jira_issue_types || {}).filter(([, type]) => type === "bug").map(([key]) => key);
+  const title = (mr?.title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // "Hotfix" twice is two bugs until something says otherwise.
+  return title.split(" ").length >= 3 ? [...tickets, title] : tickets;
+}
+
+/**
+ * One defect per bug. A hotfix and its back-merge, or two PRs for one ticket,
+ * repair the same thing: same origin, and the same Bug ticket or title. A
+ * shared story ticket is not enough, one story can ship several bugs.
+ */
+function oncePerBug(defects) {
+  const seen = new Set();
+  return defects.filter((d) => {
+    const ids = bugIds(d.mr).map((id) => `${d.origin.key} ${id}`);
+    const repeat = ids.some((id) => seen.has(id));
+    ids.forEach((id) => seen.add(id));
+    return !repeat;
+  });
+}
+
 /**
  * This quarter's reading.
  *
@@ -146,10 +186,12 @@ export function escapedDefects({ mrs, fixes, now = Date.now() }) {
   const inQuarter = (Array.isArray(fixes) ? fixes : []).filter(
     (f) => mergedInQuarter([f.mr], quarter).length > 0,
   );
-  const defects = inQuarter
-    .filter((f) => f.origin && mine.has(f.origin.key))
-    .map((f) => ({ ...f, major: isMajorFix(f.mr) }))
-    .sort((a, b) => new Date(b.mr.merged_at) - new Date(a.mr.merged_at));
+  const defects = oncePerBug(
+    inQuarter
+      .filter((f) => f.origin && mine.has(f.origin.key))
+      .map((f) => ({ ...f, major: isMajorFix(f.mr) }))
+      .sort((a, b) => new Date(b.mr.merged_at) - new Date(a.mr.merged_at)),
+  );
   return {
     quarter,
     deliverables,

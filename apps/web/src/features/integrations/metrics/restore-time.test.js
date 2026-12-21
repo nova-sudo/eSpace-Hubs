@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { restorations, restoreSummary, runbookState } from "./restore-time.js";
-import { normalizeGithubActionsRun, normalizeGitlabRun, normalizeJenkinsBuild } from "./build-events.js";
+import { restorations, restoreGaps, restoreSummary, runbookState } from "./restore-time.js";
+import { normalizeGithubActionsRun, normalizeGitlabRun, normalizeJenkinsBuild, pipelineEvents } from "./build-events.js";
 
 const MIN = 60_000;
 const NOW = new Date(2026, 10, 20, 12).getTime();
@@ -102,4 +102,46 @@ test("GitLab deployments use the job's own times; a cancelled one is marked", ()
   assert.equal(ev.ts, Date.parse("2026-11-02T09:00:00Z"));
   assert.equal(ev.durationMs, 10 * MIN);
   assert.equal(normalizeGitlabRun({ id: 8, status: "canceled", created_at: "2026-11-02T08:00:00Z" }).cancelled, true);
+});
+
+test("an outage carried over from last quarter still counts once it is fixed", () => {
+  const start = new Date(2026, 8, 30, 9).getTime();
+  const events = [
+    { ts: start, status: "failure", durationMs: MIN, id: "x" },
+    { ts: new Date(2026, 9, 5, 9).getTime(), status: "success", durationMs: MIN, id: "y" },
+  ];
+  const s = restoreSummary([{ name: "a", events }], { now: NOW });
+  assert.equal(s.outages, 1);
+  assert.equal(s.worstMinutes, 5 * 24 * 60 + 1);
+});
+
+test("a retried pipeline shows the failure its green status hides", () => {
+  const pipeline = { id: 1, status: "success", ref: "dev", created_at: "2026-11-02T10:00:00Z", updated_at: "2026-11-02T14:10:00Z" };
+  const job = { status: "failed", finished_at: "2026-11-02T10:05:00Z" };
+  const [o, ...rest] = restorations(pipelineEvents(pipeline, [job]), NOW);
+  assert.equal(rest.length, 0);
+  assert.equal(o.minutes, 250);
+  assert.deepEqual(restorations(pipelineEvents(pipeline, []), NOW), []);
+  assert.deepEqual(restorations(pipelineEvents(pipeline, [{ ...job, allow_failure: true }]), NOW), []);
+  assert.equal(restorations(pipelineEvents({ ...pipeline, status: "running" }, [job]), NOW)[0].open, true);
+});
+
+test("a re-run workflow keeps its failed attempt as the start of the outage", () => {
+  const run = (over) => normalizeGithubActionsRun({ id: 5, status: "completed", ...over });
+  const events = [
+    run({ run_started_at: "2026-11-02T14:00:00Z", updated_at: "2026-11-02T14:10:00Z", conclusion: "success" }),
+    run({ run_started_at: "2026-11-02T10:00:00Z", updated_at: "2026-11-02T10:05:00Z", conclusion: "failure" }),
+  ];
+  assert.equal(restorations(events, NOW)[0].minutes, 250);
+});
+
+test("gaps: unreadable, partly read, or cut short inside the quarter", () => {
+  const inQuarter = [run(0, "success")];
+  const before = [{ ts: new Date(2026, 8, 20).getTime(), status: "success", id: "x" }, ...inQuarter];
+  const gaps = (row) => restoreGaps([{ name: "a", events: inQuarter, ...row }], NOW).length;
+  assert.equal(gaps({}), 0);
+  assert.equal(gaps({ problem: "Jenkins is not connected" }), 1);
+  assert.equal(gaps({ partial: true }), 1);
+  assert.equal(gaps({ truncated: true }), 1);
+  assert.equal(gaps({ truncated: true, events: before }), 0, "the whole quarter was read");
 });

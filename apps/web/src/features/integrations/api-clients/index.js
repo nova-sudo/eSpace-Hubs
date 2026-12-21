@@ -1,5 +1,5 @@
 export { jiraApi } from "./jira";
-export { gitlabApi } from "./gitlab";
+export { LIST_CAP, gitlabApi } from "./gitlab";
 export { githubApi } from "./github";
 export { jenkinsApi } from "./jenkins";
 export { githubActionsApi } from "./github-actions";

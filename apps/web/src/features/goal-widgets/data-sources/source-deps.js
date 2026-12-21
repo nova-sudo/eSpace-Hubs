@@ -34,6 +34,7 @@ export {
   useJiraIssueTypes,
   useEscapedDefects,
   useEnvironmentRuns,
+  restoreGaps,
   restoreSummary,
   escapedDefects,
   medianTurnaroundDays,

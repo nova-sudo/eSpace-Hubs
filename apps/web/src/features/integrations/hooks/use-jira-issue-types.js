@@ -153,7 +153,9 @@ export function useJiraIssueTypes(mrs) {
 
   return {
     data,
-    isLoading: Boolean(key) && swr.isLoading,
+    // Not SWR's own flag: it keeps the previous list's data while a new one
+    // loads, and a key nobody has asked about yet would read as "not a bug".
+    isLoading: Boolean(key) && !swr.error && keys.some((k) => types?.[k] === undefined),
     error: swr.error || null,
     beyondCap,
     connected,

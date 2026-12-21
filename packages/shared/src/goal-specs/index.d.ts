@@ -40,6 +40,7 @@ export {
   ENVIRONMENT_PROVIDERS,
   environmentGap,
   environmentName,
+  environmentNames,
   MAX_ENVIRONMENTS,
   parseRunbookUrl,
 } from "./environments.js";

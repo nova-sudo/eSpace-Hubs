@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   classifyFix,
+  defectGaps,
   disputedFixes,
   escapedDefects,
   isMajorFix,
@@ -131,4 +132,24 @@ test("severity comes only from labels", () => {
   assert.equal(isMajorFix(pr(1, { labels: ["severity::critical"] })), true);
   assert.equal(isMajorFix(pr(1, { labels: ["p1"] })), true);
   assert.equal(isMajorFix(pr(1, { labels: ["bug", "p3"] })), false);
+});
+
+test("a hotfix and its back-merge, or two PRs for one bug ticket, are one defect", () => {
+  const rateOf = (...fixes) =>
+    escapedDefects({
+      mrs: [pr(1), pr(2)],
+      fixes: fixes.map((over, i) => ({ mr: pr(50 + i, over), reason: "hotfix", origin: { key: mrKey(pr(1)), number: 1 } })),
+      now: NOW,
+    }).defects.length;
+  assert.equal(rateOf({ title: "Hotfix: login loops on Safari" }, { title: "hotfix/login loops on safari" }), 1);
+  assert.equal(rateOf({ title: "a", jira_issue_types: { "A-1": "bug" } }, { title: "b", jira_issue_types: { "A-1": "bug" } }), 1);
+  assert.equal(rateOf({ title: "a", jira_issue_types: { "A-1": "story" } }, { title: "b", jira_issue_types: { "A-1": "story" } }), 2);
+  assert.equal(rateOf({ title: "Hotfix" }, { title: "Hotfix" }), 2, "a title that says nothing proves nothing");
+});
+
+test("every reason the count may be short is named", () => {
+  assert.deepEqual(defectGaps(), []);
+  assert.equal(defectGaps({ fixesBeyondCap: 2, reposBeyondCap: 1, listCapped: true, ticketsUnread: 3 }).length, 4);
+  assert.match(defectGaps({ ticketsUnread: 3, jiraConnected: false })[0], /Jira is not connected/);
+  assert.deepEqual(defectGaps({ jiraConnected: false }), [], "no PR names a ticket, so nothing is missing");
 });

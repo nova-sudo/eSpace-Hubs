@@ -176,6 +176,8 @@ test("Claude Code's signature counts; talking about Claude Code does not", () =>
   assert.equal(hasAssistantSignature({ description: "Fix\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" }), true);
   assert.equal(hasAssistantSignature({ description: "Adds a Claude Code setup page to settings" }), false);
   assert.equal(hasAssistantSignature({ description: "Co-Authored-By: Claudette Roy <c@example.com>" }), false);
+  assert.equal(hasAssistantSignature({ description: "Docs: PRs generated with Claude Code need a second reviewer" }), false);
+  assert.equal(hasAssistantSignature({ description: "<sub>🤖 Generated with Claude Code</sub>" }), true);
   assert.equal(hasAssistantSignature({}), false);
 });
 

@@ -56,3 +56,12 @@ test("a root cause is read from both Jira description formats", () => {
   assert.equal(rootCauseFrom(jiraText("h2. Root cause\nStale cache key.")), "Stale cache key.");
   assert.equal(jiraText(null), "");
 });
+
+test("a commit carried on by a release PR belongs to the PR that wrote it", async () => {
+  const origin = await traceOrigin(fix, {
+    changes: async () => ({ baseSha: "b", files: [{ path: "a.js" }] }),
+    lastCommit: async () => "c",
+    pulls: async () => [{ ...pull(20), mergedAt: "2026-10-09T00:00:00Z" }, pull(10)],
+  });
+  assert.equal(origin.number, 10);
+});

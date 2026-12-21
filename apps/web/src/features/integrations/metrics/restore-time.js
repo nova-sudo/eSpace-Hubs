@@ -1,4 +1,4 @@
-import { DAY_MS } from "../hooks/provider-windows";
+import { DAY_MS } from "@/lib/date";
 import { quarterOf } from "./quarter";
 
 /**
@@ -47,9 +47,10 @@ export function restorations(events, now = Date.now()) {
  * This quarter across every environment, or null when none deployed: nothing
  * was measured. `worstMinutes` and `pct` are null when nothing failed, so "no
  * failures" can't be read as an instant restore. An open outage is never
- * `within` the limit, however young it is.
+ * `within` the limit, however young it is. An outage carried over from last
+ * quarter counts in the one it ended in, so it can't vanish on being fixed.
  *
- * @param envs `{ name, events }[]`
+ * @param envs `{ name, events }[]`, names unique
  */
 export function restoreSummary(envs, { limit = 120, now = Date.now() } = {}) {
   const quarter = quarterOf(now);
@@ -61,7 +62,7 @@ export function restoreSummary(envs, { limit = 120, now = Date.now() } = {}) {
     deploys += inQuarter.length;
     if (inQuarter.length === 0) silent.push(env.name);
     for (const o of restorations(env.events, now)) {
-      if (o.open || o.startedAt >= quarter.startMs) outages.push({ ...o, env: env.name });
+      if (o.open || o.restoredAt >= quarter.startMs) outages.push({ ...o, env: env.name });
     }
   }
   if (deploys === 0 && outages.length === 0) return null;
@@ -78,6 +79,22 @@ export function restoreSummary(envs, { limit = 120, now = Date.now() } = {}) {
     pct: outages.length ? Math.round((within / outages.length) * 100) : null,
     silent,
   };
+}
+
+/**
+ * What stops these rows from proving a limit was kept, in words. Empty when
+ * everything the quarter holds was read.
+ *
+ * @param rows `{ name, events, truncated, partial, problem }[]`
+ */
+export function restoreGaps(rows, now = Date.now()) {
+  const { startMs } = quarterOf(now);
+  return (Array.isArray(rows) ? rows : []).flatMap((r) => {
+    if (r.problem) return [`${r.name} could not be read`];
+    const oldest = Math.min(...(r.events || []).map((e) => e.ts));
+    if (r.partial || (r.truncated && oldest > startMs)) return [`${r.name} has more deploys than could be read`];
+    return [];
+  });
 }
 
 /** "not set" · "missing" · "current" · "old", from `{ missing?, changedAt? }`. */

@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { useSWRConfig } from "swr";
-import { githubApi, gitlabApi, jiraApi, normalizeGithubMergedSearch, normalizeGitlabMerged } from "../api-clients";
-import { classifyFix, isPlainFix, mrKey, rootCauseFrom } from "../metrics/escaped-defects";
+import { LIST_CAP, githubApi, gitlabApi, jiraApi, normalizeGithubMergedSearch, normalizeGitlabMerged } from "../api-clients";
+import { classifyFix, defectGaps, isPlainFix, mrKey, rootCauseFrom } from "../metrics/escaped-defects";
 import { mergedInQuarter, quarterOf } from "../metrics/quarter";
 import { mrRepo } from "../metrics/repo-filter";
 import { mrJiraKeys } from "../metrics/ticket-type";
@@ -33,7 +33,7 @@ import { useSwrIf } from "./use-swr-if";
  * Pass `null` to skip.
  */
 const MAX_REPOS = 10;
-const MAX_FIXES = 30;
+const MAX_FIXES = 60;
 const pool = createPool(4);
 
 /** The fields a fix needs. Raw GitLab rows are too heavy to persist. */
@@ -63,7 +63,7 @@ async function fetchCandidates({ githubRepos, gitlabProjects, sinceIso }) {
   ]);
   // Search rows carry no branch name, so hotfix branches come from their own query.
   const onHotfix = new Set(normalizeGithubMergedSearch(hotfixes).map((m) => m.id));
-  return [
+  const rows = [
     ...normalizeGithubMergedSearch(search).map((m) =>
       onHotfix.has(m.id) ? { ...m, source_branch: "hotfix" } : m,
     ),
@@ -71,6 +71,7 @@ async function fetchCandidates({ githubRepos, gitlabProjects, sinceIso }) {
   ]
     .map(slim)
     .filter(couldBeFix);
+  return { rows, listCapped: [search, hotfixes, ...projects].some((list) => list.length >= LIST_CAP) };
 }
 
 export function useEscapedDefects(mrs) {
@@ -104,7 +105,7 @@ export function useEscapedDefects(mrs) {
     : null;
   const candidates = useSwrIf(hasRepos, candidatesKey, async () => ({
     key: candidatesKey,
-    rows: await fetchCandidates({ ...scope, sinceIso }),
+    ...(await fetchCandidates({ ...scope, sinceIso })),
   }));
   // SWR keeps the previous key's data while a new one loads; other repos'
   // fixes are not an answer for these.
@@ -112,7 +113,7 @@ export function useEscapedDefects(mrs) {
 
   const typed = useJiraIssueTypes(rows);
 
-  const { fixes, fixesBeyondCap, plainFixes } = useMemo(() => {
+  const { fixes, fixesBeyondCap, plainFixes, unchecked } = useMemo(() => {
     // GitLab lists by last update, so older merges leak in.
     const merged = mergedInQuarter(typed.data, quarterOf());
     const all = merged
@@ -123,6 +124,7 @@ export function useEscapedDefects(mrs) {
       fixes: all.slice(0, MAX_FIXES),
       fixesBeyondCap: Math.max(0, all.length - MAX_FIXES),
       plainFixes: merged.filter((m) => !classifyFix(m) && isPlainFix(m)).length,
+      unchecked: merged.filter((m) => !classifyFix(m) && mrJiraKeys(m).length > 0).length,
     };
   }, [typed.data]);
 
@@ -193,8 +195,13 @@ export function useEscapedDefects(mrs) {
     isLoading: Array.isArray(mrs) && !ready && !error,
     error,
     repoCount: scope?.repoCount ?? 0,
-    reposBeyondCap: scope?.reposBeyondCap ?? 0,
-    fixesBeyondCap,
+    gaps: defectGaps({
+      fixesBeyondCap,
+      reposBeyondCap: scope?.reposBeyondCap,
+      listCapped: rows != null && candidates.data.listCapped === true,
+      ticketsUnread: typed.connected ? typed.beyondCap : unchecked,
+      jiraConnected: typed.connected,
+    }),
     plainFixes,
     jiraConnected: typed.connected,
     fetchedAt: candidates.fetchedAt ?? null,

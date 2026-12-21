@@ -14,6 +14,7 @@ export { avgReviewerComments } from "./rounds";
 export { quarterOf, quartersToDate, mergedInQuarter } from "./quarter";
 export {
   classifyFix,
+  defectGaps,
   disputedFixes,
   escapedDefects,
   isPlainFix,
@@ -23,7 +24,7 @@ export {
   revertedNumber,
   rootCauseFrom,
 } from "./escaped-defects";
-export { restorations, restoreSummary, runbookState } from "./restore-time";
+export { restoreGaps, restorations, restoreSummary, runbookState } from "./restore-time";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {

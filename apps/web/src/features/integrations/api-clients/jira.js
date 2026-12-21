@@ -15,6 +15,32 @@ export function jiraText(node) {
  * Jira REST v3 client, narrow to what the dashboard actually needs.
  * Each method maps 1:1 to an endpoint — keep these dumb.
  */
+/**
+ * Issues by key. Jira may refuse the whole search over one key that doesn't
+ * exist, and these keys come from free text ("GPT-4"), so a refused batch is
+ * halved until the bad key stands alone and is left out.
+ */
+export async function issuesForKeys(keys, fields, fetcher = proxyFetch) {
+  try {
+    const res = await fetcher("jira", "search/jql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jql: `key in (${keys.join(",")})`,
+        fields,
+        maxResults: Math.min(100, keys.length),
+      }),
+    });
+    return Array.isArray(res?.issues) ? res.issues : [];
+  } catch (err) {
+    if (err?.status !== 400) throw err;
+    if (keys.length === 1) return [];
+    const mid = Math.ceil(keys.length / 2);
+    const left = await issuesForKeys(keys.slice(0, mid), fields, fetcher);
+    return [...left, ...(await issuesForKeys(keys.slice(mid), fields, fetcher))];
+  }
+}
+
 export const jiraApi = {
   myself: () => proxyFetch("jira", "myself"),
 
@@ -58,17 +84,9 @@ export const jiraApi = {
       (k) => typeof k === "string" && /^[A-Z][A-Z0-9]+-\d+$/.test(k),
     );
     if (clean.length === 0) return {};
-    const res = await proxyFetch("jira", "search/jql", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jql: `key in (${clean.join(",")})`,
-        fields: ["issuetype"],
-        maxResults: Math.min(100, clean.length),
-      }),
-    });
+    const issues = await issuesForKeys(clean, ["issuetype"]);
     const out = {};
-    for (const issue of Array.isArray(res?.issues) ? res.issues : []) {
+    for (const issue of issues) {
       const name = issue?.fields?.issuetype?.name;
       if (issue?.key && typeof name === "string") out[issue.key] = name.trim().toLowerCase();
     }
@@ -84,17 +102,9 @@ export const jiraApi = {
       (k) => typeof k === "string" && /^[A-Z][A-Z0-9]+-\d+$/.test(k),
     );
     if (clean.length === 0) return {};
-    const res = await proxyFetch("jira", "search/jql", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jql: `key in (${clean.join(",")})`,
-        fields: ["description"],
-        maxResults: Math.min(100, clean.length),
-      }),
-    });
+    const issues = await issuesForKeys(clean, ["description"]);
     const out = {};
-    for (const issue of Array.isArray(res?.issues) ? res.issues : []) {
+    for (const issue of issues) {
       if (issue?.key) out[issue.key] = jiraText(issue?.fields?.description);
     }
     return out;

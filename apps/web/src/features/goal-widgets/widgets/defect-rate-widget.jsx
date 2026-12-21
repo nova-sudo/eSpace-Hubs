@@ -3,7 +3,7 @@
 import { Badge, Button } from "@/components/ui";
 import { WidgetShell, TargetChip } from "../widget-shell";
 import { useDataSource } from "../data-sources/use-data-source";
-import { evalTarget } from "./merged-count-widget";
+import { lowerIsBetterVerdict } from "../partial-verdict";
 import { ComplianceLine } from "../compliance-line";
 import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
@@ -32,7 +32,10 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
   const defects = data?.defects ?? [];
   const disputed = defects.filter((d) => disputes.has(d.mr.id)).length;
   const target = spec.source?.target;
-  const meets = target && rate != null ? evalTarget(rate, target) : null;
+  const gaps = data?.gaps ?? [];
+  const verdict = lowerIsBetterVerdict({ value: rate, target, loosest: spec.tierScale?.achieved, gaps });
+  // A failed refresh may have dropped a whole host, so it proves nothing.
+  const meets = error ? null : verdict.meets;
   const live = useSourceLiveStatus(spec.source, ds, {
     hasValue: rate != null,
     emptyLabel: defects.length ? "No merges this quarter" : "No merges yet",
@@ -54,12 +57,16 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
             rate != null
               ? `${rate}% defect rate in ${windowLabel} · ${count(defects.length, "defect")} in ${count(deliverables, "merged PR")}`
               : `no defect rate: no PR merged in ${windowLabel} · ${count(defects.length, "defect")} found in earlier work`,
+            verdict.incomplete ? `not final: ${gaps.join(", ")}` : null,
             ...facts,
             "preventive actions: not measured",
-          ].join(" · "),
-          ...(rate != null ? { score: rate, unit: "%" } : {}),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          ...(verdict.score != null ? { score: verdict.score, unit: "%" } : {}),
+          ...(verdict.incomplete ? { incomplete: true } : {}),
           statusTone: meets === true ? "ok" : meets === false ? "warn" : "accent",
-          statusLabel: meets === true ? "on target" : meets === false ? "above target" : "tracked",
+          statusLabel: meets === true ? "on target" : meets === false ? "above target" : verdict.incomplete ? "not final" : "tracked",
           provenance,
         }
       : null,
@@ -89,6 +96,10 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
               {meets != null ? (
                 <Badge tone={meets ? "mint" : "peach"} className="ml-auto">
                   {meets ? "On target" : "Above target"}
+                </Badge>
+              ) : rate != null && !error && verdict.incomplete ? (
+                <Badge tone="lemon" className="ml-auto">
+                  Not final
                 </Badge>
               ) : null}
             </>
@@ -143,7 +154,7 @@ export function DefectRateWidget({ spec, goal, variant = "light", className, onR
                 "Counts reverts, bug and hotfix PRs against the PR they repair.",
                 data.unmatched ? `${data.unmatched} could not be traced.` : null,
                 data.plainFixes ? `${data.plainFixes} titled only "fix:" not counted.` : null,
-                data.jiraConnected ? null : "Connect Jira to include bug tickets.",
+                gaps.length ? `Not final: ${gaps.join("; ")}.` : data.jiraConnected ? null : "Connect Jira to include bug tickets.",
                 "Preventive actions: not measured.",
               ]
                 .filter(Boolean)

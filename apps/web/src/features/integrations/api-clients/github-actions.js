@@ -82,6 +82,10 @@ export const githubActionsApi = {
     return { runs, truncated: true };
   },
 
+  /** One earlier attempt of a re-run workflow run; the run itself shows only the last. */
+  runAttempt: (repo, runId, attempt) =>
+    proxyFetch("github", `repos/${encodeURI(repo)}/actions/runs/${runId}/attempts/${attempt}`),
+
   /** A repo's workflows as `{ file, name }`, for the setup picker. */
   workflows: async (repo) => {
     const res = await proxyFetch("github", `repos/${encodeURI(repo)}/actions/workflows?per_page=100`);

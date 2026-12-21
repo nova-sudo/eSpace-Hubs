@@ -84,7 +84,9 @@ test("a restore-time sentence with no outage never freezes its deploy count as m
       readLive: () => live,
     })["g-env"].cumulative;
   assert.equal(capture({ value: "no failed deploys in 42 deploys" }), null);
-  assert.equal(capture({ value: "longest restore 1h 35m (95 minutes)", score: 95 }), 95);
+  const q2 = { provenance: { window: "Q2 2026" } };
+  assert.equal(capture({ value: "longest restore 1h 35m (95 minutes)", score: 95, ...q2 }), 95);
+  assert.equal(capture({ value: "x", score: 95, provenance: { window: "Q3 2026" } }), null, "seen after the quarter ended");
 });
 
 test("the assistant share freezes the quarter so far, not the week alone", () => {
@@ -102,6 +104,22 @@ test("the assistant share freezes the quarter so far, not the week alone", () =>
     allInputs: {},
   });
   assert.equal(out["g-ai"].cumulative, 50);
+});
+
+test("the week that ends as the year does still belongs to the old quarter", () => {
+  const reading = captureGoalReadings({
+    weekStart: new Date(2026, 11, 27),
+    weekEnd: new Date(2027, 0, 1),
+    goals: { l1s: [{ id: "l1", l2s: [{ id: "g-ai" }] }] },
+    specs: new Map([["g-ai", { widget: SPEC_KINDS.ASSISTED_SHARE, source: { window: "quarter" } }]]),
+    mrs: [],
+    allMrs: [{ merged_at: new Date(2026, 10, 4).toISOString(), labels: ["claude-code-assisted"] }],
+    events: [],
+    tickets: [],
+    allInputs: {},
+  })["g-ai"];
+  assert.equal(reading.cumulative, 100);
+  assert.equal(reading.cadenceWindow, "2026-Q4");
 });
 
 /* ── compliance denominator counts missed windows ── */

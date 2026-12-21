@@ -44,7 +44,9 @@ export async function traceOrigin(mr, lookups = originLookups(mr)) {
     const found = new Map();
     await Promise.all(
       [...new Set(commits.filter(Boolean))].map(async (sha) => {
-        const [pull] = await lookups.pulls(sha);
+        // A commit can sit in its own PR and in every release PR that carried
+        // it onwards. The one merged first is where it was written.
+        const [pull] = [...(await lookups.pulls(sha))].sort((a, b) => new Date(a.mergedAt) - new Date(b.mergedAt));
         if (pull) found.set(sha, { ...pull, key: mrKey({ ...mr, number: pull.number }) });
       }),
     );

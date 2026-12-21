@@ -52,6 +52,7 @@ import {
   useTicketTypeOptions,
   defaultSourceFor,
 } from "./spec-editors";
+import { switchSource } from "./switch-source";
 import { EnvironmentsEditor } from "./environments-editor";
 
 /** Human labels for the raw variant values in the Kind dropdown. */
@@ -310,8 +311,12 @@ export function ReviewPane({
                 widget !== "CODE_RUBRIC" &&
                 widget !== "SCORECARD"
               ) {
-                const source = defaultSourceFor(widget);
-                if (source.metric !== spec.source?.metric) patch.source = source;
+                const source = switchSource(defaultSourceFor(widget), spec.source);
+                if (source !== spec.source) {
+                  patch.source = source;
+                  // Its thresholds are in the old metric's units and direction.
+                  patch.tierScale = null;
+                }
               }
               updatePendingSpec(goalId, patch);
             }}

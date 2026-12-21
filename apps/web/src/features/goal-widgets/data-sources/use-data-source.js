@@ -37,6 +37,7 @@ import {
   assistedTurnaround,
   mergedInQuarter,
   quarterOf,
+  restoreGaps,
   ticketTypeSharePct,
   parseTicketTypes,
   useJiraIssueTypes,
@@ -459,7 +460,7 @@ export function useDataSource(source) {
     const quarter = quarterOf();
     const data = defects.data ? escapedDefects({ mrs: filteredMerged, fixes: defects.data }) : null;
     return {
-      data: data && { ...data, plainFixes: defects.plainFixes, jiraConnected: defects.jiraConnected },
+      data: data && { ...data, gaps: defects.gaps, plainFixes: defects.plainFixes, jiraConnected: defects.jiraConnected },
       isLoading: merged.isLoading || defects.isLoading,
       error: merged.error || defects.error,
       windowDays: days,
@@ -472,12 +473,9 @@ export function useDataSource(source) {
         // Only what someone marked as a defect can be counted.
         truncated: true,
         note: [
-          defects.fixesBeyondCap > 0 ? `older fixes not traced: ${defects.fixesBeyondCap}` : null,
-          defects.reposBeyondCap > 0 ? `repos not searched: ${defects.reposBeyondCap}` : null,
-          defects.jiraConnected ? null : "Jira is not connected, so bug tickets are not seen",
+          ...defects.gaps,
           "counts only fixes marked as a revert, bug or hotfix, so this is the fewest there can be",
         ]
-          .filter(Boolean)
           .join("; "),
         error: merged.error || defects.error,
       }),
@@ -491,7 +489,7 @@ export function useDataSource(source) {
     const limit = source.target?.op === "<=" ? source.target.value : undefined;
     const summary = rows ? restoreSummary(readable, { limit }) : null;
     return {
-      data: rows ? { summary, environments: rows, needsScope: false } : { needsScope: !source.environments?.length },
+      data: rows ? { summary, gaps: restoreGaps(rows), environments: rows, needsScope: false } : { needsScope: !source.environments?.length },
       isLoading: environments.isLoading,
       error: environments.error,
       windowDays: days,
@@ -504,7 +502,7 @@ export function useDataSource(source) {
         fetchedAt: environments.fetchedAt,
         truncated: true,
         note:
-          (readable.some((r) => r.truncated) ? "only the most recent deploys were read; " : "") +
+          restoreGaps(rows).map((gap) => `${gap}; `).join("") +
           "sees outages a failed deploy started, not ones that began between deploys",
         error: environments.error,
       }) : null,

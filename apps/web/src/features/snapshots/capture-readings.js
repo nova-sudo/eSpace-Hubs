@@ -278,7 +278,7 @@ function readRubric(spec, ctx) {
  * this week. Freezing the week alone put "100" under a tile saying 96%.
  */
 function readLabelShare(spec, ctx, { assisted }) {
-  const from = assisted ? new Date(quarterOf(ctx.weekEnd.getTime()).startMs) : ctx.weekStart;
+  const from = assisted ? new Date(quarterFor(ctx).startMs) : ctx.weekStart;
   const mrs = assisted ? filterMrsByRepo(ctx.allMrs || ctx.mrs, spec?.source?.filter?.repo) : specMrs(spec, ctx);
   const inWindow = mrsInWindow(mrs, from, ctx.weekEnd);
   const opts = { assisted, ctxLabels: labelSelectAnswers(spec) };
@@ -300,6 +300,9 @@ function readLabelShare(spec, ctx, { assisted }) {
     windowMet: evalMet(value, target, "recompute"),
   });
 }
+
+/** `weekEnd` is exclusive: a week ending 1 January 00:00 is still last quarter's. */
+const quarterFor = (ctx) => quarterOf(ctx.weekEnd.getTime() - 1);
 
 /** The spec's `label_select` context answers, flattened and lower-cased. */
 function labelSelectAnswers(spec) {
@@ -348,8 +351,11 @@ const SCORE_ONLY = new Set([SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
 function readFromLive(spec, goal, ctx) {
   const envelope =
     typeof ctx.readLive === "function" ? ctx.readLive(goal.id) : null;
+  // A quarter's number seen after it rolled over is the next quarter's.
+  const sameQuarter =
+    !SCORE_ONLY.has(spec.widget) || envelope?.provenance?.window === quarterFor(ctx).label;
   const value =
-    envelope && (!envelope.widget || envelope.widget === spec.widget)
+    envelope && sameQuarter && (!envelope.widget || envelope.widget === spec.widget)
       ? leadingNumber(SCORE_ONLY.has(spec.widget) ? envelope.score : envelope.value)
       : null;
   return baseReading(spec, ctx, {
@@ -542,11 +548,12 @@ function resolveCadence(spec) {
 }
 
 function baseReading(spec, ctx, fields) {
-  const cadence = resolveCadence(spec);
+  const quarterly = SCORE_ONLY.has(spec.widget) || spec.widget === SPEC_KINDS.ASSISTED_SHARE;
+  const cadence = quarterly ? "quarterly" : resolveCadence(spec);
   const target = spec.manual?.target || spec.source?.target || null;
   return {
     cadence,
-    cadenceWindow: cadenceWindowFor(cadence, ctx.weekEnd),
+    cadenceWindow: quarterly ? quarterFor(ctx).key : cadenceWindowFor(cadence, ctx.weekEnd),
     weekContribution: fields.weekContribution ?? null,
     cumulative: fields.cumulative ?? null,
     target: target ? { op: target.op, value: target.value } : null,

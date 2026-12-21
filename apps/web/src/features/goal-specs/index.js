@@ -33,6 +33,7 @@ export {
   MAX_ENVIRONMENTS,
   environmentGap,
   environmentName,
+  environmentNames,
   MANAGEMENT_PATH_SEGMENT,
   MANUAL_CADENCES,
   NOTES_MAX,
