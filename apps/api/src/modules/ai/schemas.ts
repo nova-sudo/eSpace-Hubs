@@ -16,13 +16,8 @@ const message = z.object({
   content: z.string().min(1).max(40_000),
 });
 
-/** Optional provider override. The provider registry validates the id
- *  itself; here we just bound the string. */
-const provider = z.string().min(2).max(40).optional();
-
 export const chatSchema = z.object({
   messages: z.array(message).min(1).max(100),
-  provider,
 });
 export type ChatInput = z.infer<typeof chatSchema>;
 
@@ -46,7 +41,6 @@ const prInput = z.object({
 export const gradePrSchema = z.object({
   pr: prInput,
   rubric: z.array(z.string().min(1).max(500)).min(1).max(50),
-  provider,
 });
 export type GradePrInput = z.infer<typeof gradePrSchema>;
 
@@ -69,7 +63,6 @@ export const gradeGoalTierSchema = z.object({
     roleModel: tierCriterion,
   }),
   currentData: z.string().max(8_000).default(""),
-  provider,
   // Durable-cache coordinates (optional for back-compat with older clients):
   // goalId + a client-computed hash of the graded inputs. When both are
   // present the handler returns a persisted verdict for a matching hash
@@ -138,7 +131,6 @@ export const composeWidgetSchema = z.object({
       sourceType: z.enum(["pdf", "docx", "xlsx", "xls", "csv"]).optional(),
     })
     .optional(),
-  provider,
 });
 export type ComposeWidgetInput = z.infer<typeof composeWidgetSchema>;
 

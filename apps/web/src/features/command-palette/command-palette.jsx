@@ -20,7 +20,6 @@
  * line, not a fork through this file)
  *   - Static nav (routes, "open evidence", etc.)
  *   - Section list (DOM-derived from `[data-section-id]` on `/`)
- *   - AI provider switcher (live from useAiProvider)
  *   - One-shot dashboard actions (snapshot now, export markdown)
  *   - Keyboard shortcut cheatsheet
  *
@@ -42,7 +41,6 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Command, CornerDownLeft, Search } from "lucide-react";
 import { Badge, Label, useFocusTrap } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { useAiProvider, AI_PROVIDERS, getAiProvider } from "@/features/analyst";
 import { useSnapshotNow, useSnapshots } from "@/features/snapshots";
 import { useActiveHub, useHubLink } from "@/features/hubs";
 import { buildCommands } from "./commands";
@@ -67,7 +65,6 @@ export function openCommandPalette() {
 export function CommandPalette() {
   const router = useRouter();
   const pathname = usePathname();
-  const { provider, setProvider } = useAiProvider();
   const link = useHubLink();
   // Only offer routes this hub actually has (review-ui-polish m8).
   const pages = useActiveHub()?.pages ?? null;
@@ -144,17 +141,13 @@ export function CommandPalette() {
       buildCommands({
         pathname,
         router,
-        provider,
-        providers: AI_PROVIDERS,
-        setProvider,
-        getProvider: getAiProvider,
         snapshotNow,
         snapshotReady: snapshotsFetched,
         link,
         toast,
         pages,
       }),
-    [pathname, router, provider, setProvider, snapshotNow, snapshotsFetched, link, pages],
+    [pathname, router, snapshotNow, snapshotsFetched, link, pages],
   );
 
   // Filtered + ranked. Ranking is deliberate-and-tiny: fuzzy by token match,

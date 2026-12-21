@@ -131,8 +131,8 @@ is a classifier branch:
 > reach for `COMPOSED` for multi-signal goals (a process with steps + measures +
 > artifacts).
 
-Files: `apps/api/src/modules/ai/classifier/mistral-classifier.ts` (system prompt
-+ a worked `COMPOSED` example), and the JSON-schema/validation path already
+Files: `apps/api/src/modules/ai/classifier/goal-prompt.ts` (system prompt
++ a worked `COMPOSED` example), and the validation path already
 accepts it via the shared validator. This is staged separately because the
 prompt needs careful iteration (and an api rebuild) — the engine is proven
 first so we can author a spec by hand and watch it render + grade before wiring

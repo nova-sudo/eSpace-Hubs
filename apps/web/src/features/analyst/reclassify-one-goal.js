@@ -28,7 +28,6 @@
 
 import { ANALYSIS } from "./ai/analysis-events";
 import { aiErrorMessage } from "./ai-error-copy";
-import { getAiProvider } from "./use-ai-provider";
 import { startJob, endJob } from "@/lib/jobs-store";
 
 /**
@@ -92,7 +91,6 @@ export async function reclassifyOneGoal({ goal, contextAnswers, signal }) {
   if (!goal?.id) {
     throw new Error("reclassifyOneGoal: goal.id is required");
   }
-  const provider = getAiProvider();
 
   // Surface this single-goal re-analysis in the shell "running jobs" toast so
   // it stays visible if the user navigates away mid-run.
@@ -114,7 +112,6 @@ export async function reclassifyOneGoal({ goal, contextAnswers, signal }) {
             : {}),
         },
       ],
-      provider,
     };
 
     const res = await fetch("/api/v1/ai/classify-goals", {
@@ -122,7 +119,6 @@ export async function reclassifyOneGoal({ goal, contextAnswers, signal }) {
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        "x-ai-provider": provider,
       },
       body: JSON.stringify(body),
       signal,

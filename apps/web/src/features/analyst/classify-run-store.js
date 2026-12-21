@@ -15,7 +15,6 @@
  * shows "Analyzing your goals" on any page.
  */
 
-import { getAiProvider } from "./use-ai-provider";
 import {
   markAnalyzedAt,
   saveSpec,
@@ -229,12 +228,11 @@ export async function startClassifyRun(list) {
   ctrl = new AbortController();
   startJob(JOB_ID, { kind: "analysis", label: "Analyzing your goals" });
   try {
-    const provider = getAiProvider();
     const res = await fetch("/api/v1/ai/classify-goals", {
       method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json", "x-ai-provider": provider },
-      body: JSON.stringify({ goals: withContextAnswers(list), provider }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goals: withContextAnswers(list) }),
       signal: ctrl.signal,
     });
     if (!res.ok) {

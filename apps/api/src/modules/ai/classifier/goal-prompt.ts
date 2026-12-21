@@ -1,33 +1,13 @@
 /**
- * OpenAI-compatible streaming classifier. Drives Mistral, GLM/Z.ai, or
- * any other endpoint that speaks the OpenAI chat-completions wire
- * format with `stream: true` + SSE.
- *
- * Per-goal architecture
- *   - One chat-completion call per goal
- *   - Bounded concurrency (default 3, capped at 10)
- *   - Each call streams token-by-token; we surface them as
- *     GOAL_REASONING events and accumulate them into a JSON buffer
- *   - When the upstream stream ends, we parse the buffer, validate
- *     against the spec schema, and emit either GOAL_CLASSIFIED or
- *     GOAL_FAILED
- *
- * Why one call per goal instead of one batch call?
- *   - Maps cleanly onto the "reading → classifying → done" UX —
- *     each goal is its own mini-narrative
- *   - JSON mode is more reliable on a single object than a big array
- *   - A single failing goal doesn't invalidate the whole response
- *   - Parallelism hides the fixed per-call latency
- *
- * Ported from apps/web/src/features/analyst/ai/mistral-classifier.js
- * (M3.2). Same algorithm, same prompt, TypeScript types added.
+ * What the goal classifier asks and how it reads the answer: the system
+ * prompt, the per-goal user prompt, and the parse → validate step that
+ * turns the model's reply into an AnalysisEvent. The model calls
+ * themselves live in ../anthropic.ts.
  */
 
 import { deriveCadenceTiers, resetsPerPeriod } from "../cadence-tiers.js";
 import { validateSpec } from "@espace-devhub/shared/goal-specs";
-import { fetchWithRateLimitRetry } from "../../../lib/rate-limit.js";
 import { AnalysisEvents, type AnalysisEvent } from "./events.js";
-import { SPEC_RESPONSE_SCHEMA } from "./spec-schema.js";
 
 /**
  * One Q→A pair from the user's saved goal-context answers. Front-end
@@ -52,18 +32,6 @@ export interface GoalForClassification {
   kind: "L1" | "L2";
   /** Optional user-supplied context answers for re-analysis. */
   contextAnswers?: GoalContextAnswer[];
-}
-
-export interface ClassifierConfig {
-  apiKey: string;
-  url: string;
-  model: string;
-  /** Provider name for error messages. */
-  label: string;
-  /** Provider-specific extra headers (OpenRouter attribution etc.). */
-  extraHeaders?: Record<string, string>;
-  /** 1-10. Default 3. */
-  concurrency?: number;
 }
 
 export interface ClassifyOptions {
@@ -929,186 +897,12 @@ export function buildUserPrompt(goal: GoalForClassification): string {
   return lines.join("\n");
 }
 
-// ─── single-goal streaming call ──────────────────────────────────────
-
-interface PerCallOpts {
-  apiKey: string;
-  url: string;
-  model: string;
-  label: string;
-  extraHeaders: Record<string, string>;
-  signal?: AbortSignal;
-}
-
-async function* classifyOneGoal(
-  goal: GoalForClassification,
-  opts: PerCallOpts,
-): AsyncGenerator<AnalysisEvent, void, unknown> {
-  yield AnalysisEvents.goalStarted({
-    goalId: goal.id,
-    title: goal.title,
-    parentL1: goal.parentL1Title,
-  });
-
-  // Prefer JSON-Schema response_format mode — locks every enum the
-  // catalogue advertises (provider, metric, window, cadence, etc.)
-  // so the model can't return hallucinated values like
-  // `uptime_compliance` for source.metric. The fallback below handles
-  // providers that don't support `json_schema` (older OpenRouter-routed
-  // models, GLM in certain modes) by retrying with the older
-  // `json_object` mode + an explicit error from the upstream provider.
-  const baseBody = {
-    model: opts.model,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: buildUserPrompt(goal) },
-    ],
-    temperature: 0.2,
-    stream: true,
-  } as const;
-
-  const buildBody = (responseFormat: unknown) => ({
-    ...baseBody,
-    response_format: responseFormat,
-  });
-
-  // Bounded retry on model-tier rate limits: a 429 mid-classification
-  // shouldn't fail the goal outright. We wait the upstream-indicated
-  // delay and retry within the streaming function's budget; goals that
-  // still fail after that can be re-run individually from the Review
-  // pane (reclassifyOneGoal).
-  const requestWithFormat = async (
-    responseFormat: unknown,
-  ): Promise<Awaited<ReturnType<typeof fetch>>> =>
-    fetchWithRateLimitRetry(
-      () =>
-        fetch(opts.url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${opts.apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            ...opts.extraHeaders,
-          },
-          body: JSON.stringify(buildBody(responseFormat)),
-          signal: opts.signal,
-        }),
-      {
-        maxAttempts: 4,
-        maxTotalWaitMs: 20_000,
-        ...(opts.signal ? { signal: opts.signal } : {}),
-      },
-    );
-
-  let res: Awaited<ReturnType<typeof fetch>>;
-  try {
-    res = await requestWithFormat({
-      type: "json_schema",
-      json_schema: SPEC_RESPONSE_SCHEMA,
-    });
-  } catch (err) {
-    yield AnalysisEvents.goalFailed({
-      goalId: goal.id,
-      error: `Network error: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
-
-  // If the provider rejects json_schema (some return 400 with a
-  // "response_format type must be ..." error, others ignore it
-  // silently — we only retry on the explicit 400), fall back to the
-  // older json_object mode. The prompt-side enum reminders still keep
-  // the model honest, just without the provider-side schema lock.
-  if (res.status === 400) {
-    const errText = await res.clone().text().catch(() => "");
-    const looksLikeSchemaUnsupported =
-      /response_format/i.test(errText) ||
-      /json[_-]?schema/i.test(errText) ||
-      /unsupported/i.test(errText);
-    if (looksLikeSchemaUnsupported) {
-      try {
-        res = await requestWithFormat({ type: "json_object" });
-      } catch (err) {
-        yield AnalysisEvents.goalFailed({
-          goalId: goal.id,
-          error: `Network error on json_object fallback: ${
-            err instanceof Error ? err.message : String(err)
-          }`,
-        });
-        return;
-      }
-    }
-  }
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    yield AnalysisEvents.goalFailed({
-      goalId: goal.id,
-      error: `${opts.label} ${res.status}: ${errText.slice(0, 300)}`,
-    });
-    return;
-  }
-  if (!res.body) {
-    yield AnalysisEvents.goalFailed({
-      goalId: goal.id,
-      error: `${opts.label}: empty response stream`,
-    });
-    return;
-  }
-
-  // OpenAI-format SSE: `data: {json}\n\n`, terminated by `data: [DONE]`.
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let jsonBuffer = "";
-
-  try {
-    while (true) {
-      if (opts.signal?.aborted) break;
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? ""; // keep last (possibly partial) line
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const payload = trimmed.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        let parsed: { choices?: Array<{ delta?: { content?: string } }> };
-        try {
-          parsed = JSON.parse(payload);
-        } catch {
-          continue;
-        }
-        const delta = parsed.choices?.[0]?.delta?.content;
-        if (typeof delta === "string" && delta.length > 0) {
-          jsonBuffer += delta;
-          yield AnalysisEvents.goalReasoning({
-            goalId: goal.id,
-            chunk: delta,
-          });
-        }
-      }
-    }
-  } catch (err) {
-    yield AnalysisEvents.goalFailed({
-      goalId: goal.id,
-      error: `Stream error: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
-
-  yield specEventFromBuffer(goal, jsonBuffer);
-}
+// ─── reply → event ───────────────────────────────────────────────────
 
 /**
  * Turn a model's raw JSON-buffer output into a terminal AnalysisEvent —
- * GOAL_CLASSIFIED on a valid spec, GOAL_FAILED otherwise. Shared by the
- * OpenAI-compatible streamer above AND the native Anthropic classifier
- * (anthropic.ts), so the parse → candidate → validate → emit logic has
- * exactly one home. Defensive about stray prose/markdown fences around
- * the JSON, which non-JSON-mode models (Anthropic) can wrap it in.
+ * GOAL_CLASSIFIED on a valid spec, GOAL_FAILED otherwise. Defensive about
+ * stray prose/markdown fences the model can wrap around the JSON.
  */
 export function specEventFromBuffer(
   goal: GoalForClassification,
@@ -1203,8 +997,8 @@ export function specEventFromBuffer(
 }
 
 /**
- * Pull the JSON object out of a model response. JSON-mode providers
- * return clean JSON; others may wrap it in ```json fences or a sentence.
+ * Pull the JSON object out of a model response. It may be
+ * wrapped in ```json fences or a sentence.
  * We slice from the first `{` to the last `}` — good enough for the
  * single-object specs the classifier emits.
  */
@@ -1214,116 +1008,4 @@ function extractJsonObject(raw: string): string {
   const last = s.lastIndexOf("}");
   if (first === -1 || last === -1 || last < first) return s;
   return s.slice(first, last + 1);
-}
-
-// ─── factory ─────────────────────────────────────────────────────────
-
-/**
- * Build a classifier port. The returned object has `classify(goals, opts)`
- * which yields AnalysisEvents.
- *
- * Concurrency model:
- *   - Up to `concurrency` per-goal iterators run at once
- *   - We race their pending `next()` promises and yield whichever
- *     resolves first; this interleaves events across goals so the UI
- *     streams per-goal progress in real time
- *   - When an iterator finishes, we start the next queued goal
- *   - On `signal.aborted`, we stop pulling and emit COMPLETE with the
- *     partial count
- */
-export function createMistralClassifier(
-  config: ClassifierConfig,
-): ClassifierPort {
-  if (!config.apiKey) {
-    throw new Error("createMistralClassifier: `apiKey` is required");
-  }
-  const url = config.url;
-  const model = config.model;
-  const label = config.label;
-  const extraHeaders = config.extraHeaders ?? {};
-  const concurrency = Math.max(
-    1,
-    Math.min(10, config.concurrency ?? 3),
-  );
-
-  return {
-    async *classify(
-      goals: GoalForClassification[],
-      options: ClassifyOptions = {},
-    ): AsyncGenerator<AnalysisEvent, void, unknown> {
-      const startedAt = Date.now();
-      yield AnalysisEvents.start({
-        totalGoals: goals.length,
-        startedAt,
-      });
-
-      if (goals.length === 0) {
-        yield AnalysisEvents.complete({ count: 0, elapsedMs: 0 });
-        return;
-      }
-
-      const queue = [...goals];
-      let completedCount = 0;
-      type RunningIter = AsyncGenerator<AnalysisEvent, void, unknown>;
-      const runningIters = new Set<RunningIter>();
-      const runningReaders = new Map<
-        RunningIter,
-        { next: Promise<IteratorResult<AnalysisEvent>> }
-      >();
-
-      const startOne = (): boolean => {
-        const goal = queue.shift();
-        if (!goal) return false;
-        const iter = classifyOneGoal(goal, {
-          apiKey: config.apiKey,
-          url,
-          model,
-          label,
-          extraHeaders,
-          ...(options.signal ? { signal: options.signal } : {}),
-        });
-        runningIters.add(iter);
-        runningReaders.set(iter, { next: iter.next() });
-        return true;
-      };
-
-      // Prime up to `concurrency` iterators.
-      for (let i = 0; i < concurrency; i += 1) {
-        if (!startOne()) break;
-      }
-
-      while (runningIters.size > 0) {
-        if (options.signal?.aborted) break;
-
-        // Race whichever reader resolves next.
-        const winner = await Promise.race(
-          [...runningIters].map((iter) => {
-            const reader = runningReaders.get(iter);
-            if (!reader) {
-              return Promise.reject(new Error("classifier: missing reader"));
-            }
-            return reader.next.then((res) => ({ iter, res }));
-          }),
-        );
-        const { iter, res } = winner;
-        if (res.done) {
-          runningIters.delete(iter);
-          runningReaders.delete(iter);
-          completedCount += 1;
-          startOne();
-          continue;
-        }
-        yield res.value;
-        const reader = runningReaders.get(iter);
-        if (reader) {
-          reader.next = iter.next();
-        }
-      }
-
-      yield AnalysisEvents.complete({
-        count: completedCount,
-        elapsedMs: Date.now() - startedAt,
-      });
-    },
-  };
 }

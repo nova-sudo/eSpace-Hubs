@@ -3,8 +3,7 @@
 /**
  * API-direct store for synced user preferences (C7).
  *
- * Scope: the two prefs that belong to the PERSON, not the device —
- *   - aiProvider     ("mistral" | "glm" | "openrouter")
+ * Scope: the prefs that belong to the PERSON, not the device —
  *   - lastReviewDate (ISO date driving the "Since review" preset)
  * Device-local state (last-seen marker, active hub pick) deliberately
  * stays in localStorage — syncing it would break per-device behaviour.
@@ -15,9 +14,8 @@
  * own fetch. Writes go through `PATCH /auth/me { prefs }` (the existing
  * self-service profile endpoint), optimistic with rollback.
  *
- * Synchronous reads: `getPrefs()` returns module-level state so the
- * non-React callers that read the AI provider inside async loops
- * (grading, classify) keep working without awaiting a hook.
+ * Synchronous reads: `getPrefs()` returns module-level state, so
+ * non-React callers can read a pref without awaiting a hook.
  *
  * Legacy migration: pre-C7 users have these values only in localStorage.
  * On first hydration for a user, any legacy value the server doesn't yet
@@ -29,11 +27,11 @@
 import { apiPatch } from "@/lib/api-client";
 import { getSession, subscribeSession } from "@/features/auth/session-store";
 
-const DEFAULTS = Object.freeze({ aiProvider: "anthropic", lastReviewDate: "" });
-const VALID_PROVIDERS = new Set(["anthropic", "mistral", "glm", "openrouter"]);
+const DEFAULTS = Object.freeze({ lastReviewDate: "" });
 
 // Legacy localStorage keys (pre-C7). Read once for migrate-up, then
 // dropped. Kept in sync with clear-user-storage.js's allowlist.
+// The AI-provider pref is retired — its key is only cleaned up.
 const LEGACY_AI_KEY = "espace-devhub:ai-provider";
 const LEGACY_REVIEW_KEY = "espace-devhub:last-review-date";
 
@@ -65,7 +63,7 @@ function commit(next) {
     /* ignore */
   }
   // Fire the legacy event ONLY when the review date actually changed,
-  // so subscribers keyed on it don't churn on aiProvider-only updates.
+  // so subscribers keyed on it don't churn on other updates.
   if (prev.lastReviewDate !== next.lastReviewDate) {
     try {
       window.dispatchEvent(new Event(LAST_REVIEW_CHANGE_EVENT));
@@ -101,12 +99,6 @@ export function subscribePrefs(cb) {
 function readLegacy() {
   if (typeof window === "undefined") return {};
   const out = {};
-  try {
-    const v = localStorage.getItem(LEGACY_AI_KEY);
-    if (v && VALID_PROVIDERS.has(v)) out.aiProvider = v;
-  } catch {
-    /* ignore */
-  }
   try {
     const v = localStorage.getItem(LEGACY_REVIEW_KEY);
     if (v) out.lastReviewDate = v;
@@ -148,23 +140,16 @@ function syncFromSession() {
   // Server value wins; else adopt a legacy localStorage value; else
   // default. `lastReviewDate === ""` is an INTENTIONAL clear (distinct
   // from null = never set), so only fall back when it's null/undefined.
-  const aiProvider =
-    (VALID_PROVIDERS.has(serverPrefs.aiProvider) && serverPrefs.aiProvider) ||
-    legacy.aiProvider ||
-    DEFAULTS.aiProvider;
   const lastReviewDate =
     serverPrefs.lastReviewDate != null
       ? serverPrefs.lastReviewDate
       : legacy.lastReviewDate || DEFAULTS.lastReviewDate;
 
-  commit({ aiProvider, lastReviewDate });
+  commit({ lastReviewDate });
 
   // One-time migrate-up: push legacy values the server doesn't have yet,
   // then drop the local keys so we never re-adopt a stale value.
   const migrate = {};
-  if (serverPrefs.aiProvider == null && legacy.aiProvider) {
-    migrate.aiProvider = legacy.aiProvider;
-  }
   if (serverPrefs.lastReviewDate == null && legacy.lastReviewDate) {
     migrate.lastReviewDate = legacy.lastReviewDate;
   }
@@ -191,23 +176,6 @@ if (typeof window !== "undefined") {
 }
 
 /* ─────────────────────── writes ─────────────────────── */
-
-/**
- * Persist the AI provider choice. Optimistic + background PATCH; rolls
- * back on a non-auth failure. No-op for an unknown id or an unchanged
- * value.
- */
-export async function setAiProviderPref(id) {
-  if (!VALID_PROVIDERS.has(id) || state.aiProvider === id) return;
-  const prev = state;
-  commit({ ...state, aiProvider: id });
-  const r = await apiPatch("/auth/me", { prefs: { aiProvider: id } });
-  if (!r.ok && !isAuthError(r.error)) {
-    commit(prev);
-    // eslint-disable-next-line no-console
-    console.warn("[prefs] aiProvider save failed:", r.error?.code);
-  }
-}
 
 /**
  * Persist the last-review date (ISO string, or "" to clear). Optimistic

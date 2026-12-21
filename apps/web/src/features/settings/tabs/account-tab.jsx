@@ -6,7 +6,7 @@
  *
  *   PATCH /api/v1/auth/me           displayName / employeeId /
  *                                    department (partial, no-op-safe)
- *   PATCH /api/v1/auth/me {prefs}   AI provider + last review date
+ *   PATCH /api/v1/auth/me {prefs}   last review date
  *                                    (via the prefs store — synced to
  *                                    the account, not this browser)
  *
@@ -26,7 +26,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
-import { Badge, Button, Card, Field, Input, Section, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Section } from "@/components/ui";
 import { apiPatch } from "@/lib/api-client";
 import { useTrustedBrowsers } from "./use-trusted-browsers.js";
 import {
@@ -35,7 +35,6 @@ import {
   RegenerateBackupCodesDialog,
   useSession,
 } from "@/features/auth";
-import { AI_PROVIDERS, useAiProvider } from "@/features/analyst";
 import {
   readLastReviewDate,
   writeLastReviewDate,
@@ -73,7 +72,6 @@ const ROLE_LABELS = {
 
 export function AccountTab() {
   const { user, refreshSilent } = useSession();
-  const { provider: aiProvider, setProvider: setAiProvider } = useAiProvider();
   const [displayName, setDisplayName] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [department, setDepartment] = useState("");
@@ -349,22 +347,6 @@ export function AccountTab() {
       <Section title="Preferences">
         <Card className="p-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <Field
-              label="AI provider"
-              hint="Which model answers the AI features (goal classification, PR grading, chat). Text you type into those surfaces is sent to this provider — see Integrations → What the AI sees."
-            >
-              <Select
-                value={aiProvider}
-                onChange={(e) => setAiProvider(e.target.value)}
-                aria-label="AI provider"
-              >
-                {AI_PROVIDERS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
             <Field
               label="Last review date"
               hint="Powers the “Since review” date range. Saved to your account, so it follows you across devices."

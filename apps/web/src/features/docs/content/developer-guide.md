@@ -221,13 +221,12 @@ Open it with the **AI analyst** button in the top bar, or with any
 
 1. In the left rail, pick a mode: **Widgets**, **Analysis**, **Review**
    or **Chat**.
-2. Pick an **AI provider** if you want a different model.
-3. Click **Run analysis** (first time), **Classify remaining N** (new
+2. Click **Run analysis** (first time), **Classify remaining N** (new
    goals only) or **Re-analyze all**.
-4. The **Analysis** view shows each goal as it is read: **Reading…**,
+3. The **Analysis** view shows each goal as it is read: **Reading…**,
    **Classifying…**, then the chosen widget, or **Failed**. Each result
    has a **Why** line.
-5. You can stop at any time with **Abort**.
+4. You can stop at any time with **Abort**.
 
 ### Reviewing proposals
 
@@ -252,7 +251,7 @@ proposals.
 ### Chat
 
 **Chat** lets you ask the AI about your work ("Ask about your work…").
-What you type is sent to the AI provider you picked.
+What you type is sent to Claude, Anthropic's AI model.
 
 ---
 
@@ -742,8 +741,8 @@ If a token stops working, the card shows **Last error** and a
 **What the AI sees**
 
 Text you type into AI features, and the text of documents you attach,
-is sent to the AI provider you picked. Uploaded files are read in memory
-and not kept. Don't attach anything you wouldn't send to that provider
+is sent to Claude, Anthropic's AI model. Uploaded files are read in memory
+and not kept. Don't attach anything you wouldn't send to Anthropic
 directly.
 
 ### Account
@@ -759,7 +758,6 @@ directly.
   - **Password**: **Reset password** sends a link to your email. A new
     password signs you out everywhere.
 - **Preferences**:
-  - **AI provider**: which model answers AI features.
   - **Last review date**: powers the "Since review" date range.
 
 See [getting-started.md](getting-started.md) for two-factor and trusted

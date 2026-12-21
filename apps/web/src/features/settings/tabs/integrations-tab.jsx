@@ -98,11 +98,11 @@ export function IntegrationsTab() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <PrivacyPoint
               title="AI text does leave"
-              body="What you type into the AI surfaces — goal descriptions, tracker descriptions, chat — is sent to our API and on to the AI provider you picked under Account (Claude, Mistral, GLM, OpenRouter). There's no on-device model; that trip is how you get an answer."
+              body="What you type into the AI surfaces — goal descriptions, tracker descriptions, chat — is sent to our API and on to Claude, Anthropic's AI model. There's no on-device model; that trip is how you get an answer."
             />
             <PrivacyPoint
               title="Attached documents too"
-              body="Attach a PDF, DOCX, XLSX or CSV to “Build your own tracker” and the file is uploaded to our API, its text pulled out there, and that text sent to the same AI provider. You see the extracted text and can edit or trim it before it goes anywhere."
+              body="Attach a PDF, DOCX, XLSX or CSV to “Build your own tracker” and the file is uploaded to our API, its text pulled out there, and that text sent to Claude too. You see the extracted text and can edit or trim it before it goes anywhere."
             />
             <PrivacyPoint
               title="We don't keep the file"

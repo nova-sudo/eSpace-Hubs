@@ -9,9 +9,9 @@
  * to track the goal, and the server turns it into a COMPOSED spec (fields +
  * optional cadence + tiers) validated through the shared spec builder.
  *
- * Thin promise-returning helper — same shape as `reclassifyOneGoal`. Reads the
- * active AI provider and POSTs to /api/v1/ai/compose-widget; resolves with the
- * validated spec the caller then saves.
+ * Thin promise-returning helper — same shape as `reclassifyOneGoal`.
+ * POSTs to /api/v1/ai/compose-widget; resolves with the validated spec the
+ * caller then saves.
  *
  * Documents (Phase 1). A user who already has a plan document shouldn't have to
  * retype it into a 2,000-character box, so `extractComposeAttachment` uploads
@@ -31,7 +31,7 @@
  * halves to disagree about which answer feeds which query.
  *
  * Note the two different transports below: compose is JSON via raw fetch (it
- * needs the `x-ai-provider` header), extraction is multipart via `apiPost`'s
+ * needs to read an event stream), extraction is multipart via `apiPost`'s
  * `init.body` escape hatch. FormData MUST NOT carry a hand-set Content-Type —
  * only the browser knows the multipart boundary it generated — which is exactly
  * why the request goes through `init` rather than api-client's JSON body path.
@@ -39,7 +39,6 @@
 
 import { apiPost } from "@/lib/api-client";
 import { aiErrorMessage } from "./ai-error-copy";
-import { getAiProvider } from "./use-ai-provider";
 
 /** Mirrors the server's multer limit — reject locally before wasting an upload. */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -83,14 +82,12 @@ export async function composeWidget({
   const desc = typeof description === "string" ? description.trim() : "";
   if (desc.length < 3) throw new Error("Describe how you want to track this goal.");
 
-  const provider = getAiProvider();
   const attached = normalizeAttachment(attachment);
   const res = await fetch("/api/v1/ai/compose-widget", {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      "x-ai-provider": provider,
       // Ask for events, not a single body. Compose routinely runs past the
       // ~30s a proxy will hold a silent response open, and being severed
       // yields no status and no message — the request just dies. A stream
@@ -106,7 +103,6 @@ export async function composeWidget({
       // Kept separate from `description` so the 2,000-char cap keeps meaning
       // "what the user typed" and document bulk gets its own budget.
       ...(attached ? { attachment: attached } : {}),
-      provider,
     }),
     signal,
   });

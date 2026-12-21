@@ -1,10 +1,7 @@
 /**
- * Native Anthropic (Claude) provider — uses the official @anthropic-ai/sdk
- * `/v1/messages` API, NOT the OpenAI-compatible `/chat/completions` shape
- * the other providers share. Claude's request/response/streaming format is
- * different enough that bolting it onto the OpenAI gateway would be a shim;
- * this module is the native path the AI controllers + classifier branch to
- * when the requested provider id is "anthropic".
+ * Claude — the only AI provider. Every AI feature (chat, graders, compose,
+ * the goal classifier, the MCP agent tools) calls it through this module,
+ * using the official @anthropic-ai/sdk `/v1/messages` API.
  *
  * Config:
  *   ANTHROPIC_BACKEND   litellm (default) | bedrock | direct
@@ -29,15 +26,12 @@ import {
   type ClassifierPort,
   type ClassifyOptions,
   type GoalForClassification,
-} from "./classifier/mistral-classifier.js";
+} from "./classifier/goal-prompt.js";
 import type { AnalysisEvent } from "./classifier/events.js";
 import { aiUnconfigured } from "./unconfigured.js";
 
+/** Provenance tag stored and returned with every AI result. */
 export const ANTHROPIC_ID = "anthropic";
-
-export function isAnthropicId(id: string): boolean {
-  return id === ANTHROPIC_ID;
-}
 
 /**
  * Which backend serves Claude. All three speak the identical
@@ -293,7 +287,7 @@ export async function anthropicComplete(
 }
 
 /**
- * Map SDK errors onto the same HttpError shape the OpenAI path uses.
+ * Map SDK errors onto the app's HttpError shape.
  * Duck-typed on `.status` so it works for both the direct and Bedrock
  * SDK error classes.
  */
@@ -332,9 +326,7 @@ function mapSdkError(err: unknown): HttpError {
 /**
  * Classify ONE goal with Claude. Non-streaming per goal (we get the whole
  * spec JSON in one call, then validate via the shared `specEventFromBuffer`)
- * — the per-goal start/classified/failed events still drive the analyst UI;
- * only the token-by-token "reasoning" typewriter is absent vs. the OpenAI
- * streamer, which is purely cosmetic.
+ * — the per-goal start/classified/failed events drive the analyst UI.
  */
 async function* classifyOneGoalAnthropic(
   goal: GoalForClassification,
@@ -372,9 +364,9 @@ async function* classifyOneGoalAnthropic(
 }
 
 /**
- * Build an Anthropic classifier port with the SAME concurrency-racing
- * orchestration the OpenAI classifier uses, so the NDJSON stream
- * interleaves per-goal events identically.
+ * Build the classifier port. Up to `concurrency` goals run at once and
+ * whichever event resolves first is yielded, so the NDJSON stream
+ * interleaves per-goal progress.
  */
 export function createAnthropicClassifier(concurrency = 3): ClassifierPort {
   const cap = Math.max(1, Math.min(10, concurrency));

@@ -63,7 +63,7 @@ services:
     env_file:
       # Same env file `npm run dev` uses. Required keys:
       #   MONGO_URI, SESSION_SECRET, INTEGRATION_TOKEN_KEY
-      # Plus integration secrets (RESEND_API_KEY, MISTRAL_API_KEY)
+      # Plus integration secrets (RESEND_API_KEY, LITELLM_API_KEY)
       # and per-engagement keys (<ENGAGEMENT>_GITHUB_CLIENT_ID, …).
       - apps/api/.env.local
     environment:

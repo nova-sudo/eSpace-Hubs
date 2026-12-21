@@ -9,8 +9,8 @@
  * only thing crossing the boundary was a sentence the user typed
  * themselves. Uploading a whole planning document is a different
  * proposition: the user isn't authoring the payload any more, they're
- * forwarding one, and `selectProvider()` will happily post it to
- * Anthropic / Mistral / OpenRouter.
+ * forwarding one, and the compose route will happily post it to
+ * Claude.
  *
  * So the guard is deliberately GENERIC. It is not "block client X" —
  * that would rot the moment a second restricted engagement appears and

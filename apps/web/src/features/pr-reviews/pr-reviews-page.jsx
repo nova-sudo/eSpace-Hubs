@@ -43,7 +43,6 @@ import {
   Stat,
 } from "@/components/ui";
 import { toast } from "sonner";
-import { AI_PROVIDERS, useAiProvider } from "@/features/analyst";
 import { cn } from "@/lib/cn";
 import {
   fmtMs,
@@ -562,9 +561,6 @@ const QUICK_RUBRIC = [
 ];
 
 function GradeBlock({ pr, details }) {
-  const { provider, aiHeaders } = useAiProvider();
-  const providerLabel =
-    AI_PROVIDERS.find((p) => p.id === provider)?.label || provider;
   const [verdict, setVerdict] = useState(null);
   const [grading, setGrading] = useState(false);
   // Reset verdict when the user moves to a different PR.
@@ -586,9 +582,8 @@ function GradeBlock({ pr, details }) {
       const res = await fetch("/api/v1/ai/grade-pr", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json", ...aiHeaders },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider,
           rubric: QUICK_RUBRIC,
           pr: {
             id: pr.id,
@@ -601,7 +596,7 @@ function GradeBlock({ pr, details }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(
-          body?.error?.message || body?.error || `${provider} ${res.status}`,
+          body?.error?.message || body?.error || `Claude ${res.status}`,
         );
       }
       setVerdict(body?.verdict || null);
@@ -617,7 +612,7 @@ function GradeBlock({ pr, details }) {
       <div className="flex items-baseline justify-between gap-3">
         <Label>Quick AI grade</Label>
         <Button size="sm" variant={verdict ? "soft" : "ink"} onClick={handleGrade} disabled={grading}>
-          {grading ? "Grading…" : verdict ? "Re-grade" : `Grade with ${providerLabel}`}
+          {grading ? "Grading…" : verdict ? "Re-grade" : "Grade with Claude"}
         </Button>
       </div>
       {verdict ? (
@@ -641,7 +636,7 @@ function GradeBlock({ pr, details }) {
         </div>
       ) : (
         <p className="mt-2 text-[12.5px] leading-[1.45] text-muted-fg">
-          Runs the PR body + every review comment through {providerLabel} against a
+          Runs the PR body + every review comment through Claude against a
           tiny built-in rubric (description clarity · concerns addressed ·
           no orphan threads). Useful for deciding if a PR belongs in your
           evidence packet.

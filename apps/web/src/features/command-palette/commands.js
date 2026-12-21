@@ -13,7 +13,7 @@
  *   }
  *
  * Adding a new command is a one-line entry — most categories are arrays
- * derived from existing data (sections, providers).
+ * derived from existing data (e.g. sections).
  */
 
 // `slot` is the hub page slot the route needs — a route the active hub
@@ -108,10 +108,6 @@ export function buildCommands(ctx) {
   const {
     pathname,
     router,
-    provider,
-    providers,
-    setProvider,
-    getProvider,
     snapshotNow,
     snapshotReady = true,
     link,
@@ -201,43 +197,6 @@ export function buildCommands(ctx) {
     keywords: ["pdf", "export", "compile", "review", "evidence"],
     run: () =>
       router.push(link ? link("/evidence?view=compile") : "/evidence?view=compile"),
-  });
-
-  // ── AI provider switcher ───────────────────────────────────────────
-  // The list comes in via ctx (AI_PROVIDERS from the analyst feature) so a
-  // provider added there shows up here without a second copy to forget.
-  const PROVIDERS = Array.isArray(providers) && providers.length > 0
-    ? providers
-    : [
-        { id: "mistral", label: "Mistral" },
-        { id: "glm", label: "GLM (Z.ai)" },
-        { id: "openrouter", label: "OpenRouter" },
-      ];
-  const labelOf = (id) => PROVIDERS.find((p) => p.id === id)?.label || id;
-  PROVIDERS.forEach((p) => {
-    if (p.id === provider) return; // skip the active one
-    cmds.push({
-      id: `provider:${p.id}`,
-      category: "AI provider",
-      label: `Switch to ${p.label}`,
-      sub: provider ? `currently ${labelOf(provider)}` : undefined,
-      keywords: ["ai", "switch", p.id, p.label.toLowerCase()],
-      run: async () => {
-        // The pref store writes optimistically and rolls back on a failed
-        // PATCH; `ok` reports which happened so the toast is truthful.
-        const r = await setProvider(p.id);
-        // The pref store rolls back silently on a failed PATCH — read the
-        // live value back rather than trusting the optimistic write.
-        const now = typeof getProvider === "function" ? getProvider() : p.id;
-        if ((r && r.ok === false) || now !== p.id) {
-          say.error(`Couldn't switch to ${p.label}`, {
-            description: r.error?.message || "Your previous provider is still active.",
-          });
-        } else {
-          say.success(`AI provider: ${p.label}`);
-        }
-      },
-    });
   });
 
   // ── Shortcuts cheatsheet (informational) ───────────────────────────
