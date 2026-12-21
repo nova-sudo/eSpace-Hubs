@@ -33,6 +33,8 @@ export {
   parseTicketTypes,
   useJiraIssueTypes,
   useEscapedDefects,
+  useEnvironmentRuns,
+  restoreSummary,
   escapedDefects,
   medianTurnaroundDays,
   mergedWithin,

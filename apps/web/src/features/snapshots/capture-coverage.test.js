@@ -70,6 +70,23 @@ test("live-reading freeze keeps the leading number, never a windowMet verdict", 
   assert.equal(out["g-build"].windowMet, null);
 });
 
+test("a restore-time sentence with no outage never freezes its deploy count as minutes", () => {
+  const capture = (live) =>
+    captureGoalReadings({
+      weekStart: new Date(2026, 5, 7),
+      weekEnd: new Date(2026, 5, 12),
+      goals: { l1s: [{ id: "l1", l2s: [{ id: "g-env" }] }] },
+      specs: new Map([["g-env", { widget: SPEC_KINDS.RESTORE_TIME }]]),
+      mrs: [],
+      events: [],
+      tickets: [],
+      allInputs: {},
+      readLive: () => live,
+    })["g-env"].cumulative;
+  assert.equal(capture({ value: "no failed deploys in 42 deploys" }), null);
+  assert.equal(capture({ value: "longest restore 1h 35m (95 minutes)", score: 95 }), 95);
+});
+
 /* ── compliance denominator counts missed windows ── */
 
 function monthLabel(offset) {

@@ -23,6 +23,7 @@ export {
   revertedNumber,
   rootCauseFrom,
 } from "./escaped-defects";
+export { restorations, restoreSummary, runbookState } from "./restore-time";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {
@@ -39,6 +40,7 @@ export {
 export {
   normalizeJenkinsBuild,
   normalizeGithubActionsRun,
+  normalizeGitlabRun,
   deployFrequency,
   leadTimeStats,
   buildPassRate,

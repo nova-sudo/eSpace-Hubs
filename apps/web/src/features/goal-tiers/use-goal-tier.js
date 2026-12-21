@@ -1013,8 +1013,12 @@ export function useGoalTier(goalId, spec) {
   // INCIDENT_LOG case (snapReading is never legitimately set for it) and
   // liveReading is scorecard-only, so OR-ing them could only let a stale reading
   // left by a reclassified goal inflate the gate.
-  const hasAnyData =
-    spec?.widget === SPEC_KINDS.INCIDENT_LOG
+  // DEFECT_RATE and RESTORE_TIME are read, not logged: the only entry they can
+  // hold is a disputed match, which is not evidence that anything was measured.
+  const isMeasuredOnly = spec?.widget === SPEC_KINDS.DEFECT_RATE || spec?.widget === SPEC_KINDS.RESTORE_TIME;
+  const hasAnyData = isMeasuredOnly
+    ? liveReading != null || Number.isFinite(snapReading?.cumulative)
+    : spec?.widget === SPEC_KINDS.INCIDENT_LOG
       ? incidentHasCurrentData(spec, entries)
       : (Array.isArray(entries) && entries.length > 0) ||
         snapReading != null ||

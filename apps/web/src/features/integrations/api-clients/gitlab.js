@@ -91,6 +91,66 @@ export const gitlabApi = {
       .map((m) => ({ number: m.iid, title: m.title || "", mergedAt: m.merged_at, url: m.web_url }));
   },
 
+  /**
+   * Numeric id for a "group/project" slug, or null when the user can't see it.
+   * Looked up by search because the proxy decodes the "%2F" GitLab wants in
+   * a slug-addressed path.
+   */
+  projectIdForSlug: async (slug) => {
+    const qs = new URLSearchParams({
+      search: slug.split("/").pop(),
+      membership: "true",
+      simple: "true",
+      per_page: "100",
+    });
+    const rows = await proxyFetch("gitlab", `projects?${qs}`);
+    const hit = (Array.isArray(rows) ? rows : []).find(
+      (p) => String(p?.path_with_namespace).toLowerCase() === slug.toLowerCase(),
+    );
+    return hit?.id ?? null;
+  },
+
+  /** Deployments to one named environment, newest first (last 100). */
+  deployments: (projectId, { environment, isoSince }) => {
+    const qs = new URLSearchParams({
+      environment,
+      updated_after: isoSince,
+      order_by: "updated_at",
+      sort: "desc",
+      per_page: "100",
+    });
+    return proxyFetch("gitlab", `projects/${projectId}/deployments?${qs}`);
+  },
+
+  /** Pipelines on one branch, newest first (last 100). */
+  pipelines: (projectId, { branch, isoSince }) => {
+    const qs = new URLSearchParams({ ref: branch, updated_after: isoSince, per_page: "100" });
+    return proxyFetch("gitlab", `projects/${projectId}/pipelines?${qs}`);
+  },
+
+  /** Names of a project's environments, for the setup picker. */
+  environmentNames: async (projectId) => {
+    const rows = await proxyFetch("gitlab", `projects/${projectId}/environments?per_page=100`);
+    return (Array.isArray(rows) ? rows : []).map((e) => e?.name).filter(Boolean);
+  },
+
+  /** When a file last changed, or `{ missing: true }` when it isn't there. */
+  fileStatus: async (projectId, path, ref) => {
+    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    const tree = new URLSearchParams({ ref, path: dir, per_page: "100" });
+    let files;
+    try {
+      files = await proxyFetch("gitlab", `projects/${projectId}/repository/tree?${tree}`);
+    } catch (err) {
+      if (err?.status === 404) return { missing: true };
+      throw err;
+    }
+    if (!(Array.isArray(files) ? files : []).some((f) => f?.path === path)) return { missing: true };
+    const qs = new URLSearchParams({ ref_name: ref, path, per_page: "1" });
+    const rows = await proxyFetch("gitlab", `projects/${projectId}/repository/commits?${qs}`);
+    return { changedAt: rows?.[0]?.committed_date || null };
+  },
+
   myOpenMRs: () =>
     proxyFetch("gitlab", "merge_requests?scope=created_by_me&state=opened&per_page=50"),
 

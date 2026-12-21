@@ -99,27 +99,30 @@ export function useEscapedDefects(mrs) {
   }, [mrs]);
 
   const hasRepos = Boolean(scope && scope.repoCount > 0);
-  const candidates = useSwrIf(
-    hasRepos,
-    hasRepos
-      ? `combined:defect-candidates:${sinceIso}:${[...scope.githubRepos, ...scope.gitlabProjects].join(",")}`
-      : null,
-    () => fetchCandidates({ ...scope, sinceIso }),
-  );
+  const candidatesKey = hasRepos
+    ? `combined:defect-candidates:${sinceIso}:${[...scope.githubRepos, ...scope.gitlabProjects].join(",")}`
+    : null;
+  const candidates = useSwrIf(hasRepos, candidatesKey, async () => ({
+    key: candidatesKey,
+    rows: await fetchCandidates({ ...scope, sinceIso }),
+  }));
+  // SWR keeps the previous key's data while a new one loads; other repos'
+  // fixes are not an answer for these.
+  const rows = candidatesKey && candidates.data?.key === candidatesKey ? candidates.data.rows : null;
 
-  const typed = useJiraIssueTypes(hasRepos ? candidates.data : null);
+  const typed = useJiraIssueTypes(rows);
 
   const { fixes, fixesBeyondCap, plainFixes } = useMemo(() => {
     // GitLab lists by last update, so older merges leak in.
-    const rows = mergedInQuarter(typed.data, quarterOf());
-    const all = rows
+    const merged = mergedInQuarter(typed.data, quarterOf());
+    const all = merged
       .map((mr) => ({ mr, reason: classifyFix(mr) }))
       .filter((f) => f.reason)
       .sort((a, b) => new Date(b.mr.merged_at) - new Date(a.mr.merged_at));
     return {
       fixes: all.slice(0, MAX_FIXES),
       fixesBeyondCap: Math.max(0, all.length - MAX_FIXES),
-      plainFixes: rows.filter((m) => !classifyFix(m) && isPlainFix(m)).length,
+      plainFixes: merged.filter((m) => !classifyFix(m) && isPlainFix(m)).length,
     };
   }, [typed.data]);
 
@@ -184,7 +187,7 @@ export function useEscapedDefects(mrs) {
 
   const error = candidates.error || typed.error || origins.error || causes.error || null;
   const ready =
-    scope != null && (!hasRepos || (candidates.data !== undefined && !typed.isLoading && data != null));
+    scope != null && (!hasRepos || (rows != null && !typed.isLoading && data != null));
   return {
     data: ready ? data || [] : null,
     isLoading: Array.isArray(mrs) && !ready && !error,

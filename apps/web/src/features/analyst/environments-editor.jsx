@@ -1,0 +1,154 @@
+"use client";
+
+import { useMemo } from "react";
+import { X } from "lucide-react";
+import { Button, IconButton, Input, Label, Select } from "@/components/ui";
+import { MAX_ENVIRONMENTS, environmentGap } from "@/features/goal-specs";
+import { useEnvironmentOptions } from "@/features/integrations";
+
+const PROVIDERS = [
+  ["github_actions", "GitHub Actions"],
+  ["gitlab", "GitLab"],
+  ["jenkins", "Jenkins"],
+];
+
+/** A dropdown when the options are known, otherwise free text. */
+function PickOrType({ label, value, options, placeholder, onChange }) {
+  const known = value && !options.some((o) => o.value === value) ? [{ value, label: value }, ...options] : options;
+  return options.length > 0 ? (
+    <Select size="sm" value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+      <option value="">{placeholder}</option>
+      {known.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  ) : (
+    <Input
+      value={value || ""}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={label}
+      className="h-9 min-w-0 max-w-[220px]"
+    />
+  );
+}
+
+function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemove }) {
+  const { workflows, environments } = useEnvironmentOptions(env);
+  const set = (key) => (value) => onChange({ ...env, [key]: value });
+  const asOptions = (list) => list.map((v) => ({ value: v, label: v }));
+  const gap = environmentGap(env);
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[var(--radius-md)] bg-card px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          size="sm"
+          value={env.provider}
+          onChange={(e) => onChange({ provider: e.target.value, ...(env.runbook ? { runbook: env.runbook } : {}) })}
+          aria-label={`Environment ${index + 1} runs on`}
+        >
+          {PROVIDERS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        {env.provider === "jenkins" ? (
+          <PickOrType label="Jenkins job" value={env.job} options={asOptions(jobOptions)} placeholder="Pick a job" onChange={set("job")} />
+        ) : (
+          <>
+            <PickOrType
+              label="Repo"
+              value={env.repo}
+              options={asOptions(repoOptions)}
+              placeholder={env.provider === "gitlab" ? "group/project" : "owner/name"}
+              // Another repo has other workflows and environments.
+              onChange={(repo) => onChange({ ...env, repo, workflow: "", environment: "" })}
+            />
+            {env.provider === "github_actions" ? (
+              <PickOrType
+                label="Deploy workflow"
+                value={env.workflow}
+                options={workflows.map((w) => ({ value: w.file, label: w.name || w.file }))}
+                placeholder="Deploy workflow file"
+                onChange={set("workflow")}
+              />
+            ) : (
+              <PickOrType
+                label="GitLab environment"
+                value={env.environment}
+                options={asOptions(environments)}
+                placeholder="Environment name"
+                onChange={set("environment")}
+              />
+            )}
+            <Input
+              value={env.branch || ""}
+              onChange={(e) => set("branch")(e.target.value)}
+              placeholder="Branch, e.g. dev"
+              aria-label="Branch"
+              className="h-9 w-36 min-w-0"
+            />
+          </>
+        )}
+        <IconButton label={`Remove environment ${index + 1}`} size="sm" className="ml-auto" onClick={onRemove}>
+          <X size={12} />
+        </IconButton>
+      </div>
+      <Input
+        value={env.runbook || ""}
+        onChange={(e) => set("runbook")(e.target.value)}
+        placeholder="Link to the runbook file on GitHub or GitLab (optional)"
+        aria-label="Runbook link"
+        className="h-9"
+      />
+      {gap ? <p className="text-[12px] text-muted-fg">Still to do: {gap}.</p> : null}
+    </div>
+  );
+}
+
+/**
+ * The one-time setup for RESTORE_TIME: which of a person's repos, branches and
+ * deploy jobs are dev environments. Edits a draft `source`; the validator says
+ * what is missing when it is saved.
+ */
+export function EnvironmentsEditor({ source, repoOptions, jobOptions, onChange }) {
+  const list = useMemo(() => (Array.isArray(source?.environments) ? source.environments : []), [source]);
+  const save = (environments) => onChange({ ...source, environments });
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[var(--radius-lg)] bg-card-alt px-3.5 py-3">
+      <Label>Dev environments</Label>
+      {list.length === 0 ? (
+        <p className="text-[12.5px] leading-[1.45] text-muted-fg">
+          Add each environment you look after. Its deploys are read from then on.
+        </p>
+      ) : null}
+      {list.map((env, i) => (
+        <EnvironmentRow
+          key={i}
+          env={env}
+          index={i}
+          repoOptions={repoOptions}
+          jobOptions={jobOptions}
+          onChange={(next) => save(list.map((e, j) => (j === i ? next : e)))}
+          onRemove={() => save(list.filter((_, j) => j !== i))}
+        />
+      ))}
+      {list.length < MAX_ENVIRONMENTS ? (
+        <Button
+          type="button"
+          variant="soft"
+          size="sm"
+          className="self-start"
+          onClick={() => save([...list, { provider: list.at(-1)?.provider || "github_actions" }])}
+        >
+          Add environment
+        </Button>
+      ) : null}
+    </div>
+  );
+}

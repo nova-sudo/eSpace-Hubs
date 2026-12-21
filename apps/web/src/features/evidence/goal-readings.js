@@ -476,6 +476,8 @@ export function summarizeGoal(spec, goal, ctx) {
     case SPEC_KINDS.ASSISTED_SHARE:
     case SPEC_KINDS.LABEL_SHARE:
     case SPEC_KINDS.TICKET_TYPE_SHARE:
+    case SPEC_KINDS.DEFECT_RATE:
+    case SPEC_KINDS.RESTORE_TIME:
     case SPEC_KINDS.DEPLOY_FREQUENCY:
     case SPEC_KINDS.LEAD_TIME:
     case SPEC_KINDS.BUILD_PASS_RATE:

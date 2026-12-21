@@ -150,6 +150,8 @@ function readGoal(spec, goal, ctx) {
     // can't re-fetch — the last needs Jira issue types) — freeze whatever
     // the widget last published.
     case SPEC_KINDS.TICKET_TYPE_SHARE:
+    case SPEC_KINDS.DEFECT_RATE:
+    case SPEC_KINDS.RESTORE_TIME:
     case SPEC_KINDS.DEPLOY_FREQUENCY:
     case SPEC_KINDS.LEAD_TIME:
     case SPEC_KINDS.BUILD_PASS_RATE:
@@ -330,12 +332,18 @@ function readFirstPass(spec, ctx) {
  * ("87%", "3.2/wk"); we keep the leading number for trend surfaces but
  * never judge windowMet off it — display provenance isn't a measurement.
  */
+/**
+ * These publish a sentence, and may have no number at all ("no failed deploys
+ * in 42 deploys"). Taking the leading number would freeze 42 as the minutes.
+ */
+const SCORE_ONLY = new Set([SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
+
 function readFromLive(spec, goal, ctx) {
   const envelope =
     typeof ctx.readLive === "function" ? ctx.readLive(goal.id) : null;
   const value =
     envelope && (!envelope.widget || envelope.widget === spec.widget)
-      ? leadingNumber(envelope.value)
+      ? leadingNumber(SCORE_ONLY.has(spec.widget) ? envelope.score : envelope.value)
       : null;
   return baseReading(spec, ctx, {
     weekContribution: null,

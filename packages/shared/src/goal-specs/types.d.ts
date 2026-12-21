@@ -19,6 +19,7 @@ export const SPEC_KINDS: Readonly<{
   readonly LABEL_SHARE: "LABEL_SHARE";
   readonly TICKET_TYPE_SHARE: "TICKET_TYPE_SHARE";
   readonly DEFECT_RATE: "DEFECT_RATE";
+  readonly RESTORE_TIME: "RESTORE_TIME";
   readonly DEPLOY_FREQUENCY: "DEPLOY_FREQUENCY";
   readonly LEAD_TIME: "LEAD_TIME";
   readonly BUILD_PASS_RATE: "BUILD_PASS_RATE";
@@ -61,6 +62,7 @@ export const SOURCE_METRICS: Readonly<{
   readonly LABEL_SHARE: "label_share";
   readonly TICKET_TYPE_SHARE: "ticket_type_share";
   readonly DEFECT_RATE: "defect_rate";
+  readonly RESTORE_TIME: "restore_time";
   readonly DEPLOY_FREQUENCY: "deploy_frequency";
   readonly LEAD_TIME: "lead_time";
   readonly BUILD_PASS_RATE: "build_pass_rate";
@@ -162,6 +164,22 @@ export interface SpecTarget {
   period?: string;
 }
 
+/** One deployed dev environment a RESTORE_TIME tracker watches. */
+export interface SpecEnvironment {
+  provider: "github_actions" | "gitlab" | "jenkins";
+  /** "owner/name" or "group/project" — GitHub and GitLab. */
+  repo?: string;
+  branch?: string;
+  /** GitHub Actions workflow file name, e.g. "deploy-dev.yml". */
+  workflow?: string;
+  /** GitLab environment name. */
+  environment?: string;
+  /** Jenkins job name. */
+  job?: string;
+  /** Web address of the runbook file, on either host. */
+  runbook?: string;
+}
+
 export interface SpecSource {
   provider: SourceProvider;
   metric: SourceMetric;
@@ -196,6 +214,8 @@ export interface SpecSource {
   labels?: string[];
   /** share (%) or count — defaults to share. Read by LABEL_SHARE, ASSISTED_SHARE and TICKET_TYPE_SHARE. */
   labelMode?: LabelMode;
+  /** RESTORE_TIME only. Absent until the person picks theirs. */
+  environments?: SpecEnvironment[];
   target?: SpecTarget;
 }
 

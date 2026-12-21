@@ -143,6 +143,21 @@ export const githubApi = {
       .map((p) => ({ number: p.number, title: p.title || "", mergedAt: p.merged_at, url: p.html_url }));
   },
 
+  /** When a file last changed, or `{ missing: true }` when it isn't there. */
+  fileStatus: async (slug, path, ref) => {
+    const at = `repos/${encodeURI(slug)}`;
+    try {
+      const qs = new URLSearchParams({ ref });
+      await proxyFetch("github", `${at}/contents/${encodeURI(path)}?${qs}`);
+    } catch (err) {
+      if (err?.status === 404) return { missing: true };
+      throw err;
+    }
+    const qs = new URLSearchParams({ sha: ref, path, per_page: "1" });
+    const rows = await proxyFetch("github", `${at}/commits?${qs}`);
+    return { changedAt: rows?.[0]?.commit?.committer?.date || null };
+  },
+
   myOpenPulls: () =>
     proxyFetch(
       "github",

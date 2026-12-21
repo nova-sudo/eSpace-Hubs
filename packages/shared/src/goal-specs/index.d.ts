@@ -36,8 +36,17 @@ export {
   MANAGEMENT_PATH_SEGMENT,
 } from "./types.js";
 
+export {
+  ENVIRONMENT_PROVIDERS,
+  environmentGap,
+  environmentName,
+  MAX_ENVIRONMENTS,
+  parseRunbookUrl,
+} from "./environments.js";
+
 export type {
   LabelMode,
+  SpecEnvironment,
   SpecKind,
   ComposedFieldKind,
   SpecField,

@@ -48,6 +48,14 @@ export {
   validateSpec,
 } from "./validator.js";
 
+export {
+  ENVIRONMENT_PROVIDERS,
+  environmentGap,
+  environmentName,
+  MAX_ENVIRONMENTS,
+  parseRunbookUrl,
+} from "./environments.js";
+
 // Cycle-length arithmetic (plan length ↔ inclusive end day). Shared so the
 // composer stamps `composed.cycleEnd` server-side with the same math the web
 // plan editor uses — one definition of "13 weeks from 1 Sep".

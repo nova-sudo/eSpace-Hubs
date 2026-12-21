@@ -41,6 +41,8 @@ import {
   parseTicketTypes,
   useJiraIssueTypes,
   useEscapedDefects,
+  useEnvironmentRuns,
+  restoreSummary,
   escapedDefects,
   medianTurnaroundDays,
   mergedWithin,
@@ -176,6 +178,11 @@ export function useDataSource(source) {
   // (batched, capped — see hook). Skipped for every other metric.
   const issueTypes = useJiraIssueTypes(
     metricNeedsJiraIssueTypes(metric) ? windowedMerged : null,
+  );
+
+  // RESTORE_TIME reads the deploys of the dev environments the spec names.
+  const environments = useEnvironmentRuns(
+    metric === SOURCE_METRICS.RESTORE_TIME ? source.environments : null,
   );
 
   // DEFECT_RATE reads everyone's fixes in the repos this person ships to.
@@ -473,6 +480,32 @@ export function useDataSource(source) {
           .filter(Boolean)
           .join("; "),
         error: merged.error || defects.error,
+      }),
+    };
+  }
+
+  if (metric === SOURCE_METRICS.RESTORE_TIME) {
+    const quarter = quarterOf();
+    const rows = environments.data;
+    const readable = (rows || []).filter((r) => !r.problem);
+    const limit = source.target?.op === "<=" ? source.target.value : undefined;
+    const summary = rows ? restoreSummary(readable, { limit }) : null;
+    return {
+      data: rows ? { summary, environments: rows, needsScope: false } : { needsScope: !source.environments?.length },
+      isLoading: environments.isLoading,
+      error: environments.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      provenance: provenanceFor({
+        sample: rows ? (summary?.deploys ?? 0) : null,
+        unit: "deploys",
+        window: quarter.label,
+        fetchedAt: environments.fetchedAt,
+        truncated: true,
+        note:
+          (readable.some((r) => r.truncated) ? "only the most recent deploys were read; " : "") +
+          "sees outages a failed deploy started, not ones that began between deploys",
+        error: environments.error,
       }),
     };
   }

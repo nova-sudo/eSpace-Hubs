@@ -59,4 +59,34 @@ export const githubActionsApi = {
       `repos/${encodeURI(slug)}/actions/runs?${params.toString()}`,
     );
   },
+
+  /**
+   * Every run of ONE workflow since a date, newest first, across pages.
+   * `workflow` is the workflow's file name. Capped at 5 pages; `truncated`
+   * says older runs were left out.
+   */
+  runsForWorkflow: async (repo, { workflow, branch, isoSince }) => {
+    const MAX_PAGES = 5;
+    const runs = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const qs = new URLSearchParams({ per_page: "100", page: String(page), created: `>=${isoSince.slice(0, 10)}` });
+      if (branch) qs.set("branch", branch);
+      const res = await proxyFetch(
+        "github",
+        `repos/${encodeURI(repo)}/actions/workflows/${encodeURIComponent(workflow)}/runs?${qs}`,
+      );
+      const batch = Array.isArray(res?.workflow_runs) ? res.workflow_runs : [];
+      runs.push(...batch);
+      if (batch.length < 100) return { runs, truncated: false };
+    }
+    return { runs, truncated: true };
+  },
+
+  /** A repo's workflows as `{ file, name }`, for the setup picker. */
+  workflows: async (repo) => {
+    const res = await proxyFetch("github", `repos/${encodeURI(repo)}/actions/workflows?per_page=100`);
+    return (Array.isArray(res?.workflows) ? res.workflows : [])
+      .map((w) => ({ file: String(w?.path || "").split("/").pop(), name: w?.name || "" }))
+      .filter((w) => w.file);
+  },
 };
