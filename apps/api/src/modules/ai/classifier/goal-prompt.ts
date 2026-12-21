@@ -8,6 +8,7 @@
 import { deriveCadenceTiers, resetsPerPeriod } from "../cadence-tiers.js";
 import { validateSpec } from "@espace-devhub/shared/goal-specs";
 import { AnalysisEvents, type AnalysisEvent } from "./events.js";
+import { normalizeAutoSpec } from "./normalize-auto-spec.js";
 
 /**
  * One Q→A pair from the user's saved goal-context answers. Front-end
@@ -289,10 +290,17 @@ function buildSystemPrompt(): string {
     "    the calendar periods themselves (Q1/Q2/Q3/Q4, Jan/Feb/…) as items.",
     "    Listing the periods as a checklist loses the per-period progress.",
     "",
-    "HYBRID — only when a goal genuinely has two halves: one auto-trackable",
-    "AND one self-reported. Set `kind: \"hybrid\"` and emit BOTH `source` AND",
-    "`manual`. Pick the widget that represents the MEASURABLE half (one of",
-    "the 14 AUTO data-source widgets, never CODE_RUBRIC).",
+    "HYBRID — `kind: \"hybrid\"` is ONLY valid for SCORECARD. An AUTO widget",
+    "has nowhere to log anything by hand. When a goal genuinely has two",
+    "halves, one auto-trackable AND one the user must log, use a SCORECARD",
+    "with one AUTO and one MANUAL component.",
+    "",
+    "PARTLY MEASURED GOALS — some AUTO widgets can't see every part of the",
+    "goal: ASSISTED_SHARE doesn't measure hours saved, DEFECT_RATE doesn't",
+    "measure preventive actions or root-cause analysis, RESTORE_TIME doesn't",
+    "measure on-call cover. The widget still fits. Keep `kind: \"auto\"`,",
+    "`manual: null`, `untrackable: null`, and say what isn't measured in",
+    "`reasoning`. Do not add a manual half or a SCORECARD for that part.",
     "",
     "COMPOSITE (SCORECARD) — pick when ONE goal has 2 or 3 clearly-",
     "distinct quantitative targets joined by AND/while/and-also/maintain",
@@ -404,7 +412,7 @@ function buildSystemPrompt(): string {
     "",
     "═══ MANUAL BLOCK ═════════════════════════════════════════════════",
     "",
-    "All MANUAL widgets (and the manual half of HYBRID) require:",
+    "All MANUAL widgets (and MANUAL components of a SCORECARD) require:",
     "  {",
     '    "prompt":  <short question the UI asks the user>,',
     '    "cadence": "daily" | "weekly" | "biweekly" | "monthly"',
@@ -517,6 +525,10 @@ function buildSystemPrompt(): string {
     "sense. The dashboard renders an \"untrackable · <reason>\" banner instead",
     "of the widget body. The user can clear the flag later to start tracking.",
     "",
+    "NEVER set `untrackable` because only PART of a goal can't be measured:",
+    "track the part that can, and name the rest in `reasoning` (see PARTLY",
+    "MEASURED GOALS).",
+    "",
     "Prefer `untrackable` over forcing a bad widget choice. Hallucinating a",
     "MANUAL/SCALE widget with a vague prompt for a goal that can't really be",
     "measured is worse than admitting the gap.",
@@ -622,7 +634,7 @@ function buildSystemPrompt(): string {
     "",
     "Return ONE JSON object. No prose, no markdown, no code fences. Shape:",
     "  {",
-    '    "kind":        "auto" | "manual" | "hybrid",',
+    '    "kind":        "auto" | "manual" | "hybrid",  // hybrid: SCORECARD only',
     '    "widget":      <one of the widget kinds above>,',
     '    "reasoning":   <1-2 sentence explanation, shown to user>,',
     '    "source":      {...} | null,',
@@ -657,7 +669,7 @@ function buildSystemPrompt(): string {
     "    LINKAGE, TICKET_CYCLE, FIRST_PASS_RATE, ASSISTED_SHARE,",
     "    LABEL_SHARE, TICKET_TYPE_SHARE, DEFECT_RATE, RESTORE_TIME,",
     "    DEPLOY_FREQUENCY, LEAD_TIME, BUILD_PASS_RATE  →",
-    "    kind MUST be \"auto\" and",
+    "    kind MUST be \"auto\", `manual` MUST be null and",
     "    `source` MUST be set with the matching metric.",
     "  • If widget is CODE_RUBRIC  →  kind MUST be \"auto\", `source` MUST",
     "    be null, `context.required` MUST be true with a question whose",
@@ -665,10 +677,7 @@ function buildSystemPrompt(): string {
     "  • If widget is COUNTER, SCALE, MILESTONE, DATE_LOG, FREE_TEXT,",
     "    BEFORE_AFTER, INCIDENT_LOG, RECURRING_MILESTONE  →  kind MUST",
     '    be "manual" and `manual` MUST be set.',
-    '  • If kind is "hybrid"  →  widget must be one of the 14 data-source',
-    "    AUTO widgets (NOT CODE_RUBRIC) OR SCORECARD (when any component",
-    "    is MANUAL), and BOTH `source` AND `manual` MUST be set (or, for",
-    "    SCORECARD, the components own those).",
+    '  • "hybrid" is ONLY valid for SCORECARD, when any component is MANUAL.',
     "  • If widget is SCORECARD  →  `scorecard` MUST be set with 2-3",
     "    components, top-level `source` and `manual` MUST both be null,",
     "    and `kind` MUST be \"auto\" (all-AUTO components) or \"hybrid\"",
@@ -1040,7 +1049,7 @@ export function specEventFromBuffer(
     candidate.manual = null;
     candidate.kind = "manual";
   }
-  const result = validateSpec(candidate);
+  const result = validateSpec(normalizeAutoSpec(candidate));
   if (!result.ok) {
     return AnalysisEvents.goalFailed({
       goalId: goal.id,
