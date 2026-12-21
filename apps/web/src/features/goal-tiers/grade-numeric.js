@@ -57,6 +57,25 @@ export function gradeNumericTier(value, tierScale) {
   };
 }
 
+/**
+ * One rung of a numeric ladder in words ("30 merged PRs or more"), for a goal
+ * whose levels were never written out. Null when that rung has no threshold.
+ */
+export function tierRangeText(tierScale, tier) {
+  if (!tierScale) return null;
+  const lower = tierScale.direction === "lower";
+  const unit = tierScale.unit === "%" ? "%" : tierScale.unit ? ` ${tierScale.unit}` : "";
+  const at = {
+    not_achieved: tierScale.achieved,
+    achieved: tierScale.achieved,
+    over_achieved: tierScale.overAchieved,
+    role_model: tierScale.roleModel,
+  }[tier];
+  if (at == null || !Number.isFinite(at)) return null;
+  if (tier === "not_achieved") return `${lower ? "Over" : "Under"} ${fmt(at)}${unit}`;
+  return `${fmt(at)}${unit} or ${lower ? "less" : "more"}`;
+}
+
 /** Kinds whose number belongs to one calendar quarter and starts over in the next. */
 const QUARTERLY_KINDS = new Set([SPEC_KINDS.ASSISTED_SHARE, SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
 
@@ -73,6 +92,29 @@ export function currentReadings(spec, live, snapshot, now = Date.now()) {
   const liveNow = live && live.provenance?.window === quarter.label ? live : null;
   const usable = snapshot?.cadenceWindow === quarter.key && !(liveNow && !Number.isFinite(liveNow.score));
   return { live: liveNow, snapshot: usable ? snapshot : null };
+}
+
+/** Most recent snapshot reading for a goal (snapshots are newest-first). */
+export function latestSnapshotReading(snapshots, goalId) {
+  if (!Array.isArray(snapshots) || !goalId) return null;
+  for (const s of snapshots) {
+    const r = s?.goalReadings?.[goalId];
+    if (r) return r;
+  }
+  return null;
+}
+
+/**
+ * The ONE number a numeric ladder is graded on, or null while there isn't one.
+ * The value the goal's own tile last published outranks a snapshot, which may
+ * hold a single week. A tile that says its data is incomplete is never graded.
+ *
+ * `live` and `snapshot` are what `currentReadings` let through.
+ */
+export function gradedReadingFor(spec, entries, { live, snapshot } = {}) {
+  if (live?.incomplete) return null;
+  if (live && Number.isFinite(live.score)) return { value: live.score, unit: live.unit || "%" };
+  return numericReadingFor(spec, entries, snapshot);
 }
 
 /**

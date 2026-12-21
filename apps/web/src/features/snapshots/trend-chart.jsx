@@ -48,11 +48,10 @@ export function TrendChart({
             </div>
           </div>
         </div>
-        <div className="flex h-[260px] flex-col items-center justify-center gap-2 px-6 text-center">
-          <Label>Needs more snapshots</Label>
+        <div className="flex h-[160px] flex-col items-center justify-center gap-2 px-6 text-center">
+          <div className="text-[15px] font-bold text-fg">One week so far</div>
           <p className="max-w-md text-[13px] leading-[1.5] text-muted-fg">
-            Trends need at least two weeks of data. The next completed week is
-            captured when you open the dashboard, and the line starts to build.
+            The line starts with your second week. It is saved for you once this week ends.
           </p>
         </div>
       </Card>

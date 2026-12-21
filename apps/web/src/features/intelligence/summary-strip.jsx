@@ -14,7 +14,7 @@
  */
 
 import { ProgressSummary } from "@/components/ui";
-import { unmeasuredLine } from "@/features/goal-inputs";
+import { loggedLine } from "@/features/goal-inputs";
 
 const HELP =
   "Of the check-ins that were due so far, how many you logged (or marked as nothing to report), with each objective counting by its weight. Weeks before a tracker existed and weeks still to come are never counted. On pace means everything due is logged.";
@@ -24,17 +24,17 @@ const HELP =
  * @param {number|null} props.percent   "logged so far", weighted (progress.js)
  * @param {{done:number, due:number}} props.logged  check-ins across measured goals
  * @param {Array} props.counts          countStatuses() badges, worst first
- * @param {number} props.unmeasured     goals not in `percent`
+ * @param {string|null} props.unmeasured  the line naming goals not in `percent`
  */
-export function SummaryStrip({ percent, logged, counts, unmeasured = 0, className }) {
+export function SummaryStrip({ percent, logged, counts, unmeasured, className }) {
   // Same component as the Goals page (components/ui ProgressSummary), so the
   // two pages can never lay the same number out differently again.
   return (
     <ProgressSummary
       percent={percent}
-      logged={logged}
+      detail={loggedLine(logged)}
       counts={counts}
-      note={unmeasuredLine(unmeasured) ?? "Every goal with a tracker is in this number."}
+      note={unmeasured ?? "Every goal with a tracker is in this number."}
       help={HELP}
       className={className}
     />

@@ -69,9 +69,9 @@ export function FlakeRateTile() {
 
   return (
     <BentoTile
-      col="span 4"
-      row="span 2"
-      label={isDemoJob ? "Flake rate · demo data" : "Flake rate · last 30d"}
+      col="auto"
+      row="auto"
+      label={connected && isDemoJob ? "Flake rate · demo data" : "Flake rate · last 30 days"}
       right={
         connected ? (
           <Label
@@ -98,7 +98,7 @@ function NotConnectedBody() {
       <Headline value="—" muted />
       <div>
         <p className="text-[12.5px] leading-[1.5] text-muted-fg">
-          Connect Jenkins to see how often the suite goes yellow without a
+          Connect Jenkins to see how often builds are unstable without a
           real failure.
         </p>
         <Link href={link("/settings")} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-bold text-fg">

@@ -74,6 +74,7 @@ import {
 } from "@/features/goal-specs";
 import {
   buildCycleWindows,
+  withLogged,
   goalStatus,
   cadenceWindowLabel,
   computeCompliance,
@@ -96,6 +97,7 @@ import {
   getGoalLiveReadingsServerSnapshot,
   readGoalTier,
   readCappedGoalTier,
+  latestSnapshotReading,
   hydrateGoalTiers,
   hydrateManagerVerdicts,
   subscribeGoalTiers,
@@ -271,16 +273,6 @@ function lockedKeysForGoal(allLocks, goalId) {
   return set;
 }
 
-/** Newest snapshot reading for a goal (snapshots are newest-first). */
-function latestSnapReading(snapshots, goalId) {
-  if (!Array.isArray(snapshots)) return null;
-  for (const s of snapshots) {
-    const r = s?.goalReadings?.[goalId];
-    if (r) return r;
-  }
-  return null;
-}
-
 function pushReading(out, goal, level, ctx) {
   const spec = ctx.specs.get?.(goal.id) || ctx.specs[goal.id];
   if (!spec) return;
@@ -315,7 +307,7 @@ function pushReading(out, goal, level, ctx) {
         spec,
         entries,
         lockedKeysForGoal(ctx.allLocks, goal.id),
-        latestSnapReading(ctx.snapshots, goal.id),
+        latestSnapshotReading(ctx.snapshots, goal.id),
       ) ?? readGoalTier(goal.id);
     // The goal's STATUS comes from the one shared model (goal-inputs →
     // shared goal-status) — the same word, tint and rule Home, Goals and the
@@ -324,12 +316,15 @@ function pushReading(out, goal, level, ctx) {
     // board, the preview, the export and the frozen packet can't disagree
     // with the rest of the app.
     const graded = row.verdict && !row.verdict.awaiting && !row.verdict.pendingSetup;
-    const status = sharedStatusFor(
-      spec,
-      entries,
-      graded ? row.verdict.tier ?? null : null,
-      ctx.allLocks,
-      goal.id,
+    const status = withLogged(
+      sharedStatusFor(
+        spec,
+        entries,
+        graded ? row.verdict.tier ?? null : null,
+        ctx.allLocks,
+        goal.id,
+      ),
+      { spec, entries },
     );
     row.status = status;
     row.reading = {
@@ -394,7 +389,8 @@ function readingFromCompliance(spec, ctx) {
     c.pct >= 90 ? TONES.OK : c.pct >= 75 ? TONES.ACCENT : TONES.WARN;
   const label =
     c.pct >= 90 ? "on target" : c.pct >= 75 ? "drifting" : "below";
-  const cadenceLabel = c.cadence === "weekly" ? "weeks" : c.cadence === "monthly" ? "months" : c.cadence === "quarterly" ? "quarters" : "windows";
+  const unit = c.cadence === "weekly" ? "week" : c.cadence === "monthly" ? "month" : c.cadence === "quarterly" ? "quarter" : "window";
+  const cadenceLabel = c.totalWindows === 1 ? unit : `${unit}s`;
   return {
     value: `${c.pct}% · ${c.metWindows} of ${c.totalWindows} ${cadenceLabel} on target`,
     statusTone: tone,

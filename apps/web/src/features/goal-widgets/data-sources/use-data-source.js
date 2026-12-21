@@ -68,17 +68,21 @@ import { metricNeedsJiraIssueTypes, metricNeedsJiraTickets } from "./jira-gate";
  *   unit      — what a row is ("MRs", "tickets", "builds")
  *   window    — the window genuinely covered (the YTD label)
  *   fetchedAt — epoch ms the underlying fetch last resolved (null = never)
- *   truncated — a known fetch/hydration cap was hit; the number is partial
- *   note      — human explanation of the cap, for the chip tooltip
+ *   truncated — the number has a known limit the grader must hear about
+ *   complete  — with `truncated`: every row WAS read, and the limit is only
+ *               about what the source can't show (an unlabelled PR). The chip
+ *               then doesn't say "partial", which read as PRs gone missing.
+ *   note      — human explanation of the limit
  *   error     — the fetch failed; the rendered number is stale or absent
  */
-function provenanceFor({ sample, unit, window, fetchedAt, truncated = false, note = null, error = null }) {
+function provenanceFor({ sample, unit, window, fetchedAt, truncated = false, complete = false, note = null, error = null }) {
   return {
     sample: sample ?? null,
     unit,
     window,
     fetchedAt: fetchedAt ?? null,
     truncated: Boolean(truncated),
+    complete: Boolean(complete),
     note: truncated ? note : null,
     error: Boolean(error),
   };
@@ -348,6 +352,7 @@ export function useDataSource(source) {
         window: quarter.label,
         fetchedAt: merged.fetchedAt,
         truncated: true,
+        complete: true,
         note:
           (signature
             ? "counts merged PRs with an assistant label or Claude Code's signature"
@@ -396,6 +401,7 @@ export function useDataSource(source) {
         // didn't qualify, so the number is a FLOOR, never a census — and the
         // grader is told exactly that rather than left to assume.
         truncated: true,
+        complete: true,
         note:
           labels.length === 0
             ? "no labels chosen yet — nothing is being counted"
@@ -444,6 +450,7 @@ export function useDataSource(source) {
         // it is counted in the denominator and reported as unresolved, so
         // the share is a floor over linked work, never a census.
         truncated: true,
+        complete: !capNote && !jiraNote,
         note: [
           `counts merged PRs whose Jira ticket is ${types.join(" / ")}`,
           unresolved > 0 ? `${unresolved} merged PR${unresolved === 1 ? "" : "s"} reference no resolvable key` : null,
@@ -473,6 +480,7 @@ export function useDataSource(source) {
         fetchedAt: defects.fetchedAt || merged.fetchedAt,
         // Only what someone marked as a defect can be counted.
         truncated: true,
+        complete: defects.gaps.length === 0,
         note: [
           ...defects.gaps,
           "counts only fixes marked as a revert, bug or hotfix, so this is the fewest there can be",
@@ -502,6 +510,7 @@ export function useDataSource(source) {
         window: quarter.label,
         fetchedAt: environments.fetchedAt,
         truncated: true,
+        complete: restoreGaps(rows).length === 0,
         note:
           restoreGaps(rows).map((gap) => `${gap}; `).join("") +
           "sees outages a failed deploy started, not ones that began between deploys",

@@ -47,6 +47,7 @@ function daysSince(ts) {
  * so "never logged" would be a lie about a goal that is being measured.
  */
 function heroSignal(health, status, auto) {
+  if (auto && !auto.supported) return null;
   if (auto) {
     // The numeral goes through <LiveValue>: a skeleton on a first load, the
     // last-known value (with "as of" + why) when a refresh fails — never
@@ -140,12 +141,15 @@ export function FocusHero({ card, onOpen }) {
     insight = { text: readinessLabel(health?.readiness) || "This goal needs setup before it can be tracked." };
   } else if (notAchieved) {
     insight = { text: "Graded “Not achieved” — log more, or open it to see what it takes to reach the next tier." };
+  } else if (isAuto && status?.status === GOAL_STATUS.NOT_LOGGED) {
+    // A scorecard: worked out for the user, from parts that aren't in yet.
+    insight = { text: "This score adds up other readings, and none is in yet. Open it to fill the parts that need you." };
   } else if (isAuto) {
     insight = { text: "Tracked automatically from your connected tools — there's nothing to log by hand." };
   } else if (status?.status === GOAL_STATUS.BEHIND) {
-    insight = { text: "This is the goal slipping the most right now. Logging what's missing brings it back on pace — it takes about a minute." };
+    insight = { text: "This goal is slipping the most right now. Logging what's missing brings it back on pace." };
   } else if (status?.status === GOAL_STATUS.NOT_LOGGED) {
-    insight = { text: "Nothing is logged here yet. The first entry takes about a minute." };
+    insight = { text: "Nothing is logged here yet. The first entry gets it started." };
   } else {
     insight = { text: `You're on pace. This ${periodNoun}'s entry is still open — log it when you have it.` };
   }
@@ -177,7 +181,9 @@ export function FocusHero({ card, onOpen }) {
         {sub ? <div className="mt-1 text-[13.5px] text-muted-fg">{sub}</div> : null}
       </div>
 
+      {signal || stripCells.length > 0 ? (
       <div className="flex flex-wrap items-end gap-8">
+        {signal ? (
         <div>
           <div className="flex items-baseline gap-1.5">
             {signal.live ? (
@@ -207,6 +213,7 @@ export function FocusHero({ card, onOpen }) {
             <FreshnessNote status={signal.live} className="mt-1" />
           ) : null}
         </div>
+        ) : null}
 
         {stripCells.length > 0 ? (
           <div className="flex min-w-[220px] flex-1 flex-col gap-2">
@@ -229,6 +236,7 @@ export function FocusHero({ card, onOpen }) {
           </div>
         ) : null}
       </div>
+      ) : null}
 
       <InsightRow tone="lav" action={insight.action}>
         {insight.text}

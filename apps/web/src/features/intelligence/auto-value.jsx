@@ -10,14 +10,12 @@
  * one source of truth for the metric math.
  *
  * Graceful by design: AUTO kinds without a `spec.source` (CODE_RUBRIC,
- * SCORECARD) and metrics we haven't mapped a headline for yet (the CI/CD
- * trio) fall back to the generic note rather than rendering a wrong number.
+ * SCORECARD) fall back to the generic note rather than rendering a wrong
+ * number.
  */
 
 import { useSyncExternalStore } from "react";
-import { opLabel } from "@/lib/fmt";
-import { Check, X } from "lucide-react";
-import { Badge, LiveValue } from "@/components/ui";
+import { LiveValue } from "@/components/ui";
 import { useDataSource, useSourceLiveStatus } from "@/features/goal-widgets";
 import {
   getGoalLiveReadingsServerSnapshot,
@@ -26,6 +24,7 @@ import {
   subscribeGoalLiveReadings,
 } from "@/features/goal-tiers";
 import { SOURCE_METRICS } from "@/features/goal-specs";
+import { fmtMs } from "@/features/integrations";
 
 // metric → how to pull the single headline scalar out of useDataSource's
 // per-metric `data` shape, plus its unit. Lower-is-better metrics are
@@ -47,7 +46,38 @@ const METRIC_HEADLINE = {
     value: d?.median == null ? null : round1(d.median),
     unit: "d",
   }),
+  [SOURCE_METRICS.ASSISTED_SHARE]: shareHeadline("assisted"),
+  [SOURCE_METRICS.LABEL_SHARE]: shareHeadline("assisted"),
+  [SOURCE_METRICS.TICKET_TYPE_SHARE]: shareHeadline("matched"),
+  [SOURCE_METRICS.DEPLOY_FREQUENCY]: (d) => ({ value: d?.count ? d.count : null, unit: "deploys" }),
+  [SOURCE_METRICS.LEAD_TIME]: (d) => ({
+    value: d?.medianMin == null ? null : fmtMs(d.medianMin * 60_000),
+    unit: "",
+  }),
+  [SOURCE_METRICS.BUILD_PASS_RATE]: (d) => ({ value: d?.pct, unit: "%" }),
+  // These two can only go up as more is read, so a gap makes them "not final".
+  [SOURCE_METRICS.DEFECT_RATE]: (d) => ({ value: d?.rate, unit: "%", notFinal: d?.gaps?.length > 0 }),
+  [SOURCE_METRICS.RESTORE_TIME]: (d) => ({
+    value: d?.summary?.worstMinutes == null ? null : fmtMs(d.summary.worstMinutes * 60_000),
+    unit: "",
+    notFinal: d?.gaps?.length > 0 || d?.summary?.open > 0,
+  }),
 };
+
+function shareHeadline(countField) {
+  return (d) =>
+    d?.mode === "count"
+      ? { value: d.total ? d[countField] : null, unit: "PRs" }
+      : { value: d?.pct, unit: "%" };
+}
+
+/** Why a feed that answered still has no number, in the words its tile uses. */
+function emptyLabelFor(metric, data) {
+  if (metric === SOURCE_METRICS.MERGED_COUNT) return "No merges yet this year";
+  if (metric !== SOURCE_METRICS.RESTORE_TIME) return undefined;
+  if (data?.gaps?.length) return "Not final";
+  return data?.summary ? "No outages" : "No deploys";
+}
 
 /**
  * The live headline scalar for an AUTO spec — the one number the hub card,
@@ -82,9 +112,11 @@ export function useAutoHeadline(spec) {
   let value = null;
   let unit = "";
   let lastKnown = false;
+  let notFinal = false;
   if (mapper) {
     const live = mapper(ds.data);
     unit = live.unit || "";
+    notFinal = live.notFinal === true;
     if (live.value != null && !Number.isNaN(Number(live.value))) {
       value = live.value;
     } else {
@@ -103,10 +135,10 @@ export function useAutoHeadline(spec) {
   }
   const status = useSourceLiveStatus(mapper ? source : null, ds, {
     hasValue: value != null,
-    emptyLabel: source?.metric === SOURCE_METRICS.MERGED_COUNT ? "No merges yet this year" : undefined,
+    emptyLabel: emptyLabelFor(source?.metric, ds.data),
   });
   if (!mapper) {
-    return { supported: false, isLoading: false, value: null, unit: "", target: null, lastKnown: false, status };
+    return { supported: false, isLoading: false, value: null, unit: "", target: null, lastKnown: false, notFinal: false, status };
   }
   return {
     supported: true,
@@ -115,79 +147,34 @@ export function useAutoHeadline(spec) {
     unit,
     target: source.target || null,
     lastKnown,
+    notFinal,
     status,
   };
 }
 
-/**
- * @param {{ spec: object, compact?: boolean }} props
- *        `compact` renders the bare value for a dense row (the objective
- *        bands' value column) — no target clause, the freshness note folded
- *        into a status dot + tooltip.
- */
-export function AutoGoalValue({ spec, compact = false }) {
-  const { supported, value, unit, target, status } = useAutoHeadline(spec);
-  if (!supported) return compact ? <Dash /> : <GenericNote />;
-
-  if (compact) {
-    // Only symbol-ish units survive the narrow column; a word ("merged")
-    // goes to the tooltip so the number itself never truncates.
-    const short = value == null ? "" : unit && unit.length <= 2 ? `${value}${unit}` : String(value);
-    return (
-      <LiveValue
-        status={{ ...status, emptyLabel: "None yet" }}
-        layout="compact"
-        skeleton="w-[3ch]"
-        messageClassName="text-[12px]"
-      >
-        <span title={`${value} ${unit}`.trim()}>{short}</span>
-      </LiveValue>
-    );
-  }
-
-  const met = value == null ? null : evalMet(Number(value), target);
-
+/** One goal's live number for a dense row; the unit word goes to the tooltip. */
+export function AutoGoalValue({ spec }) {
+  const { supported, value, unit, notFinal, status } = useAutoHeadline(spec);
+  if (!supported) return <span className="text-muted-fg">—</span>;
+  const short = value == null ? "" : unit && unit.length <= 2 ? `${value}${unit}` : String(value);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <LiveValue status={status} layout="inline" skeleton="w-[4ch]" className="text-[15px]">
-        <span className="rounded-[var(--radius-md)] bg-card-alt px-2.5 py-1">
-          <span className="text-[15px] font-bold text-fg">{value}</span>
-          <span className="ml-1 text-[12px] text-muted-fg">{unit}</span>
-        </span>
-      </LiveValue>
-      {target ? (
-        <span className="flex items-center gap-1.5 text-[12px] text-muted-fg">
-          target {opLabel(target.op)} {target.value}
-          {met != null ? (
-            <Badge tone={met ? "mint" : "peach"}>{met ? <Check size={11} /> : <X size={11} />}</Badge>
-          ) : null}
-        </span>
-      ) : value != null ? (
-        <span className="text-[12px] text-muted-fg">Auto-tracked</span>
-      ) : null}
-    </div>
+    <LiveValue
+      status={{ ...status, emptyLabel: status.emptyLabel && status.emptyLabel.length <= 11 ? status.emptyLabel : "None yet" }}
+      layout="compact"
+      skeleton="w-[3ch]"
+      messageClassName="text-[12px]"
+    >
+      <span
+        className="flex flex-col items-end leading-tight"
+        title={`${value} ${unit}`.trim() + (notFinal ? " so far. Some of the data could not be read." : "")}
+      >
+        {short}
+        {notFinal ? <span className="text-[11.5px] font-semibold text-lemon-text">not final</span> : null}
+      </span>
+    </LiveValue>
   );
-}
-
-function Dash() {
-  return <span className="text-muted-fg">—</span>;
-}
-
-function GenericNote() {
-  return <div className="text-[12px] text-muted-fg">Computed from your activity · no manual entry needed</div>;
 }
 
 function round1(n) {
   return Math.round(Number(n) * 10) / 10;
-}
-
-/** True/false/null (null = no target or non-numeric). Mirrors the editors'. */
-export function evalMet(value, target) {
-  if (!target || target.value == null || !Number.isFinite(value)) return null;
-  if (target.op === ">=") return value >= target.value;
-  if (target.op === "<=") return value <= target.value;
-  if (target.op === "=") {
-    return Math.abs(value - target.value) < 0.01 * Math.abs(target.value || 1);
-  }
-  return null;
 }

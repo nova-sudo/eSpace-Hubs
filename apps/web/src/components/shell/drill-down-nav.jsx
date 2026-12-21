@@ -82,7 +82,7 @@ export function DrillDownNav({ className }) {
               href={it.href}
               aria-current={it.active ? "page" : undefined}
               className={cn(
-                "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] px-4 py-2 text-[13px] font-semibold transition-colors",
+                "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 py-2 text-[12.5px] sm:px-4 sm:text-[13px] font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
                 it.active ? "bg-ink text-ink-on" : "text-muted-fg hover:text-fg",
               )}

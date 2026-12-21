@@ -9,11 +9,12 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { Badge, InsightRow, Label, Button } from "@/components/ui";
+import { Badge, Button, Card, InsightRow, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { isSingleRecordWidget, specCadence, updateSpecTiers } from "@/features/goal-specs";
 import { isAssignedGoalId } from "@espace-devhub/shared/goal-specs";
 import { useGoalTier, TIER_ORDER, TIER_LABELS, TIER_FIELD } from "./use-goal-tier";
+import { tierRangeText } from "./grade-numeric";
 import { readTierPolicy } from "./tier-policy-store";
 import { tierTone } from "./tier-colors";
 import { TierDeltaBadge } from "./tier-move";
@@ -40,8 +41,10 @@ const CELL_TONE_CLASS = {
  * the fix. An UNCLASSIFIED goal (no spec) still renders nothing: the
  * surfaces that show this badge already mark those as unclassified.
  */
-export function GoalTierBadge({ goalId, spec }) {
+export function GoalTierBadge({ goalId, spec, hideUngraded = false }) {
   const { hasTiers, verdict, loading } = useGoalTier(goalId, spec);
+  // A long list says it once in its own words instead of a chip per row.
+  if (hideUngraded && !verdict?.tier) return null;
   if (!hasTiers) {
     if (!spec) return null;
     return (
@@ -108,10 +111,7 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
   if (!hasTiers) {
     if (!spec) return null;
     return (
-      <div
-        className="flex flex-col gap-2 rounded-[var(--radius-xl)] bg-card p-5"
-        style={{ boxShadow: "var(--shadow-card)" }}
-      >
+      <Card padding={20} className="flex flex-col gap-2">
         <Label>Achievement levels</Label>
         {rubric && rubric.trim() ? (
           // No scored levels — but the goal sheet's own rubric still says
@@ -121,8 +121,8 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
               {rubric.trim()}
             </p>
             <p className="text-[12px] leading-[1.5] text-muted-fg">
-              From your goal sheet. There are no scored levels yet — re-analyzing
-              the goal writes them from this rubric.
+              From your goal sheet. There are no scored levels yet. Re-analyze
+              the goal to write them from this rubric.
             </p>
           </>
         ) : isAssignedGoalId(spec?.goalId) ? (
@@ -132,12 +132,11 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
           </p>
         ) : (
           <p className="text-[13px] leading-[1.5] text-muted-fg">
-            This goal has no levels to grade against, so it can&apos;t be scored. That
-            happens when it was classified before levels were part of a tracker.
-            Re-analyzing the goal writes them from its rubric.
+            No levels yet, so this goal can&apos;t be graded. Re-analyze it to
+            write them from its rubric.
           </p>
         )}
-      </div>
+      </Card>
     );
   }
 
@@ -165,8 +164,8 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
   const gradedAgo = relativeAgo(verdict?.gradedAt);
 
   return (
-    <div className="mt-3 flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-2">
+    <Card padding={20} className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Label>Achievement levels · whole cycle</Label>
           {tierGoverned ? (
@@ -198,7 +197,7 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
               type="button"
               onClick={onRegrade}
               disabled={regrading}
-              className="text-[12px] font-semibold text-muted-fg hover:text-fg disabled:opacity-50"
+              className="link-target text-[12px] font-semibold text-muted-fg hover:text-fg disabled:opacity-50"
               title="Re-grade this goal now against the latest data"
             >
               {regrading || (loading && !verdict) ? "Grading…" : "Re-grade"}
@@ -213,7 +212,7 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="text-[12px] font-semibold text-muted-fg hover:text-fg"
+              className="link-target text-[12px] font-semibold text-muted-fg hover:text-fg"
               title={
                 spec?.tiersLocked
                   ? "Criteria kept on re-analyze — click to edit or let re-analysis regenerate them."
@@ -248,7 +247,7 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
                   isCurrent ? "opacity-80" : "text-muted-fg",
                 )}
               >
-                {criterion || "Not described"}
+                {criterion || tierRangeText(spec?.tierScale, t) || "Not described"}
               </div>
             </div>
           );
@@ -266,15 +265,12 @@ export function GoalTierLadder({ spec, rubric = null, variant: _variant = "light
           <ManagerGradeAck goalId={spec?.goalId} />
         </div>
       ) : verdict?.reasoning ? (
-        <InsightRow
-          tone="lav"
-          action={{ label: regrading ? "Grading…" : "Re-grade", onClick: onRegrade }}
-        >
+        <InsightRow tone={verdict.awaiting ? "neutral" : "lav"}>
           {verdict.reasoning}
-          {verdict.confidence === "low" ? " · Low confidence." : ""}
+          {verdict.confidence === "low" && !verdict.awaiting ? " Low confidence." : ""}
         </InsightRow>
       ) : null}
-    </div>
+    </Card>
   );
 }
 
@@ -374,7 +370,7 @@ function TierEditor({ spec, tiers, onClose }) {
   const unlock = () => commit(false);
 
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-[var(--radius-lg)] bg-card-alt p-3.5">
+    <Card padding={20} className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Label>Edit achievement-level criteria</Label>
         {locked ? (
@@ -422,7 +418,7 @@ function TierEditor({ spec, tiers, onClose }) {
           Cancel
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
 

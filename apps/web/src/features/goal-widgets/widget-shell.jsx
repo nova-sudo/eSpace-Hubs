@@ -31,7 +31,7 @@ import { SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
 import { useIsContextComplete } from "@/features/goal-context";
 import { CadenceStepper } from "./cadence-stepper";
 import { isGoalReady } from "./readiness";
-import { ProvenanceChip } from "./provenance-chip";
+import { ProvenanceChip, isPartial } from "./provenance-chip";
 import { AssignedStatusChip } from "./assigned-status-chip";
 
 export function WidgetShell({
@@ -42,6 +42,11 @@ export function WidgetShell({
   title,
   footer,
   provenance,
+  // What the number counts and what it can't see: one sentence or two, kept
+  // behind a disclosure so the tile leads with its number.
+  about,
+  // Links to the same list on the provider's own site, to check the number.
+  sourceLinks,
   onRetry,
   // "Publish to GitHub…" — a COMPOSED tracker's periods as issues. Wired by
   // <GoalWidget> through the controls context; a direct prop wins when a host
@@ -163,9 +168,7 @@ export function WidgetShell({
           Sits ABOVE the footer controls so it reads as part of the data,
           not as another action chip. */}
       {provenance ? (
-        <div className="mt-2 flex min-w-0">
-          <ProvenanceChip provenance={provenance} source={spec?.source} />
-        </div>
+        <DataNote provenance={provenance} source={spec?.source} about={about} links={sourceLinks} />
       ) : null}
 
       {(spec?.reasoning || onRetry || onReanalyze || footer || onMarkDelegated || onEditContext || onComposeOwn || onEditSetup || onEditPlan || showPublishGithub) ? (
@@ -244,6 +247,44 @@ export function WidgetShell({
       ) : null}
     </div>
   );
+}
+
+/**
+ * What the number is made of: the chip, and one disclosure for how it is
+ * counted. When rows are missing the disclosure is named for that, because
+ * that is what the reader will want to know.
+ */
+function DataNote({ provenance, source, about, links }) {
+  const [open, setOpen] = useState(false);
+  const partial = isPartial(provenance);
+  const note = partial || !about ? sentence(provenance.note) : null;
+  const text = [note, about].filter(Boolean).join(" ");
+  return (
+    <div className="mt-3 flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <ProvenanceChip provenance={provenance} source={source} />
+        {text ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="link-target inline-flex items-center gap-1 text-[12px] font-semibold text-muted-fg hover:text-fg"
+          >
+            {partial ? "What's missing" : "What this counts"}
+            <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform", open ? "rotate-180" : "")} />
+          </button>
+        ) : null}
+        {links}
+      </div>
+      {open && text ? <p className="text-[12.5px] leading-[1.5] text-muted-fg">{text}</p> : null}
+    </div>
+  );
+}
+
+function sentence(text) {
+  const t = typeof text === "string" ? text.trim() : "";
+  if (!t) return null;
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? "" : "."}`;
 }
 
 /**

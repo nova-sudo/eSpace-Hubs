@@ -17,6 +17,7 @@ import { ChevronRight } from "lucide-react";
 import { Badge, Card, InsightRow, StarGlyph } from "@/components/ui";
 import { GoalTierBadge } from "@/features/goal-tiers";
 import { useHubLink } from "@/features/hubs";
+import { cn } from "@/lib/cn";
 
 export function GoalEvidenceBoard({ groups, untracked = [], loading, goalsHref, goalHref }) {
   const link = useHubLink();
@@ -110,7 +111,7 @@ function L1Card({ group, goalsHref, hrefFor }) {
 
   return (
     <Card className="flex flex-col gap-0">
-      <div className="flex items-center justify-between pb-3">
+      <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
           <h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-fg">
             {group.l1?.title || "Ungrouped"}
@@ -155,37 +156,42 @@ function GoalRow({ row, href }) {
   // uploads, and a goal with real uploads and no notes read as having none.
   const hasEvidence = evidence.length > 0;
 
+  const facts = [
+    status?.label,
+    checkinDays ? `${checkinDays} reading${checkinDays === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+
   // The whole row is the link — the chevron promised one for a while
   // without delivering it.
   return (
     <Link
       href={href}
-      className="flex items-center gap-4 border-t border-line py-3.5 hover:bg-card-alt"
+      className="flex items-center gap-3 border-t border-line py-3.5 hover:bg-card-alt sm:gap-4"
       aria-label={`Open goal: ${goal.title}`}
     >
-      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-card-alt">
+      <span className="hidden h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-card-alt sm:flex">
         <StarGlyph on={hasEvidence} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-fg" title={goal.title}>
-        {goal.title}
-      </span>
-      <GoalTierBadge goalId={goal.id} spec={spec} />
-      <span
-        className="hidden w-[150px] shrink-0 text-[12.5px] text-muted-fg sm:block"
-        title={status?.reason || status?.description}
-      >
-        {status ? `${status.label} · ` : ""}
-        {checkinDays || 0} reading{checkinDays === 1 ? "" : "s"}
-      </span>
-      {hasEvidence ? (
-        <span className="w-[72px] shrink-0 text-[12.5px] text-muted-fg">
-          {evidence.length} noted
+      {/* On a phone the facts sit under the title, so the title keeps the width. */}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+        <span
+          className="min-w-0 flex-1 text-[14px] font-semibold leading-[1.35] text-fg sm:truncate"
+          title={goal.title}
+        >
+          {goal.title}
         </span>
-      ) : (
-        <Badge tone="lemon" className="shrink-0">
-          No evidence yet
-        </Badge>
-      )}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-fg sm:flex-nowrap sm:gap-4">
+          <span className="flex shrink-0 empty:hidden sm:w-[112px] sm:justify-end sm:empty:flex">
+            <GoalTierBadge goalId={goal.id} spec={spec} hideUngraded />
+          </span>
+          <span className="sm:w-[150px]" title={status?.reason || status?.description}>
+            {facts.join(" · ")}
+          </span>
+          <span className={cn("sm:w-[88px]", hasEvidence ? "font-semibold text-fg" : "")}>
+            {hasEvidence ? `${evidence.length} noted` : "No evidence"}
+          </span>
+        </span>
+      </span>
       <ChevronRight size={16} className="shrink-0 text-muted-fg" aria-hidden="true" />
     </Link>
   );

@@ -15,6 +15,12 @@ test("goalIds parse from repeated params and comma lists, de-duplicated", () => 
   assert.deepEqual(parseManifestGoalIds({ goalIds: "a, b,c" }), ["a", "b", "c"]);
 });
 
+test("more than 20 repeated goalIds (parsed as an index-keyed object) still read", () => {
+  const ids = Array.from({ length: 30 }, (_, i) => `g${i}`);
+  const asObject = Object.fromEntries(ids.map((id, i) => [String(i), id]));
+  assert.deepEqual(parseManifestGoalIds({ goalIds: asObject } as never), ids);
+});
+
 test("the batch refuses ?userId= — own goals only", () => {
   assert.throws(
     () => parseManifestGoalIds({ goalIds: "a", userId: new ObjectId().toHexString() }),

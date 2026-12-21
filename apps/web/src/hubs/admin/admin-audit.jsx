@@ -38,13 +38,19 @@ import {
   Badge,
   Button,
   Field as UiField,
-  Input,
   Label,
   Loading,
   PageHeader,
   Select,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import {
+  ACTION_LABELS,
+  TARGET_LABELS,
+  actionLabel,
+  labelOptions,
+  targetTypeLabel,
+} from "./audit-labels";
 import { AdminNotAuthorised, AdminShell } from "./admin-shell";
 import {
   actionTone,
@@ -65,8 +71,11 @@ function exportQuery(f) {
   return params.toString();
 }
 
+const ACTION_OPTIONS = labelOptions(ACTION_LABELS);
+const TARGET_OPTIONS = labelOptions(TARGET_LABELS);
+
 const COLS =
-  "grid grid-cols-[142px_minmax(0,190px)_minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-3";
+  "grid grid-cols-[142px_minmax(0,250px)_minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-3";
 
 export function AdminAudit() {
   const { user: sessionUser } = useSession();
@@ -176,7 +185,7 @@ function AuditLog() {
       <PageHeader
         crumb="Admin · audit log"
         title="Privileged-action history."
-        subtitle="Append-only. Every audited action — invites, role and manager changes, hub overrides, password resets, integration connect and disconnect, manager grades, goal approvals, tier-policy edits, snapshot mutations. Newest first; filters apply server-side."
+        subtitle="Who did what, and when: sign-ins, invites, role changes, grades, approvals and settings. Newest first. Entries can't be edited or removed."
         right={
           <Button
             as="a"
@@ -203,7 +212,7 @@ function AuditLog() {
             title={filtered ? "No entries match." : "Nothing recorded yet."}
             body={
               filtered
-                ? "Loosen the action, actor or target filter — the log is filtered server-side, so an exact-match typo returns nothing."
+                ? "Try another action, person or item, or clear the filters."
                 : "Privileged actions appear here as soon as someone performs one."
             }
             action={
@@ -234,8 +243,8 @@ function AuditLog() {
               <div className={cn(COLS, "border-b border-line py-3")}>
                 <Label>When</Label>
                 <Label>Action</Label>
-                <Label>Actor</Label>
-                <Label>Target</Label>
+                <Label>Person</Label>
+                <Label>Changed</Label>
                 <span />
               </div>
 
@@ -250,7 +259,12 @@ function AuditLog() {
                   actorDisplay={
                     e.actorUserId
                       ? (usersById.get(e.actorUserId)?.displayName ?? e.actorUserId)
-                      : "system"
+                      : "System"
+                  }
+                  // A member target reads as their name; the id stays on
+                  // the expanded row.
+                  targetName={
+                    e.targetType === "user" ? usersById.get(e.targetId)?.displayName : undefined
                   }
                 />
               ))}
@@ -289,14 +303,20 @@ function FilterBar({ filters, setFilters, users }) {
       style={{ boxShadow: "var(--shadow-card)" }}
     >
       <UiField label="Action" className="min-w-[180px] flex-1 sm:max-w-[220px]">
-        <Input
-          type="text"
-          placeholder="e.g. user.update"
+        <Select
           value={filters.action}
           onChange={(e) => setFilters((p) => ({ ...p, action: e.target.value }))}
-        />
+          className="w-full"
+        >
+          <option value="">Any action</option>
+          {ACTION_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
       </UiField>
-      <UiField label="Actor" className="min-w-[200px] flex-1 sm:max-w-[260px]">
+      <UiField label="Person" className="min-w-[200px] flex-1 sm:max-w-[260px]">
         <Select
           value={filters.actorUserId}
           onChange={(e) =>
@@ -304,7 +324,7 @@ function FilterBar({ filters, setFilters, users }) {
           }
           className="w-full"
         >
-          <option value="">(any actor)</option>
+          <option value="">Anyone</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
               {u.displayName} — {u.email}
@@ -313,17 +333,23 @@ function FilterBar({ filters, setFilters, users }) {
         </Select>
       </UiField>
       <UiField
-        label="Target type"
+        label="Changed"
         className="min-w-[180px] flex-1 sm:max-w-[220px]"
       >
-        <Input
-          type="text"
-          placeholder="e.g. user / hub / integration"
+        <Select
           value={filters.targetType}
           onChange={(e) =>
             setFilters((p) => ({ ...p, targetType: e.target.value }))
           }
-        />
+          className="w-full"
+        >
+          <option value="">Anything</option>
+          {TARGET_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
       </UiField>
       {filters.action || filters.actorUserId || filters.targetType ? (
         <Button
@@ -341,7 +367,7 @@ function FilterBar({ filters, setFilters, users }) {
   );
 }
 
-function EntryRow({ entry, expanded, onExpand, actorDisplay }) {
+function EntryRow({ entry, expanded, onExpand, actorDisplay, targetName }) {
   const hasDiff = entry.before !== undefined || entry.after !== undefined;
   const isSystem = !entry.actorUserId;
 
@@ -360,8 +386,8 @@ function EntryRow({ entry, expanded, onExpand, actorDisplay }) {
           {formatDateTime(entry.ts)}
         </span>
         <span className="min-w-0">
-          <Badge tone={actionTone(entry.action)} className="max-w-full truncate">
-            {entry.action}
+          <Badge tone={actionTone(entry.action)} title={entry.action} className="max-w-full truncate">
+            {actionLabel(entry.action)}
           </Badge>
         </span>
         <span
@@ -375,10 +401,15 @@ function EntryRow({ entry, expanded, onExpand, actorDisplay }) {
             <span className="font-normal text-muted-fg"> · {entry.actorRole}</span>
           ) : null}
         </span>
-        <span className="truncate font-mono text-[11.5px] text-muted-fg">
+        <span className="truncate text-[12.5px] text-muted-fg">
           {entry.targetType
-            ? `${entry.targetType}${entry.targetId ? `/${truncMiddle(entry.targetId, 16)}` : ""}`
+            ? targetTypeLabel(entry.targetType)
             : "—"}
+          {targetName ? (
+            <span className="ml-1.5 font-semibold text-fg">{targetName}</span>
+          ) : entry.targetId ? (
+            <span className="ml-1.5 font-mono text-[11.5px]">{truncMiddle(entry.targetId, 16)}</span>
+          ) : null}
         </span>
         <span className="justify-self-center">
           {expanded ? (
@@ -404,6 +435,7 @@ function EntryRow({ entry, expanded, onExpand, actorDisplay }) {
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-fg">
+            <ContextBit label="Action code" value={entry.action} mono />
             <ContextBit label="Actor id" value={entry.actorUserId} mono />
             <ContextBit label="Target id" value={entry.targetId} mono />
             <ContextBit label="IP" value={entry.ip} mono />

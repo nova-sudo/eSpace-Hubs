@@ -25,7 +25,14 @@ import { useHubLink } from "@/features/hubs";
 import { AdminShell } from "./admin-shell";
 import { formatDate, waitedFor } from "./admin-lib";
 import { EmptyState } from "./admin-ui";
-import { ApprovalLaddersEditor, cadenceNoun, initLadders, ladderPayload } from "@/hubs/manager";
+import {
+  ApprovalLaddersEditor,
+  LADDERS,
+  cadenceNoun,
+  initLadders,
+  isBlankLadder,
+  ladderPayload,
+} from "@/hubs/manager";
 
 const REASON = {
   no_manager: { label: "No manager", tone: "lemon" },
@@ -57,10 +64,12 @@ export function AdminApprovals() {
     void load();
   }, [load]);
 
-  const oldest = useMemo(
-    () => (state.items[0] ? waitedFor(state.items[0].submittedAt ? new Date(state.items[0].submittedAt).toISOString() : null) : null),
-    [state.items],
-  );
+  // The longest wait, read off the earliest submission. Items without a
+  // submit time say nothing rather than a bare "oldest waiting".
+  const oldest = useMemo(() => {
+    const times = state.items.map((it) => Date.parse(it.submittedAt ?? "")).filter((t) => !Number.isNaN(t));
+    return times.length ? waitedFor(new Date(Math.min(...times)).toISOString()) : null;
+  }, [state.items]);
 
   async function decide(item, decision) {
     const key = keyOf(item);
@@ -133,6 +142,7 @@ export function AdminApprovals() {
             const key = keyOf(item);
             const reason = REASON[item.reason] ?? REASON.no_manager;
             const open = changesFor === key;
+            const hasLevels = LADDERS.some((l) => !isBlankLadder(laddersFor(item)[l]));
             return (
               <Panel key={key}>
                 <div className="flex flex-wrap items-start gap-3">
@@ -149,7 +159,7 @@ export function AdminApprovals() {
                       {item.periods.length ? <Badge>{item.periods.length} periods</Badge> : null}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
                     <Link
                       href={link(`/users?q=${encodeURIComponent(item.user.email)}`)}
                       className="text-[12.5px] font-semibold text-muted-fg hover:text-fg"
@@ -175,7 +185,7 @@ export function AdminApprovals() {
                       disabled={busy === key}
                       onClick={() => void decide(item, "approve")}
                     >
-                      Approve with these levels
+                      {hasLevels ? "Approve with these levels" : "Approve without levels"}
                     </Button>
                   </div>
                 </div>

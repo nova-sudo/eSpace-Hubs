@@ -240,9 +240,9 @@ function ProviderCard({ provider }) {
 
   return (
     <Card className="p-5">
-      <div className="grid grid-cols-[44px_1fr_auto] items-start gap-4">
+      <div className="grid grid-cols-[44px_1fr] items-start gap-x-4 gap-y-3 sm:grid-cols-[44px_1fr_auto]">
         <ProviderGlyph glyph={provider.glyph} />
-        <div>
+        <div className="min-w-0">
           <div className="mb-0.5 flex items-center gap-2.5">
             <span className="text-[15px] font-bold text-fg">{provider.label}</span>
             <Badge tone={status.tone} dot>
@@ -319,7 +319,8 @@ function ProviderCard({ provider }) {
           ) : null}
         </div>
         {connected ? (
-          <div className="flex gap-1.5">
+          // Under the details on a phone, beside them from sm up.
+          <div className="col-start-2 flex flex-wrap gap-1.5 sm:col-start-auto">
             {!reconnecting ? (
               <Button
                 variant="ghost"

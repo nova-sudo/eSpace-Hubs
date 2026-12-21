@@ -75,7 +75,7 @@ export function Dossier({ payload, mode = "page", submittedAt }) {
   const frozen = submittedAt ? shortDate(submittedAt) : "—";
 
   return (
-    <Card className="packet-dossier mx-auto flex w-full max-w-[760px] flex-col gap-8 p-6 sm:p-12" data-mode={mode}>
+    <Card className="packet-dossier mx-auto flex w-full max-w-[760px] flex-col gap-8 p-6 @xl:p-12" data-mode={mode}>
       <header className="flex flex-col gap-1 border-b border-line pb-6">
         <Label caps>Review packet</Label>
         <h1 className="break-words text-[28px] font-bold leading-tight text-fg">{submitter.displayName || "Review packet"}</h1>

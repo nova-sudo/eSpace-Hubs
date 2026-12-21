@@ -36,10 +36,18 @@ import { useHubLink } from "@/features/hubs";
 import { useGoalWidgetItems } from "@/features/goal-widgets";
 import { useAllGoalInputs } from "@/features/goal-inputs";
 import { useGoalLocks } from "@/features/goal-locks";
+import { useSnapshots } from "@/features/snapshots";
 import {
+  getGoalLiveReadingsServerSnapshot,
+  getGoalLiveReadingsSnapshot,
   getGoalTiersSnapshot,
   getGoalTiersServerSnapshot,
+  getManagerVerdictsServerSnapshot,
+  getManagerVerdictsSnapshot,
+  latestSnapshotReading,
+  subscribeGoalLiveReadings,
   subscribeGoalTiers,
+  subscribeManagerVerdicts,
 } from "@/features/goal-tiers";
 import { useAnalystOptional, ANALYST_MODES } from "@/features/analyst";
 import { ASSIGNED_GROUP_LABEL } from "@/features/assigned-goals";
@@ -50,7 +58,7 @@ import { FocusView } from "./focus-view";
 import { TimelineView } from "./timeline-view";
 import { BoardView } from "./board-view";
 import { goalStatusFor, objectiveRollup, statusCounts, weightedProgress } from "./goal-status";
-import { loggedTotals } from "@/features/goal-inputs";
+import { loggedTotals, unmeasuredLine } from "@/features/goal-inputs";
 import { useGoalsView } from "./use-goals-view";
 
 const DENSITY_OPTIONS = [
@@ -63,6 +71,11 @@ const VIEW_OPTIONS = [
   { value: "timeline", label: "Timeline" },
   { value: "board", label: "Board" },
 ];
+
+/** A link to one goal lands on that goal, not on the summary above it. */
+function showDetail() {
+  document.getElementById("goal-detail")?.scrollIntoView({ block: "start" });
+}
 
 export function GoalsFlowPage() {
   const { groupedItems, unclassifiedGoals, hasGoals, ready, loadError, retryLoad } =
@@ -101,6 +114,17 @@ export function GoalsFlowPage() {
     getGoalTiersSnapshot,
     getGoalTiersServerSnapshot,
   );
+  const managerTick = useSyncExternalStore(
+    subscribeManagerVerdicts,
+    getManagerVerdictsSnapshot,
+    getManagerVerdictsServerSnapshot,
+  );
+  const liveTick = useSyncExternalStore(
+    subscribeGoalLiveReadings,
+    getGoalLiveReadingsSnapshot,
+    getGoalLiveReadingsServerSnapshot,
+  );
+  const { snapshots } = useSnapshots();
 
   // Merge in unclassified ("ghost") L2s next to their classified siblings —
   // `useGoalWidgetItems().groupedItems` only includes goals that already
@@ -147,14 +171,14 @@ export function GoalsFlowPage() {
               parentL1Rubric: g.l1?.rubric || null,
               ...(assignedRoot ? { parentL1Title: ASSIGNED_GROUP_LABEL } : {}),
             },
-            status: goalStatusFor(it.goal.id, it.spec),
+            status: goalStatusFor(it.goal.id, it.spec, latestSnapshotReading(snapshots, it.goal.id)),
           }));
         const l1 = assignedRoot ? { ...g.l1, title: ASSIGNED_GROUP_LABEL } : g.l1;
         return { l1, l2s, rollup: objectiveRollup(l2s.map((x) => x.status)) };
       }),
     // The status reads live stores; the ticks are what make this honest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mergedGroups, inputsTick, locksTick, tiersTick],
+    [mergedGroups, inputsTick, locksTick, tiersTick, managerTick, liveTick, snapshots],
   );
 
   const allStatuses = useMemo(() => rows.flatMap((r) => r.l2s.map((x) => x.status)), [rows]);
@@ -168,7 +192,7 @@ export function GoalsFlowPage() {
   );
   // "N of M check-ins" under the headline, and the goals that aren't in it.
   const logged = useMemo(() => loggedTotals(allStatuses), [allStatuses]);
-  const unmeasured = useMemo(() => allStatuses.filter((s) => s.pct == null).length, [allStatuses]);
+  const unmeasured = useMemo(() => unmeasuredLine(allStatuses), [allStatuses]);
   const owedCount = useMemo(() => allStatuses.filter((s) => s.owed).length, [allStatuses]);
   const totalGoals = allStatuses.length;
   const objectiveCount = rows.length;
@@ -243,7 +267,7 @@ export function GoalsFlowPage() {
     setView("focus");
     requestAnimationFrame(() => {
       const el = rowRefs.current.get(deepLinkedId);
-      el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      showDetail();
       el?.focus?.({ preventScroll: true });
     });
   }, [deepLinkedId, ready, rowIds, setView]);
@@ -258,9 +282,7 @@ export function GoalsFlowPage() {
       setSelectedId(id);
       setFocusedId(id);
       setView("focus");
-      requestAnimationFrame(() => {
-        rowRefs.current.get(id)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-      });
+      requestAnimationFrame(showDetail);
     }
     const params = new URLSearchParams(searchParams?.toString() || "");
     params.delete("from");
@@ -300,18 +322,6 @@ export function GoalsFlowPage() {
     setAnnouncement(
       `${VIEW_OPTIONS.find((o) => o.value === next)?.label || next} view`,
     );
-  }
-
-  /** A goal named on an objective tile: filter to its objective AND open it. */
-  function openGoalFromTile(l1Id, goalId) {
-    setObjectiveId(l1Id);
-    setCollapsedL1Ids((prev) => {
-      if (!prev.has(l1Id)) return prev;
-      const next = new Set(prev);
-      next.delete(l1Id);
-      return next;
-    });
-    selectGoal(goalId);
   }
 
   function toggleObjective(l1Id) {
@@ -382,6 +392,8 @@ export function GoalsFlowPage() {
     }
   }
 
+  const listHiddenOnPhone = view === "focus" ? "max-lg:hidden" : undefined;
+
   function openAnalyst() {
     analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS);
   }
@@ -422,17 +434,21 @@ export function GoalsFlowPage() {
                   Missed only
                   {owedCount > 0 ? <Badge tone="peach">{owedCount}</Badge> : null}
                 </Button>
-                <SegmentedControl as="radiogroup" ariaLabel="Density"
-                  options={DENSITY_OPTIONS}
-                  value={density}
-                  onChange={setDensity}
-                  size="sm"
-                />
+                {/* The phone focus view is one picker: no list to compact or collapse. */}
+                <span className={listHiddenOnPhone}>
+                  <SegmentedControl as="radiogroup" ariaLabel="Density"
+                    options={DENSITY_OPTIONS}
+                    value={density}
+                    onChange={setDensity}
+                    size="sm"
+                  />
+                </span>
                 {/* Kept in place (disabled) on the board, which has no
                     objective groups — so the row doesn't shift between views. */}
                 <Button
                   variant="soft"
                   size="sm"
+                  className={listHiddenOnPhone}
                   onClick={toggleAllGroups}
                   disabled={view === "board"}
                   title={view === "board" ? "The board has no objective groups to collapse" : undefined}
@@ -492,9 +508,6 @@ export function GoalsFlowPage() {
                   rows={tileRows}
                   selectedId={activeObjectiveId}
                   onSelect={toggleObjective}
-                  onSelectGoal={openGoalFromTile}
-                  selectedGoalId={selected?.goal.id || null}
-                  collapsedIds={collapsedL1Ids}
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

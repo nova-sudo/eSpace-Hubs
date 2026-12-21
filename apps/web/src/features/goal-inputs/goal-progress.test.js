@@ -7,6 +7,8 @@ import {
   goalStatus,
   loggedPercent,
   loggedTotals,
+  loggedLine,
+  withLogged,
   unmeasuredLine,
   weightedProgress,
   objectiveProgress,
@@ -52,7 +54,11 @@ test("non-windowed goals: a checklist states its fraction; data counts as done",
 test("loggedTotals sums due-so-far over measured goals; headline weights objectives", () => {
   const a = goalStatus({ hasTracker: true, cycle: weekly(["2026-09-15", "2026-09-22"], day("2026-09-14")) });
   const b = goalStatus({ hasTracker: true, cycle: weekly(["2026-09-15"], day("2026-09-14")) });
-  assert.deepEqual(loggedTotals([a, b, goalStatus({ hasTracker: false })]), { done: 3, due: 4 });
+  assert.deepEqual(loggedTotals([a, b, goalStatus({ hasTracker: false })]), {
+    done: 3,
+    due: 4,
+    steps: { done: 0, total: 0 },
+  });
   const pa = loggedPercent({ goal: a });
   const pb = loggedPercent({ goal: b });
   assert.equal(pa, 100);
@@ -60,8 +66,32 @@ test("loggedTotals sums due-so-far over measured goals; headline weights objecti
   assert.equal(weightedProgress([{ pct: objectiveProgress([pa]), weight: 30 }, { pct: pb, weight: 10 }]), 88);
 });
 
-test("unmeasuredLine names what isn't in the number", () => {
-  assert.equal(unmeasuredLine(0), null);
-  assert.equal(unmeasuredLine(10), "10 goals aren't measured yet — they're not in this number.");
-  assert.match(unmeasuredLine(1), /^1 goal isn't/);
+test("unmeasuredLine names what isn't in the number, by reason", () => {
+  const auto = withLogged(goalStatus({ hasTracker: true, auto: true, tier: "role_model" }), {
+    spec: { widget: "MERGED_COUNT", kind: "AUTO" },
+    entries: [{ value: 1 }],
+  });
+  assert.equal(auto.pct, null, "an auto-tracked goal is never in the logged number, even graded");
+  const setup = withLogged(goalStatus({ hasTracker: true, ready: false }), { spec: { widget: "COUNTER" } });
+  const done = withLogged(goalStatus({ hasTracker: true, hasData: true }), {
+    spec: { widget: "FREE_TEXT" },
+    entries: [{ value: "x" }],
+  });
+  assert.equal(unmeasuredLine([done]), null);
+  assert.equal(
+    unmeasuredLine([auto, setup, done], 2),
+    "Not in this number: 1 auto-tracked, 1 waiting on setup, 2 without a tracker.",
+  );
+});
+
+test("a checklist counts by its steps, and the line under the headline says so", () => {
+  const items = [{ done: true }, { done: true }, { done: false }, { done: false }];
+  const goal = withLogged(goalStatus({ hasTracker: true, hasData: true }), {
+    spec: { widget: "MILESTONE" },
+    entries: [{ value: { items } }],
+  });
+  assert.equal(goal.pct, 50);
+  assert.equal(loggedLine(loggedTotals([goal])), "2 of 4 checklist steps");
+  assert.equal(loggedLine({ done: 3, due: 4, steps: { done: 2, total: 4 } }), "3 of 4 check-ins, 2 of 4 checklist steps");
+  assert.equal(loggedLine({ done: 0, due: 0 }), null);
 });

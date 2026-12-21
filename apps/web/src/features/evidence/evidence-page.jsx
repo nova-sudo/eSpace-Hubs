@@ -550,7 +550,7 @@ export function EvidencePage() {
                 loading={loading}
                 lastPacket={lastPacket}
               />
-              <SubmitCard />
+              {SubmitCard()}
               <StarredEvidenceCard />
               <LinkedOnGithubCard />
             </div>
@@ -570,7 +570,7 @@ export function EvidencePage() {
               setInclude={setInclude}
               rangeLabel={rangeLabel}
             />
-            <SubmitCard />
+            {SubmitCard()}
           </div>
 
           <div className="flex min-w-0 flex-col gap-4">

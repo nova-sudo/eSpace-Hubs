@@ -196,7 +196,7 @@ export function CodeRubricWidget({ spec, goal, variant = "light", className, onR
     <WidgetShell
       spec={spec}
       variant={variant}
-      label={`${label} · ${summary.pass}/${summary.total} passing${summary.errored ? ` · ${summary.errored} err` : ""}`}
+      label={`${label}${summary.pct == null ? "" : ` · ${summary.pass} of ${summary.total} passing`}${summary.errored ? ` · ${summary.errored} err` : ""}`}
       title={goal?.title || spec.title}
       onRetry={onRetry}
       className={className}
@@ -249,10 +249,11 @@ export function CodeRubricWidget({ spec, goal, variant = "light", className, onR
 }
 
 function PctRow({ pct }) {
+  if (pct == null) return <p className="text-[15px] font-bold text-fg">Nothing graded yet</p>;
   return (
     <div className="flex items-baseline gap-2">
       <div className="text-[30px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-fg sm:text-[36px]">
-        {pct == null ? "—" : `${pct}%`}
+        {pct}%
       </div>
       <Label>pass rate</Label>
     </div>

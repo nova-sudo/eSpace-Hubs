@@ -44,7 +44,7 @@ export function TemplatePicker({ value, onChange, payload }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Packet template" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label="Packet template" className="grid grid-cols-2 gap-2">
         {PACKET_TEMPLATES.map((t, i) => {
           const selected = t.id === value;
           return (
@@ -58,17 +58,19 @@ export function TemplatePicker({ value, onChange, payload }) {
               onClick={() => onChange(t.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "flex flex-col gap-1 rounded-[var(--radius-lg)] bg-card-alt p-3 text-left outline-2 outline-offset-0 transition-colors",
-                selected ? "outline outline-fg" : "outline-transparent hover:bg-card",
+                "rounded-[var(--radius-lg)] px-3 py-2.5 text-left transition-colors",
+                selected ? "bg-ink text-ink-on" : "bg-card-alt text-fg hover:bg-card",
               )}
             >
               <span className="text-[13px] font-bold">{t.label}</span>
-              <span className="text-[12px] leading-[1.45] text-muted-fg">{t.blurb}</span>
             </button>
           );
         })}
       </div>
-      <Card className="max-h-[420px] overflow-auto">
+      <p className="text-[12.5px] leading-[1.45]">
+        {PACKET_TEMPLATES.find((t) => t.id === value)?.blurb}
+      </p>
+      <Card padding={12} className="max-h-[420px] overflow-auto">
         <PacketView packet={packet} mode="preview" />
       </Card>
     </div>

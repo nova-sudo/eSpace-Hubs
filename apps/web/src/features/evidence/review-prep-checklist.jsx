@@ -21,7 +21,7 @@ import { useActiveHub, useHubLink } from "@/features/hubs";
  * a blocker demanding setup the document never used.
  */
 export function ReviewPrepChecklist() {
-  const { items, unclassifiedGoals } = useGoalWidgetItems();
+  const { items, unclassifiedGoals, ready } = useGoalWidgetItems();
   // L2s are the goals that get trackers; L1s are section headers.
   const trackedCount = items.filter((it) => it.goal?.kind !== "L1").length;
   const totalGoals = trackedCount + (unclassifiedGoals?.length || 0);
@@ -34,6 +34,11 @@ export function ReviewPrepChecklist() {
   // turn this green while Home still asked for this week's).
   const hasThisWeekSnap = hasSnapshotThisWeek(snapshots);
   const untracked = Math.max(0, totalGoals - trackedCount);
+
+  // Until the goals are in, the counts read "0 of 0 goals have no tracker".
+  if (!ready) {
+    return <div className="h-[42px] animate-pulse rounded-[var(--radius-lg)] bg-card-alt" aria-label="Checking your goals" />;
+  }
 
   const steps = [
     {
@@ -57,7 +62,7 @@ export function ReviewPrepChecklist() {
   if (hub?.pages?.snapshots) {
     steps.push({
       id: "snapshot",
-      label: "Snapshot captured this week",
+      label: hasThisWeekSnap ? "Snapshot captured this week" : "No snapshot this week yet",
       done: Boolean(hasThisWeekSnap),
       href: link("/snapshots"),
       actionLabel: "Capture",

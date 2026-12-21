@@ -128,7 +128,7 @@ export function Journey({ payload, mode = "page" }) {
 
   if (goalCount === 0) {
     return (
-      <div ref={ref} className="px-4 sm:px-0" data-mode={mode}>
+      <div ref={ref} className="px-4 @xl:px-0" data-mode={mode}>
         <Card className="text-[14px] text-muted-fg">Nothing tracked yet.</Card>
       </div>
     );
@@ -139,7 +139,7 @@ export function Journey({ payload, mode = "page" }) {
   const initial = reduced ? false : "hidden";
 
   return (
-    <div ref={ref} className="flex flex-col gap-4 px-4 sm:px-0" data-mode={mode}>
+    <div ref={ref} className="flex flex-col gap-4 px-4 @xl:px-0" data-mode={mode}>
       {columns.length ? (
         <WindowStrip windows={columns} progress={reduced ? null : scrollYProgress} innerRef={stripRef} />
       ) : (

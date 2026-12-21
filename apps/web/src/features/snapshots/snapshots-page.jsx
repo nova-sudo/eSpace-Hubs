@@ -50,7 +50,7 @@ const METRICS = [
     invert: true,
   },
   { id: "linkage", label: "Jira linkage", unit: "%", key: "linkage" },
-  { id: "rounds", label: "Rounds per MR", unit: "", key: "rounds", invert: true },
+  { id: "rounds", label: "Rounds per PR", unit: "", key: "rounds", invert: true },
 ];
 
 export function SnapshotsPage() {
@@ -139,9 +139,9 @@ export function SnapshotsPage() {
               : "Snapshots · loading…"
         }
         title="Your trend, on record."
-        subtitle="One row per week, Sunday to Saturday — the same weeks your trackers use. The line you're watching is you, vs. you."
+        subtitle="One reading per week, Sunday to Saturday. Finished weeks are saved for you; Snapshot now adds one for the week in progress."
         right={
-          <div className="flex flex-col items-end gap-1.5">
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
             <div className="flex gap-2">
               <Button
                 onClick={() => void handleSnapshotNow()}
@@ -151,12 +151,12 @@ export function SnapshotsPage() {
                 {capturing ? "Capturing…" : "Snapshot now"}
               </Button>
             </div>
-            <span className="max-w-[420px] text-right text-[12px] leading-[1.4] text-muted-fg">
-              {!canCapture && captureHint
-                ? captureHint
-                : "Each completed week is captured for you when you open the dashboard (or by the weekly server job). Snapshot now adds a mid-week reading of the current week."}
-            </span>
-            <FreshnessNote status={prLive} prefix="PR data" className="justify-end text-right" />
+            {!canCapture && captureHint ? (
+              <span className="max-w-[420px] text-[12px] leading-[1.4] text-muted-fg sm:text-right">
+                {captureHint}
+              </span>
+            ) : null}
+            <FreshnessNote status={prLive} prefix="PR data" className="sm:justify-end sm:text-right" />
           </div>
         }
       />
@@ -205,7 +205,7 @@ export function SnapshotsPage() {
 
           {selectedSnap ? (
             <Section
-              title={`Selected week · ${selectedSnap.week} (${fullDate(selectedSnap.capturedAt)})`}
+              title={`${selectedSnap.week}, captured ${fullDate(selectedSnap.capturedAt)}`}
               right={
                 <CompareSelector
                   snapshots={snapshots}
@@ -230,21 +230,21 @@ export function SnapshotsPage() {
                       <Stat
                         label="Reviews given"
                         value={na ? "—" : selectedSnap.reviews}
-                        sub={na ? naSub : "comments on MRs"}
+                        sub={na ? naSub : "comments on PRs"}
                       />
                       <Stat
                         label="Turnaround"
                         value={na ? "—" : selectedSnap.turnaround}
                         unit={na ? undefined : "h"}
-                        sub={na ? naSub : "median open → merge"}
+                        sub={na ? naSub : "median, open to merge"}
                       />
                       <Stat
                         label="Jira linkage"
                         value={na ? "—" : `${selectedSnap.linkage}%`}
-                        sub={na ? naSub : "MRs with ticket key"}
+                        sub={na ? naSub : "PRs with a ticket"}
                       />
                       <Stat
-                        label="Rounds / MR"
+                        label="Rounds per PR"
                         value={na ? "—" : selectedSnap.rounds}
                         sub={na ? naSub : "reviewer comments"}
                       />
@@ -341,8 +341,8 @@ function WeekNote({ snapshot }) {
           </div>
         </div>
       ) : (
-        <div className="mt-1 text-[14.5px] italic leading-[1.4] text-fg">
-          {snapshot.note ? `"${snapshot.note}"` : "No note this week yet."}
+        <div className="mt-1 text-[14px] leading-[1.5] text-fg">
+          {snapshot.note || <span className="text-muted-fg">No note for this week.</span>}
         </div>
       )}
     </div>
@@ -353,12 +353,12 @@ function SnapshotTable({ snapshots, selected, onSelect }) {
   // Fixed-min columns inside a horizontal scroller: nothing is clipped at
   // 390px, the Source badge has room, and the week key never wraps.
   const cols =
-    "minmax(96px,auto) minmax(116px,auto) 112px 72px 72px 72px 72px 72px minmax(160px,1fr)";
-  const headers = ["Week", "Source", "Date", "Merged", "Reviews", "Turn.", "Link.", "Rounds", "Note · goals"];
+    "minmax(96px,auto) minmax(116px,auto) 112px 72px 72px 92px 72px 72px minmax(160px,1fr)";
+  const headers = ["Week", "Source", "Date", "Merged", "Reviews", "Turnaround", "Linked", "Rounds", "Note · goals"];
   return (
     <Card padding={0} className="overflow-hidden">
       <div className="overflow-x-auto">
-        <div role="table" aria-label="All snapshots" className="min-w-[860px]">
+        <div role="table" aria-label="All snapshots" className="min-w-[880px]">
           <div role="rowgroup">
             <div
               role="row"
@@ -465,6 +465,7 @@ function SnapshotTable({ snapshots, selected, onSelect }) {
  */
 function CompareSelector({ snapshots, selected, compareWeek, setCompareWeek }) {
   const candidates = snapshots.filter((s) => s.week !== selected);
+  if (candidates.length === 0) return null;
   return (
     <label className="inline-flex items-center gap-2">
       <Label>Compare to</Label>
@@ -474,7 +475,7 @@ function CompareSelector({ snapshots, selected, compareWeek, setCompareWeek }) {
         value={compareWeek || ""}
         onChange={(e) => setCompareWeek(e.target.value || null)}
       >
-        <option value="">— none —</option>
+        <option value="">No week</option>
         {candidates.map((s) => (
           <option key={s.week} value={s.week}>
             {s.week} · {fullDate(s.capturedAt)}
@@ -496,7 +497,7 @@ function CompareGrid({ base, other }) {
     { key: "reviews", label: "Reviews given", invert: false },
     { key: "turnaround", label: "Turnaround (h)", invert: true },
     { key: "linkage", label: "Linkage (%)", invert: false },
-    { key: "rounds", label: "Rounds / MR", invert: true },
+    { key: "rounds", label: "Rounds per PR", invert: true },
   ];
   return (
     <Card padding={0} className="mt-3 overflow-hidden">

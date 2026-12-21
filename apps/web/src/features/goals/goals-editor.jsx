@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import {
-  ChevronDown,
   ChevronRight,
   Download,
   FlaskConical,
-  GripVertical,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -18,7 +16,6 @@ import {
   IconButton,
   Input,
   Label,
-  Section,
   Select,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -85,28 +82,23 @@ export function GoalsEditor() {
     weights.total === 100 ? "mint" : weights.total > 100 ? "peach" : "neutral";
 
   return (
-    <div className="flex flex-col gap-6">
-      <Section
-        title="Your goals"
-        right={
-          <div className="flex items-center gap-2">
-            <Label>
-              {total.l1s} {total.l1s === 1 ? "objective" : "objectives"} · {total.l2s}{" "}
-              {total.l2s === 1 ? "goal" : "goals"}
-            </Label>
-            <Badge tone={weightTone}>
-              {weights.total}% weighted
-              {weights.remaining > 0 ? ` · ${weights.remaining}% left` : ""}
-            </Badge>
-          </div>
-        }
-      >
-        <p className="max-w-xl text-[13px] leading-[1.5] text-muted-fg">
-          Fill in every field the AI will see. Rubric + description are the
-          biggest signals for widget choice — the more specific, the better the
-          tracking.
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h2 className="m-0 text-[18px] font-bold tracking-[-0.01em] text-fg">
+            {total.l1s} {total.l1s === 1 ? "objective" : "objectives"}, {total.l2s}{" "}
+            {total.l2s === 1 ? "goal" : "goals"}
+          </h2>
+          <Badge tone={weightTone}>
+            {weights.total}% weighted
+            {weights.remaining > 0 ? ` · ${weights.remaining}% left` : ""}
+          </Badge>
+        </div>
+        <p className="m-0 max-w-xl text-[13px] leading-[1.5] text-muted-fg">
+          An objective is a heading from your plan; the goals under it are what you&apos;re
+          measured on. The rubric and description decide how each one is tracked.
         </p>
-      </Section>
+      </div>
 
       {error ? (
         <Card
@@ -123,7 +115,7 @@ export function GoalsEditor() {
         </Card>
       ) : null}
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="soft" size="sm" onClick={addL1}>
           <Plus size={14} /> Add objective
         </Button>
@@ -136,7 +128,7 @@ export function GoalsEditor() {
           {importing ? "Hide import" : "Import file (Zoho export)"}
         </Button>
         {SHOW_TEST_GOALS ? (
-          <div className="ml-auto">
+          <div className="sm:ml-auto">
             <Button variant="soft" size="sm" onClick={handleLoadTest}>
               <FlaskConical size={14} /> Load test goals
             </Button>
@@ -146,9 +138,9 @@ export function GoalsEditor() {
 
       {importing ? <GoalsImport onClose={() => setImporting(false)} /> : null}
 
-      <div className="flex flex-col gap-4">
-        {goals.l1s.map((l1, i) => (
-          <L1Card key={l1.id} l1={l1} index={i} />
+      <div className="flex flex-col gap-2.5">
+        {goals.l1s.map((l1) => (
+          <L1Card key={l1.id} l1={l1} />
         ))}
         {goals.l1s.length === 0 ? <EmptyHint /> : null}
       </div>
@@ -179,31 +171,63 @@ function EmptyHint() {
 
 /* ────────────────────────────── L1 ────────────────────────────── */
 
-function L1Card({ l1, index }) {
+/**
+ * One objective. Closed it is a single row, so a six-objective plan reads as
+ * six rows; open it shows its own fields and the goals under it. A new
+ * objective (no title yet) starts open.
+ */
+function L1Card({ l1 }) {
+  const [open, setOpen] = useState(!l1.title);
   const l2Weight = l1.l2s.reduce((s, l2) => s + (Number(l2.weightage) || 0), 0);
+  const goalCount = `${l1.l2s.length} ${l1.l2s.length === 1 ? "goal" : "goals"}`;
+  // Goals under one objective share out its 100%. Zero means nobody weighs them.
+  const weightOff = l2Weight > 0 && l2Weight !== 100;
   return (
-    <Card>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <GripVertical size={16} className="text-dim-fg" />
-          <Label>L1 · {String(index + 1).padStart(2, "0")}</Label>
-        </div>
-        <Button
-          variant="danger"
+    <Card padding={0}>
+      <div className="flex items-center gap-2 pr-4">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-xl)] py-4 pl-4 text-left"
+        >
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className={cn("shrink-0 text-muted-fg transition-transform", open ? "rotate-90" : "")}
+          />
+          <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <span className="min-w-0 text-[15px] font-bold leading-[1.35] text-fg">
+              {l1.title || "New objective"}
+            </span>
+            <span className="flex shrink-0 flex-wrap items-center gap-2 text-[12.5px] text-muted-fg">
+              {goalCount} · {Number(l1.weightage) || 0}% weight
+              {weightOff ? <Badge tone="lemon">Goal weights add up to {l2Weight}%</Badge> : null}
+            </span>
+          </span>
+        </button>
+        <IconButton
+          label={`Remove objective ${l1.title || "(untitled)"}`}
           size="sm"
+          onCard
           onClick={() => {
-            if (
-              confirm(`Remove L1 "${l1.title || "untitled"}" and all its L2s?`)
-            ) {
+            if (confirm(`Remove "${l1.title || "untitled"}" and all the goals under it?`)) {
               removeL1(l1.id);
             }
           }}
         >
-          <Trash2 size={14} /> Delete
-        </Button>
+          <Trash2 size={14} />
+        </IconButton>
       </div>
+      {open ? <L1Form l1={l1} goalCount={goalCount} l2Weight={l2Weight} /> : null}
+    </Card>
+  );
+}
 
-      <div className="grid grid-cols-[1fr_160px_160px] gap-3">
+function L1Form({ l1, goalCount, l2Weight }) {
+  return (
+    <div className="border-t border-line p-4 sm:p-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_160px]">
         <Field label="Code (optional)">
           <Input
             value={l1.code}
@@ -264,18 +288,18 @@ function L1Card({ l1, index }) {
         />
       </Field>
 
-      <div className="mt-4 rounded-[var(--radius-lg)] bg-card-alt p-4">
+      <div className="mt-4 rounded-[var(--radius-lg)] bg-card-alt p-2.5 sm:p-4">
         <div className="mb-3 flex items-center justify-between">
           <Label>
-            {l1.l2s.length} {l1.l2s.length === 1 ? "goal" : "goals"} · weights total {l2Weight}%
+            {goalCount} · weights add up to {l2Weight}%
           </Label>
           <Button variant="soft" size="sm" onClick={() => addL2(l1.id)}>
             <Plus size={14} /> Add goal
           </Button>
         </div>
         <div className="flex flex-col gap-2">
-          {l1.l2s.map((l2, j) => (
-            <L2Card key={l2.id} l1Id={l1.id} l2={l2} index={j} />
+          {l1.l2s.map((l2) => (
+            <L2Card key={l2.id} l1Id={l1.id} l2={l2} />
           ))}
           {l1.l2s.length === 0 ? (
             <div className="py-2 text-[12px] text-muted-fg">
@@ -284,7 +308,7 @@ function L1Card({ l1, index }) {
           ) : null}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -295,7 +319,7 @@ function L1Card({ l1, index }) {
  * priority + due date) so long trees stay scannable. Click the chevron to
  * expand into the full form (description, rubric, start/due, category).
  */
-function L2Card({ l1Id, l2, index }) {
+function L2Card({ l1Id, l2 }) {
   // Expanded when the card is empty (freshly added) OR if the user toggles it.
   const isEmpty = !l2.title && !l2.rubric && !l2.description;
   const [expanded, setExpanded] = useState(isEmpty);
@@ -304,11 +328,10 @@ function L2Card({ l1Id, l2, index }) {
     <Card radius="lg" padding={0}>
       <L2Summary
         l2={l2}
-        index={index}
         expanded={expanded}
         onToggle={() => setExpanded((v) => !v)}
         onRemove={() => {
-          if (confirm(`Remove L2 "${l2.title || "untitled"}"?`)) {
+          if (confirm(`Remove "${l2.title || "untitled"}"?`)) {
             removeL2(l1Id, l2.id);
           }
         }}
@@ -318,7 +341,7 @@ function L2Card({ l1Id, l2, index }) {
   );
 }
 
-function L2Summary({ l2, index, expanded, onToggle, onRemove }) {
+function L2Summary({ l2, expanded, onToggle, onRemove }) {
   // Toggle and Remove are siblings: a button can't contain a button.
   return (
     <div className="flex w-full items-center gap-2 pr-3 hover:bg-card-alt">
@@ -328,25 +351,22 @@ function L2Summary({ l2, index, expanded, onToggle, onRemove }) {
         aria-expanded={expanded}
         className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left"
       >
-        {expanded ? (
-          <ChevronDown size={14} className="shrink-0 text-muted-fg" />
-        ) : (
-          <ChevronRight size={14} className="shrink-0 text-muted-fg" />
-        )}
-        <span className="shrink-0 text-[11px] font-semibold text-muted-fg">
-          L2/{String(index + 1).padStart(2, "0")}
-        </span>
-        {l2.code ? (
-          <span className="shrink-0 font-mono text-[11px] font-bold text-muted-fg">
-            {l2.code}
+        <ChevronRight
+          size={14}
+          aria-hidden="true"
+          className={cn("shrink-0 text-muted-fg transition-transform", expanded ? "rotate-90" : "")}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+          {l2.code ? (
+            <span className="shrink-0 font-mono text-[11px] font-bold text-muted-fg">{l2.code}</span>
+          ) : null}
+          <span className="min-w-0 flex-1 text-[13px] font-medium leading-[1.4] sm:truncate">
+            {l2.title || <span className="text-muted-fg">Untitled goal</span>}
           </span>
-        ) : null}
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-          {l2.title || <span className="text-muted-fg">Untitled L2</span>}
         </span>
         <SummaryChips l2={l2} />
       </button>
-      <IconButton label="Remove L2" size="sm" onCard onClick={onRemove}>
+      <IconButton label={`Remove goal ${l2.title || "(untitled)"}`} size="sm" onCard onClick={onRemove}>
         <Trash2 size={13} />
       </IconButton>
     </div>
@@ -356,18 +376,14 @@ function L2Summary({ l2, index, expanded, onToggle, onRemove }) {
 function SummaryChips({ l2 }) {
   const chips = [];
   if (Number(l2.weightage) > 0) {
-    chips.push({ key: "w", label: `${l2.weightage}%`, tone: "lav" });
+    chips.push({ key: "w", label: `${l2.weightage}%`, tone: "neutral" });
   }
   if (l2.priority) {
     chips.push({
       key: "p",
-      label: l2.priority,
-      tone:
-        l2.priority === "high"
-          ? "peach"
-          : l2.priority === "medium"
-            ? "lemon"
-            : "neutral",
+      label: `${l2.priority[0].toUpperCase()}${l2.priority.slice(1)}`,
+      // Priority is a fact about the goal, not a state it is in: no tint.
+      tone: "neutral",
     });
   }
   if (l2.dueDate) {
@@ -404,7 +420,7 @@ function L2Form({ l1Id, l2 }) {
   const patch = (p) => updateL2(l1Id, l2.id, p);
   return (
     <div className="border-t border-line p-3">
-      <div className="grid grid-cols-[1fr_1fr_120px] gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_120px]">
         <Field label="Code (optional)">
           <Input
             value={l2.code}
@@ -471,7 +487,7 @@ function L2Form({ l1Id, l2 }) {
         />
       </Field>
 
-      <div className="mt-2 grid grid-cols-[140px_160px_160px] gap-3">
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[140px_160px_160px]">
         <Field label="Priority">
           <PrioritySelect
             value={l2.priority}

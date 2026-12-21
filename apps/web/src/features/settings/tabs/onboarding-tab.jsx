@@ -25,19 +25,7 @@ export function OnboardingTab({ onSwitchTab }) {
   return (
     <div className="flex flex-col gap-8">
       <FirstRunWelcome />
-      <div>
-        <div className="flex flex-col gap-4">
-          <p className="max-w-2xl text-[13px] leading-[1.55] text-muted-fg">
-            An objective is a heading from your performance plan; the goals
-            under it are what you&apos;re measured on. Import the sheet you
-            were given, or add them by hand — they appear on the Goals page
-            grouped by objective. You can edit them at review time.
-          </p>
-          <Card className="p-6">
-            <GoalsEditor />
-          </Card>
-        </div>
-      </div>
+      <GoalsEditor />
 
       <Section title="Connect your integrations">
         <IntegrationSummary onManage={() => onSwitchTab?.("integrations")} />

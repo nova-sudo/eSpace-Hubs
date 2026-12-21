@@ -111,7 +111,7 @@ const MOBILE_NAV_ID = "mobile-nav-panel";
 export function Header() {
   const pathname = usePathname();
   const hub = useActiveHub();
-  // F10 — mobile nav. Below md the nav collapses behind a hamburger;
+  // F10 — mobile nav. When the row would not fit, the nav collapses behind a hamburger;
   // the panel closes on any route change so a tap never strands it open.
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef(null);
@@ -167,12 +167,16 @@ export function Header() {
     return [{ slot: item.slot, label, href, active }];
   });
 
+  // Manager and admin carry more pages than fit beside the logo on a small
+  // laptop, so their row folds into the menu sooner.
+  const wide = navItems.length > 4;
+
   return (
     <header className="sticky top-0 z-20 h-[72px] bg-bg">
       {/* Same gutter + max width as <PageContainer>, so the bar's content
           edges line up with every page's content edges. */}
       <PageWidth className="h-full" innerClassName="flex h-full items-center justify-between">
-        <div className="flex min-w-0 items-center gap-3 md:gap-8">
+        <div className="flex min-w-0 items-center gap-3 lg:gap-5">
           {/* Hamburger — mobile only. Sits left of the wordmark, thumb reach. */}
           <IconButton
             ref={menuButtonRef}
@@ -180,7 +184,7 @@ export function Header() {
             aria-expanded={menuOpen}
             aria-controls={MOBILE_NAV_ID}
             onClick={() => setMenuOpen((o) => !o)}
-            className="md:hidden"
+            className={wide ? "xl:hidden" : "lg:hidden"}
           >
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </IconButton>
@@ -192,7 +196,14 @@ export function Header() {
             <LogoMark />
             {/* Name treatment from the brand kit: "eSpace" at 800, "Hubs"
                 at 600 in muted. */}
-            <span className="hidden truncate text-[17px] font-extrabold tracking-[-0.02em] text-fg sm:inline">
+            <span
+              className={cn(
+                "hidden shrink-0 whitespace-nowrap text-[17px] font-extrabold tracking-[-0.02em] text-fg sm:inline",
+                // The mark stands alone at the widths where the full row
+                // only just fits, instead of running under the switcher.
+                navItems.length > 6 ? "xl:hidden min-[1400px]:inline" : !wide && "lg:hidden xl:inline",
+              )}
+            >
               eSpace <span className="font-semibold text-muted-fg">Hubs</span>
             </span>
           </Link>
@@ -201,9 +212,15 @@ export function Header() {
           <div className="hidden md:block">
             <HubSwitcher />
           </div>
-          <nav className="hidden gap-1 md:flex">
+          <nav className={cn("hidden", wide ? "gap-0.5 xl:flex" : "gap-1 lg:flex")}>
             {navItems.map((item) => (
-              <NavPill key={item.slot} href={item.href} label={item.label} active={item.active} />
+              <NavPill
+                key={item.slot}
+                href={item.href}
+                label={item.label}
+                active={item.active}
+                className={navItems.length > 6 ? "px-3" : undefined}
+              />
             ))}
           </nav>
         </div>
@@ -240,9 +257,12 @@ export function Header() {
         <nav
           id={MOBILE_NAV_ID}
           aria-label="Main navigation"
-          className="flex flex-col gap-1 bg-bg px-4 pb-3 pt-1 md:hidden"
+          className={cn(
+            "flex flex-col gap-1 bg-bg px-4 pb-3 pt-1",
+            wide ? "xl:hidden" : "lg:hidden",
+          )}
         >
-          <div className="pb-1">
+          <div className="pb-1 md:hidden">
             <HubSwitcher />
           </div>
           {navItems.map((item) => (

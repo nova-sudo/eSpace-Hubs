@@ -55,7 +55,20 @@ import {
   stageSpecForReview,
 } from "@/features/analyst";
 
-export function GoalWidget({
+/**
+ * The state shells (setup questions, approval, delegated…) sit outside the
+ * State-C controls, so they need `bare` handed to them too, or the host's
+ * card holds a second card with the goal's title repeated.
+ */
+export function GoalWidget({ bare = false, ...props }) {
+  return (
+    <WidgetControlsProvider value={{ bare }}>
+      <GoalWidgetBody bare={bare} {...props} />
+    </WidgetControlsProvider>
+  );
+}
+
+function GoalWidgetBody({
   spec,
   goal,
   variant = "light",

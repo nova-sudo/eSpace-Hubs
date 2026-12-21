@@ -4,11 +4,11 @@
  * F5 — the data-honesty chip (#230).
  *
  * One small badge under an AUTO widget saying what the number is actually
- * made of: sample size, the window genuinely covered, and how long ago it
- * was fetched — plus an explicit "partial" flag when a known fetch/
- * hydration cap was hit (Jira's 50-row sample, CI's last-100 builds,
- * GitHub's 30-PR review-comment hydration). Numbers a user can cite in a
- * review without being wrong.
+ * made of: how many rows, the window genuinely covered, and how long ago it
+ * was fetched. "Partial data" appears only when rows are really missing
+ * (Jira's 50-row sample, CI's last-100 builds, GitHub's 30-PR review-comment
+ * hydration, an environment that could not be read). Numbers a user can cite
+ * in a review without being wrong.
  *
  * The chip is also the app's refresh affordance: SWR keys are constant
  * all year (YTD anchors), so before this there was NO way to refetch
@@ -24,6 +24,18 @@ import { Badge, absoluteTime, asOfLabel, clockTime, relativeAgo } from "@/compon
 import { refreshIntegrationData, useProviderActivity } from "@/features/integrations";
 import { providersForSource } from "./use-source-live-status";
 
+const UNIT_WORDS = {
+  MRs: ["merged PR", "merged PRs"],
+  tickets: ["ticket", "tickets"],
+  builds: ["build", "builds"],
+  deploys: ["deploy", "deploys"],
+};
+
+/** Are rows missing from this number, rather than just out of its sight? */
+export function isPartial(provenance) {
+  return Boolean(provenance?.truncated && !provenance.complete);
+}
+
 /**
  * Same words as <LiveValue> for the same situation: "as of 10:42, updating…"
  * while a refresh runs, "rate limited until 11:05" / "last refresh failed" when the
@@ -34,7 +46,8 @@ export function ProvenanceChip({ provenance, source }) {
   const activity = useProviderActivity(providersForSource(source));
   if (!provenance) return null;
 
-  const { sample, unit, window, fetchedAt, truncated, note, error } = provenance;
+  const { sample, unit, window, fetchedAt, error } = provenance;
+  const partial = isPartial(provenance);
 
   async function handleRefresh() {
     if (busy) return;
@@ -54,7 +67,9 @@ export function ProvenanceChip({ provenance, source }) {
   if (sample == null) {
     parts.push(error ? (limitedUntil ? "rate limited" : "no data") : "loading");
   } else {
-    parts.push(`n=${sample}${unit ? ` ${unit}` : ""}${truncated ? " (partial)" : ""}`);
+    if (partial) parts.push("Partial data");
+    const words = UNIT_WORDS[unit] || [unit, unit];
+    parts.push([sample, sample === 1 ? words[0] : words[1]].filter((x) => x != null).join(" "));
   }
   if (window) parts.push(window);
   if (activity.isRefreshing && sample != null) parts.push([asOfLabel(fetchedAt), "updating…"].filter(Boolean).join(", "));
@@ -65,9 +80,8 @@ export function ProvenanceChip({ provenance, source }) {
   const tooltip = [
     fetchedAt ? `Fetched ${absoluteTime(fetchedAt)}.` : null,
     error
-      ? "The last refresh failed — the number shown is the last one fetched. Click to retry."
+      ? "The last refresh failed, so this is the last number fetched. Click to retry."
       : null,
-    note,
     error ? null : "Click to refetch all integration data.",
   ]
     .filter(Boolean)
@@ -78,10 +92,10 @@ export function ProvenanceChip({ provenance, source }) {
       type="button"
       onClick={handleRefresh}
       title={tooltip}
-      aria-label={`Data provenance: ${parts.join(", ")}. Refresh data.`}
+      aria-label={`Based on ${parts.join(", ")}. Refresh data.`}
       className="inline-flex max-w-full"
     >
-      <Badge tone={error || truncated ? "lemon" : "sky"} className="max-w-full">
+      <Badge tone={error || partial ? "lemon" : "neutral"} className="max-w-full">
         <span className="truncate">{parts.join(" · ")}</span>
         <RefreshCw size={11} className={busy ? "motion-safe:animate-spin" : undefined} />
       </Badge>
