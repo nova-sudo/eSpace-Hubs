@@ -32,6 +32,7 @@ import { ArrowRight } from "lucide-react";
 import { apiGet } from "@/lib/api-client";
 import { Badge, Button, Label, Loading, PageHeader } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
+import { actionLabel } from "./audit-labels";
 import { HUBS, HUB_ORDER } from "@espace-devhub/shared/hubs";
 import { AdminShell } from "./admin-shell";
 import {
@@ -165,7 +166,7 @@ export function AdminDashboard() {
               value={stats ? stats.pendingCount : null}
               badge={
                 !stats ? null : stats.pendingCount === 0 ? (
-                  <Badge tone="mint">everyone confirmed</Badge>
+                  <Badge tone="mint">Everyone confirmed</Badge>
                 ) : (
                   <Badge tone="lemon">
                     {waitedFor(stats.oldestPending?.createdAt)}
@@ -307,7 +308,9 @@ export function AdminDashboard() {
                       <span className="w-[108px] shrink-0 text-[11.5px] tabular-nums text-muted-fg">
                         {formatDateTime(e.ts)}
                       </span>
-                      <Badge tone={actionTone(e.action)}>{e.action}</Badge>
+                      <Badge tone={actionTone(e.action)} title={e.action}>
+                  {actionLabel(e.action)}
+                </Badge>
                       <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-fg">
                         {e.actorRole ?? "system"}
                       </span>
@@ -338,7 +341,7 @@ function GapTile({ count, text, hint, href }) {
     <>
       <div className="flex items-center gap-2">
         <Badge tone={n === null ? "neutral" : clear ? "mint" : "lemon"}>
-          {n === null ? "—" : clear ? "all clear" : "needs attention"}
+          {n === null ? "—" : clear ? "All clear" : "Needs attention"}
         </Badge>
       </div>
       <div className="mt-2 text-[15px] font-bold text-fg">{n === null ? "—" : text(n)}</div>

@@ -18,6 +18,7 @@
  */
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { Avatar, Badge, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { ago, percent } from "./manager-format";
@@ -75,7 +76,8 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
       className="overflow-hidden rounded-[var(--radius-xl)] bg-card"
       style={{ boxShadow: "var(--shadow-card)" }}
     >
-      <div className="overflow-x-auto">
+      <TeamCards rows={rows} progress={progress} link={link} />
+      <div className="hidden overflow-x-auto md:block">
         <div className="min-w-[1120px] px-5 pb-5 pt-4">
           <div className={cn(COLS, "border-b border-line pb-2.5")}>
             <Label>Report</Label>
@@ -93,14 +95,13 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
               report is its own total, so the row only shows for two+. */}
           {rows.length > 1 ? (
             <div
-             
               className={cn(COLS, "-mx-5 border-b border-line bg-card-alt px-5 py-2.5")}
             >
               <span className="text-[13px] font-bold text-fg">All {rows.length} reports</span>
               <span className="text-[12.5px] text-muted-fg">
                 {totalsLoading
                   ? "—"
-                  : `${rows.filter((r) => r.stat.behind > 0).length} with goals behind`}
+                  : behindText(rows)}
               </span>
               <span />
               <span className="text-[12.5px] text-muted-fg">
@@ -126,7 +127,7 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
               >
                 {totalsLoading ? "—" : totals.needsSetup}
               </span>
-              <TierSpreadBar byTier={totals.byTier} height={7} />
+              <SpreadCell byTier={totals.byTier} />
               <span />
             </div>
           ) : null}
@@ -151,10 +152,7 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
               </span>
               <PacketCell packet={stat.packet} disputes={stat.openDisputes} />
               <div>
-                <span className="text-[12.5px] font-bold tabular-nums text-fg">
-                  {stat.graded}/{stat.total}
-                </span>
-                <MiniBar value={stat.graded} total={stat.total} className="mt-1" />
+                <Ratio value={stat.graded} total={stat.total} />
               </div>
               <ProgressCell row={progress?.byId?.get(report.id)} />
               <span>
@@ -164,7 +162,7 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
                   <span className="text-[12.5px] tabular-nums text-muted-fg">0</span>
                 )}
               </span>
-              <TierSpreadBar byTier={stat.byTier} height={7} />
+              <SpreadCell byTier={stat.byTier} />
               <div className="text-right">
                 <Link
                   href={link(`/employees/${report.id}`)}
@@ -182,15 +180,78 @@ export function TeamTableView({ rows, totals, totalsLoading, progress, link }) {
   );
 }
 
+/** "3/12" over its bar. Someone with no goals has no ratio to show. */
+function Ratio({ value, total }) {
+  if (!total) return <span className="text-[12.5px] text-muted-fg">—</span>;
+  return (
+    <>
+      <span className="text-[12.5px] font-bold tabular-nums text-fg">
+        {value}/{total}
+      </span>
+      <MiniBar value={value} total={total} className="mt-1" />
+    </>
+  );
+}
+
+function SpreadCell({ byTier }) {
+  if (!Object.values(byTier ?? {}).some(Boolean)) {
+    return <span className="text-[12.5px] text-muted-fg">No grades yet</span>;
+  }
+  return <TierSpreadBar byTier={byTier} height={7} />;
+}
+
+function behindText(rows) {
+  const n = rows.filter((r) => r.stat.behind > 0).length;
+  return n ? `${n} behind` : "None behind";
+}
+
+/** The same rows as a stack, for a phone: who, their state, what's left. */
+function TeamCards({ rows, progress, link }) {
+  return (
+    <ul className="md:hidden">
+      {rows.map(({ report, stat }) => {
+        const mine = progress?.byId?.get(report.id);
+        const facts = [
+          mine?.total ? `${mine.graded} of ${mine.total} graded` : null,
+          stat.needsSetup ? `${stat.needsSetup} need setup` : null,
+          stat.lastEntryAt ? `last check-in ${ago(stat.lastEntryAt)}` : "never checked in",
+          stat.packet?.state === "new" ? "new packet" : null,
+          stat.openDisputes
+            ? `${stat.openDisputes} ${stat.openDisputes === 1 ? "disagreement" : "disagreements"}`
+            : null,
+        ].filter(Boolean);
+        return (
+          <li key={report.id} className="border-t border-line first:border-t-0">
+            <Link href={link(`/employees/${report.id}`)} className="flex items-start gap-3 px-4 py-3.5">
+              <Avatar name={report.displayName} size={34} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-[14px] font-bold text-fg">{report.displayName}</span>
+                  {stat.worst ? (
+                    <Badge tone={stat.worst.tone} dot>
+                      {stat.worst.label}
+                    </Badge>
+                  ) : null}
+                </span>
+                <span className="mt-1 block text-[12.5px] leading-[1.5] text-muted-fg">
+                  {stat.worst ? facts.join(" · ") : "No goals yet"}
+                </span>
+              </span>
+              <ChevronRight size={16} aria-hidden className="mt-2 shrink-0 text-muted-fg" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One report's "your grades this period" cell — n/m plus a ratio bar. */
 function ProgressCell({ row }) {
   if (!row) return <span className="text-[12.5px] tabular-nums text-muted-fg">—</span>;
   return (
     <div>
-      <span className="text-[12.5px] font-bold tabular-nums text-fg">
-        {row.graded}/{row.total}
-      </span>
-      <MiniBar value={row.graded} total={row.total} className="mt-1" />
+      <Ratio value={row.graded} total={row.total} />
     </div>
   );
 }

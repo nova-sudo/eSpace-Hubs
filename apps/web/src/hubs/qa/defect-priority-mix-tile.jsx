@@ -30,20 +30,19 @@ const WINDOW_DAYS = 14;
 // Stable display order, highest → lowest, each mapped to a design
 // tint. `tone` drives both the bar segment and the legend Badge.
 const PRIORITY_ORDER = [
-  { name: "Highest", tone: "lav" },
-  { name: "High", tone: "sky" },
-  { name: "Medium", tone: "lemon" },
-  { name: "Low", tone: "peach" },
+  { name: "Highest", tone: "peach" },
+  { name: "High", tone: "lemon" },
+  { name: "Medium", tone: "sky" },
+  { name: "Low", tone: "neutral" },
   { name: "Lowest", tone: "neutral" },
   { name: "Unset", tone: "neutral" },
 ];
 
 const BAR_CLASS = {
-  lav: "bg-lav",
   sky: "bg-sky",
   lemon: "bg-lemon",
   peach: "bg-peach",
-  neutral: "bg-card-alt",
+  neutral: "bg-track",
 };
 
 export function DefectPriorityMixTile() {
@@ -54,10 +53,10 @@ export function DefectPriorityMixTile() {
 
   return (
     <BentoTile
-      col="span 4"
-      row="span 2"
+      col="auto"
+      row="auto"
       label="Defect priority mix"
-      right={connected ? <Label>last 14d</Label> : null}
+      right={connected ? <Label>last 14 days</Label> : null}
     >
       {connected ? <Body projectKey={projectKey} /> : <NotConnectedBody />}
     </BentoTile>
@@ -114,7 +113,7 @@ function Body({ projectKey }) {
           a hover label via title attribute so users can read counts
           off the small slivers. */}
       <div>
-        <div aria-label="Priority mix bar" className="flex h-2.5 w-full overflow-hidden rounded-[var(--radius-pill)]">
+        <div aria-label="Priority mix bar" className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-[var(--radius-pill)]">
           {nonZero.map((b) => (
             <div
               key={b.name}

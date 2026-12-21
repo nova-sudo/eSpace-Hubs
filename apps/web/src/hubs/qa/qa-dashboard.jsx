@@ -19,8 +19,7 @@
  *     filed, defect leakage)
  *   - PR D: The full catalog from the QA-Hub spec
  *
- * Layout: a single-row grid for now. As widgets land we'll lay them
- * out in the same bento style the Dev hub uses.
+ * Layout: two tiles per row, one per row on a phone.
  */
 
 import Link from "next/link";
@@ -41,7 +40,7 @@ export function QaDashboard() {
       <PageHeader
         crumb={`${hub?.label ?? "QA Hub"} · performance`}
         title="Test quality, on the record."
-        subtitle="Automation runs and defect flow — pulled live from Jenkins and Jira."
+        subtitle="Builds from Jenkins and bugs from Jira."
         right={
           <Link href={link("/settings")} className="flex items-center gap-1.5 text-[12.5px] font-bold text-fg">
             Integrations <ArrowRight size={13} />
@@ -51,11 +50,8 @@ export function QaDashboard() {
 
       <Section title="Automation health">
         <div
-          className="grid gap-4"
-          style={{
-            gridTemplateColumns: "repeat(12, 1fr)",
-            gridAutoRows: "minmax(140px, auto)",
-          }}
+          className="grid gap-4 sm:grid-cols-2"
+          style={{ gridAutoRows: "minmax(240px, auto)" }}
         >
           <BuildPassRateTile />
           <FlakeRateTile />
@@ -64,11 +60,8 @@ export function QaDashboard() {
 
       <Section title="Defect flow">
         <div
-          className="grid gap-4"
-          style={{
-            gridTemplateColumns: "repeat(12, 1fr)",
-            gridAutoRows: "minmax(140px, auto)",
-          }}
+          className="grid gap-4 sm:grid-cols-2"
+          style={{ gridAutoRows: "minmax(240px, auto)" }}
         >
           <DefectsTile />
           <DefectPriorityMixTile />

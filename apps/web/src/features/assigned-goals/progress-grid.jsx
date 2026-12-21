@@ -216,7 +216,7 @@ function Legend() {
     <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold text-muted-fg">
       {items.map((k) => (
         <span key={k} className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("inline-block h-3.5 w-3.5 rounded-full", STATUS_META[k].cls)} />
+          <span aria-hidden="true" className={cn("inline-block h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-fg/15", STATUS_META[k].cls)} />
           {STATUS_META[k].label}
         </span>
       ))}

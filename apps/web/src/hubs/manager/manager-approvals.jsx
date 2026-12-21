@@ -33,7 +33,7 @@ import { useApprovalsQueue } from "./use-approvals-queue";
 import { revalidateManagerData } from "./use-fetch-once";
 import { EmptyCard } from "./manager-ui";
 import { daysWaiting, plural, waitedFor } from "./manager-format";
-import { cadenceNoun, initLadders, ladderPayload } from "./approval-ladders";
+import { LADDERS, cadenceNoun, initLadders, isBlankLadder, ladderPayload } from "./approval-ladders";
 import { ApprovalLaddersEditor } from "./approval-ladders-editor";
 
 const keyOf = (item) => `${item.user.id}:${item.goal.id}`;
@@ -210,6 +210,7 @@ function ApprovalDetail({
   onLadders,
 }) {
   const waited = waitedFor(item.submittedAt);
+  const hasLevels = LADDERS.some((l) => !isBlankLadder(ladders[l]));
   return (
     <div
       className="overflow-hidden rounded-[var(--radius-xl)] bg-card"
@@ -247,7 +248,7 @@ function ApprovalDetail({
             onClick={() => onDecide(item, "approve")}
           >
             <Check size={14} />
-            {busy ? "Working…" : "Approve with these levels"}
+            {busy ? "Working…" : hasLevels ? "Approve with these levels" : "Approve without levels"}
           </Button>
         </div>
       </div>
@@ -325,7 +326,9 @@ function ApprovalDetail({
             </div>
           ) : (
             <p className="text-[12.5px] text-muted-fg">
-              No manual fields — this tracker reads itself.
+              {item.autoFields?.length
+                ? "Nothing to fill in by hand. The fields below read themselves."
+                : "No fields listed. Ask what they plan to record before you approve."}
             </p>
           )}
         </div>

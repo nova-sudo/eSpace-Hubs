@@ -28,7 +28,10 @@ import { listEvidenceFiles } from "@/features/goal-widgets/evidence-files";
 import { createManifestBatcher } from "./manifest-batcher";
 
 async function requestManifests(goalIds) {
-  const qs = goalIds.map((id) => `goalIds=${encodeURIComponent(id)}`).join("&");
+  // One comma-joined value: past 20 repeated `goalIds=` params the API's
+  // query parser turns the list into an object and the batch was refused,
+  // so every goal fell back to its own request.
+  const qs = `goalIds=${encodeURIComponent(goalIds.join(","))}`;
   const res = await apiGet(`/goal-evidence/manifests?${qs}`);
   if (!res.ok) throw new Error(res.error?.message || "manifests unavailable");
   const manifests = res.data?.manifests;

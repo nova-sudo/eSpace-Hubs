@@ -83,6 +83,7 @@ const PAGE_LABELS = {
   sharedgoals: "Shared with me",
   notifications: "Notifications inbox",
   orgchart: "Org chart",
+  packets: "Review packets",
 };
 
 export function pageLabel(slot) {

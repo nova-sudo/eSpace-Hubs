@@ -43,9 +43,9 @@ export function DefectsTile() {
 
   return (
     <BentoTile
-      col="span 4"
-      row="span 2"
-      label="Defects · last 14d"
+      col="auto"
+      row="auto"
+      label="Defects · last 14 days"
       right={connected ? <Label>{projectKey}</Label> : null}
     >
       {connected ? <Body projectKey={projectKey} /> : <NotConnectedBody />}

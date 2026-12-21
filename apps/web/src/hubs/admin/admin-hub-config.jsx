@@ -53,6 +53,7 @@ import {
   HUB_ORDER,
   PAGE_SLOTS,
 } from "@espace-devhub/shared/hubs";
+import { providerLabel } from "@/features/integrations";
 import { AdminNotAuthorised, AdminShell } from "./admin-shell";
 import {
   availableSlots,
@@ -249,17 +250,17 @@ export function AdminHubConfig() {
         { allowedIntegrations: next },
         optimistic,
         nextOn
-          ? `${provider} allowed on ${hub.label}.`
-          : `${provider} removed from ${hub.label}.`,
+          ? `${providerLabel(provider)} allowed on ${hub.label}.`
+          : `${providerLabel(provider)} removed from ${hub.label}.`,
       );
     if (nextOn) {
       void run();
       return;
     }
     confirm({
-      title: `Remove ${provider} from ${hub.label}?`,
-      body: `Widgets in the ${hub.label} hub that read from ${provider} stop resolving for every member of the org. Stored credentials are not deleted.`,
-      confirmLabel: `Remove ${provider}`,
+      title: `Remove ${providerLabel(provider)} from ${hub.label}?`,
+      body: `Widgets in the ${hub.label} hub that read from ${providerLabel(provider)} stop resolving for every member of the org. Stored credentials are not deleted.`,
+      confirmLabel: `Remove ${providerLabel(provider)}`,
       onConfirm: run,
     });
   }
@@ -572,8 +573,8 @@ function IntegrationsCard({ hub, saving, onToggle, onRevert }) {
       </div>
       <p className="mt-1.5 text-[12.5px] leading-[1.5] text-muted-fg">
         {hub.integrations.length === 0
-          ? "No providers — this hub surfaces no integration data."
-          : `Providers this hub may read: ${hub.integrations.join(", ")}.`}
+          ? "This hub reads no integration data."
+          : `This hub can read ${hub.integrations.map(providerLabel).join(", ")}.`}
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ALL_INTEGRATIONS.map((p) => {
@@ -586,11 +587,11 @@ function IntegrationsCard({ hub, saving, onToggle, onRevert }) {
               onClick={() => onToggle(p, !on)}
               title={
                 on
-                  ? `Remove ${p} from ${hub.label}`
-                  : `Allow ${p} on ${hub.label}`
+                  ? `Remove ${providerLabel(p)} from ${hub.label}`
+                  : `Allow ${providerLabel(p)} on ${hub.label}`
               }
             >
-              {p}
+              {providerLabel(p)}
             </TogglePill>
           );
         })}

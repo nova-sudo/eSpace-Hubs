@@ -260,7 +260,7 @@ export function AccountTab() {
             badgeTone={user?.totpEnrolled ? "mint" : "peach"}
             action={
               user?.totpEnrolled ? (
-                <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end">
                   <Button
                     type="button"
                     size="sm"
@@ -382,8 +382,8 @@ function ProfileMeta({ user }) {
 
 function SecurityRow({ label, value, badge, badgeTone, action }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-line py-3.5 first:border-t-0 first:pt-0 last:pb-0">
-      <div>
+    <div className="flex flex-col gap-3 border-t border-line py-3.5 first:border-t-0 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="min-w-0">
         <div className="flex items-center gap-2">
           <div className="text-[14.5px] font-bold text-fg">{label}</div>
           {badge ? <Badge tone={badgeTone}>{badge}</Badge> : null}

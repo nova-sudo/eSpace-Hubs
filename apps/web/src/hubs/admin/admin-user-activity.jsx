@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Label, Loader, SegmentedControl } from "@/components/ui";
 import { apiGet } from "@/lib/api-client";
+import { actionLabel } from "./audit-labels";
 import { actionTone, changeSummary, formatDateTime } from "./admin-lib";
 
 const WINDOWS = [
@@ -128,7 +129,9 @@ export function UserActivity({ user, usersById }) {
                 <span className="text-[11.5px] tabular-nums text-muted-fg">
                   {formatDateTime(e.ts)}
                 </span>
-                <Badge tone={actionTone(e.action)}>{e.action}</Badge>
+                <Badge tone={actionTone(e.action)} title={e.action}>
+                  {actionLabel(e.action)}
+                </Badge>
               </div>
               <div className="mt-1 text-[12.5px] leading-[1.5] text-fg">
                 {actorName(e.actorUserId)}

@@ -389,7 +389,10 @@ export function parseManifestGoalIds(query: Request["query"]): string[] {
       if (t) parts.push(t);
     }
   };
+  // Past 20 repeated params Express's query parser hands back an
+  // index-keyed object instead of an array; read its values the same way.
   if (Array.isArray(raw)) raw.forEach(push);
+  else if (raw && typeof raw === "object") Object.values(raw).forEach(push);
   else push(raw);
   const unique = [...new Set(parts)];
   if (unique.length === 0) {

@@ -389,7 +389,8 @@ function readingFromCompliance(spec, ctx) {
     c.pct >= 90 ? TONES.OK : c.pct >= 75 ? TONES.ACCENT : TONES.WARN;
   const label =
     c.pct >= 90 ? "on target" : c.pct >= 75 ? "drifting" : "below";
-  const cadenceLabel = c.cadence === "weekly" ? "weeks" : c.cadence === "monthly" ? "months" : c.cadence === "quarterly" ? "quarters" : "windows";
+  const unit = c.cadence === "weekly" ? "week" : c.cadence === "monthly" ? "month" : c.cadence === "quarterly" ? "quarter" : "window";
+  const cadenceLabel = c.totalWindows === 1 ? unit : `${unit}s`;
   return {
     value: `${c.pct}% · ${c.metWindows} of ${c.totalWindows} ${cadenceLabel} on target`,
     statusTone: tone,

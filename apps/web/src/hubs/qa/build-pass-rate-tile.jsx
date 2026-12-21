@@ -43,9 +43,9 @@ export function BuildPassRateTile() {
 
   return (
     <BentoTile
-      col="span 4"
-      row="span 2"
-      label="Build pass rate · last 30d"
+      col="auto"
+      row="auto"
+      label="Build pass rate · last 30 days"
       right={connected ? <Label>last {WINDOW_DAYS}d</Label> : null}
     >
       {connected ? <ConnectedBody /> : <NotConnectedBody />}
