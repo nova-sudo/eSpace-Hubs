@@ -15,8 +15,11 @@ import type { AuditInput } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { primaryRole } from "../../lib/user-roles.js";
 import type { McpData } from "./data.js";
+import { checkReading, loggingGuide } from "./logging.js";
 import type { McpPrincipal } from "./tokens.js";
+import { addGoal, checkContextKeys, evidenceId, findGoal, newGoalId, updateGoal } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import type { McpWrites } from "./writes.js";
 
 export const MCP_SERVER_NAME = "espace-hubs";
 export const MCP_SERVER_VERSION = "0.1.0";
@@ -25,7 +28,9 @@ const INSTRUCTIONS = `eSpace Hubs tracks a person's performance goals for the cu
 Goals are objectives (L1) that hold measurable goals (L2). Each goal has a tracker spec, logged entries,
 and a tier: not_achieved, achieved, over_achieved or role_model.
 Start with whats_next to see what needs attention, goal_health for every goal's status, and get_goal for one goal in depth.
-All data belongs to the signed-in user; these tools only read it.`;
+All data belongs to the signed-in user. With a read-and-write token you can also add and edit goals,
+record readings (check get_goal's howToLog first), star evidence and answer a goal's context questions.
+Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
   clientName: string | null;
@@ -37,9 +42,16 @@ export interface McpServerOptions {
   now?: () => Date;
   /** Audit sink: the audit_log writer in production, a recorder in tests. */
   audit: (entry: AuditInput) => Promise<void>;
+  /** Write layer; write tools are registered only with it AND a goals:write token. */
+  writes?: McpWrites;
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+const CHANGES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
+const priority = z.enum(["", "low", "medium", "high"]);
 
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -69,7 +81,7 @@ export function createMcpServer(
   );
 
   /** Wrap a tool body with error mapping and the audit row. */
-  const run =
+  const run: Run =
     <A>(tool: string, body: (args: A) => Promise<unknown>) =>
     async (args: A): Promise<CallToolResult> => {
       const started = Date.now();
@@ -154,13 +166,19 @@ export function createMcpServer(
     {
       title: "Get goal",
       description:
-        "One goal in depth: its definition and rubric, tracker spec, tier criteria, recent entries grouped by period, and the AI and manager verdicts. Use an id from list_goals or goal_health.",
+        "One goal in depth: its definition and rubric, tracker spec, tier criteria, recent entries grouped by period, the AI and manager verdicts, and howToLog (what a reading looks like and the goal's context questions). Use an id from list_goals or goal_health.",
       inputSchema: {
         goal_id: z.string().min(1).max(200).describe("The goal's id."),
       },
       annotations: READ_ONLY,
     },
-    run("get_goal", ({ goal_id }: { goal_id: string }) => data.goalDetail(principal, goal_id)),
+    run("get_goal", async ({ goal_id }: { goal_id: string }) => {
+      const [detail, spec] = await Promise.all([
+        data.goalDetail(principal, goal_id),
+        data.goalSpec(principal, goal_id),
+      ]);
+      return { ...detail, howToLog: loggingGuide(spec) };
+    }),
   );
 
   server.registerTool(
@@ -225,5 +243,230 @@ export function createMcpServer(
     run("list_past_cycles", async () => ({ cycles: await data.listPastCycles(principal) })),
   );
 
+  const writes = options.writes;
+  if (writes && principal.scopes.includes("goals:write")) {
+    registerWriteTools(server, principal, data, writes, run, now);
+  }
+
+  server.registerPrompt(
+    "weekly_check_in",
+    {
+      title: "Weekly check-in",
+      description: "Walk through this week's goals: what needs a reading, what is behind, and what to log.",
+    },
+    () => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              "Run my weekly eSpace Hubs check-in.",
+              "1. Call whats_next and goal_health.",
+              "2. For each goal that is behind or has nothing logged, call get_goal and read howToLog.",
+              "3. Ask me for this week's value for each loggable goal, one at a time, then save it with record_reading.",
+              "4. Ask whether any merged PR or ticket this week should be starred as evidence, and save it with log_evidence.",
+              "5. Finish with a short summary of what changed and what is still behind.",
+              "If my token is read-only, skip the saving steps and just tell me what to log on the website.",
+            ].join("\n"),
+          },
+        },
+      ],
+    }),
+  );
+
   return server;
+}
+
+type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) => Promise<CallToolResult>;
+
+function registerWriteTools(
+  server: McpServer,
+  principal: McpPrincipal,
+  data: McpData,
+  writes: McpWrites,
+  run: Run,
+  now: () => Date,
+): void {
+  const goalFields = {
+    description: z.string().max(8_000).optional(),
+    rubric: z.string().max(8_000).optional(),
+    code: z.string().max(200).optional(),
+    category: z.string().max(200).optional(),
+    weightage: z.number().min(0).max(100).optional().describe("Weight within its parent, 0-100."),
+  };
+  const l2Fields = {
+    priority: priority.optional(),
+    start_date: isoDay.optional(),
+    due_date: isoDay.optional(),
+  };
+  type Fields = {
+    description?: string; rubric?: string; code?: string; category?: string; weightage?: number;
+    priority?: "" | "low" | "medium" | "high"; start_date?: string; due_date?: string; title?: string;
+  };
+  const toFields = (a: Fields) => ({
+    title: a.title,
+    description: a.description,
+    rubric: a.rubric,
+    code: a.code,
+    category: a.category,
+    weightage: a.weightage,
+    priority: a.priority,
+    startDate: a.start_date,
+    dueDate: a.due_date,
+  });
+
+  server.registerTool(
+    "create_goal",
+    {
+      title: "Create goal",
+      description:
+        "Add an objective, or a goal under an objective (pass parent_id, an objective id from list_goals). The new goal has no tracker until one is set up on the Goals page.",
+      inputSchema: {
+        title: z.string().trim().min(1).max(1000),
+        parent_id: z.string().max(200).optional().describe("Objective id. Omit to create an objective."),
+        ...goalFields,
+        ...l2Fields,
+      },
+      annotations: ADDS,
+    },
+    run("create_goal", (args: Fields & { title: string; parent_id?: string }) =>
+      writes.editTree(principal, (l1s) => {
+        const id = newGoalId(now());
+        const out = addGoal(l1s, { ...toFields(args), title: args.title, parentId: args.parent_id }, id);
+        return {
+          l1s: out.l1s,
+          result: { created: out.level, id: out.id, title: args.title },
+          audit: { action: "goals.upsert", targetId: out.id, before: null, after: { op: "create", level: out.level } },
+        };
+      }),
+    ),
+  );
+
+  server.registerTool(
+    "update_goal",
+    {
+      title: "Update goal",
+      description:
+        "Change an objective's or goal's title, description, rubric, code, category, weight, priority or dates. Only the fields you pass change. Shared goals from a manager can't be edited.",
+      inputSchema: {
+        goal_id: z.string().min(1).max(200),
+        title: z.string().trim().min(1).max(1000).optional(),
+        ...goalFields,
+        ...l2Fields,
+      },
+      annotations: CHANGES,
+    },
+    run("update_goal", ({ goal_id, ...rest }: Fields & { goal_id: string }) =>
+      writes.editTree(principal, (l1s) => {
+        const out = updateGoal(l1s, goal_id, toFields(rest));
+        return {
+          l1s: out.l1s,
+          result: { updated: out.level, id: goal_id, changed: Object.keys(out.before) },
+          audit: { action: "goals.upsert", targetId: goal_id, before: out.before, after: { op: "update", level: out.level } },
+        };
+      }),
+    ),
+  );
+
+  server.registerTool(
+    "record_reading",
+    {
+      title: "Record reading",
+      description:
+        "Log a value on a goal's tracker for today or a past date. Call get_goal first: its howToLog says whether the goal is loggable here and what value it takes (amount to add, a 1-5 score, text, or { baseline, current }).",
+      inputSchema: {
+        goal_id: z.string().min(1).max(200),
+        value: z.union([
+          z.number(),
+          z.string().max(8_000),
+          z.object({ baseline: z.number(), current: z.number() }),
+        ]),
+        note: z.string().max(2_000).optional(),
+        date: isoDay.optional().describe("The day this reading is for. Defaults to now."),
+      },
+      annotations: ADDS,
+    },
+    run(
+      "record_reading",
+      async (args: { goal_id: string; value: unknown; note?: string; date?: string }) => {
+        const tree = await data.goalTree(principal);
+        const goal = findGoal([...tree.l1s, ...tree.assigned], args.goal_id);
+        if (!goal) throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
+        const guide = loggingGuide(await data.goalSpec(principal, args.goal_id));
+        const value = checkReading(guide, args.value);
+        const at = now();
+        const ts = args.date ? new Date(`${args.date}T12:00:00.000Z`) : at;
+        if (ts.getTime() > at.getTime() + 24 * 60 * 60 * 1000) {
+          throw new HttpError(400, "validation_error", "A reading can't be for a future date.");
+        }
+        const saved = await writes.appendReading(principal, {
+          goalId: args.goal_id,
+          value,
+          note: args.note?.trim() || null,
+          ts,
+        });
+        return { saved: true, id: saved.id, goal: goal.title, value, for: ts.toISOString() };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "log_evidence",
+    {
+      title: "Log evidence",
+      description:
+        "Star a merged PR, a ticket or a review as evidence for the review cycle, with an optional impact note. Starring the same ref again updates its note.",
+      inputSchema: {
+        kind: z.enum(["merged-pr", "ticket", "review"]),
+        ref: z.string().trim().min(1).max(256).describe('Display reference, e.g. "!456" or "PROJ-42".'),
+        title: z.string().trim().min(1).max(1000),
+        date: z.string().max(64).optional().describe("When it happened, as you'd show it."),
+        impact: z.string().max(4_000).optional().describe("What it achieved."),
+      },
+      annotations: ADDS,
+    },
+    run(
+      "log_evidence",
+      async (args: { kind: "merged-pr" | "ticket" | "review"; ref: string; title: string; date?: string; impact?: string }) => {
+        const id = evidenceId(args.kind, args.ref);
+        const out = await writes.upsertEvidence(principal, {
+          id,
+          kind: args.kind,
+          ref: args.ref,
+          title: args.title,
+          date: args.date ?? now().toISOString().slice(0, 10),
+          impact: args.impact?.trim() ?? "",
+        });
+        return { saved: true, id, created: out.created };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "answer_goal_context",
+    {
+      title: "Answer goal context",
+      description:
+        "Answer a goal's context questions (the ids are in get_goal's howToLog.contextQuestions). Pass null to clear an answer.",
+      inputSchema: {
+        goal_id: z.string().min(1).max(200),
+        answers: z.record(
+          z.string().min(1).max(200),
+          z.union([z.string().max(8_000), z.number(), z.boolean(), z.array(z.string().max(2_000)).max(200), z.null()]),
+        ),
+      },
+      annotations: CHANGES,
+    },
+    run(
+      "answer_goal_context",
+      async ({ goal_id, answers }: { goal_id: string; answers: Record<string, unknown> }) => {
+        const keys = Object.keys(answers);
+        if (keys.length === 0) throw new HttpError(400, "validation_error", "No answers given.");
+        checkContextKeys(await data.goalSpec(principal, goal_id), keys);
+        await writes.putContext(principal, goal_id, answers);
+        return { saved: true, goalId: goal_id, answered: keys };
+      },
+    ),
+  );
 }

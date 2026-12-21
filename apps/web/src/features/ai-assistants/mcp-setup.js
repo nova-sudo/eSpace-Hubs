@@ -34,3 +34,12 @@ export const EXPIRY_OPTIONS = [
   { value: "365", label: "1 year", days: 365 },
   { value: "never", label: "Never", days: null },
 ];
+
+export const ACCESS_OPTIONS = [
+  { value: "read", label: "Read only" },
+  { value: "read_write", label: "Read and write" },
+];
+
+export function accessLabel(scopes) {
+  return Array.isArray(scopes) && scopes.includes("goals:write") ? "Read and write" : "Read only";
+}

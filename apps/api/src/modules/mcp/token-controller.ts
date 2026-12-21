@@ -9,7 +9,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { getMcpTokensCollection } from "../../db/collections.js";
-import { ALL_MCP_SCOPES, type McpToken } from "../../db/types.js";
+import type { McpScope, McpToken } from "../../db/types.js";
 import { networkMeta, writeAudit } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { MAX_ACTIVE_TOKENS, generateMcpToken } from "./tokens.js";
@@ -18,7 +18,13 @@ export const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(80),
   /** Days until expiry; null = never. */
   expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.null()]).default(90),
+  /** "read" = look only; "read_write" = can also create and change data. */
+  access: z.enum(["read", "read_write"]).default("read"),
 });
+
+export function scopesFor(access: "read" | "read_write"): McpScope[] {
+  return access === "read_write" ? ["goals:read", "goals:write"] : ["goals:read"];
+}
 
 export interface PublicMcpToken {
   id: string;
@@ -105,7 +111,7 @@ export async function createTokenHandler(
       tokenHash: hash,
       prefix,
       name: payload.name,
-      scopes: [...ALL_MCP_SCOPES],
+      scopes: scopesFor(payload.access),
       createdAt: now,
       lastUsedAt: null,
       lastClient: null,

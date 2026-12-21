@@ -719,11 +719,13 @@ export type GoalInputValue =
  * route never accepts it — a browser cannot claim a period was closed on
  * GitHub.
  */
-export type GoalInputSource = "manual" | "auto" | "github";
+/** `mcp` = logged by an AI assistant through the MCP endpoint. */
+export type GoalInputSource = "manual" | "auto" | "github" | "mcp";
 export const ALL_GOAL_INPUT_SOURCES: readonly GoalInputSource[] = [
   "manual",
   "auto",
   "github",
+  "mcp",
 ];
 
 export interface GoalInputEntry {
@@ -1440,8 +1442,9 @@ export interface CompanionDevice {
   createdByUa: string | null;
 }
 
-/** Scopes an MCP access token can carry. Phase 1 grants read only. */
-export const ALL_MCP_SCOPES = ["goals:read"] as const;
+/** Scopes an MCP access token can carry. Every token can read;
+ *  `goals:write` adds the tools that create and change data. */
+export const ALL_MCP_SCOPES = ["goals:read", "goals:write"] as const;
 export type McpScope = (typeof ALL_MCP_SCOPES)[number];
 
 /**

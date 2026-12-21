@@ -158,6 +158,7 @@ const data: McpData = {
     if (goalId !== "g1") throw new HttpError(404, "not_found", "No such goal for this report.");
     return { goal: { id: "g1", title: "Ship the API" } } as never;
   },
+  async goalSpec() { return null; },
   async listEvidence(_p, limit) { return [{ id: "mr-1", kind: "merged-pr", ref: "!1", title: "PR", date: "Dec 1", impact: "", starredAt: "2026-12-01T00:00:00.000Z" }].slice(0, limit); },
   async listSnapshots() { return []; },
   async listNotifications(_p, unreadOnly) { return unreadOnly ? [] : [{ id: "n", kind: "x", title: "t", body: "b", createdAt: "2026-12-01T00:00:00.000Z", read: true }]; },

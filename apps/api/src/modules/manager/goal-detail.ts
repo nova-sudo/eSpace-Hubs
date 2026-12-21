@@ -20,6 +20,7 @@
 
 import type {
   GoalInputEntry,
+  GoalInputSource,
   GoalTier,
   GoalTierVerdictBody,
 } from "../../db/types.js";
@@ -200,7 +201,7 @@ interface ReviewCell {
 export interface ReviewEntry {
   ts: string;
   /** "github" = logged by the sync when the period's issue closed. */
-  source: "manual" | "auto" | "github";
+  source: GoalInputSource;
   periodKey: string | null;
   note: string | null;
   cells: ReviewCell[];
