@@ -30,6 +30,7 @@ const data = {
   goalTree: async () => ({ l1s: [], assigned: [], updatedAt: null }),
   goalHealth: async () => ({ groups: [], summary: {} }),
   goalDetail: async () => ({}),
+  goalSpec: async () => null,
   listEvidence: empty,
   listSnapshots: empty,
   listNotifications: empty,

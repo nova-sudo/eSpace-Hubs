@@ -1,0 +1,186 @@
+/**
+ * The writes behind the MCP write tools, as one swappable object like
+ * `McpData`. Each one lands in the same collection, with the same rules,
+ * as the web app's own route, so the dashboard shows it at once — and
+ * writes the same domain audit row with `via: "mcp"` beside the
+ * `mcp.tool_call` row the server adds.
+ */
+
+import {
+  isAssignedGoalId,
+  uniqueGoalIds,
+} from "@espace-devhub/shared/goal-specs";
+import {
+  getEvidenceCollection,
+  getGoalContextCollection,
+  getGoalInputsCollection,
+  getGoalsCollection,
+} from "../../db/collections.js";
+import {
+  GOALS_SCHEMA_VERSION,
+  type EvidenceKind,
+  type GoalInputEntry,
+  type GoalInputValue,
+  type GoalL1,
+} from "../../db/types.js";
+import { writeAudit } from "../../lib/audit.js";
+import {
+  requireActiveAssignee,
+  stripAssigned,
+} from "../../lib/assigned-goals.js";
+import { primaryRole } from "../../lib/user-roles.js";
+import { HttpError } from "../../middleware/error-handler.js";
+import { goalsUpsertSchema } from "../goals/schemas.js";
+import type { McpPrincipal } from "./tokens.js";
+
+export interface TreeEditResult<T> {
+  l1s: GoalL1[];
+  result: T;
+  audit: { action: string; targetId: string; before: unknown; after: unknown };
+}
+
+export interface ReadingInput {
+  goalId: string;
+  value: GoalInputValue;
+  note: string | null;
+  ts: Date;
+}
+
+export interface EvidenceInput {
+  id: string;
+  kind: EvidenceKind;
+  ref: string;
+  title: string;
+  date: string;
+  impact: string;
+}
+
+export interface McpWrites {
+  /** Read-modify-write the own tree under the optimistic-concurrency guard. */
+  editTree<T>(p: McpPrincipal, edit: (l1s: GoalL1[]) => TreeEditResult<T>): Promise<T>;
+  appendReading(p: McpPrincipal, input: ReadingInput): Promise<{ id: string }>;
+  upsertEvidence(p: McpPrincipal, input: EvidenceInput): Promise<{ created: boolean }>;
+  putContext(p: McpPrincipal, goalId: string, answers: Record<string, unknown>): Promise<void>;
+}
+
+const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
+
+function audit(p: McpPrincipal, action: string, targetType: string, targetId: string, before: unknown, after: unknown) {
+  return writeAudit({
+    orgId: p.orgId,
+    actorUserId: p.userId,
+    actorRole: primaryRole(p.user),
+    action,
+    targetType,
+    targetId,
+    before,
+    after: { ...(after as object), via: "mcp" },
+  });
+}
+
+/** Tries before giving up when another device keeps saving the tree. */
+const TREE_RETRIES = 3;
+
+export const mongoMcpWrites: McpWrites = {
+  async editTree(p, edit) {
+    const goals = await getGoalsCollection();
+    for (let attempt = 0; attempt < TREE_RETRIES; attempt++) {
+      const current = await goals.findOne(scopeOf(p));
+      const base = current ? uniqueGoalIds(stripAssigned(current.l1s)) : [];
+      const out = edit(base);
+      // Same route-layer validation the Goals page's PUT applies.
+      const parsed = goalsUpsertSchema.parse({ l1s: out.l1s });
+      const now = new Date();
+      try {
+        const written = current
+          ? await goals.findOneAndUpdate(
+              { ...scopeOf(p), updatedAt: current.updatedAt },
+              { $set: { l1s: parsed.l1s, schemaVersion: GOALS_SCHEMA_VERSION, updatedAt: now } },
+              { returnDocument: "after" },
+            )
+          : (await goals.insertOne({
+              ...scopeOf(p),
+              l1s: parsed.l1s,
+              schemaVersion: GOALS_SCHEMA_VERSION,
+              cycleId: null,
+              updatedAt: now,
+            } as unknown as Parameters<typeof goals.insertOne>[0]),
+            true);
+        if (!written) continue; // tree moved underneath us — reread and reapply
+      } catch (err) {
+        if ((err as { code?: number })?.code === 11000) continue; // raced a first save
+        throw err;
+      }
+      await audit(p, out.audit.action, "goal", out.audit.targetId, out.audit.before, out.audit.after);
+      return out.result;
+    }
+    throw new HttpError(
+      409,
+      "goals_conflict",
+      "Your goals kept changing on another device. Try again in a moment.",
+    );
+  },
+
+  async appendReading(p, input) {
+    if (isAssignedGoalId(input.goalId)) {
+      await requireActiveAssignee(p.orgId, p.userId, input.goalId);
+    }
+    const doc = {
+      ...scopeOf(p),
+      goalId: input.goalId,
+      ts: input.ts,
+      value: input.value,
+      note: input.note,
+      source: "mcp",
+      createdAt: new Date(),
+    } as Omit<GoalInputEntry, "_id">;
+    const res = await getGoalInputsCollection().then((c) => c.insertOne(doc as GoalInputEntry));
+    await audit(p, "goal_inputs.append", "goal_input", res.insertedId.toHexString(), null, {
+      goalId: input.goalId,
+      source: "mcp",
+    });
+    return { id: res.insertedId.toHexString() };
+  },
+
+  async upsertEvidence(p, input) {
+    const col = await getEvidenceCollection();
+    const res = await col.findOneAndUpdate(
+      { ...scopeOf(p), id: input.id },
+      {
+        $set: {
+          kind: input.kind,
+          ref: input.ref,
+          title: input.title,
+          date: input.date,
+          ...(input.impact ? { impact: input.impact } : {}),
+        },
+        $setOnInsert: { ...scopeOf(p), id: input.id, impact: input.impact, starredAt: new Date() },
+      },
+      { upsert: true, returnDocument: "before" },
+    );
+    await audit(p, "evidence.star", "evidence", input.id, null, { kind: input.kind });
+    return { created: res === null };
+  },
+
+  async putContext(p, goalId, answers) {
+    const $set: Record<string, unknown> = { updatedAt: new Date() };
+    const $unset: Record<string, ""> = {};
+    for (const [k, v] of Object.entries(answers)) {
+      if (v === null) $unset[`answers.${k}`] = "";
+      else $set[`answers.${k}`] = v;
+    }
+    await getGoalContextCollection().then((c) =>
+      c.updateOne(
+        { ...scopeOf(p), goalId },
+        {
+          $set,
+          ...(Object.keys($unset).length ? { $unset } : {}),
+          $setOnInsert: { ...scopeOf(p), goalId },
+        },
+        { upsert: true },
+      ),
+    );
+    await audit(p, "goal_context.upsert", "goal_context", goalId, null, { keys: Object.keys(answers) });
+  },
+};
+

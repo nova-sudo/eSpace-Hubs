@@ -5,8 +5,9 @@
  * to eSpace Hubs: the endpoint URL, a personal access token (shown once),
  * copy-paste setup, and the list of active tokens with revoke.
  *
- * Phase 1 tokens are read-only: assistants can read goals, health,
- * evidence and snapshots but change nothing.
+ * A token is read-only by default. "Read and write" also lets the
+ * assistant add and edit goals, record readings, star evidence and answer
+ * context questions; every write shows up here like one made by hand.
  */
 
 import { useEffect, useState } from "react";
@@ -24,7 +25,14 @@ import {
   TileState,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { EXPIRY_OPTIONS, claudeCodeCommand, jsonConfig, mcpUrl } from "./mcp-setup.js";
+import {
+  ACCESS_OPTIONS,
+  EXPIRY_OPTIONS,
+  accessLabel,
+  claudeCodeCommand,
+  jsonConfig,
+  mcpUrl,
+} from "./mcp-setup.js";
 import { useMcpTokens } from "./use-mcp-tokens.js";
 
 async function copy(text, what) {
@@ -61,6 +69,7 @@ export function AiAssistantsPanel() {
   const { tokens, error, create, revoke } = useMcpTokens();
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("90");
+  const [access, setAccess] = useState("read");
   const [creating, setCreating] = useState(false);
   const [fresh, setFresh] = useState(null); // one-time plaintext token
   const [revokingId, setRevokingId] = useState(null);
@@ -71,7 +80,7 @@ export function AiAssistantsPanel() {
     if (!trimmed) return;
     setCreating(true);
     const days = EXPIRY_OPTIONS.find((o) => o.value === expiry)?.days ?? 90;
-    const r = await create({ name: trimmed, expiresInDays: days });
+    const r = await create({ name: trimmed, expiresInDays: days, access });
     setCreating(false);
     if (!r.ok) {
       toast.error(r.error);
@@ -104,7 +113,8 @@ export function AiAssistantsPanel() {
         <p className="mb-3 mt-0 max-w-[640px] text-[14px] leading-[1.5] text-muted-fg">
           Add this link to an AI assistant that supports MCP. It can then read your goals,
           their health, your evidence and your weekly snapshots, and tell you what to work on
-          next. It can&apos;t change anything yet.
+          next. With a read and write token it can also add goals, log readings and star
+          evidence for you.
         </p>
         <CodeBlock text={url} label="link" />
       </Section>
@@ -118,6 +128,15 @@ export function AiAssistantsPanel() {
               placeholder="e.g. Claude Code on my laptop"
               maxLength={80}
             />
+          </Field>
+          <Field label="Access">
+            <Select value={access} onChange={(e) => setAccess(e.target.value)} aria-label="Access">
+              {ACCESS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label="Expires">
             <Select value={expiry} onChange={(e) => setExpiry(e.target.value)} aria-label="Expires">
@@ -193,7 +212,9 @@ function TokenList({ tokens, error, revokingId, onRevoke }) {
               <Badge tone="neutral" className="font-mono">
                 {t.prefix}…
               </Badge>
-              <Badge tone="sky">Read only</Badge>
+              <Badge tone={t.scopes?.includes("goals:write") ? "lav" : "sky"}>
+                {accessLabel(t.scopes)}
+              </Badge>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-muted-fg">
               <span>Created: {new Date(t.createdAt).toLocaleDateString()}</span>

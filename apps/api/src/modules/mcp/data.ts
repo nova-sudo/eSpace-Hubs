@@ -7,16 +7,18 @@
  * only ever see its own user's data.
  */
 
-import { uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
+import { isAssignedGoalId, uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
 import {
   getEvidenceCollection,
   getGoalCyclesCollection,
+  getGoalSpecsCollection,
   getGoalsCollection,
   getNotificationsCollection,
   getSnapshotsCollection,
 } from "../../db/collections.js";
 import type { GoalL1 } from "../../db/types.js";
 import {
+  assignedSpecRecordFor,
   listActiveAssignedFor,
   stripAssigned,
   syntheticAssignedL1,
@@ -75,6 +77,8 @@ export interface McpData {
   goalTree(p: McpPrincipal): Promise<GoalTreeView>;
   goalHealth(p: McpPrincipal): Promise<GoalHealth>;
   goalDetail(p: McpPrincipal, goalId: string): Promise<GoalDetail>;
+  /** Raw tracker spec for a goal (own or shared), or null. */
+  goalSpec(p: McpPrincipal, goalId: string): Promise<Record<string, unknown> | null>;
   listEvidence(p: McpPrincipal, limit: number): Promise<EvidenceView[]>;
   listSnapshots(p: McpPrincipal, limit: number): Promise<SnapshotView[]>;
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
@@ -101,6 +105,14 @@ export const mongoMcpData: McpData = {
 
   goalDetail(p, goalId) {
     return computeGoalDetail(p.orgId, p.user, goalId);
+  },
+
+  async goalSpec(p, goalId) {
+    if (isAssignedGoalId(goalId)) {
+      return (await assignedSpecRecordFor(p.orgId, p.userId, goalId))?.spec ?? null;
+    }
+    const doc = await getGoalSpecsCollection().then((c) => c.findOne({ ...scopeOf(p), goalId }));
+    return doc?.spec ?? null;
   },
 
   async listEvidence(p, limit) {
