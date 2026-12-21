@@ -21,7 +21,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui";
-import { readinessLabel, GoalWidgetModal, GOAL_READINESS } from "@/features/goal-widgets";
+import { readinessShortLabel, GoalWidgetModal, GOAL_READINESS } from "@/features/goal-widgets";
 import { specCadence } from "@/features/goal-specs";
 import { cadenceWindowLabel, GOAL_STATUS } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
@@ -46,7 +46,7 @@ export function queueRowLine(card) {
   const { health, spec, tier, status } = card;
   if (health?.readiness === GOAL_READINESS.REJECTED) return "Changes requested";
   if (status?.status === GOAL_STATUS.NEEDS_SETUP) {
-    return readinessLabel(health?.readiness) || status.label;
+    return readinessShortLabel(health?.readiness) || status.label;
   }
   const cadence = specCadence(spec);
   const [periodNoun] = cadenceWindowLabel(cadence);
@@ -117,10 +117,12 @@ function QueueRow({ card, onOpen }) {
         tone === "peach" ? "bg-peach text-peach-ink" : "bg-lemon text-lemon-ink",
       )}
     >
-      <span className="min-w-0 flex-1 truncate text-[14px] font-bold" title={card.goal.title}>
-        {card.goal.title}
+      {/* The title is what tells one row from the next: it wraps, the reason
+          goes under it when they don't fit side by side. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <span className="text-[14px] font-bold leading-[1.35]">{card.goal.title}</span>
+        <span className="text-[12px] font-semibold">{queueRowLine(card)}</span>
       </span>
-      <span className="shrink-0 text-[12px] font-semibold">{queueRowLine(card)}</span>
       <ChevronRight size={15} className="shrink-0 opacity-70" aria-hidden="true" />
     </button>
   );
