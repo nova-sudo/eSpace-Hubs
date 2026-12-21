@@ -218,7 +218,7 @@ function markErrorFor(session: Pick<Session, "orgId" | "userId">) {
 }
 
 /** A user's live links for one goal, or — without a goalId — all of them (capped). */
-async function liveLinks(
+export async function liveLinks(
   orgId: ObjectId,
   userId: ObjectId,
   goalId: string | undefined,
@@ -269,9 +269,13 @@ async function softUnlink(link: GithubLink, now: Date): Promise<void> {
   );
 }
 
-async function runPublish(
-  req: Request,
-  session: Session,
+/**
+ * Publish a goal's plan periods as GitHub issues with the user's own token.
+ * Behind POST /github-links/publish and the MCP publish_to_github tool.
+ */
+export async function runPublish(
+  meta: { ip: string | null; ua: string | null },
+  session: Pick<Session, "orgId" | "userId" | "role">,
   goalId: string,
   repo: string,
   periodIndexes: number[] | undefined,
@@ -283,7 +287,7 @@ async function runPublish(
     { _id: session.userId },
     { projection: { displayName: 1, email: 1 } },
   );
-  const { ip, ua } = networkMeta(req);
+  const { ip, ua } = meta;
   const outcome = await publishGoalToGithub(
     {
       links: await getGithubLinksCollection(),
@@ -329,7 +333,7 @@ export async function publishHandler(
   try {
     const session = requireSession(req);
     const { goalId, repo, periodIndexes } = publishSchema.parse(req.body);
-    const outcome = await runPublish(req, session, goalId, repo, periodIndexes);
+    const outcome = await runPublish(networkMeta(req), session, goalId, repo, periodIndexes);
     res.status(201).json({
       links: outcome.links.map(toPublic),
       created: outcome.created,
@@ -482,7 +486,7 @@ export async function republishHandler(
       ip,
       ua,
     });
-    const outcome = await runPublish(req, session, link.goalId, link.repo, [link.periodIndex]);
+    const outcome = await runPublish(networkMeta(req), session, link.goalId, link.repo, [link.periodIndex]);
     const fresh = outcome.links.find((l) => l.periodIndex === link.periodIndex);
     if (!fresh) {
       throw new HttpError(

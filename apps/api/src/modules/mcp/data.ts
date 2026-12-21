@@ -27,11 +27,35 @@ import {
   syntheticAssignedL1,
 } from "../../lib/assigned-goals.js";
 import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
+import { loadCorrelation } from "../github-links/controller.js";
+import type { CorrelationGoal } from "../github-links/correlation.js";
+import {
+  ackToJson,
+  currentVerdictToJson,
+  listManagerVerdictHistory,
+  listManagerVerdictsForSubject,
+  verdictPeriodKey,
+} from "../../lib/manager-verdicts.js";
 import type { CycleArchiveView } from "./analysis.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
 export type GoalDetail = Awaited<ReturnType<typeof computeGoalDetail>>;
+
+export interface MyGradesView {
+  grades: Array<{
+    goalId: string;
+    tier: string;
+    note: string;
+    gradedBy: string | null;
+    gradedAt: string;
+    periodKey: string;
+    eventId: string | null;
+    ack: unknown;
+  }>;
+  history: unknown[] | null;
+  current: unknown;
+}
 
 export interface RawEntry {
   id: string;
@@ -96,6 +120,10 @@ export interface McpData {
   /** The user's answers to a goal's context questions. */
   goalContextAnswers(p: McpPrincipal, goalId: string): Promise<Record<string, unknown>>;
   listEvidence(p: McpPrincipal, limit: number): Promise<EvidenceView[]>;
+  /** Manager grades on my goals, with my acknowledgement; one goal adds its history. */
+  myGrades?(p: McpPrincipal, goalId: string | null): Promise<MyGradesView>;
+  /** Plan periods published to GitHub, joined with readings and grades. */
+  githubStatus?(p: McpPrincipal, goalId: string | null): Promise<CorrelationGoal[]>;
   listSnapshots(p: McpPrincipal, limit: number): Promise<SnapshotView[]>;
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
   countUnreadNotifications(p: McpPrincipal): Promise<number>;
@@ -149,6 +177,29 @@ export const mongoMcpData: McpData = {
   async goalContextAnswers(p, goalId) {
     const doc = await getGoalContextCollection().then((c) => c.findOne({ ...scopeOf(p), goalId }));
     return (doc?.answers as Record<string, unknown> | undefined) ?? {};
+  },
+
+  async myGrades(p, goalId) {
+    const rows = await listManagerVerdictsForSubject(p.orgId, p.userId);
+    const grades = rows
+      .filter((v) => goalId === null || v.goalId === goalId)
+      .map((v) => ({
+        goalId: v.goalId,
+        tier: v.tier,
+        note: v.note,
+        gradedBy: v.gradedByName ?? null,
+        gradedAt: v.gradedAt.toISOString(),
+        periodKey: verdictPeriodKey(v),
+        eventId: v.eventId ? v.eventId.toHexString() : null,
+        ack: ackToJson(v.ack),
+      }));
+    if (goalId === null) return { grades, history: null, current: null };
+    const { current, history } = await listManagerVerdictHistory(p.orgId, p.userId, goalId);
+    return { grades, history: history as unknown[], current: currentVerdictToJson(current) };
+  },
+
+  async githubStatus(p, goalId) {
+    return loadCorrelation(p.orgId, p.userId, goalId ?? undefined);
   },
 
   async listEvidence(p, limit) {
