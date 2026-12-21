@@ -26,6 +26,7 @@ import { FirstPassRateWidget } from "./first-pass-rate-widget";
 import { AssistedShareWidget } from "./assisted-share-widget";
 import { LabelShareWidget } from "./label-share-widget";
 import { TicketTypeShareWidget } from "./ticket-type-share-widget";
+import { DefectRateWidget } from "./defect-rate-widget";
 import { DeployFrequencyWidget } from "./deploy-frequency-widget";
 import { LeadTimeWidget } from "./lead-time-widget";
 import { BuildPassRateWidget } from "./build-pass-rate-widget";
@@ -92,6 +93,12 @@ registerWidget(SPEC_KINDS.TICKET_TYPE_SHARE, {
   Component: TicketTypeShareWidget,
   description:
     "% (or count) of merged PRs whose linked Jira ticket is a Bug (or another type). Needs Jira; unlinked PRs are reported as unresolved, so this is a floor.",
+});
+registerWidget(SPEC_KINDS.DEFECT_RATE, {
+  variant: SPEC_VARIANTS.AUTO,
+  Component: DefectRateWidget,
+  description:
+    "Post-delivery defects per merged PR this quarter: reverts, bug and hotfix PRs matched to the PR they repair, with root cause where it was written down.",
 });
 registerWidget(SPEC_KINDS.DEPLOY_FREQUENCY, {
   variant: SPEC_VARIANTS.AUTO,

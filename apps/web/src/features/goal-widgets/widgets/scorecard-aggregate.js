@@ -70,6 +70,8 @@ export function extractValue(component, data) {
       return safeNum(data.median);
     case "LEAD_TIME":
       return safeNum(data.medianMin);
+    case "DEFECT_RATE":
+      return safeNum(data.rate);
     case "REVIEW_ROUNDS":
       return safeNum(data.value);
 

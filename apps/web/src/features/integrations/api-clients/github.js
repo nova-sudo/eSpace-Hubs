@@ -101,6 +101,48 @@ export const githubApi = {
       .filter(Boolean);
   },
 
+  /**
+   * Every merged PR in a set of repos since a date, ANY author — one search,
+   * `repo:` qualifiers are OR-ed. `head` narrows to branches starting with a
+   * word, which is the only way to see a branch name through search.
+   */
+  mergedInRepos: (repos, isoDate, { head } = {}) =>
+    searchIssuesPaginated(
+      `is:pr is:merged merged:>=${isoDate.slice(0, 10)}${head ? ` head:${head}` : ""} ` +
+        repos.map((r) => `repo:${r}`).join(" "),
+    ),
+
+  /** What a PR changed, and the base commit it was made against. */
+  pullChanges: async (slug, number) => {
+    const base = `repos/${encodeURI(slug)}/pulls/${number}`;
+    const [pr, files] = await Promise.all([
+      proxyFetch("github", base),
+      proxyFetch("github", `${base}/files?per_page=100`),
+    ]);
+    return {
+      baseSha: pr?.base?.sha || null,
+      files: (Array.isArray(files) ? files : []).map((f) => ({
+        path: f.previous_filename || f.filename,
+        added: f.status === "added",
+      })),
+    };
+  },
+
+  /** The last commit, reachable from `sha`, that touched `path`. */
+  lastCommitForPath: async (slug, sha, path) => {
+    const qs = new URLSearchParams({ sha, path, per_page: "1" });
+    const rows = await proxyFetch("github", `repos/${encodeURI(slug)}/commits?${qs}`);
+    return rows?.[0]?.sha || null;
+  },
+
+  /** Merged PRs a commit belongs to. */
+  pullsForCommit: async (slug, sha) => {
+    const rows = await proxyFetch("github", `repos/${encodeURI(slug)}/commits/${sha}/pulls`);
+    return (Array.isArray(rows) ? rows : [])
+      .filter((p) => p?.merged_at)
+      .map((p) => ({ number: p.number, title: p.title || "", mergedAt: p.merged_at, url: p.html_url }));
+  },
+
   myOpenPulls: () =>
     proxyFetch(
       "github",

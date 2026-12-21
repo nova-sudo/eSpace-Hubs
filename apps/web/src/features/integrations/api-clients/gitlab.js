@@ -48,6 +48,49 @@ export const gitlabApi = {
       .filter(Boolean);
   },
 
+  /** Every merged MR in one project since a date, ANY author. */
+  mergedInProject: (projectId, isoDate) =>
+    gitlabPaginate(
+      (page) =>
+        `projects/${encodeURIComponent(projectId)}/merge_requests?state=merged&updated_after=${encodeURIComponent(isoDate)}&per_page=${GL_PER_PAGE}&page=${page}&order_by=created_at&sort=desc`,
+    ),
+
+  /** What an MR changed, and the base commit it was made against. */
+  mrChanges: async (projectId, iid) => {
+    const mr = await proxyFetch(
+      "gitlab",
+      `projects/${encodeURIComponent(projectId)}/merge_requests/${encodeURIComponent(iid)}/changes`,
+    );
+    return {
+      baseSha: mr?.diff_refs?.base_sha || null,
+      files: (Array.isArray(mr?.changes) ? mr.changes : []).map((c) => ({
+        path: c.old_path || c.new_path,
+        added: c.new_file === true,
+      })),
+    };
+  },
+
+  /** The last commit, reachable from `sha`, that touched `path`. */
+  lastCommitForPath: async (projectId, sha, path) => {
+    const qs = new URLSearchParams({ ref_name: sha, path, per_page: "1" });
+    const rows = await proxyFetch(
+      "gitlab",
+      `projects/${encodeURIComponent(projectId)}/repository/commits?${qs}`,
+    );
+    return rows?.[0]?.id || null;
+  },
+
+  /** Merged MRs a commit belongs to. */
+  mrsForCommit: async (projectId, sha) => {
+    const rows = await proxyFetch(
+      "gitlab",
+      `projects/${encodeURIComponent(projectId)}/repository/commits/${sha}/merge_requests`,
+    );
+    return (Array.isArray(rows) ? rows : [])
+      .filter((m) => m?.merged_at)
+      .map((m) => ({ number: m.iid, title: m.title || "", mergedAt: m.merged_at, url: m.web_url }));
+  },
+
   myOpenMRs: () =>
     proxyFetch("gitlab", "merge_requests?scope=created_by_me&state=opened&per_page=50"),
 

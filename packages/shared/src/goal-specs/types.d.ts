@@ -18,6 +18,7 @@ export const SPEC_KINDS: Readonly<{
   readonly ASSISTED_SHARE: "ASSISTED_SHARE";
   readonly LABEL_SHARE: "LABEL_SHARE";
   readonly TICKET_TYPE_SHARE: "TICKET_TYPE_SHARE";
+  readonly DEFECT_RATE: "DEFECT_RATE";
   readonly DEPLOY_FREQUENCY: "DEPLOY_FREQUENCY";
   readonly LEAD_TIME: "LEAD_TIME";
   readonly BUILD_PASS_RATE: "BUILD_PASS_RATE";
@@ -59,6 +60,7 @@ export const SOURCE_METRICS: Readonly<{
   readonly ASSISTED_SHARE: "assisted_share";
   readonly LABEL_SHARE: "label_share";
   readonly TICKET_TYPE_SHARE: "ticket_type_share";
+  readonly DEFECT_RATE: "defect_rate";
   readonly DEPLOY_FREQUENCY: "deploy_frequency";
   readonly LEAD_TIME: "lead_time";
   readonly BUILD_PASS_RATE: "build_pass_rate";

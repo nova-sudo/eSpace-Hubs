@@ -12,6 +12,17 @@ export {
 } from "./ticket-cycle";
 export { avgReviewerComments } from "./rounds";
 export { quarterOf, quartersToDate, mergedInQuarter } from "./quarter";
+export {
+  classifyFix,
+  disputedFixes,
+  escapedDefects,
+  isPlainFix,
+  mrKey,
+  pickOrigin,
+  repairedPaths,
+  revertedNumber,
+  rootCauseFrom,
+} from "./escaped-defects";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {

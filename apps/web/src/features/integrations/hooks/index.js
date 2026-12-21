@@ -18,6 +18,7 @@ export { useAuthoredPrsSince } from "./use-authored-prs";
 export { useGithubReviewCounts } from "./use-github-review-counts";
 export { useRepoOptions } from "./use-repo-options";
 export { useLabelOptions } from "./use-label-options";
+export { useEscapedDefects } from "./use-escaped-defects";
 export { useJiraIssueTypes } from "./use-jira-issue-types";
 export { useProviderLinks } from "./use-provider-links";
 export { useGithubEventsSince } from "./use-github-events";

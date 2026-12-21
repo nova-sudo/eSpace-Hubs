@@ -18,7 +18,7 @@
  *   expect based on `spec.source.metric`.
  */
 
-import { startOfYearIso, startOfYearMs, DAY_MS } from "@/lib/date";
+import { isoDaysAgo, startOfYearIso, startOfYearMs, DAY_MS } from "@/lib/date";
 import {
   useCombinedMergedSince,
   useGitlabMergedSince,
@@ -40,6 +40,8 @@ import {
   ticketTypeSharePct,
   parseTicketTypes,
   useJiraIssueTypes,
+  useEscapedDefects,
+  escapedDefects,
   medianTurnaroundDays,
   mergedWithin,
   mergedTrend,
@@ -141,7 +143,10 @@ export function useDataSource(source) {
 
   // One pair of merged-list hooks serves merged_count, avg_rounds,
   // median_turnaround, and linkage_pct.
-  const merged = useMergedByProvider(provider, sinceIso);
+  // A defect found this quarter may be in work merged last year, so defects
+  // look a full year back. Same shared fetch either way.
+  const isDefects = metric === SOURCE_METRICS.DEFECT_RATE;
+  const merged = useMergedByProvider(provider, isDefects ? isoDaysAgo(365) : sinceIso);
   const filteredMerged = repoFilter
     ? filterMrsByRepo(merged.data, repoFilter)
     : merged.data;
@@ -172,6 +177,10 @@ export function useDataSource(source) {
   const issueTypes = useJiraIssueTypes(
     metricNeedsJiraIssueTypes(metric) ? windowedMerged : null,
   );
+
+  // DEFECT_RATE reads everyone's fixes in the repos this person ships to.
+  // Waits for the whole merged list: half of it would name half the repos.
+  const defects = useEscapedDefects(isDefects && !merged.isLoading ? filteredMerged : null);
 
   if (!source || !metric) {
     return {
@@ -435,6 +444,35 @@ export function useDataSource(source) {
           .filter(Boolean)
           .join("; "),
         error: merged.error || issueTypes.error,
+      }),
+    };
+  }
+
+  if (isDefects) {
+    const quarter = quarterOf();
+    const data = defects.data ? escapedDefects({ mrs: filteredMerged, fixes: defects.data }) : null;
+    return {
+      data: data && { ...data, plainFixes: defects.plainFixes, jiraConnected: defects.jiraConnected },
+      isLoading: merged.isLoading || defects.isLoading,
+      error: merged.error || defects.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      provenance: provenanceFor({
+        sample: data ? data.deliverables : null,
+        unit: "MRs",
+        window: quarter.label,
+        fetchedAt: defects.fetchedAt || merged.fetchedAt,
+        // Only what someone marked as a defect can be counted.
+        truncated: true,
+        note: [
+          defects.fixesBeyondCap > 0 ? `older fixes not traced: ${defects.fixesBeyondCap}` : null,
+          defects.reposBeyondCap > 0 ? `repos not searched: ${defects.reposBeyondCap}` : null,
+          defects.jiraConnected ? null : "Jira is not connected, so bug tickets are not seen",
+          "counts only fixes marked as a revert, bug or hotfix, so this is the fewest there can be",
+        ]
+          .filter(Boolean)
+          .join("; "),
+        error: merged.error || defects.error,
       }),
     };
   }

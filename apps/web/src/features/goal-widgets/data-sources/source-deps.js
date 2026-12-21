@@ -32,6 +32,8 @@ export {
   ticketTypeSharePct,
   parseTicketTypes,
   useJiraIssueTypes,
+  useEscapedDefects,
+  escapedDefects,
   medianTurnaroundDays,
   mergedWithin,
   mergedTrend,
