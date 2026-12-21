@@ -21,9 +21,9 @@
  * still gets its own fetch, keyed on its `since` snapped to local midnight
  * so the key is stable for the whole day.
  *
- * Keys therefore change at most once per day (the canonical start moves at
- * local midnight), which is what lets the persisted SWR cache serve a
- * revisit without touching the provider.
+ * SWR keys use `windowKey`, which names a canonical window instead of dating
+ * it. A dated key changed every midnight, so each morning's first visit could
+ * not find what was saved the day before and waited for the whole download.
  */
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -88,6 +88,17 @@ export function resolveFetchWindow(since, canonicals, now = new Date()) {
     if (c && Date.parse(c) <= wanted) return { fetchIso: c, filterIso };
   }
   return { fetchIso: snapSinceIso(since, now), filterIso };
+}
+
+/**
+ * The part of an SWR key that says which window was fetched. A canonical window
+ * only ever moves forward, so a list saved under its name on an earlier day
+ * still covers today's window; the hooks trim it and refetch in the background.
+ */
+export function windowKey(fetchIso, now = new Date()) {
+  if (fetchIso === canonicalMergedSinceIso(now)) return "year";
+  if (fetchIso === canonicalEventsSinceIso(now)) return "recent";
+  return fetchIso;
 }
 
 /** The caller's exact cutoff (un-snapped) as an ISO string. */

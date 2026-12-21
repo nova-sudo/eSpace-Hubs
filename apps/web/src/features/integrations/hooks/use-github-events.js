@@ -8,6 +8,7 @@ import {
   canonicalEventsSinceIso,
   filterEventsSince,
   resolveFetchWindow,
+  windowKey,
 } from "./provider-windows";
 
 /**
@@ -33,12 +34,15 @@ export function useGithubEventsSince(since) {
   const win = resolveFetchWindow(since, [canonicalEventsSinceIso()]);
   const filterIso = win?.filterIso ?? null;
   const fetchIso = win ? canonicalEventsSinceIso() : null;
-  const swr = useSwrIf(isConnected("github") && Boolean(fetchIso), `github:events:${fetchIso}`, () =>
-    githubApi.myEventsSince(fetchIso),
+  // Normalized before it is cached, like the merged list (see use-github-merged).
+  const swr = useSwrIf(
+    isConnected("github") && Boolean(fetchIso),
+    `github:events:v2:${windowKey(fetchIso)}`,
+    async () => normalizeGithubEvents(await githubApi.myEventsSince(fetchIso)),
   );
   // Client-side trim to the requested window — GitHub's endpoint ignores date.
   const data = useMemo(
-    () => (swr.data ? filterEventsSince(normalizeGithubEvents(swr.data), filterIso) : swr.data),
+    () => (swr.data ? filterEventsSince(swr.data, filterIso) : swr.data),
     [swr.data, filterIso],
   );
   return { ...swr, data };

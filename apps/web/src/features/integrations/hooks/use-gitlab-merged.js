@@ -8,6 +8,7 @@ import {
   canonicalMergedSinceIso,
   filterMergedSince,
   resolveFetchWindow,
+  windowKey,
 } from "./provider-windows";
 
 /**
@@ -21,7 +22,7 @@ export function useGitlabMergedSince(since) {
   const fetchIso = win?.fetchIso ?? null;
   const filterIso = win?.filterIso ?? null;
   // `since = null` means "not needed" — skip rather than fetch with no date.
-  const swr = useSwrIf(isConnected("gitlab") && Boolean(fetchIso), `gitlab:merged:${fetchIso}`, () =>
+  const swr = useSwrIf(isConnected("gitlab") && Boolean(fetchIso), `gitlab:merged:${windowKey(fetchIso)}`, () =>
     gitlabApi.myMergedSince(fetchIso).then(normalizeGitlabMerged),
   );
   const data = useMemo(

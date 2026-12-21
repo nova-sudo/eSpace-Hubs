@@ -9,6 +9,7 @@ import {
   canonicalMergedSinceIso,
   filterEventsSince,
   resolveFetchWindow,
+  windowKey,
 } from "./provider-windows";
 
 /**
@@ -60,14 +61,14 @@ export function useGithubPrEventsSince(since) {
   const filterIso = win?.filterIso ?? null;
   const swr = useSwrIf(
     isConnected("github") && Boolean(fetchIso),
-    `github:pr-events:${fetchIso}`,
-    () => githubApi.myAuthoredPrsSince(fetchIso),
+    `github:pr-events:v2:${windowKey(fetchIso)}`,
+    async () => synthesisePrEvents(await githubApi.myAuthoredPrsSince(fetchIso)),
   );
   // Apply the caller's cutoff client-side: the fetch covers a wider window,
   // and search-issues filters by `created:>=DAY` which is day-granular, so
   // a PR created earlier in the boundary day could slip through too.
   const data = useMemo(
-    () => (swr.data ? filterEventsSince(synthesisePrEvents(swr.data), filterIso) : swr.data),
+    () => (swr.data ? filterEventsSince(swr.data, filterIso) : swr.data),
     [swr.data, filterIso],
   );
   return { ...swr, data };

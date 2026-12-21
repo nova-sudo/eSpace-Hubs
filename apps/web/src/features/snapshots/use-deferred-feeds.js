@@ -4,8 +4,18 @@ import { useCallback, useEffect, useRef } from "react";
 import {
   useCombinedEventsSince,
   useCombinedMergedSince,
+  isLastKnown,
   useJiraTickets,
 } from "@/features/integrations";
+
+/**
+ * A feed as a capture may use it. A snapshot is kept for good, so numbers saved
+ * by an earlier visit don't count: wait for this visit's, or go without.
+ */
+const forCapture = (feed) => {
+  const old = isLastKnown(feed.fetchedAt);
+  return { data: old ? undefined : feed.data, waiting: feed.isLoading || (old && !feed.error) };
+};
 
 /** How long a lazy capture waits for its feeds before giving up. */
 export const FEEDS_WAIT_MS = 60_000;
@@ -26,19 +36,22 @@ export const FEEDS_WAIT_MS = 60_000;
  * integrations' `provider-windows.js`), so when another surface already
  * loaded them the feeds resolve from cache with no request at all.
  *
- * `settled` is true once every armed feed has finished (data or error, or
- * skipped because the provider isn't connected).
+ * `settled` is true once every armed feed has finished (fresh data or an error,
+ * or skipped because the provider isn't connected).
  */
 export function useDeferredFeeds({ armed, mergedSince, eventsSince, needJira = false }) {
   const merged = useCombinedMergedSince(armed ? mergedSince : null);
   const events = useCombinedEventsSince(armed ? eventsSince : null);
   const jira = useJiraTickets(Boolean(armed && needJira));
 
+  const mrsFeed = forCapture(merged);
+  const eventsFeed = forCapture(events);
+  const jiraFeed = forCapture(jira);
   const settled =
-    Boolean(armed) && !merged.isLoading && !events.isLoading && !jira.isLoading;
+    Boolean(armed) && !mrsFeed.waiting && !eventsFeed.waiting && !jiraFeed.waiting;
   const error = merged.error || events.error || (needJira ? jira.error : null) || null;
 
-  const latest = { mrs: merged.data, events: events.data, jira: jira.data, error, settled };
+  const latest = { mrs: mrsFeed.data, events: eventsFeed.data, jira: jiraFeed.data, error, settled };
   const latestRef = useRef(latest);
   latestRef.current = latest;
   const waitersRef = useRef([]);
@@ -48,7 +61,7 @@ export function useDeferredFeeds({ armed, mergedSince, eventsSince, needJira = f
     const waiters = waitersRef.current;
     waitersRef.current = [];
     for (const w of waiters) w.resolve(latestRef.current);
-  }, [settled, merged.data, events.data, jira.data, error]);
+  }, [settled, mrsFeed.data, eventsFeed.data, jiraFeed.data, error]);
 
   // Unmount: release anyone still waiting so a pending capture can't hang.
   useEffect(
@@ -83,9 +96,9 @@ export function useDeferredFeeds({ armed, mergedSince, eventsSince, needJira = f
   }, []);
 
   return {
-    mrs: merged.data,
-    events: events.data,
-    jira: jira.data,
+    mrs: mrsFeed.data,
+    events: eventsFeed.data,
+    jira: jiraFeed.data,
     error,
     settled,
     isLoading: Boolean(armed) && !settled,

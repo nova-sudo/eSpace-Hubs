@@ -22,6 +22,7 @@ export { useIntegrations } from "./use-integrations";
 export { refreshIntegrationData } from "./refresh";
 export {
   ProviderCacheConfig,
+  isLastKnown,
   useProviderFreshness,
   useProviderActivity,
   useLiveStatus,

@@ -8,6 +8,7 @@ import {
   canonicalMergedSinceIso,
   filterMergedSince,
   resolveFetchWindow,
+  windowKey,
 } from "./provider-windows";
 
 /**
@@ -27,16 +28,17 @@ export function useGithubMergedSince(since) {
   const win = resolveFetchWindow(since, [canonicalMergedSinceIso()]);
   const fetchIso = win?.fetchIso ?? null;
   const filterIso = win?.filterIso ?? null;
-  const swr = useSwrIf(isConnected("github") && Boolean(fetchIso), `github:merged:${fetchIso}`, () =>
-    githubApi.myMergedSince(fetchIso),
-  );
-  const normalized = useMemo(
-    () => (swr.data ? normalizeGithubMergedSearch(swr.data) : swr.data),
-    [swr.data],
+  // Normalized before it is cached: a year of raw search rows is over the
+  // cache's size limit, so it was never saved and every visit downloaded it
+  // again. "v2" because older caches hold raw rows under the plain key.
+  const swr = useSwrIf(
+    isConnected("github") && Boolean(fetchIso),
+    `github:merged:v2:${windowKey(fetchIso)}`,
+    async () => normalizeGithubMergedSearch(await githubApi.myMergedSince(fetchIso)),
   );
   const data = useMemo(
-    () => (normalized ? filterMergedSince(normalized, filterIso) : normalized),
-    [normalized, filterIso],
+    () => (swr.data ? filterMergedSince(swr.data, filterIso) : swr.data),
+    [swr.data, filterIso],
   );
   return { ...swr, data };
 }
