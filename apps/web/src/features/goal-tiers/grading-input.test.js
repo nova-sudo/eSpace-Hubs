@@ -275,3 +275,29 @@ test("a goal with no write-up ceiling is not told about timeliness at all", () =
   const out = buildCurrentData(spec, [entry({ severity: "P3" }, Date.now())], null, null);
   assert.doesNotMatch(out, /write-up timeliness/);
 });
+
+test("a plan is graded on its own periods, without a replaced plan's entries or notes", () => {
+  const spec = {
+    widget: SPEC_KINDS.COMPOSED,
+    fields: [{ id: "done", kind: "checkbox", label: "Done" }],
+    composed: {
+      cadence: "weekly",
+      cycleStart: "2026-01-04",
+      cycleEnd: "2026-01-17",
+      periods: [{ key: "a", label: "Draft" }, { key: "b", label: "Sign-off" }],
+    },
+  };
+  const out = buildCurrentData(
+    spec,
+    [
+      entry({ periodKey: "2026-W1", values: { done: true } }, Date.UTC(2026, 0, 7), "drafted"),
+      entry({ periodKey: "2026-01", values: { done: true } }, Date.UTC(2026, 0, 16), "old monthly note"),
+    ],
+    null,
+    null,
+  );
+  assert.match(out, /1 of 2 weekly periods complete/);
+  assert.match(out, /Not complete: 2026-W2 Sign-off/);
+  assert.match(out, /drafted/);
+  assert.doesNotMatch(out, /old monthly note/);
+});

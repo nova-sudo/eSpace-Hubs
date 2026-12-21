@@ -103,10 +103,15 @@ export {
   currentPeriodKey,
   deriveCycleEndIso,
   enumerateWindows,
+  isReplacedPlanEntry,
   specTrackingStart,
   toIsoDay,
   windowKeyAliases,
 } from "./windows.js";
+
+// What a COMPOSED plan's entries say, for the tier graders (web and MCP).
+export { fieldsForPeriodKey } from "./field-resolution.js";
+export { planGradingText } from "./plan-progress.js";
 
 // The Sunday-anchored work week (UTC) — the one week model shared by cadence
 // windows, snapshots and the API scheduler.

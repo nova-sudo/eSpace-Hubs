@@ -57,6 +57,9 @@ export {
   specCadence,
   resolvePeriodContent,
   resolveNestedPeriodContent,
+  fieldsForPeriodKey,
+  isReplacedPlanEntry,
+  planGradingText,
   resolveLadders,
   validateSpec,
 } from "@espace-devhub/shared/goal-specs";

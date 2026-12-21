@@ -17,6 +17,7 @@ import {
   checkGoalPlan,
   compareCycles,
   gapToNextTier,
+  planDataSummary,
   progressReport,
   tierDataSummary,
   tierLadderFor,
@@ -186,6 +187,28 @@ test("tierLadderFor and tierDataSummary build the grader's input", () => {
   assert.match(text, /- W51: 3 PRs \(2 entries\)/);
   assert.match(text, /2026-12-20 \[W51\]: Value: 3 PRs \(note: good week\)/);
   assert.ok(tierDataSummary(detail(), 40).length <= 40);
+});
+
+test("planDataSummary counts the plan's periods, not a replaced plan's entries", () => {
+  const spec = {
+    widget: "COMPOSED",
+    fields: [{ id: "done", kind: "checkbox", label: "Done" }],
+    composed: { cadence: "weekly", cycleStart: "2026-11-29", cycleEnd: "2026-12-12", periods: [{ key: "a", label: "Trial" }, { key: "b", label: "Sign-off" }] },
+  };
+  const row = (day: string, periodKey: string, done: boolean, note: string | null = null) => ({
+    id: day, ts: Date.parse(`${day}T12:00:00Z`), value: { periodKey, values: { done } }, note, source: "mcp",
+  });
+  // Newest first: the two rows for week 1 share a time, and the newer one wins.
+  const text = planDataSummary(
+    spec,
+    [row("2026-12-02", "2026-W1", true, "ran it"), row("2026-12-02", "2026-W1", false), row("2026-11-30", "2026-11", true, "old note")],
+    Date.parse("2026-12-21T12:00:00Z"),
+  );
+  assert.match(text, /1 of 2 weekly periods complete/);
+  assert.match(text, /Not complete: 2026-W2 Sign-off\./);
+  assert.match(text, /ran it/);
+  assert.doesNotMatch(text, /old note/);
+  assert.match(planDataSummary(spec, [], 0), /Nothing logged yet/);
 });
 
 test("rubricLines strips bullets and blank lines", () => {

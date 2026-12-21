@@ -5,9 +5,9 @@
  * No IO here, so it is unit-tested directly (mcp-analysis.test.ts).
  */
 
-import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
+import { GOAL_STATUS, isReplacedPlanEntry, planGradingText, specCadence } from "@espace-devhub/shared/goal-specs";
 import type { GoalCycleReportRow, GoalL1, GoalTier } from "../../db/types.js";
-import type { GoalDetail, GoalHealth, GoalTreeView, SnapshotView } from "./data.js";
+import type { GoalDetail, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
 
 export const TIER_ORDER: readonly GoalTier[] = [
   "not_achieved",
@@ -368,5 +368,22 @@ export function tierDataSummary(detail: GoalDetail, max = 8_000): string {
     for (const ev of detail.evidence.slice(0, 15)) lines.push(`- ${ev.ts.slice(0, 10)}: ${ev.text}`);
   }
   const out = lines.join("\n");
+  return out.length > max ? `${out.slice(0, max - 1)}…` : out;
+}
+
+/**
+ * The grader's data for a plan: the same per-period summary the website
+ * grades on. `entries` newest first, as goalInputs returns them.
+ */
+export function planDataSummary(spec: Record<string, unknown>, entries: RawEntry[], now: number, max = 8_000): string {
+  const cadence = specCadence(spec);
+  const notes = entries
+    .filter((e) => e.note?.trim() && !isReplacedPlanEntry(e, cadence))
+    .slice(0, 6)
+    .map((e) => `- ${new Date(e.ts).toISOString().slice(0, 10)}: ${e.note!.trim().slice(0, 240)}`);
+  const out = [
+    planGradingText(spec, [...entries].reverse(), now) || "Nothing logged yet.",
+    ...(notes.length > 0 ? ["Notes:", ...notes] : []),
+  ].join("\n");
   return out.length > max ? `${out.slice(0, max - 1)}…` : out;
 }

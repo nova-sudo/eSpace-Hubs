@@ -17,7 +17,6 @@ import { useSnapshots } from "@/features/snapshots";
 import {
   useGoalInputs,
   getInputsState,
-  currentPeriodKey,
   buildCycleWindows,
   cadenceConsistency,
   composedCycleBounds,
@@ -26,8 +25,15 @@ import {
   cycleEvidenceToText,
 } from "@/features/goal-inputs";
 import { useGoalContext, useIsContextComplete } from "@/features/goal-context";
-import { SPEC_KINDS, specCadence, isSingleRecordWidget, resolveLadders } from "@/features/goal-specs";
-import { fieldsForPeriodKey } from "./composed-field-resolution.js";
+import {
+  SPEC_KINDS,
+  specCadence,
+  isReplacedPlanEntry,
+  isSingleRecordWidget,
+  resolveLadders,
+  fieldsForPeriodKey,
+  planGradingText,
+} from "@/features/goal-specs";
 import { useEvidenceManifest, evidenceManifestToText } from "./use-evidence-manifest.js";
 import { readLocks, useGoalLocks } from "@/features/goal-locks";
 import {
@@ -157,7 +163,8 @@ function readingToText(reading) {
  */
 export function buildCurrentData(spec, entries, reading, liveReading) {
   const body = currentDataBody(spec, entries, reading, liveReading);
-  const notes = noteLines(entries);
+  const cadence = specCadence(spec);
+  const notes = noteLines((entries || []).filter((e) => !isReplacedPlanEntry(e, cadence)));
   if (notes.length === 0) return body;
   // Appended rather than woven into each branch: every widget kind stores its
   // note in the same place on the entry, so one seam carries all of them and
@@ -231,140 +238,10 @@ function currentDataBody(spec, entries, reading, liveReading) {
           : "no evidence attached to any period",
       ].join(". ");
     }
-    // The generative widget — serialize its declarative field schema +
-    // captured values + per-field evidence. Period-resetting COMPOSED goals
-    // are graded across EVERY submitted period (each is one cycle of the
-    // goal), not just the current calendar period — so a fully-documented Q1
-    // counts even while the current quarter is still empty.
-    case SPEC_KINDS.COMPOSED: {
-      const fields = Array.isArray(spec.fields) ? spec.fields : [];
-      if (fields.length === 0) return readingToText(reading);
-      const composedBounds = composedCycleBounds(spec);
-      const curKey = currentPeriodKey(
-        spec.composed?.cadence,
-        Date.now(),
-        composedBounds.cycleStart,
-        composedBounds.cycleEnd,
-      );
-
-      // Latest record per period (entries are ts-ascending → last write wins).
-      const byPeriod = new Map();
-      for (const e of list) {
-        const v = e?.value;
-        if (!v || typeof v !== "object") continue;
-        byPeriod.set(v.periodKey ?? "__single__", v);
-      }
-      if (byPeriod.size === 0) return readingToText(reading);
-
-      // Field set PER PERIOD, not one fixed list — a nested-cadence entry
-      // (compound periodKey "2026-Q1::2026-W3") stores values keyed by the
-      // NESTED level's field ids, not the top-level `fields` above. See
-      // `fieldsForPeriodKey`. A non-nested key just gets `fields` back.
-      const recComplete = (rec, pk) => {
-        const recFields = fieldsForPeriodKey(spec, pk);
-        const required = recFields.filter((f) => !f.optional);
-        const vals = rec?.values && typeof rec.values === "object" ? rec.values : {};
-        return (
-          required.length > 0 &&
-          required.every((f) => {
-            const v = vals[f.id];
-            return f.kind === "checkbox" ? v === true : v != null && v !== "";
-          })
-        );
-      };
-      const renderPeriod = (pk, rec) => {
-        const recFields = fieldsForPeriodKey(spec, pk);
-        const vals = rec?.values && typeof rec.values === "object" ? rec.values : {};
-        const ev = rec?.evidence && typeof rec.evidence === "object" ? rec.evidence : {};
-        const filled = recFields.filter((f) => {
-          const v = vals[f.id];
-          return f.kind === "checkbox" ? v === true : v != null && v !== "";
-        }).length;
-        const lines = recFields.map((f) => {
-          const v = vals[f.id];
-          const blank = v == null || v === "";
-          const shown = blank
-            ? "—"
-            : f.kind === "checkbox"
-              ? v
-                ? "yes"
-                : "no"
-              : `${v}${f.unit ? ` ${f.unit}` : ""}`;
-          const proof = ev[f.id] ? ` [evidence: ${ev[f.id]}]` : "";
-          return `${f.label}: ${shown}${proof}`;
-        });
-        const tag =
-          pk === "__single__" ? "record" : `${pk}${pk === curKey ? " (current period)" : ""}`;
-        return `• ${tag} — ${filled}/${recFields.length} fields, ${
-          recComplete(rec, pk) ? "COMPLETE" : "incomplete"
-        }: ${lines.join("; ")}`;
-      };
-
-      // The cycle's OWN windows, so the summary can say where in the cycle we
-      // are and can tell an in-cycle period from an orphan. A period key
-      // written before the cycle's dates were edited no longer tiles the
-      // cycle; it must not inflate the denominator the grader reasons about.
-      const cycle = buildCycleWindows({
-        entries: list,
-        cadence: spec.composed?.cadence,
-        now: Date.now(),
-        ...composedBounds,
-      });
-      const cycleWindows = Array.isArray(cycle?.windows) ? cycle.windows : [];
-      const inCycle = new Set(cycleWindows.map((w) => w.key));
-      // "before" = ended before this tracker existed and never backfilled —
-      // not a period the user owed, so not part of "elapsed".
-      const elapsed = cycleWindows.filter(
-        (w) => w.state !== "future" && w.state !== "current" && w.state !== "before",
-      ).length;
-      const trackedCount = Number.isFinite(cycle?.total) ? cycle.total : cycleWindows.length;
-
-      // Newest period first; cap to bound the prompt for high-frequency
-      // cadences (weekly/daily). Quarterly/monthly fit comfortably.
-      const CAP = 8;
-      const allKeys = [...byPeriod.keys()].sort().reverse();
-      const keys = allKeys.filter(
-        (pk) => pk === "__single__" || inCycle.size === 0 || inCycle.has(pk),
-      );
-      const orphanCount = allKeys.length - keys.length;
-      const blocks = keys.slice(0, CAP).map((pk) => renderPeriod(pk, byPeriod.get(pk)));
-      const completeCount = keys.filter((pk) => recComplete(byPeriod.get(pk), pk)).length;
-      let streak = 0;
-      for (const pk of keys) {
-        if (recComplete(byPeriod.get(pk), pk)) streak += 1;
-        else break;
-      }
-
-      // Two different measures, named as two different things. A period is
-      // LOGGED when an entry exists for it (what the cadence strip counts) and
-      // COMPLETE when every required field of that period holds a value.
-      // Reporting only the second made a goal with 12 logged weeks read to the
-      // grader as "0 periods", which is true but lands as "did nothing".
-      const cadenceNoun = spec.composed?.cadence || "period";
-      const head =
-        `composed widget — ${keys.length} period(s) logged, of which ${completeCount} have ` +
-        `every required field filled; streak of consecutive complete periods ` +
-        `(newest back): ${streak}.` +
-        (cycleWindows.length
-          ? ` Cycle progress: ${elapsed} of ${trackedCount} ${cadenceNoun} window(s) ` +
-            `have elapsed, so the cycle is ` +
-            `${elapsed >= trackedCount ? "COMPLETE" : "STILL RUNNING"}.` +
-            (cycle.beforeCount > 0
-              ? ` ${cycle.beforeCount} earlier window(s) ended before this tracker was created — ` +
-                `optional backfill, NOT missed periods; do not count them against the user.`
-              : "")
-          : "") +
-        ` Judge the achievement tier across the periods below. Tiers that describe a single ` +
-        `cycle (e.g. "achieved") are met when the most recent LOGGED period satisfies them ` +
-        `— ignore not-yet-started future periods. Tiers that say "every period" require ALL ` +
-        `logged periods to satisfy them.` +
-        (orphanCount > 0
-          ? ` Ignoring ${orphanCount} entr(ies) whose period no longer falls inside the cycle ` +
-            `(its dates were edited after they were written).`
-          : "") +
-        (keys.length > CAP ? ` Showing the ${CAP} most recent of ${keys.length} periods.` : "");
-      return [head, ...blocks].join("\n");
-    }
+    // A plan is judged on its periods, not its entries. The summary is shared
+    // with the MCP grading preview, so both count the same way.
+    case SPEC_KINDS.COMPOSED:
+      return planGradingText(spec, list) || readingToText(reading);
     case SPEC_KINDS.COUNTER: {
       const sum = list.reduce((s, e) => s + (Number(e?.value) || 0), 0);
       return `current total: ${sum}`;

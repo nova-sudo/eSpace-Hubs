@@ -208,7 +208,7 @@ export function planGrid(spec: Obj, entries: RawEntry[], now: number): PlanGrid 
   const composed = composedOf(spec);
   const cadence = str(composed.cadence);
   const cycle = buildCycleWindows({
-    entries: entries.map((e) => ({ ts: e.ts })),
+    entries,
     cadence,
     now,
     ...composedCycleBounds(spec),

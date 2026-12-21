@@ -27,6 +27,7 @@ import type {
 import {
   buildCycleWindows,
   composedCycleBounds,
+  isReplacedPlanEntry,
   isSingleRecordWidget,
   resolveLadders,
   specCadence,
@@ -361,7 +362,7 @@ export function aggregateWindows(args: {
   if (!cadence) return null;
   const list = args.entries
     .map((e) => ({ ts: e.ts instanceof Date ? e.ts.getTime() : Number(e.ts), value: e.value }))
-    .filter((e) => Number.isFinite(e.ts));
+    .filter((e) => Number.isFinite(e.ts) && !isReplacedPlanEntry(e, cadence));
   const cycle = buildCycleWindows({
     entries: list,
     cadence,

@@ -19,6 +19,7 @@ import {
   checkGoalPlan,
   compareCycles,
   gapToNextTier,
+  planDataSummary,
   progressReport,
   tierDataSummary,
   tierLadderFor,
@@ -33,6 +34,8 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 const AI_READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: true } as const;
 
 const MAX_ANALYZE = 10;
+/** A goal's entries read for one plan grade; the same cap as get_period. */
+const ENTRY_LIMIT = 500;
 
 export function registerAnalysisTools(
   server: McpServer,
@@ -123,6 +126,7 @@ export function registerAgentTools(
   agents: McpAgents,
   budget: AgentBudget,
   run: Run,
+  now: () => Date,
 ): void {
   const budgetKey = principal.tokenId.toHexString();
 
@@ -228,11 +232,15 @@ export function registerAgentTools(
           "This goal has no tier criteria to grade against. Set up its tracker first.",
         );
       }
+      const plan = detail.spec?.widget === "COMPOSED" ? await data.goalSpec(principal, goal_id) : null;
+      const currentData = plan
+        ? planDataSummary(plan, await data.goalInputs(principal, goal_id, ENTRY_LIMIT), now().getTime())
+        : tierDataSummary(detail);
       budget.spend(budgetKey);
       const out = await agents.gradeTier({
         goalTitle: detail.goal.title,
         tiers,
-        currentData: tierDataSummary(detail),
+        currentData,
       });
       return {
         goal: { id: detail.goal.id, title: detail.goal.title },
