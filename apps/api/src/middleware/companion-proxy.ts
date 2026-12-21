@@ -128,7 +128,11 @@ function shouldBypassCompanion(rawUrl: string): boolean {
   return (
     path.startsWith("/api/v1/auth/") ||
     path.startsWith("/api/v1/admin/") ||
-    path.startsWith("/api/v1/companion/")
+    path.startsWith("/api/v1/companion/") ||
+    // MCP tokens live only in the deployed Mongo, like pairing rows.
+    path === "/api/v1/mcp" ||
+    path.startsWith("/api/v1/mcp/") ||
+    path.startsWith("/api/v1/mcp-tokens")
   );
 }
 

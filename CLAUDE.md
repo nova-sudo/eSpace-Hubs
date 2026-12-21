@@ -262,6 +262,7 @@ npm run dev                  # http://localhost:3000
 | Cycle archives | ✅ | Replace-import freezes the tree + a per-goal report card (`goal_cycles`); "Past cycles" viewer |
 | Evidence export (.md / .pdf) | ✅ | Client renderer → blob; `@react-pdf/renderer` (dynamic import) |
 | Companion (Crealogix) | ✅ | Desktop app tunnels `/integrations/*`; a stale heartbeat now 502s provider routes instead of serving cloud data |
+| MCP server (AI assistants) | ✅ read-only | `POST /api/v1/mcp` (`apps/api/src/modules/mcp/`): stateless Streamable HTTP via `@modelcontextprotocol/sdk`, bearer `esh_mcp_…` personal tokens (`mcp_tokens`, sha256 only, revocable, expiring) minted in Settings → AI assistants (`/api/v1/mcp-tokens`). Eight read tools over the caller's own data; goal health/detail reuse the manager board's server-side `computeGoalHealth` / `computeGoalDetail`. One `mcp.tool_call` audit row per call. Write tools, agent tools and OAuth sign-in are later phases |
 | Performance cycles model | ✗ by convention | Cycle = calendar year everywhere (#227); no `performance_cycles` collection |
 
 ## Open questions

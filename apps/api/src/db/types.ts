@@ -1440,6 +1440,38 @@ export interface CompanionDevice {
   createdByUa: string | null;
 }
 
+/** Scopes an MCP access token can carry. Phase 1 grants read only. */
+export const ALL_MCP_SCOPES = ["goals:read"] as const;
+export type McpScope = (typeof ALL_MCP_SCOPES)[number];
+
+/**
+ * Personal access token for the MCP endpoint (`/api/v1/mcp`). Same
+ * custody as CompanionDevice: only the SHA-256 of the token is stored,
+ * the plaintext is shown once at creation. `prefix` is the first
+ * characters of the plaintext so the Settings list can tell tokens apart.
+ */
+export interface McpToken {
+  _id: ObjectId;
+  userId: ObjectId;
+  orgId: ObjectId;
+  /** SHA-256 of the bearer token, base64url-encoded. */
+  tokenHash: string;
+  /** Display-only leading characters of the token, e.g. "esh_mcp_a1b2". */
+  prefix: string;
+  /** User-chosen label, e.g. "Claude Desktop". */
+  name: string;
+  scopes: McpScope[];
+  createdAt: Date;
+  /** Null until the token is first used. */
+  lastUsedAt: Date | null;
+  /** Name/version the MCP client reported on its last call, if any. */
+  lastClient: string | null;
+  /** Hard expiry. Null = no expiry. */
+  expiresAt: Date | null;
+  /** When the user revoked the token. Null = active. */
+  revokedAt: Date | null;
+}
+
 /**
  * In-flight device pairing. Created when the companion calls
  * /companion/pair/start; consumed (turned into a CompanionDevice) when

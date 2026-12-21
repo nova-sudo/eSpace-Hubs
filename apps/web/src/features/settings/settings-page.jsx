@@ -8,6 +8,7 @@ import { Button, PageContainer, PageHeader, SegmentedControl } from "@/component
 import { useSession } from "@/features/auth";
 import { useActiveHub, useHubLink } from "@/features/hubs";
 import { NotificationPreferences } from "@/features/notifications";
+import { AiAssistantsPanel } from "@/features/ai-assistants";
 import {
   AccountTab,
   CompanionTab,
@@ -29,7 +30,7 @@ import {
 //
 // Tab ids are a public contract: other surfaces deep-link with
 // `/settings?tab=<id>` (goals · integrations · account · notifications ·
-// snapshots · danger · companion · qa-config). Don't rename an id without
+// snapshots · danger · companion · qa-config · ai-assistants). Don't rename an id without
 // grepping for the link.
 const ALL_TABS = [
   {
@@ -57,6 +58,13 @@ const ALL_TABS = [
     label: "Companion",
     Component: CompanionTab,
     engagementFilter: "crealogix",
+  },
+  {
+    id: "ai-assistants",
+    label: "AI assistants",
+    Component: AiAssistantsPanel,
+    // The MCP tools read goals, so only hubs that track goals get it.
+    hubVisible: (h) => Boolean(h?.pages?.goals),
   },
   { id: "account", label: "Account", Component: AccountTab },
   // Every hub: per-kind mutes + the email switch (hub-audit §1.6/§3.4 —
@@ -86,6 +94,12 @@ const TAB_HEADERS = {
     title: "Your keys. Your terms.",
     subtitle:
       "Provider tokens are encrypted at rest and only ever used to fetch your own data. Goals, check-ins, and grades are stored in your account so they follow you across devices. For goals you publish to GitHub, eSpace creates those issues with your GitHub account and reads them back (about hourly) to log closed periods. If you are a manager, a note or grade you choose to post to an issue is posted with your own GitHub account.",
+  },
+  "ai-assistants": {
+    crumb: "Settings · AI assistants",
+    title: "Your goals, in your assistant.",
+    subtitle:
+      "Connect Claude, Cursor or any MCP client to your eSpace Hubs data with a personal token. You can revoke a token at any time.",
   },
   account: {
     crumb: "Settings · your account",

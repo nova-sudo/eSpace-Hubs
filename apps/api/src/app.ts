@@ -59,6 +59,7 @@ import { tierPoliciesRouter } from "./modules/tier-policies/routes.js";
 import { assignedGoalsRouter } from "./modules/assigned-goals/routes.js";
 import { companionRouter } from "./modules/companion/routes.js";
 import { githubLinksRouter } from "./modules/github-links/routes.js";
+import { mcpRouter, mcpTokensRouter } from "./modules/mcp/routes.js";
 
 /**
  * Cast a connect-style middleware to Express's RequestHandler. helmet,
@@ -192,6 +193,9 @@ export function buildApp(): Application {
   app.use("/api/v1/companion", companionRouter);
   // Tracker periods published to GitHub as issues (claim-first, read back hourly).
   app.use("/api/v1/github-links", githubLinksRouter);
+  // MCP endpoint (bearer token) + its token management (session).
+  app.use("/api/v1/mcp", mcpRouter);
+  app.use("/api/v1/mcp-tokens", mcpTokensRouter);
 
   // ─── tail handlers ─────────────────────────────────────────────────
   app.use(notFoundHandler);

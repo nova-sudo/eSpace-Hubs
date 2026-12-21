@@ -235,7 +235,7 @@ async function resolveReport(
  * server-side for every report in one request instead of the browser
  * fanning out N goal-health calls (#238).
  */
-async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?: ObjectId) {
+export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?: ObjectId) {
   {
     const scope = { orgId, userId: target._id };
 
@@ -601,108 +601,118 @@ export async function getReportGoalDetailHandler(
 ): Promise<void> {
   try {
     const { session, target } = await resolveReport(req);
-    const goalId = req.params.goalId;
-    const scope = { orgId: session.orgId, userId: target._id };
-
-    const [tree, specDoc, aiDoc, managerVerdictMap, inputs, totalEntryCount] =
-      await Promise.all([
-        getGoalsCollection()
-          .then((c) => c.findOne(scope))
-          .then((t) => withAssignedTree(session.orgId, target._id, t)),
-        isAssignedGoalId(goalId)
-          ? (assignedSpecRecordFor(
-              session.orgId,
-              target._id,
-              String(goalId),
-            ) as Promise<GoalSpecRecord | null>)
-          : getGoalSpecsCollection().then((c) => c.findOne({ ...scope, goalId })),
-        // Whole-goal verdict only — see the identical guard in
-        // getReportGoalHealthHandler above. Without the periodKey filter,
-        // `findOne` on a collection that can now hold multiple rows per
-        // goalId (whole-goal + per-window) returns an ARBITRARY match.
-        getGoalTierVerdictsCollection().then((c) =>
-          c.findOne({
-            ...scope,
-            goalId,
-            $or: [
-              { periodKey: WHOLE_GOAL_TIER_KEY },
-              { periodKey: { $exists: false } },
-            ],
-          }),
-        ),
-        getManagerVerdictMap(session.orgId, target._id),
-        getGoalInputsCollection().then((c) =>
-          c.find({ ...scope, goalId }).sort({ ts: -1 }).limit(12).toArray(),
-        ),
-        getGoalInputsCollection().then((c) =>
-          c.countDocuments({ ...scope, goalId }),
-        ),
-      ]);
-    // Every entry's time + value (bounded) — the drawer groups readings per
-    // cadence window instead of listing each click.
-    const allEntries = await getGoalInputsCollection().then((c) =>
-      c
-        .find({ ...scope, goalId }, { projection: { ts: 1, value: 1 } })
-        .sort({ ts: -1 })
-        .limit(2000)
-        .toArray(),
-    );
-
-    // Locate the L2 goal and its parent L1 in the report's tree.
-    let l2: { id: string; code: string; title: string; category: string } | null =
-      null;
-    let l1: { id: string; code: string; title: string; category: string } | null =
-      null;
-    let rubric: string | null = null;
-    for (const g1 of tree?.l1s ?? []) {
-      const found = (g1.l2s ?? []).find((x) => x.id === goalId);
-      if (found) {
-        rubric = (found.rubric || "").trim() || (g1.rubric || "").trim() || null;
-        l2 = {
-          id: found.id,
-          code: found.code,
-          title: found.title,
-          category: found.category,
-        };
-        l1 = {
-          id: g1.id,
-          code: g1.code,
-          title: g1.title,
-          category: g1.category,
-        };
-        break;
-      }
-    }
-    if (!l2) {
-      throw new HttpError(404, "not_found", "No such goal for this report.");
-    }
-
-    const mv = managerVerdictMap.get(goalId) ?? null;
-
-    const detail = buildGoalDetail({
-      l2,
-      l1,
-      spec: specDoc?.spec ?? null,
-      aiVerdict: aiDoc ? { verdict: aiDoc.verdict, gradedAt: aiDoc.gradedAt } : null,
-      managerVerdict: mv
-        ? {
-            tier: mv.tier,
-            note: mv.note,
-            gradedByName: mv.gradedByName,
-            gradedAt: mv.gradedAt,
-            ack: mv.ack ?? null,
-          }
-        : null,
-      inputs,
-      totalEntryCount,
-      allEntries,
-      rubric,
-    });
-
+    const detail = await computeGoalDetail(session.orgId, target, String(req.params.goalId));
     res.json({ user: toReportCard(target), ...detail });
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * One goal's read-only projection for `target` — its definition, tier
+ * criteria, logged entries and verdicts. Shared by the manager's grading
+ * drawer and the MCP `get_goal` tool (where target is the caller).
+ * Throws 404 when the goal is not in the target's tree.
+ */
+export async function computeGoalDetail(orgId: ObjectId, target: User, goalId: string) {
+  const scope = { orgId, userId: target._id };
+
+  const [tree, specDoc, aiDoc, managerVerdictMap, inputs, totalEntryCount] =
+    await Promise.all([
+      getGoalsCollection()
+        .then((c) => c.findOne(scope))
+        .then((t) => withAssignedTree(orgId, target._id, t)),
+      isAssignedGoalId(goalId)
+        ? (assignedSpecRecordFor(
+            orgId,
+            target._id,
+            String(goalId),
+          ) as Promise<GoalSpecRecord | null>)
+        : getGoalSpecsCollection().then((c) => c.findOne({ ...scope, goalId })),
+      // Whole-goal verdict only — see the identical guard in
+      // getReportGoalHealthHandler above. Without the periodKey filter,
+      // `findOne` on a collection that can now hold multiple rows per
+      // goalId (whole-goal + per-window) returns an ARBITRARY match.
+      getGoalTierVerdictsCollection().then((c) =>
+        c.findOne({
+          ...scope,
+          goalId,
+          $or: [
+            { periodKey: WHOLE_GOAL_TIER_KEY },
+            { periodKey: { $exists: false } },
+          ],
+        }),
+      ),
+      getManagerVerdictMap(orgId, target._id),
+      getGoalInputsCollection().then((c) =>
+        c.find({ ...scope, goalId }).sort({ ts: -1 }).limit(12).toArray(),
+      ),
+      getGoalInputsCollection().then((c) =>
+        c.countDocuments({ ...scope, goalId }),
+      ),
+    ]);
+  // Every entry's time + value (bounded) — the drawer groups readings per
+  // cadence window instead of listing each click.
+  const allEntries = await getGoalInputsCollection().then((c) =>
+    c
+      .find({ ...scope, goalId }, { projection: { ts: 1, value: 1 } })
+      .sort({ ts: -1 })
+      .limit(2000)
+      .toArray(),
+  );
+
+  // Locate the L2 goal and its parent L1 in the report's tree.
+  let l2: { id: string; code: string; title: string; category: string } | null =
+    null;
+  let l1: { id: string; code: string; title: string; category: string } | null =
+    null;
+  let rubric: string | null = null;
+  for (const g1 of tree?.l1s ?? []) {
+    const found = (g1.l2s ?? []).find((x) => x.id === goalId);
+    if (found) {
+      rubric = (found.rubric || "").trim() || (g1.rubric || "").trim() || null;
+      l2 = {
+        id: found.id,
+        code: found.code,
+        title: found.title,
+        category: found.category,
+      };
+      l1 = {
+        id: g1.id,
+        code: g1.code,
+        title: g1.title,
+        category: g1.category,
+      };
+      break;
+    }
+  }
+  if (!l2) {
+    throw new HttpError(404, "not_found", "No such goal for this report.");
+  }
+
+  const mv = managerVerdictMap.get(goalId) ?? null;
+
+  const detail = buildGoalDetail({
+    l2,
+    l1,
+    spec: specDoc?.spec ?? null,
+    aiVerdict: aiDoc ? { verdict: aiDoc.verdict, gradedAt: aiDoc.gradedAt } : null,
+    managerVerdict: mv
+      ? {
+          tier: mv.tier,
+          note: mv.note,
+          gradedByName: mv.gradedByName,
+          gradedAt: mv.gradedAt,
+          ack: mv.ack ?? null,
+        }
+      : null,
+    inputs,
+    totalEntryCount,
+    allEntries,
+    rubric,
+  });
+
+  return detail;
 }
 
 // ─── grade a report's goal (manager-authored tier verdict) ───────────
