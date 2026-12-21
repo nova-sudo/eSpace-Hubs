@@ -11,6 +11,7 @@ export {
   ticketCycleHistogram,
 } from "./ticket-cycle";
 export { avgReviewerComments } from "./rounds";
+export { quarterOf, quartersToDate, mergedInQuarter } from "./quarter";
 export { linkagePct } from "./linkage";
 export { firstPassRatePct } from "./first-pass-rate";
 export {
@@ -20,6 +21,9 @@ export {
   labelSharePct,
   listLabelsFromMrs,
   resolveWatchedLabels,
+  watchesSignature,
+  assistedByQuarter,
+  assistedTurnaround,
 } from "./assisted";
 export {
   normalizeJenkinsBuild,

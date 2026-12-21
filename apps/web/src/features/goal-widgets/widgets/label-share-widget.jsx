@@ -10,7 +10,7 @@ import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { WidgetHeadline } from "../widget-headline";
 import { useGoalContext } from "@/features/goal-context";
-import { useProviderLinks, githubMergedPrsUrl, gitlabMergedMrsUrl } from "@/features/integrations";
+import { fmtDurationHours, useProviderLinks, githubMergedPrsUrl, gitlabMergedMrsUrl } from "@/features/integrations";
 import { SourceLinks } from "../source-links";
 
 /**
@@ -75,6 +75,15 @@ export function LabelShareWidget({
   // Saying "0" alone would pick the first reading silently.
   const noneMatched = headline === 0 && total > 0;
   const noun = assisted ? "assisted" : "labelled";
+  const signature = data?.signature === true;
+  const quarters = assisted && Array.isArray(data?.quarters) ? data.quarters : [];
+  const turnaround = assisted ? data?.turnaround : null;
+  const comparesSpeed = turnaround?.assistedDays != null && turnaround?.otherDays != null;
+  const speedText = comparesSpeed
+    ? `median open to merge ${fmtDurationHours(turnaround.assistedDays)} with an assistant, ${fmtDurationHours(turnaround.otherDays)} without`
+    : null;
+  // A signature can't be expressed as a label search, so link the whole list.
+  const linkLabels = signature ? undefined : watched;
 
   // The same search on the provider's own site — scoped exactly like the
   // number (author, this year, these labels, this repo) so a reader can
@@ -83,10 +92,10 @@ export function LabelShareWidget({
   const repoScope = source?.filter?.repo || null;
   const checkLinks = [
     (provider === "github" || provider === "combined") && hosts.github.connected && watched.length
-      ? { label: "Check on GitHub", href: githubMergedPrsUrl({ repo: repoScope, author: hosts.github.username, labels: watched }) }
+      ? { label: "Check on GitHub", href: githubMergedPrsUrl({ repo: repoScope, author: hosts.github.username, labels: linkLabels }) }
       : null,
     (provider === "gitlab" || provider === "combined") && hosts.gitlab.connected && watched.length
-      ? { label: "Check on GitLab", href: gitlabMergedMrsUrl({ baseUrl: hosts.gitlab.baseUrl, repo: repoScope, author: hosts.gitlab.username, labels: watched }) }
+      ? { label: "Check on GitLab", href: gitlabMergedMrsUrl({ baseUrl: hosts.gitlab.baseUrl, repo: repoScope, author: hosts.gitlab.username, labels: linkLabels }) }
       : null,
   ];
 
@@ -98,9 +107,15 @@ export function LabelShareWidget({
           value:
             (mode === "count"
               ? `${hits} of ${total} merged PRs ${noun}`
-              : `${pct}% of merged PRs ${noun} · ${hits} of ${total}`) +
+              : `${pct}% of merged PRs ${noun}${assisted ? ` in ${windowLabel}` : ""} · ${hits} of ${total}`) +
             (matched.length ? ` · labels seen: ${matched.join(", ")}` : "") +
-            (noneMatched ? ` · no PR carried ${watched.join(" or ")}` : ""),
+            (noneMatched ? ` · no PR carried ${signature ? "an assistant label or signature" : watched.join(" or ")}` : "") +
+            quarters
+              .slice(0, -1)
+              .map((q) => ` · ${q.label}: ${q.pct == null ? "no merges" : `${q.pct}% (${q.assisted} of ${q.total})`}`)
+              .join("") +
+            (speedText ? ` · ${speedText}` : "") +
+            (assisted ? " · hours saved: not measured" : ""),
           score: headline,
           unit,
           statusTone: meets === true ? "ok" : meets === false ? "warn" : "accent",
@@ -152,10 +167,28 @@ export function LabelShareWidget({
           <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
         </div>
 
+        {quarters.length > 1 ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-muted-fg">
+            {quarters.slice(0, -1).map((q) => (
+              <span key={q.key}>
+                {q.label}: <strong className="text-fg">{q.pct == null ? "no merges" : `${q.pct}%`}</strong>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {assisted && total > 0 ? (
+          <p className="text-[12.5px] leading-snug text-muted-fg">
+            {speedText ? `${speedText.charAt(0).toUpperCase()}${speedText.slice(1)}. ` : ""}
+            Hours saved: not measured.
+          </p>
+        ) : null}
+
         <p className="text-[11.5px] leading-snug text-muted-fg">
           {needsLabels
             ? "No labels chosen yet. Pick which PR labels this goal should count — edit setup, or answer the label question."
-            : noneMatched
+            : signature
+              ? "Counts PRs with an assistant label or Claude Code's signature in the description. Unmarked work can't be seen, so this is a lower bound."
+              : noneMatched
               ? `No merged PR carried ${watched.join(" or ")}. That may mean nothing qualified, or a label this goal isn't watching.`
               : matched.length
                 ? `Counting ${matched.join(", ")}. Unlabelled ${noun} merges can't be seen, so this is a lower bound.`

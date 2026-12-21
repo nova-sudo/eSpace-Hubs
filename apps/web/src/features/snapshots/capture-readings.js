@@ -39,8 +39,9 @@ import {
   avgReviewerComments,
   filterMrsByRepo,
   firstPassRatePct,
-  labelSharePct,
+  assistedSharePct,
   resolveWatchedLabels,
+  watchesSignature,
   linkagePct,
   medianTurnaroundDays,
 } from "@/features/integrations";
@@ -271,11 +272,12 @@ function readRubric(spec, ctx) {
  */
 function readLabelShare(spec, ctx, { assisted }) {
   const inWindow = mrsInWindow(specMrs(spec, ctx), ctx.weekStart, ctx.weekEnd);
-  const labels = resolveWatchedLabels(spec.source, {
-    assisted,
-    ctxLabels: labelSelectAnswers(spec),
-  });
-  const result = labels.length > 0 ? labelSharePct(inWindow, labels) : null;
+  const opts = { assisted, ctxLabels: labelSelectAnswers(spec) };
+  const labels = resolveWatchedLabels(spec.source, opts);
+  const result =
+    labels.length > 0
+      ? assistedSharePct(inWindow, labels, { signature: watchesSignature(spec.source, opts) })
+      : null;
   const value =
     spec.source?.labelMode === "count"
       ? result

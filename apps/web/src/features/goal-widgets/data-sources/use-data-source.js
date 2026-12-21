@@ -31,6 +31,12 @@ import {
   firstPassRatePct,
   labelSharePct,
   resolveWatchedLabels,
+  watchesSignature,
+  assistedSharePct,
+  assistedByQuarter,
+  assistedTurnaround,
+  mergedInQuarter,
+  quarterOf,
   ticketTypeSharePct,
   parseTicketTypes,
   useJiraIssueTypes,
@@ -295,10 +301,47 @@ export function useDataSource(source) {
     };
   }
 
-  if (
-    metric === SOURCE_METRICS.ASSISTED_SHARE ||
-    metric === SOURCE_METRICS.LABEL_SHARE
-  ) {
+  if (metric === SOURCE_METRICS.ASSISTED_SHARE) {
+    // Adoption is judged per quarter, so the headline is the current one and
+    // the earlier quarters ride along. A merge counts on its label or, while
+    // the goal watches the defaults, on Claude Code's own signature: tooling
+    // signs far more pull requests than anyone remembers to label.
+    const quarter = quarterOf();
+    const labels = resolveWatchedLabels(source, { assisted: true });
+    const signature = watchesSignature(source, { assisted: true });
+    const mrs = mergedInQuarter(windowedMerged, quarter);
+    return {
+      data: {
+        ...(assistedSharePct(mrs, labels, { signature }) || {}),
+        mode: source.labelMode === "count" ? "count" : "share",
+        watchedLabels: labels,
+        needsLabels: false,
+        signature,
+        quarters: assistedByQuarter(windowedMerged, labels, { signature }),
+        turnaround: assistedTurnaround(mrs, labels, { signature }),
+        rawMrs: mrs,
+      },
+      isLoading: merged.isLoading,
+      error: merged.error,
+      windowDays: days,
+      windowLabel: quarter.label,
+      provenance: provenanceFor({
+        sample: windowedMerged ? mrs.length : null,
+        unit: "MRs",
+        window: quarter.label,
+        fetchedAt: merged.fetchedAt,
+        truncated: true,
+        note:
+          (signature
+            ? "counts merged PRs with an assistant label or Claude Code's signature"
+            : `counts merged PRs labelled ${labels.join(" / ")}`) +
+          "; unmarked assisted work can't be seen, so this is a lower bound",
+        error: merged.error,
+      }),
+    };
+  }
+
+  if (metric === SOURCE_METRICS.LABEL_SHARE) {
     // Reads the SAME merged-MR list every other PR metric reads, and looks at
     // the labels that were already riding along on it. That is the whole
     // integration: a label is a claim someone made ON the pull request —
@@ -307,13 +350,12 @@ export function useDataSource(source) {
     // were X" is a filter over data this app has fetched since day one. No
     // new provider, token, scope or consent conversation.
     //
-    // ASSISTED_SHARE is the assistant preset; LABEL_SHARE watches whatever
-    // the spec names (`source.labels`) or the user picked (`label_select`,
-    // resolved into `source.labels` by the widget before it gets here).
-    const assisted = metric === SOURCE_METRICS.ASSISTED_SHARE;
+    // LABEL_SHARE watches whatever the spec names (`source.labels`) or the
+    // user picked (`label_select`, resolved into `source.labels` by the
+    // widget before it gets here).
     const mode = source.labelMode === "count" ? "count" : "share";
     const mrs = windowedMerged || [];
-    const labels = resolveWatchedLabels(source, { assisted });
+    const labels = resolveWatchedLabels(source);
     const value = mrs.length > 0 && labels.length > 0 ? labelSharePct(mrs, labels) : null;
     return {
       data: {

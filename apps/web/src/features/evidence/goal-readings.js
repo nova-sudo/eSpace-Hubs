@@ -471,6 +471,11 @@ export function summarizeGoal(spec, goal, ctx) {
     // ctx (the resolver doesn't fetch Jenkins / GH Actions), so we
     // prefer snapshot compliance when available and otherwise
     // surface a "needs scope / tracked via dashboard" placeholder.
+    // The PR-share kinds publish the same way and used to fall through to
+    // "unknown" here, so a review packet showed them as a bare dash.
+    case SPEC_KINDS.ASSISTED_SHARE:
+    case SPEC_KINDS.LABEL_SHARE:
+    case SPEC_KINDS.TICKET_TYPE_SHARE:
     case SPEC_KINDS.DEPLOY_FREQUENCY:
     case SPEC_KINDS.LEAD_TIME:
     case SPEC_KINDS.BUILD_PASS_RATE:

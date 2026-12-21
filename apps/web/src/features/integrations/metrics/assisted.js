@@ -27,6 +27,9 @@
  * normalised shape. It simply returns nothing until something labels them.
  */
 
+import { medianTurnaroundDays } from "./turnaround";
+import { mergedInQuarter, quartersToDate } from "./quarter";
+
 /**
  * The labels counted when a spec does not name its own.
  *
@@ -49,6 +52,31 @@ function labelSet(labels) {
       .map((l) => (typeof l === "string" ? l.trim().toLowerCase() : null))
       .filter(Boolean),
   );
+}
+
+/**
+ * What Claude Code writes on the work it helps with: the "Generated with"
+ * footer and the co-author line. Matched as those exact shapes, because a
+ * pull request that merely DISCUSSES Claude Code must not count as made by it.
+ */
+const SIGNATURES = [
+  /generated with \[?claude code\b/i,
+  /^\s*co-authored-by:\s*claude\b[^<\n]*<[^>\n]*@anthropic\.com>/im,
+];
+
+/** True when a merged MR's description carries Claude Code's own signature. */
+export function hasAssistantSignature(mr) {
+  const text = typeof mr?.description === "string" ? mr.description : "";
+  return text !== "" && SIGNATURES.some((re) => re.test(text));
+}
+
+/**
+ * Whether a source should count signatures as well as labels: only the
+ * assistant preset, and only while it watches the default labels. A goal that
+ * names its own labels is deliberately counting something narrower.
+ */
+export function watchesSignature(source, { assisted = false, ctxLabels } = {}) {
+  return assisted && resolveWatchedLabels(source, { assisted: false, ctxLabels }).length === 0;
 }
 
 /** True when a normalised MR carries any of the configured labels. */
@@ -75,13 +103,14 @@ export function isAssisted(mr, labels) {
  * found", which may mean no adoption OR a label this goal is not watching —
  * the widget says as much rather than picking one.
  */
-export function assistedSharePct(mrs = [], labels) {
+export function assistedSharePct(mrs = [], labels, { signature = false } = {}) {
   const merged = (Array.isArray(mrs) ? mrs : []).filter((m) => m?.merged_at);
   if (merged.length === 0) return null;
 
   const want = labelSet(labels);
   const matched = new Set();
   let assisted = 0;
+  let bySignature = 0;
 
   for (const mr of merged) {
     const have = Array.isArray(mr.labels) ? mr.labels : [];
@@ -93,6 +122,10 @@ export function assistedSharePct(mrs = [], labels) {
         hit = true;
       }
     }
+    if (!hit && signature && hasAssistantSignature(mr)) {
+      hit = true;
+      bySignature += 1;
+    }
     if (hit) assisted += 1;
   }
 
@@ -102,7 +135,42 @@ export function assistedSharePct(mrs = [], labels) {
     unassisted: merged.length - assisted,
     total: merged.length,
     matched: [...matched].sort(),
+    // PRs found by the signature alone — what label-only counting misses.
+    bySignature,
   };
+}
+
+/**
+ * The share per calendar quarter, this year up to now. A quarter with no
+ * merges carries `pct: null`: nothing was measured, so it is not a 0%.
+ */
+export function assistedByQuarter(mrs, labels, { signature = false, now = Date.now() } = {}) {
+  return quartersToDate(now).map((quarter) => {
+    const out = assistedSharePct(mergedInQuarter(mrs, quarter), labels, { signature });
+    return {
+      key: quarter.key,
+      label: quarter.label,
+      pct: out?.pct ?? null,
+      assisted: out?.assisted ?? 0,
+      total: out?.total ?? 0,
+    };
+  });
+}
+
+/**
+ * Median open-to-merge days for assisted and other merges. Shown beside the
+ * share as context: the two groups are different work, so a gap between them
+ * is not proof that the assistant caused it.
+ */
+export function assistedTurnaround(mrs, labels, { signature = false } = {}) {
+  const yes = [];
+  const no = [];
+  for (const mr of Array.isArray(mrs) ? mrs : []) {
+    if (!mr?.merged_at) continue;
+    const hit = isAssisted(mr, labels) || (signature && hasAssistantSignature(mr));
+    (hit ? yes : no).push(mr);
+  }
+  return { assistedDays: medianTurnaroundDays(yes), otherDays: medianTurnaroundDays(no) };
 }
 
 /**
