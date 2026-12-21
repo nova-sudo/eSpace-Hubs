@@ -10,7 +10,7 @@ import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { useWidgetControls } from "../widget-controls-context";
 import { WidgetHeadline } from "../widget-headline";
-import { fmtMs, runbookState } from "@/features/integrations";
+import { fmtMs, noDeploysText, runbookState } from "@/features/integrations";
 
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const span = (minutes) => fmtMs(minutes * 60_000);
@@ -30,7 +30,7 @@ function outageText(row, summary) {
   const open = own.find((o) => o.open);
   if (open) return `Down for ${span(open.minutes)} so far`;
   if (own.length) return `${count(own.length, "outage")}, longest ${span(Math.max(...own.map((o) => o.minutes)))}`;
-  return !summary || summary.silent.includes(row.name) ? "No deploys this quarter" : "No failed deploys";
+  return !summary || summary.silent.includes(row.name) ? noDeploysText(row.lastDeployAt) : "No failed deploys";
 }
 
 /**
@@ -55,7 +55,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
   const meets = error ? null : down ? false : verdict.meets;
   const live = useSourceLiveStatus(spec.source, ds, {
     hasValue: summary != null,
-    emptyLabel: problems.length ? "Could not read deploys" : "No deploys yet",
+    emptyLabel: problems.length ? "Could not read deploys" : "No deploys this quarter",
   });
 
   const value = summary

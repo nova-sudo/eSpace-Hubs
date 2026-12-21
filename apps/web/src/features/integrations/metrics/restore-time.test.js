@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { restorations, restoreGaps, restoreSummary, runbookState } from "./restore-time.js";
+import { byActivity, noDeploysText, restorations, restoreGaps, restoreSummary, runbookState } from "./restore-time.js";
 import { deploymentEvents, normalizeGithubActionsRun, normalizeGitlabRun, normalizeJenkinsBuild, pipelineEvents } from "./build-events.js";
 
 const MIN = 60_000;
@@ -179,4 +179,25 @@ test("an environment that mixes branches is never complete enough to pass", () =
   const row = { name: "app · Preview", env: { provider: "github", repo: "a/b", environment: "Preview" }, events: [run(0, "success")] };
   assert.deepEqual(restoreGaps([row], NOW), ["app · Preview mixes every branch's deploys"]);
   assert.deepEqual(restoreGaps([{ ...row, env: { ...row.env, environment: "Staging" } }], NOW), []);
+});
+
+test("an environment name the host stopped using says when it last deployed", () => {
+  // Vercel dropped the project from the name; the old one stayed on the list.
+  assert.equal(noDeploysText("2026-07-17T12:00:00Z"), "No deploys this quarter, the last was Jul 17, 2026");
+  assert.equal(noDeploysText(null), "No deploys this quarter");
+  assert.equal(noDeploysText(undefined), "No deploys this quarter");
+});
+
+test("the picker lists names still in use first and marks the rest", () => {
+  const names = ["Preview", "Preview – birdy-beta", "Production", "Production – birdy-beta"];
+  const deployments = [{ environment: "Production" }, { environment: "Preview" }, { environment: "Production" }];
+  assert.deepEqual(byActivity(names, deployments), [
+    { name: "Production", idle: false },
+    { name: "Preview", idle: false },
+    { name: "Preview – birdy-beta", idle: true },
+    { name: "Production – birdy-beta", idle: true },
+  ]);
+  // Unknown is not idle.
+  assert.deepEqual(byActivity(["Production"], null), [{ name: "Production", idle: false }]);
+  assert.deepEqual(byActivity(null, null), []);
 });

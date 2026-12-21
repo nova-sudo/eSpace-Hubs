@@ -110,7 +110,7 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
               <PickOrType
                 label={env.provider === "github" ? "GitHub environment" : "GitLab environment"}
                 value={env.environment}
-                options={asOptions(environments)}
+                options={environments.map((e) => ({ value: e.name, label: e.idle ? `${e.name} (no recent deploys)` : e.name }))}
                 placeholder="Pick an environment"
                 typeHint="Environment name"
                 onChange={set("environment")}
