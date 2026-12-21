@@ -166,13 +166,13 @@ export interface SpecTarget {
 
 /** One deployed dev environment a RESTORE_TIME tracker watches. */
 export interface SpecEnvironment {
-  provider: "github_actions" | "gitlab" | "jenkins";
+  provider: "github" | "github_actions" | "gitlab" | "jenkins";
   /** "owner/name" or "group/project" — GitHub and GitLab. */
   repo?: string;
   branch?: string;
   /** GitHub Actions workflow file name, e.g. "deploy-dev.yml". */
   workflow?: string;
-  /** GitLab environment name. */
+  /** GitHub or GitLab environment name. */
   environment?: string;
   /** Jenkins job name. */
   job?: string;

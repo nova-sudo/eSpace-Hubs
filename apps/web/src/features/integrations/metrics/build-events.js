@@ -134,6 +134,38 @@ export function normalizeGitlabRun(run) {
   };
 }
 
+const DEPLOYMENT_RESULT = { success: "success", failure: "failure", error: "failure" };
+
+/**
+ * One GitHub deployment as deploy events: one per change of result, so a
+ * deployment that failed and was then repaired shows both. "inactive" only
+ * says a newer deploy replaced it, and is skipped.
+ *
+ * @param statuses the deployment's `{ state, created_at, log_url }[]`, any order
+ */
+export function deploymentEvents(deployment, statuses) {
+  const ts = Date.parse(deployment?.created_at);
+  if (!Number.isFinite(ts)) return [];
+  const base = { ref: deployment.ref || "—", name: deployment.environment || `#${deployment.id}` };
+  const results = (Array.isArray(statuses) ? statuses : [])
+    .map((s) => ({ at: Date.parse(s?.created_at), status: DEPLOYMENT_RESULT[s?.state], url: s?.log_url || undefined }))
+    .filter((r) => r.status && Number.isFinite(r.at))
+    .sort((a, b) => a.at - b.at)
+    .filter((r, i, all) => i === 0 || r.status !== all[i - 1].status);
+  if (results.length === 0) return [{ ...base, id: `gh_deploy:${deployment.id}`, ts, status: "running", durationMs: 0 }];
+  return results.map((r, i) => {
+    const start = i === 0 ? ts : r.at;
+    return {
+      ...base,
+      id: `gh_deploy:${deployment.id}${i ? `:${i}` : ""}`,
+      ts: start,
+      status: r.status,
+      durationMs: Math.max(0, r.at - start),
+      url: r.url,
+    };
+  });
+}
+
 /**
  * One pipeline as deploy events. Retrying a pipeline keeps its id and turns it
  * green, so its own status hides the failure; the failed jobs still show it.

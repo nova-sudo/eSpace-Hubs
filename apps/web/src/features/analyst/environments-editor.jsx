@@ -3,14 +3,17 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { Button, IconButton, Input, Label, Select } from "@/components/ui";
-import { MAX_ENVIRONMENTS, environmentGap } from "@/features/goal-specs";
+import { MAX_ENVIRONMENTS, environmentGap, mixesBranches } from "@/features/goal-specs";
 import { useEnvironmentOptions } from "@/features/integrations";
 
 const PROVIDERS = [
-  ["github_actions", "GitHub Actions"],
+  ["github", "GitHub environment"],
+  ["github_actions", "GitHub Actions workflow"],
   ["gitlab", "GitLab"],
   ["jenkins", "Jenkins"],
 ];
+
+const isGithub = (provider) => provider === "github" || provider === "github_actions";
 
 const TYPE_IT = "__type__";
 
@@ -55,7 +58,7 @@ function PickOrType({ label, value, options, placeholder, typeHint, onChange }) 
 }
 
 function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemove }) {
-  const { workflows, environments } = useEnvironmentOptions(env);
+  const { workflows, environments, noneFound } = useEnvironmentOptions(env);
   const set = (key) => (value) => onChange({ ...env, [key]: value });
   const asOptions = (list) => list.map((v) => ({ value: v, label: v }));
   const gap = environmentGap(env);
@@ -66,7 +69,13 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
         <Select
           size="sm"
           value={env.provider}
-          onChange={(e) => onChange({ provider: e.target.value, ...(env.runbook ? { runbook: env.runbook } : {}) })}
+          onChange={(e) =>
+            onChange({
+              provider: e.target.value,
+              ...(env.repo && isGithub(env.provider) && isGithub(e.target.value) ? { repo: env.repo } : {}),
+              ...(env.runbook ? { runbook: env.runbook } : {}),
+            })
+          }
           aria-label={`Environment ${index + 1} runs on`}
         >
           {PROVIDERS.map(([value, label]) => (
@@ -99,7 +108,7 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
               />
             ) : (
               <PickOrType
-                label="GitLab environment"
+                label={env.provider === "github" ? "GitHub environment" : "GitLab environment"}
                 value={env.environment}
                 options={asOptions(environments)}
                 placeholder="Pick an environment"
@@ -107,13 +116,15 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
                 onChange={set("environment")}
               />
             )}
-            <Input
-              value={env.branch || ""}
-              onChange={(e) => set("branch")(e.target.value)}
-              placeholder="Branch, e.g. dev"
-              aria-label="Branch"
-              className="h-9 w-40 min-w-0"
-            />
+            {env.provider !== "github" ? (
+              <Input
+                value={env.branch || ""}
+                onChange={(e) => set("branch")(e.target.value)}
+                placeholder="Branch, e.g. dev"
+                aria-label="Branch"
+                className="h-9 w-40 min-w-0"
+              />
+            ) : null}
           </>
         )}
         <IconButton label={`Remove environment ${index + 1}`} size="sm" className="ml-auto" onClick={onRemove}>
@@ -127,6 +138,18 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
         aria-label="Runbook link"
         className="h-9"
       />
+      {noneFound && isGithub(env.provider) ? (
+        <p className="text-[12px] text-muted-fg">
+          {env.provider === "github"
+            ? "This repo has no GitHub environments. If a workflow deploys it, choose GitHub Actions workflow."
+            : "This repo has no workflows. If Vercel or another host deploys it, choose GitHub environment."}
+        </p>
+      ) : null}
+      {mixesBranches(env) ? (
+        <p className="text-[12px] text-muted-fg">
+          Preview holds every branch&apos;s deploys together, so its restore time is shown but never graded as a pass.
+        </p>
+      ) : null}
       {gap ? <p className="text-[12px] text-muted-fg">Still to do: {gap}.</p> : null}
     </div>
   );
@@ -166,7 +189,7 @@ export function EnvironmentsEditor({ source, repoOptions, jobOptions, onChange }
           variant="soft"
           size="sm"
           className="self-start bg-card"
-          onClick={() => save([...list, { provider: list.at(-1)?.provider || "github_actions" }])}
+          onClick={() => save([...list, { provider: list.at(-1)?.provider || "github" }])}
         >
           Add environment
         </Button>

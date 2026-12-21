@@ -32,6 +32,7 @@ export {
   ENVIRONMENT_PROVIDERS,
   MAX_ENVIRONMENTS,
   environmentGap,
+  mixesBranches,
   environmentName,
   environmentNames,
   MANAGEMENT_PATH_SEGMENT,

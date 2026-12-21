@@ -4,6 +4,7 @@ import { useSWRConfig } from "swr";
 import { environmentNames, parseRunbookUrl } from "@espace-devhub/shared/goal-specs";
 import { LIST_CAP, githubActionsApi, githubApi, gitlabApi, jenkinsApi } from "../api-clients";
 import {
+  deploymentEvents,
   normalizeGithubActionsRun,
   normalizeGitlabRun,
   normalizeJenkinsBuild,
@@ -15,7 +16,7 @@ import { useIntegrations } from "../use-integrations";
 import { createPool, readCachedItem, writeCachedItem } from "./per-item-cache";
 import { useSwrIf } from "./use-swr-if";
 
-const PROVIDER = { github_actions: "github", gitlab: "gitlab", jenkins: "jenkins" };
+const PROVIDER = { github: "github", github_actions: "github", gitlab: "gitlab", jenkins: "jenkins" };
 const LABEL = { github: "GitHub", gitlab: "GitLab", jenkins: "Jenkins" };
 
 /** Runs start this long before the quarter, so an outage already under way is seen. */
@@ -33,9 +34,10 @@ const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row?.[k]]));
 
 /**
  * `ask` for each item, newest first. A finished attempt never changes, so each
- * answer is cached for good. `partial` says some could not be looked up.
+ * answer is cached for good, unless `isFinal` says it still can. `partial` says
+ * some could not be looked up.
  */
-async function lookUp(items, cache, keyOf, ask) {
+async function lookUp(items, cache, keyOf, ask, isFinal = () => true) {
   let partial = items.length > MAX_RERUN_LOOKUPS;
   const answers = await Promise.all(
     items.slice(0, MAX_RERUN_LOOKUPS).map(async (item) => {
@@ -44,7 +46,7 @@ async function lookUp(items, cache, keyOf, ask) {
       if (known !== undefined) return known;
       try {
         const answer = await pool(() => ask(item));
-        cache.write(key, answer);
+        if (isFinal(answer)) cache.write(key, answer);
         return answer;
       } catch (err) {
         if (err?.status !== 404 || err.rateLimited) throw err;
@@ -74,6 +76,21 @@ async function githubEvents(env, isoSince, cache) {
   return { ...listed([...runs, ...answers], normalizeGithubActionsRun, Infinity), truncated, partial };
 }
 
+/** Deployments to a GitHub environment. The result is on a separate record. */
+async function githubDeployments(env, isoSince, cache) {
+  const { rows, truncated } = await githubActionsApi.deployments(env.repo, { ...env, isoSince });
+  const { answers, partial } = await lookUp(
+    rows,
+    cache,
+    (d) => `github-deployment:${env.repo}:${d.id}`,
+    async (d) =>
+      (await githubActionsApi.deploymentStatuses(env.repo, d.id)).map((s) => pick(s, ["state", "created_at", "log_url"])),
+    // A failed or running one can still be repaired in place.
+    (statuses) => statuses.some((s) => s.state === "success"),
+  );
+  return { events: rows.flatMap((d, i) => deploymentEvents(d, answers[i])), truncated, partial };
+}
+
 /** A branch's pipelines, with the failures a retry has since turned green. */
 async function pipelineRuns(projectId, env, isoSince, cache) {
   const pipelines = await gitlabApi.pipelines(projectId, { branch: env.branch, isoSince });
@@ -97,6 +114,7 @@ async function runsFor(env, isoSince, cache) {
     const res = await jenkinsApi.buildsForJob(env.job);
     return listed(res?.builds, (b) => normalizeJenkinsBuild(b, env.job), 100);
   }
+  if (env.provider === "github") return githubDeployments(env, isoSince, cache);
   if (env.provider === "github_actions") return githubEvents(env, isoSince, cache);
   const id = await gitlabApi.projectIdForSlug(env.repo);
   if (id == null) throw Object.assign(new Error("project not found"), { status: 404 });
@@ -169,21 +187,33 @@ export function useEnvironmentRuns(environments) {
   };
 }
 
-/** Deploy workflows (GitHub) or environment names (GitLab) to pick from. */
+/**
+ * Environment names (GitHub, GitLab) or deploy workflows (GitHub Actions) to
+ * pick from. `noneFound` says the repo was read and has nothing to pick.
+ */
 export function useEnvironmentOptions(env) {
   const { isConnected } = useIntegrations();
   const repo = env?.repo;
-  const github = env?.provider === "github_actions" && Boolean(repo) && isConnected("github");
+  const actions = env?.provider === "github_actions" && Boolean(repo) && isConnected("github");
+  const github = env?.provider === "github" && Boolean(repo) && isConnected("github");
   const gitlab = env?.provider === "gitlab" && Boolean(repo) && isConnected("gitlab");
-  const workflows = useSwrIf(github, github ? `gh_actions:workflows:${repo}` : null, () =>
+  const workflows = useSwrIf(actions, actions ? `gh_actions:workflows:${repo}` : null, () =>
     githubActionsApi.workflows(repo),
   );
-  const names = useSwrIf(gitlab, gitlab ? `gitlab:environments:${repo}` : null, async () => {
+  const githubNames = useSwrIf(github, github ? `github:environments:${repo}` : null, () =>
+    githubActionsApi.environmentNames(repo),
+  );
+  const gitlabNames = useSwrIf(gitlab, gitlab ? `gitlab:environments:${repo}` : null, async () => {
     const id = await gitlabApi.projectIdForSlug(repo);
     return id == null ? [] : gitlabApi.environmentNames(id);
   });
+  const list = actions ? workflows : github ? githubNames : gitlabNames;
+  // The previous repo's list stays while the next one loads; it isn't this one's.
+  const read = list.fetchedAt != null && Array.isArray(list.data);
+  const options = read ? list.data : [];
   return {
-    workflows: (github && workflows.data) || [],
-    environments: (gitlab && names.data) || [],
+    workflows: actions ? options : [],
+    environments: actions ? [] : options,
+    noneFound: read && options.length === 0,
   };
 }
