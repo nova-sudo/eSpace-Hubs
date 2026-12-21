@@ -33,6 +33,7 @@ import {
 } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
+import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
 import { registerWorkflowPrompts } from "./workflow-prompts.js";
 import type { McpWrites } from "./writes.js";
@@ -53,7 +54,9 @@ trackers wait for the manager's approval.
 All data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
-import_goals archives the current goals under Past cycles first. Prompts onboard_me, check_and_fill, catch_up,
+import_goals archives the current goals under Past cycles first. my_grades shows the manager's grades;
+acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
+and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
 Confirm with the user before writing anything they did not ask for.`;
 
@@ -281,6 +284,7 @@ export function createMcpServer(
   registerAnalysisPrompts(server);
 
   registerLogReadTools(server, principal, data, run, now);
+  registerReviewReadTools(server, principal, data, run);
   const writes = options.writes;
   registerTrackerTools(server, principal, data, run, {
     agents: options.agents,
@@ -489,6 +493,7 @@ function registerWriteTools(
   );
 
   registerLogWriteTools(server, principal, data, writes, run, now);
+  registerReviewWriteTools(server, principal, data, writes, run);
 
   const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
   const importGoal = z.object({

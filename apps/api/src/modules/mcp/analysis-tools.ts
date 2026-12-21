@@ -352,7 +352,7 @@ export function registerAnalysisPrompts(server: McpServer): void {
             text: [
               "Help me prepare my performance review from eSpace Hubs.",
               "1. Call goal_health, progress_report (12 weeks), list_evidence and check_goal_plan.",
-              "2. If list_past_cycles shows an archived cycle, call compare_cycles too.",
+              "2. Call my_grades for my manager's grades. If list_past_cycles shows an archived cycle, call compare_cycles too.",
               "3. Draft a self-review per objective: what I achieved, the tier, and the evidence that backs it (cite PRs, tickets and readings by name).",
               "4. List the weak spots honestly: goals behind, goals with no evidence, and plan problems.",
               "5. End with three things I can still do before the review to improve the outcome.",

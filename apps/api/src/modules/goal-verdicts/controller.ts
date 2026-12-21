@@ -12,6 +12,7 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { ObjectId } from "mongodb";
+import type { UserRole } from "../../db/types.js";
 import {
   acknowledgeManagerVerdict,
   ackToJson,
@@ -124,59 +125,84 @@ export async function acknowledgeMyVerdictHandler(
     const disagree = body.disagree === true;
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 2_000) : "";
 
-    const result = await acknowledgeManagerVerdict({
-      orgId: session.orgId,
-      subjectUserId: session.userId,
+    const verdict = await acknowledgeMyVerdict(
+      session,
       goalId,
-      disagree,
-      note,
-      eventId: typeof body.eventId === "string" ? new ObjectId(body.eventId) : null,
-    });
-    if (!result) {
-      throw new HttpError(404, "not_found", "No manager grade on that goal.");
-    }
-    if ("stale" in result) {
-      throw new HttpError(
-        409,
-        "verdict_changed",
-        "Your manager just updated this grade — reload to see the new one.",
-      );
-    }
-
-    // A disagreement on a grade of record is part of the review trail.
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "goal_verdict.acknowledge",
-      targetType: "goal",
-      targetId: goalId,
-      after: {
-        tier: result.verdict.tier,
-        periodKey: verdictPeriodKey(result.verdict),
+      {
         disagree,
-        hasNote: result.ack.note.length > 0,
+        note,
+        eventId: typeof body.eventId === "string" ? new ObjectId(body.eventId) : null,
       },
-      ...networkMeta(req),
-    });
-
-    // A dispute must reach the report's CURRENT manager (or the admins),
-    // not wait for them to open the board — but only once per dispute:
-    // when the ack turns into a disagreement, or its note changes. A
-    // double-click or a repost of the same dispute stays silent.
-    if (isNewDispute(result.previousAck, result.ack)) {
-      void notifyVerdictDisputed({
-        orgId: session.orgId,
-        subjectUserId: session.userId,
-        gradedBy: result.verdict.gradedBy,
-        goalId,
-        tier: result.verdict.tier,
-        note: result.ack.note,
-      });
-    }
-
-    res.json({ ok: true, verdict: currentVerdictToJson(result.verdict) });
+      networkMeta(req),
+    );
+    res.json({ ok: true, verdict });
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Acknowledge ("seen") or dispute my current manager grade on a goal,
+ * audit it, and tell the manager about a new dispute. Behind POST
+ * /mine/:goalId/acknowledge and the MCP acknowledge_grade tool.
+ */
+export async function acknowledgeMyVerdict(
+  session: { orgId: ObjectId; userId: ObjectId; role: UserRole },
+  goalId: string,
+  input: { disagree: boolean; note: string; eventId: ObjectId | null },
+  meta: { ip?: string | null; ua?: string | null } = {},
+): Promise<ReturnType<typeof currentVerdictToJson>> {
+  const { disagree, note, eventId } = input;
+  const result = await acknowledgeManagerVerdict({
+    orgId: session.orgId,
+    subjectUserId: session.userId,
+    goalId,
+    disagree,
+    note,
+    eventId,
+  });
+  if (!result) {
+    throw new HttpError(404, "not_found", "No manager grade on that goal.");
+  }
+  if ("stale" in result) {
+    throw new HttpError(
+      409,
+      "verdict_changed",
+      "Your manager just updated this grade — reload to see the new one.",
+    );
+  }
+
+  // A disagreement on a grade of record is part of the review trail.
+  await writeAudit({
+    orgId: session.orgId,
+    actorUserId: session.userId,
+    actorRole: session.role,
+    action: "goal_verdict.acknowledge",
+    targetType: "goal",
+    targetId: goalId,
+    after: {
+      tier: result.verdict.tier,
+      periodKey: verdictPeriodKey(result.verdict),
+      disagree,
+      hasNote: result.ack.note.length > 0,
+    },
+    ...meta,
+  });
+
+  // A dispute must reach the report's CURRENT manager (or the admins),
+  // not wait for them to open the board — but only once per dispute:
+  // when the ack turns into a disagreement, or its note changes. A
+  // double-click or a repost of the same dispute stays silent.
+  if (isNewDispute(result.previousAck, result.ack)) {
+    void notifyVerdictDisputed({
+      orgId: session.orgId,
+      subjectUserId: session.userId,
+      gradedBy: result.verdict.gradedBy,
+      goalId,
+      tier: result.verdict.tier,
+      note: result.ack.note,
+    });
+  }
+
+  return currentVerdictToJson(result.verdict);
 }

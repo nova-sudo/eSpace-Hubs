@@ -18,6 +18,10 @@ import {
   getGoalsCollection,
 } from "../../db/collections.js";
 import { archiveGoalTree } from "../goals/archive.js";
+import { acknowledgeMyVerdict } from "../goal-verdicts/controller.js";
+import { runPublish, toPublic } from "../github-links/controller.js";
+import { getNotificationsCollection } from "../../db/collections.js";
+import { ObjectId } from "mongodb";
 import {
   GOALS_SCHEMA_VERSION,
   type EvidenceKind,
@@ -85,6 +89,17 @@ export interface McpWrites {
   ): Promise<{ archived: boolean; replacedObjectives: number }>;
   /** Delete a goal's tracker (the goal and its entries stay). */
   removeTracker(p: McpPrincipal, goalId: string): Promise<{ deleted: boolean }>;
+  /** Acknowledge or dispute my current manager grade on a goal. */
+  acknowledgeGrade?(p: McpPrincipal, goalId: string, input: { disagree: boolean; note: string }): Promise<unknown>;
+  /** Mark some (ids) or all notifications read; returns how many changed. */
+  markNotificationsRead?(p: McpPrincipal, ids: string[] | null): Promise<number>;
+  /** Publish plan periods (0-based indexes, or all due) as GitHub issues. */
+  publishToGithub?(
+    p: McpPrincipal,
+    goalId: string,
+    repo: string,
+    periodIndexes: number[] | undefined,
+  ): Promise<{ created: number; adopted: number; skipped: number; remaining: number; links: unknown[] }>;
   /** Save a tracker through the website's own save path (goal-specs/save-spec). */
   saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
 }
@@ -294,5 +309,38 @@ export const mongoMcpWrites: McpWrites = {
     const res = await getGoalSpecsCollection().then((c) => c.deleteOne({ ...scopeOf(p), goalId }));
     if (res.deletedCount > 0) await audit(p, "goal_specs.delete", "goal_spec", goalId, null, {});
     return { deleted: res.deletedCount > 0 };
+  },
+
+  async acknowledgeGrade(p, goalId, input) {
+    return acknowledgeMyVerdict(
+      { orgId: p.orgId, userId: p.userId, role: primaryRole(p.user) },
+      goalId,
+      { ...input, eventId: null },
+    );
+  },
+
+  async markNotificationsRead(p, ids) {
+    const col = await getNotificationsCollection();
+    const filter: Record<string, unknown> = { ...scopeOf(p), readAt: null };
+    if (ids) filter._id = { $in: ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) };
+    const res = await col.updateMany(filter, { $set: { readAt: new Date() } });
+    return res.modifiedCount;
+  },
+
+  async publishToGithub(p, goalId, repo, periodIndexes) {
+    const out = await runPublish(
+      { ip: null, ua: null },
+      { orgId: p.orgId, userId: p.userId, role: primaryRole(p.user) },
+      goalId,
+      repo,
+      periodIndexes,
+    );
+    return {
+      created: out.created,
+      adopted: out.adopted,
+      skipped: out.skipped,
+      remaining: out.remaining,
+      links: out.links.map(toPublic),
+    };
   },
 };
