@@ -159,3 +159,49 @@ export function evidenceId(kind: "merged-pr" | "ticket" | "review", ref: string)
   const prefix = kind === "merged-pr" ? "mr" : kind;
   return `${prefix}-${clean}`.slice(0, 256);
 }
+
+/** Remove an objective (with its goals) or one goal. */
+export function removeGoal(
+  l1s: GoalL1[],
+  id: string,
+): { l1s: GoalL1[]; level: "objective" | "goal"; removed: { title: string; goals: number } } {
+  refuseShared(id);
+  const l1 = l1s.find((x) => x.id === id);
+  if (l1) {
+    return {
+      l1s: l1s.filter((x) => x !== l1),
+      level: "objective",
+      removed: { title: l1.title, goals: l1.l2s.length },
+    };
+  }
+  for (const parent of l1s) {
+    const l2 = parent.l2s.find((x) => x.id === id);
+    if (l2) {
+      return {
+        l1s: l1s.map((x) => (x === parent ? { ...x, l2s: x.l2s.filter((g) => g !== l2) } : x)),
+        level: "goal",
+        removed: { title: l2.title, goals: 1 },
+      };
+    }
+  }
+  throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
+}
+
+export interface ImportObjective extends GoalFields {
+  title: string;
+  goals?: Array<GoalFields & { title: string }>;
+}
+
+/** A fresh tree from an import, with new ids. */
+export function buildImportTree(objectives: ImportObjective[], newId: () => string): GoalL1[] {
+  let l1s: GoalL1[] = [];
+  for (const o of objectives) {
+    const { goals, ...fields } = o;
+    const added = addGoal(l1s, fields, newId());
+    l1s = added.l1s;
+    for (const g of goals ?? []) {
+      l1s = addGoal(l1s, { ...g, parentId: added.id, category: g.category ?? o.category }, newId()).l1s;
+    }
+  }
+  return l1s;
+}

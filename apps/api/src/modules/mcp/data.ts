@@ -11,7 +11,9 @@ import { ObjectId } from "mongodb";
 import { isAssignedGoalId, uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
 import {
   getEvidenceCollection,
+  getGoalContextCollection,
   getGoalCyclesCollection,
+  getGoalInputsCollection,
   getGoalSpecsCollection,
   getGoalsCollection,
   getNotificationsCollection,
@@ -30,6 +32,14 @@ import type { McpPrincipal } from "./tokens.js";
 
 export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
 export type GoalDetail = Awaited<ReturnType<typeof computeGoalDetail>>;
+
+export interface RawEntry {
+  id: string;
+  ts: number;
+  value: unknown;
+  note: string | null;
+  source: string;
+}
 
 export interface GoalTreeView {
   l1s: GoalL1[];
@@ -81,6 +91,10 @@ export interface McpData {
   goalDetail(p: McpPrincipal, goalId: string): Promise<GoalDetail>;
   /** Raw tracker spec for a goal (own or shared), or null. */
   goalSpec(p: McpPrincipal, goalId: string): Promise<Record<string, unknown> | null>;
+  /** A goal's logged entries, newest first (ts in epoch ms). */
+  goalInputs(p: McpPrincipal, goalId: string, limit: number): Promise<RawEntry[]>;
+  /** The user's answers to a goal's context questions. */
+  goalContextAnswers(p: McpPrincipal, goalId: string): Promise<Record<string, unknown>>;
   listEvidence(p: McpPrincipal, limit: number): Promise<EvidenceView[]>;
   listSnapshots(p: McpPrincipal, limit: number): Promise<SnapshotView[]>;
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
@@ -117,6 +131,24 @@ export const mongoMcpData: McpData = {
     }
     const doc = await getGoalSpecsCollection().then((c) => c.findOne({ ...scopeOf(p), goalId }));
     return doc?.spec ?? null;
+  },
+
+  async goalInputs(p, goalId, limit) {
+    const rows = await getGoalInputsCollection().then((c) =>
+      c.find({ ...scopeOf(p), goalId }).sort({ ts: -1, _id: -1 }).limit(limit).toArray(),
+    );
+    return rows.map((r) => ({
+      id: r._id.toHexString(),
+      ts: r.ts instanceof Date ? r.ts.getTime() : new Date(r.ts as unknown as string).getTime(),
+      value: r.value,
+      note: r.note ?? null,
+      source: r.source,
+    }));
+  },
+
+  async goalContextAnswers(p, goalId) {
+    const doc = await getGoalContextCollection().then((c) => c.findOne({ ...scopeOf(p), goalId }));
+    return (doc?.answers as Record<string, unknown> | undefined) ?? {};
   },
 
   async listEvidence(p, limit) {

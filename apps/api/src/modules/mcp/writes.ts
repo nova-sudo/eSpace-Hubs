@@ -14,8 +14,10 @@ import {
   getEvidenceCollection,
   getGoalContextCollection,
   getGoalInputsCollection,
+  getGoalSpecsCollection,
   getGoalsCollection,
 } from "../../db/collections.js";
+import { archiveGoalTree } from "../goals/archive.js";
 import {
   GOALS_SCHEMA_VERSION,
   type EvidenceKind,
@@ -72,6 +74,17 @@ export interface McpWrites {
   appendReading(p: McpPrincipal, input: ReadingInput): Promise<{ id: string }>;
   upsertEvidence(p: McpPrincipal, input: EvidenceInput): Promise<{ created: boolean }>;
   putContext(p: McpPrincipal, goalId: string, answers: Record<string, unknown>): Promise<void>;
+  /**
+   * Replace the whole own tree, archiving the outgoing one under
+   * `archiveLabel` first when it has anything in it (Past cycles).
+   */
+  replaceTree(
+    p: McpPrincipal,
+    l1s: GoalL1[],
+    archiveLabel: string | null,
+  ): Promise<{ archived: boolean; replacedObjectives: number }>;
+  /** Delete a goal's tracker (the goal and its entries stay). */
+  removeTracker(p: McpPrincipal, goalId: string): Promise<{ deleted: boolean }>;
   /** Save a tracker through the website's own save path (goal-specs/save-spec). */
   saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
 }
@@ -223,5 +236,63 @@ export const mongoMcpWrites: McpWrites = {
           }
         : null,
     };
+  },
+
+  async replaceTree(p, l1s, archiveLabel) {
+    const goals = await getGoalsCollection();
+    const parsed = goalsUpsertSchema.parse({ l1s });
+    for (let attempt = 0; attempt < TREE_RETRIES; attempt++) {
+      const current = await goals.findOne(scopeOf(p));
+      const outgoing = current ? stripAssigned(current.l1s) : [];
+      const now = new Date();
+      let written;
+      try {
+        written = current
+          ? await goals.findOneAndUpdate(
+              { ...scopeOf(p), updatedAt: current.updatedAt },
+              { $set: { l1s: parsed.l1s, schemaVersion: GOALS_SCHEMA_VERSION, updatedAt: now } },
+              { returnDocument: "after" },
+            )
+          : (await goals.insertOne({
+              ...scopeOf(p),
+              l1s: parsed.l1s,
+              schemaVersion: GOALS_SCHEMA_VERSION,
+              cycleId: null,
+              updatedAt: now,
+            } as unknown as Parameters<typeof goals.insertOne>[0]),
+            true);
+      } catch (err) {
+        if ((err as { code?: number })?.code === 11000) continue;
+        throw err;
+      }
+      if (!written) continue;
+      const archived =
+        archiveLabel && outgoing.length > 0
+          ? await archiveGoalTree(
+              { orgId: p.orgId, userId: p.userId, role: primaryRole(p.user) },
+              outgoing,
+              archiveLabel,
+              now,
+              { via: "mcp" },
+            )
+          : false;
+      await audit(p, "goals.upsert", "goals", "import", { l1Count: outgoing.length }, {
+        op: "import",
+        l1Count: parsed.l1s.length,
+        archived,
+      });
+      return { archived, replacedObjectives: outgoing.length };
+    }
+    throw new HttpError(
+      409,
+      "goals_conflict",
+      "Your goals kept changing on another device. Try again in a moment.",
+    );
+  },
+
+  async removeTracker(p, goalId) {
+    const res = await getGoalSpecsCollection().then((c) => c.deleteOne({ ...scopeOf(p), goalId }));
+    if (res.deletedCount > 0) await audit(p, "goal_specs.delete", "goal_spec", goalId, null, {});
+    return { deleted: res.deletedCount > 0 };
   },
 };

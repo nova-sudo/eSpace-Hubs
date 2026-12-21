@@ -3,31 +3,44 @@
  * goal's tracker spec, and the check that a reading has the right shape.
  * Pure — unit-tested in mcp-writes.test.ts.
  *
- * Only trackers with a simple value are loggable over MCP for now, stored
- * exactly as their web widgets store them: COUNTER takes the amount to add
- * (the widget sums entries), SCALE a whole number 1–5, FREE_TEXT text,
- * BEFORE_AFTER `{ baseline, current }`. The rest (milestones, scorecards,
- * composed plans, …) have widget-specific shapes and are logged on the
- * Goals page.
+ * Values are stored exactly as their web widgets store them: COUNTER takes
+ * the amount to add (the widget sums entries), SCALE a whole number 1–5,
+ * FREE_TEXT text, BEFORE_AFTER `{ baseline, current }`, DATE_LOG the day as
+ * an ISO timestamp, INCIDENT_LOG `{ severity, downtime?, rca?, … }` or
+ * `{ deliverables }`. Checklists go through update_checklist and plans
+ * (COMPOSED) through fill_period (entries.ts).
  */
 
 import { SPEC_KIND_META } from "@espace-devhub/shared/goal-specs";
 import { HttpError } from "../../middleware/error-handler.js";
 
-export type ValueShape = "amount" | "scale" | "text" | "before_after";
+export type ValueShape = "amount" | "scale" | "text" | "before_after" | "date" | "incident";
 
 const SHAPES: Record<string, ValueShape> = {
   COUNTER: "amount",
   SCALE: "scale",
   FREE_TEXT: "text",
   BEFORE_AFTER: "before_after",
+  DATE_LOG: "date",
+  INCIDENT_LOG: "incident",
 };
+
+/** Trackers logged through their own tool rather than record_reading. */
+const OTHER_TOOL: Record<string, string> = {
+  MILESTONE: "update_checklist",
+  RECURRING_MILESTONE: "update_checklist",
+  COMPOSED: "get_period, then fill_period",
+};
+
+export const SEVERITIES = ["P1", "P2", "P3", "P4"] as const;
 
 export interface LoggingGuide {
   tracker: string | null;
   /** auto = filled from Jira/GitLab/GitHub, nothing to log by hand. */
   variant: "auto" | "manual" | "hybrid" | null;
   loggable: boolean;
+  /** The tool that logs this tracker. */
+  logWith: string | null;
   valueShape: ValueShape | null;
   prompt: string | null;
   unit: string | null;
@@ -48,21 +61,35 @@ export function loggingGuide(spec: Spec): LoggingGuide {
   const ctx = (spec?.context ?? null) as { questions?: unknown } | null;
   const questions = Array.isArray(ctx?.questions) ? ctx!.questions : [];
   const valueShape = widget ? (SHAPES[widget] ?? null) : null;
-  const loggable = variant !== "auto" && valueShape !== null && spec?.untrackable == null;
+  const other = widget ? (OTHER_TOOL[widget] ?? null) : null;
+  const untrackable = spec?.untrackable != null;
+  const loggable = variant !== "auto" && valueShape !== null && !untrackable;
+  const logWith =
+    variant === "auto" || untrackable || !widget ? null : loggable ? "record_reading" : other;
 
   let note: string;
   if (!widget) note = "This goal has no tracker yet. Set one up on the Goals page.";
   else if (variant === "auto") note = "Tracked automatically from your connected tools. Nothing to log.";
-  else if (!valueShape) note = `${widget} trackers are logged on the Goals page.`;
+  else if (other) {
+    note =
+      widget === "COMPOSED"
+        ? "A plan: call get_period to see what this period asks for, then fill_period to save values and evidence."
+        : "A checklist: call update_checklist to tick, untick, add or remove items.";
+  } else if (!valueShape) note = `${widget} trackers are logged on the Goals page.`;
   else if (valueShape === "amount") note = "Log the amount to add (a number) with record_reading; entries are summed.";
   else if (valueShape === "scale") note = "Log a whole number from 1 to 5 with record_reading.";
   else if (valueShape === "text") note = "Log a short text entry with record_reading.";
-  else note = "Log { baseline, current } numbers with record_reading.";
+  else if (valueShape === "date") note = "Log the day it happened (YYYY-MM-DD) with record_reading; each entry is one occurrence.";
+  else if (valueShape === "incident") {
+    note =
+      'Log an incident with record_reading as { severity: "P1"-"P4", downtime?: minutes, rca?, action?, preventive?: "open"|"closed", resolvedAt?, writeUpAt? }, or the period\'s delivered count as { deliverables: n }.';
+  } else note = "Log { baseline, current } numbers with record_reading.";
 
   return {
     tracker: widget,
     variant,
     loggable,
+    logWith,
     valueShape,
     prompt: typeof manual?.prompt === "string" ? manual.prompt : null,
     unit: typeof manual?.unit === "string" ? manual.unit : null,
@@ -81,7 +108,10 @@ export function loggingGuide(spec: Spec): LoggingGuide {
 }
 
 /** Throw a 400 unless `value` fits the goal's tracker. Returns the value to store. */
-export function checkReading(guide: LoggingGuide, value: unknown): number | string | { baseline: number; current: number } {
+export function checkReading(
+  guide: LoggingGuide,
+  value: unknown,
+): number | string | { baseline: number; current: number } | Record<string, unknown> {
   if (!guide.loggable || !guide.valueShape) {
     throw new HttpError(400, "not_loggable", guide.note);
   }
@@ -106,5 +136,53 @@ export function checkReading(guide: LoggingGuide, value: unknown): number | stri
       }
       throw new HttpError(400, "validation_error", "This goal takes { baseline, current } numbers.");
     }
+    case "date": {
+      if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+        const t = Date.parse(`${value.trim()}T00:00:00.000Z`);
+        if (!Number.isNaN(t)) return new Date(t).toISOString();
+      }
+      throw new HttpError(400, "validation_error", "This goal takes the day it happened, as YYYY-MM-DD.");
+    }
+    case "incident":
+      return checkIncident(value);
   }
+}
+
+const ISO_INSTANT = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v));
+
+function checkIncident(value: unknown): Record<string, unknown> {
+  const bad = (msg: string) => new HttpError(400, "validation_error", msg);
+  const v = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  if (!v) throw bad('This goal takes an incident object: { severity: "P1"-"P4", ... } or { deliverables: n }.');
+  if (v.severity === undefined) {
+    if (typeof v.deliverables === "number" && Number.isInteger(v.deliverables) && v.deliverables >= 0) {
+      return { deliverables: v.deliverables };
+    }
+    throw bad("Pass severity (P1-P4) for an incident, or deliverables (a whole number) for the period's count.");
+  }
+  const severity = typeof v.severity === "string" ? v.severity.trim().toUpperCase() : "";
+  if (!(SEVERITIES as readonly string[]).includes(severity)) throw bad("severity must be P1, P2, P3 or P4.");
+  const out: Record<string, unknown> = { severity };
+  if (v.downtime !== undefined) {
+    if (typeof v.downtime !== "number" || !Number.isFinite(v.downtime) || v.downtime < 0) {
+      throw bad("downtime is minutes, a number of 0 or more.");
+    }
+    out.downtime = v.downtime;
+  }
+  for (const k of ["rca", "action"] as const) {
+    if (v[k] === undefined) continue;
+    if (typeof v[k] !== "string") throw bad(`${k} is text.`);
+    const t = (v[k] as string).trim().slice(0, 4_000);
+    if (t) out[k] = t;
+  }
+  if (v.preventive !== undefined) {
+    if (v.preventive !== "open" && v.preventive !== "closed") throw bad('preventive is "open" or "closed".');
+    out.preventive = v.preventive;
+  }
+  for (const k of ["resolvedAt", "writeUpAt"] as const) {
+    if (v[k] === undefined) continue;
+    if (!ISO_INSTANT(v[k])) throw bad(`${k} is a date and time (ISO 8601).`);
+    out[k] = new Date(v[k] as string).toISOString();
+  }
+  return out;
 }

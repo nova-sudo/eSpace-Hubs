@@ -20,9 +20,21 @@ import { registerAgentTools, registerAnalysisPrompts, registerAnalysisTools } fr
 import type { McpData } from "./data.js";
 import { checkReading, loggingGuide } from "./logging.js";
 import type { McpPrincipal } from "./tokens.js";
-import { addGoal, checkContextKeys, evidenceId, findGoal, newGoalId, updateGoal } from "./tree-edit.js";
+import {
+  addGoal,
+  buildImportTree,
+  checkContextKeys,
+  evidenceId,
+  findGoal,
+  newGoalId,
+  removeGoal,
+  updateGoal,
+  type ImportObjective,
+} from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
+import { registerWorkflowPrompts } from "./workflow-prompts.js";
 import type { McpWrites } from "./writes.js";
 
 export const MCP_SERVER_NAME = "espace-hubs";
@@ -38,8 +50,11 @@ grade_goal_tier and grade_pr run the app's own agents; they save nothing and are
 To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
 description or plan document), show the preview, then save_tracker once the user agrees. Build-your-own
 trackers wait for the manager's approval.
-All data belongs to the signed-in user. With a read-and-write token you can also add and edit goals,
-save trackers, record readings (check get_goal's howToLog first), star evidence and answer a goal's context questions.
+All data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
+save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
+update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
+import_goals archives the current goals under Past cycles first. Prompts onboard_me, check_and_fill, catch_up,
+evidence_sweep and start_new_cycle run the common developer workflows.
 Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
@@ -265,6 +280,7 @@ export function createMcpServer(
   }
   registerAnalysisPrompts(server);
 
+  registerLogReadTools(server, principal, data, run, now);
   const writes = options.writes;
   registerTrackerTools(server, principal, data, run, {
     agents: options.agents,
@@ -272,6 +288,7 @@ export function createMcpServer(
     writes,
   });
   if (writes && principal.scopes.includes("goals:write")) {
+    registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
   }
 
@@ -291,7 +308,7 @@ export function createMcpServer(
               "Run my weekly eSpace Hubs check-in.",
               "1. Call whats_next and goal_health.",
               "2. For each goal that is behind or has nothing logged, call get_goal and read howToLog.",
-              "3. Ask me for this week's value for each loggable goal, one at a time, then save it with record_reading.",
+              "3. Ask me for this week's value for each goal, one at a time, and save it with the tool howToLog.logWith names (record_reading, update_checklist, or get_period then fill_period for plans).",
               "4. Ask whether any merged PR or ticket this week should be starred as evidence, and save it with log_evidence.",
               "5. Finish with a short summary of what changed and what is still behind.",
               "If my token is read-only, skip the saving steps and just tell me what to log on the website.",
@@ -401,13 +418,14 @@ function registerWriteTools(
     {
       title: "Record reading",
       description:
-        "Log a value on a goal's tracker for today or a past date. Call get_goal first: its howToLog says whether the goal is loggable here and what value it takes (amount to add, a 1-5 score, text, or { baseline, current }).",
+        "Log a value on a goal's tracker for today or a past date. Call get_goal first: its howToLog says which tool logs the goal and what value it takes (amount to add, a 1-5 score, text, { baseline, current }, a YYYY-MM-DD day for a date log, or an incident object). Checklists use update_checklist and plans use fill_period.",
       inputSchema: {
         goal_id: z.string().min(1).max(200),
         value: z.union([
           z.number(),
           z.string().max(8_000),
           z.object({ baseline: z.number(), current: z.number() }),
+          z.record(z.string(), z.unknown()).describe("An incident: { severity, downtime?, rca?, ... } or { deliverables }."),
         ]),
         note: z.string().max(2_000).optional(),
         date: isoDay.optional().describe("The day this reading is for. Defaults to now."),
@@ -468,6 +486,107 @@ function registerWriteTools(
         return { saved: true, id, created: out.created };
       },
     ),
+  );
+
+  registerLogWriteTools(server, principal, data, writes, run, now);
+
+  const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
+  const importGoal = z.object({
+    title: z.string().trim().min(1).max(1000),
+    ...goalFields,
+    ...l2Fields,
+  });
+  type ImportGoalArgs = Fields & { title: string };
+  const defined = (o: ImportGoalArgs) =>
+    Object.fromEntries(Object.entries(toFields(o)).filter(([, v]) => v !== undefined)) as Omit<ImportObjective, "title">;
+  const toImport = (o: ImportGoalArgs & { goals?: ImportGoalArgs[] }): ImportObjective => ({
+    ...defined(o),
+    title: o.title,
+    goals: (o.goals ?? []).map((g) => ({ ...defined(g), title: g.title })),
+  });
+
+  server.registerTool(
+    "import_goals",
+    {
+      title: "Import goals",
+      description:
+        "Replace the whole goal tree with a new one (objectives, each with its goals), e.g. from the user's review-system text. The current goals are archived under Past cycles first, with their grades, so pass archive_label (e.g. \"2026 cycle\") when there are any. Trackers don't carry over: set them up after with preview_tracker. Confirm with the user before replacing.",
+      inputSchema: {
+        objectives: z
+          .array(importGoal.extend({ goals: z.array(importGoal).max(50).optional() }))
+          .min(1)
+          .max(50),
+        archive_label: z.string().trim().min(1).max(200).optional().describe("Name for the archived current goals."),
+      },
+      annotations: REMOVES,
+    },
+    run(
+      "import_goals",
+      async (args: { objectives: Array<ImportGoalArgs & { goals?: ImportGoalArgs[] }>; archive_label?: string }) => {
+        const current = await data.goalTree(principal);
+        const existing = current.l1s.length;
+        if (existing > 0 && !args.archive_label) {
+          throw new HttpError(
+            400,
+            "archive_label_required",
+            `This replaces your ${existing} current objective(s). Pass archive_label (e.g. "2026 cycle") so they are kept under Past cycles.`,
+          );
+        }
+        const at = now();
+        const l1s = buildImportTree(args.objectives.map(toImport), () => newGoalId(at));
+        const out = await writes.replaceTree(principal, l1s, existing > 0 ? args.archive_label! : null);
+        return {
+          imported: true,
+          objectives: l1s.map((o) => ({ id: o.id, title: o.title, goals: o.l2s.map((g) => ({ id: g.id, title: g.title })) })),
+          archived: out.archived ? args.archive_label : null,
+          ...(existing > 0 && !out.archived ? { warning: "The old goals were replaced but the archive could not be written." } : {}),
+          next: "Set up a tracker for each goal: the set_up_my_trackers prompt, or preview_tracker and save_tracker.",
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_goal",
+    {
+      title: "Delete goal",
+      description:
+        "Delete one goal, or an objective with all its goals. Its tracker and logged entries are not deleted but no longer show. Confirm with the user first; this can't be undone from here.",
+      inputSchema: { goal_id: z.string().min(1).max(200) },
+      annotations: REMOVES,
+    },
+    run("delete_goal", ({ goal_id }: { goal_id: string }) =>
+      writes.editTree(principal, (l1s) => {
+        const out = removeGoal(l1s, goal_id);
+        return {
+          l1s: out.l1s,
+          result: { deleted: out.level, id: goal_id, title: out.removed.title, goalsRemoved: out.removed.goals },
+          audit: { action: "goals.upsert", targetId: goal_id, before: out.removed, after: { op: "delete", level: out.level } },
+        };
+      }),
+    ),
+  );
+
+  server.registerTool(
+    "remove_tracker",
+    {
+      title: "Remove tracker",
+      description:
+        "Remove a goal's tracker so it can be set up again. The goal and its logged entries stay. Confirm with the user first.",
+      inputSchema: { goal_id: z.string().min(1).max(200) },
+      annotations: REMOVES,
+    },
+    run("remove_tracker", async ({ goal_id }: { goal_id: string }) => {
+      if (goal_id.startsWith("asg_")) {
+        throw new HttpError(403, "assigned_goal_readonly", "Shared goals are set by your manager and can't be changed here.");
+      }
+      const tree = await data.goalTree(principal);
+      const goal = findGoal(tree.l1s, goal_id);
+      if (!goal) throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
+      const out = await writes.removeTracker(principal, goal_id);
+      if (!out.deleted) throw new HttpError(404, "no_tracker", "This goal has no tracker.");
+      return { removed: true, goalId: goal_id, goal: goal.title };
+    }),
   );
 
   server.registerTool(

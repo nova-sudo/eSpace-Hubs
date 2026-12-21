@@ -137,6 +137,18 @@ function setup(scopes: McpPrincipal["scopes"]) {
     async appendReading(_p, input) { calls.push(["appendReading", input]); return { id: "r1" }; },
     async upsertEvidence(_p, input) { calls.push(["upsertEvidence", input]); return { created: true }; },
     async putContext(_p, goalId, answers) { calls.push(["putContext", { goalId, answers }]); },
+    async replaceTree(_p, l1s, archiveLabel) {
+      calls.push(["replaceTree", { archiveLabel }]);
+      const before = tree.length;
+      tree = l1s;
+      return { archived: Boolean(archiveLabel), replacedObjectives: before };
+    },
+    async removeTracker(_p, goalId) {
+      calls.push(["removeTracker", goalId]);
+      const had = Boolean(specs[goalId]);
+      delete specs[goalId];
+      return { deleted: had };
+    },
     async saveTracker(_p, goalId, spec) {
       calls.push(["saveTracker", { goalId, spec }]);
       return { spec, replaced: false, approval: null, sentTo: null };
@@ -162,7 +174,10 @@ async function connect(scopes: McpPrincipal["scopes"]) {
   return { ...s, client, call, close: () => Promise.all([client.close(), s.server.close()]) };
 }
 
-const WRITE_TOOLS = ["answer_goal_context", "create_goal", "log_evidence", "record_reading", "save_tracker", "update_goal"];
+const WRITE_TOOLS = [
+  "answer_goal_context", "create_goal", "delete_goal", "fill_period", "import_goals", "log_evidence",
+  "record_reading", "remove_tracker", "save_tracker", "update_checklist", "update_goal",
+];
 
 test("read-only tokens don't see write tools; read-write tokens do", async () => {
   const ro = await connect(["goals:read"]);
@@ -175,7 +190,10 @@ test("read-only tokens don't see write tools; read-write tokens do", async () =>
   for (const n of WRITE_TOOLS) assert.ok(tools.some((t) => t.name === n), n);
   assert.equal(tools.find((t) => t.name === "update_goal")!.annotations?.readOnlyHint, false);
   const prompts = (await rw.client.listPrompts()).prompts.map((p) => p.name).sort();
-  assert.deepEqual(prompts, ["plan_to_clear_goal", "prepare_my_review", "set_up_my_trackers", "weekly_check_in"]);
+  assert.deepEqual(prompts, [
+    "catch_up", "check_and_fill", "evidence_sweep", "onboard_me", "plan_to_clear_goal", "prepare_my_review",
+    "set_up_my_trackers", "start_new_cycle", "weekly_check_in",
+  ]);
   await rw.close();
 });
 

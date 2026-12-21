@@ -154,6 +154,8 @@ const seen: Array<{ fn: string; userId: string }> = [];
 const data: McpData = {
   async goalTree(p) { seen.push({ fn: "goalTree", userId: p.userId.toHexString() }); return tree; },
   async goalHealth() { return health; },
+  async goalInputs() { return []; },
+  async goalContextAnswers() { return {}; },
   async goalDetail(_p, goalId) {
     if (goalId !== "g1") throw new HttpError(404, "not_found", "No such goal for this report.");
     return { goal: { id: "g1", title: "Ship the API" } } as never;
@@ -184,13 +186,13 @@ function parse(result: unknown): unknown {
   return JSON.parse(r.content[0]!.text);
 }
 
-test("without agents, lists the thirteen read-only tools", async () => {
+test("without agents, lists the fourteen read-only tools", async () => {
   const { client, close } = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
     [
-      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "goal_health", "list_evidence",
+      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "get_period", "goal_health", "list_evidence",
       "list_goals", "list_notifications", "list_past_cycles", "list_snapshots", "preview_tracker", "progress_report", "whats_next",
     ],
   );
