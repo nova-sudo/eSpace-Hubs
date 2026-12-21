@@ -113,7 +113,8 @@ export function AiAssistantsPanel() {
         <p className="mb-3 mt-0 max-w-[640px] text-[14px] leading-[1.5] text-muted-fg">
           Add this link to an AI assistant that supports MCP. It can then read your goals,
           their health, your evidence and your weekly snapshots, and tell you what to work on
-          next. With a read and write token it can also add goals, log readings and star
+          next. It can also check your plan, show what the next tier needs, and run the eSpace
+          Hubs goal analyst and graders (these save nothing). With a read and write token it can also add goals, log readings and star
           evidence for you.
         </p>
         <CodeBlock text={url} label="link" />

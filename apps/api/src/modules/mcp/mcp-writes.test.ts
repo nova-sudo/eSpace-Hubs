@@ -170,8 +170,8 @@ test("read-only tokens don't see write tools; read-write tokens do", async () =>
   const tools = (await rw.client.listTools()).tools;
   for (const n of WRITE_TOOLS) assert.ok(tools.some((t) => t.name === n), n);
   assert.equal(tools.find((t) => t.name === "update_goal")!.annotations?.readOnlyHint, false);
-  const prompts = (await rw.client.listPrompts()).prompts.map((p) => p.name);
-  assert.deepEqual(prompts, ["weekly_check_in"]);
+  const prompts = (await rw.client.listPrompts()).prompts.map((p) => p.name).sort();
+  assert.deepEqual(prompts, ["plan_to_clear_goal", "prepare_my_review", "weekly_check_in"]);
   await rw.close();
 });
 
