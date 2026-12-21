@@ -65,7 +65,7 @@ export function userKey(req: Request): string {
  * the standard `{ok:false, error:{code, message}}` — never the
  * default plain-text "Too many requests" from express-rate-limit.
  */
-function buildLimiter(cfg: LimiterConfig) {
+export function buildLimiter(cfg: LimiterConfig) {
   const opts: Partial<Options> = {
     windowMs: cfg.windowMs,
     max: cfg.max,

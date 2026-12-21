@@ -22,6 +22,7 @@ import type {
   AuthToken,
   CompanionDevice,
   CompanionPairing,
+  McpToken,
   EvidenceItem,
   GithubLink,
   TrustedDevice,
@@ -176,6 +177,11 @@ export async function getCompanionPairingsCollection(): Promise<
 > {
   const db = await getDb();
   return db.collection<CompanionPairing>("companion_pairings");
+}
+
+export async function getMcpTokensCollection(): Promise<Collection<McpToken>> {
+  const db = await getDb();
+  return db.collection<McpToken>("mcp_tokens");
 }
 
 export async function getNotificationsCollection(): Promise<
@@ -625,6 +631,20 @@ async function ensureIndexes(): Promise<void> {
     },
   ]);
 
+  const mcpTokens = await getMcpTokensCollection();
+  await mcpTokens.createIndexes([
+    {
+      key: { tokenHash: 1 },
+      name: "mcp_tokens_token_uniq",
+      unique: true,
+    },
+    {
+      key: { userId: 1, createdAt: -1 },
+      name: "mcp_tokens_user_recent",
+      // Settings → AI assistants list, newest first.
+    },
+  ]);
+
   const companionPairings = await getCompanionPairingsCollection();
   await companionPairings.createIndexes([
     {
@@ -837,7 +857,7 @@ async function ensureIndexes(): Promise<void> {
   ]);
 
   logger.debug(
-    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, github_links",
+    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, mcp_tokens, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, github_links",
   );
 }
 

@@ -1,0 +1,180 @@
+/**
+ * The reads behind the MCP tools, as one swappable object. Production
+ * uses Mongo (`mongoMcpData`); tests hand `createMcpServer` a stub, so the
+ * tool layer is exercised without a database.
+ *
+ * Every read is scoped to the principal's (orgId, userId) — a token can
+ * only ever see its own user's data.
+ */
+
+import { uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
+import {
+  getEvidenceCollection,
+  getGoalCyclesCollection,
+  getGoalsCollection,
+  getNotificationsCollection,
+  getSnapshotsCollection,
+} from "../../db/collections.js";
+import type { GoalL1 } from "../../db/types.js";
+import {
+  listActiveAssignedFor,
+  stripAssigned,
+  syntheticAssignedL1,
+} from "../../lib/assigned-goals.js";
+import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
+import type { McpPrincipal } from "./tokens.js";
+
+export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
+export type GoalDetail = Awaited<ReturnType<typeof computeGoalDetail>>;
+
+export interface GoalTreeView {
+  l1s: GoalL1[];
+  /** The synthetic "Shared goals" L1 (0 or 1 element). */
+  assigned: GoalL1[];
+  updatedAt: string | null;
+}
+
+export interface EvidenceView {
+  id: string;
+  kind: string;
+  ref: string;
+  title: string;
+  date: string;
+  impact: string;
+  starredAt: string;
+}
+
+export interface SnapshotView {
+  week: string;
+  capturedAt: string;
+  capturedBy: string;
+  partial: boolean;
+  metrics: { merged: number; reviews: number; turnaround: number; linkage: number; rounds: number };
+  note: string;
+  goalReadings: Record<string, unknown>;
+}
+
+export interface NotificationView {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface CycleView {
+  id: string;
+  label: string;
+  l1Count: number;
+  l2Count: number;
+  archivedAt: string;
+}
+
+export interface McpData {
+  goalTree(p: McpPrincipal): Promise<GoalTreeView>;
+  goalHealth(p: McpPrincipal): Promise<GoalHealth>;
+  goalDetail(p: McpPrincipal, goalId: string): Promise<GoalDetail>;
+  listEvidence(p: McpPrincipal, limit: number): Promise<EvidenceView[]>;
+  listSnapshots(p: McpPrincipal, limit: number): Promise<SnapshotView[]>;
+  listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
+  countUnreadNotifications(p: McpPrincipal): Promise<number>;
+  listPastCycles(p: McpPrincipal): Promise<CycleView[]>;
+}
+
+const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
+
+export const mongoMcpData: McpData = {
+  async goalTree(p) {
+    const tree = await getGoalsCollection().then((c) => c.findOne(scopeOf(p)));
+    const root = syntheticAssignedL1(await listActiveAssignedFor(p.orgId, p.userId));
+    return {
+      l1s: tree ? uniqueGoalIds(stripAssigned(tree.l1s)) : [],
+      assigned: root ? [root] : [],
+      updatedAt: tree ? tree.updatedAt.toISOString() : null,
+    };
+  },
+
+  goalHealth(p) {
+    return computeGoalHealth(p.orgId, p.user, p.userId);
+  },
+
+  goalDetail(p, goalId) {
+    return computeGoalDetail(p.orgId, p.user, goalId);
+  },
+
+  async listEvidence(p, limit) {
+    const rows = await getEvidenceCollection().then((c) =>
+      c.find(scopeOf(p)).sort({ starredAt: -1 }).limit(limit).toArray(),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      ref: r.ref,
+      title: r.title,
+      date: r.date,
+      impact: r.impact,
+      starredAt: r.starredAt.toISOString(),
+    }));
+  },
+
+  async listSnapshots(p, limit) {
+    const rows = await getSnapshotsCollection().then((c) =>
+      c.find(scopeOf(p)).sort({ week: -1 }).limit(limit).toArray(),
+    );
+    return rows.map((r) => ({
+      week: r.week,
+      capturedAt: r.capturedAt.toISOString(),
+      capturedBy: String(r.capturedBy),
+      partial: Boolean(r.partial),
+      metrics: {
+        merged: r.merged,
+        reviews: r.reviews,
+        turnaround: r.turnaround,
+        linkage: r.linkage,
+        rounds: r.rounds,
+      },
+      note: r.note,
+      goalReadings: r.goalReadings ?? {},
+    }));
+  },
+
+  async listNotifications(p, unreadOnly, limit) {
+    const rows = await getNotificationsCollection().then((c) =>
+      c
+        .find({ ...scopeOf(p), ...(unreadOnly ? { readAt: null } : {}) })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .toArray(),
+    );
+    return rows.map((r) => ({
+      id: r._id.toHexString(),
+      kind: r.kind,
+      title: r.title,
+      body: r.body,
+      createdAt: r.createdAt.toISOString(),
+      read: r.readAt !== null,
+    }));
+  },
+
+  countUnreadNotifications(p) {
+    return getNotificationsCollection().then((c) =>
+      c.countDocuments({ ...scopeOf(p), readAt: null }),
+    );
+  },
+
+  async listPastCycles(p) {
+    const rows = await getGoalCyclesCollection().then((c) =>
+      c
+        .find(scopeOf(p), { projection: { tree: 0, report: 0 }, sort: { archivedAt: -1 }, limit: 10 })
+        .toArray(),
+    );
+    return rows.map((r) => ({
+      id: r._id.toHexString(),
+      label: r.label,
+      l1Count: r.l1Count,
+      l2Count: r.l2Count,
+      archivedAt: r.archivedAt.toISOString(),
+    }));
+  },
+};
