@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { Button, IconButton, Input, Label, Select } from "@/components/ui";
 import { MAX_ENVIRONMENTS, environmentGap } from "@/features/goal-specs";
@@ -12,23 +12,36 @@ const PROVIDERS = [
   ["jenkins", "Jenkins"],
 ];
 
-/** A dropdown when the options are known, otherwise free text. */
-function PickOrType({ label, value, options, placeholder, onChange }) {
+const TYPE_IT = "__type__";
+
+/**
+ * A dropdown when the options are known, otherwise free text. The dropdown
+ * always offers typing too: an environment can live in a repo the person has
+ * never merged to, which no list of theirs would show.
+ */
+function PickOrType({ label, value, options, placeholder, typeHint, onChange }) {
+  const [typing, setTyping] = useState(false);
   const known = value && !options.some((o) => o.value === value) ? [{ value, label: value }, ...options] : options;
-  return options.length > 0 ? (
-    <Select size="sm" value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+  return options.length > 0 && !typing ? (
+    <Select
+      size="sm"
+      value={value || ""}
+      onChange={(e) => (e.target.value === TYPE_IT ? setTyping(true) : onChange(e.target.value))}
+      aria-label={label}
+    >
       <option value="">{placeholder}</option>
       {known.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
+      <option value={TYPE_IT}>Type another…</option>
     </Select>
   ) : (
     <Input
       value={value || ""}
       onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
+      placeholder={typeHint || placeholder}
       aria-label={label}
       className="h-9 min-w-0 max-w-[220px]"
     />
@@ -57,14 +70,15 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
           ))}
         </Select>
         {env.provider === "jenkins" ? (
-          <PickOrType label="Jenkins job" value={env.job} options={asOptions(jobOptions)} placeholder="Pick a job" onChange={set("job")} />
+          <PickOrType label="Jenkins job" value={env.job} options={asOptions(jobOptions)} placeholder="Pick a job" typeHint="Job name" onChange={set("job")} />
         ) : (
           <>
             <PickOrType
               label="Repo"
               value={env.repo}
               options={asOptions(repoOptions)}
-              placeholder={env.provider === "gitlab" ? "group/project" : "owner/name"}
+              placeholder="Pick a repo"
+              typeHint={env.provider === "gitlab" ? "group/project" : "owner/name"}
               // Another repo has other workflows and environments.
               onChange={(repo) => onChange({ ...env, repo, workflow: "", environment: "" })}
             />
@@ -73,7 +87,8 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
                 label="Deploy workflow"
                 value={env.workflow}
                 options={workflows.map((w) => ({ value: w.file, label: w.name || w.file }))}
-                placeholder="Deploy workflow file"
+                placeholder="Pick the deploy workflow"
+                typeHint="Workflow file, e.g. deploy.yml"
                 onChange={set("workflow")}
               />
             ) : (
@@ -81,7 +96,8 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
                 label="GitLab environment"
                 value={env.environment}
                 options={asOptions(environments)}
-                placeholder="Environment name"
+                placeholder="Pick an environment"
+                typeHint="Environment name"
                 onChange={set("environment")}
               />
             )}
@@ -90,7 +106,7 @@ function EnvironmentRow({ env, index, repoOptions, jobOptions, onChange, onRemov
               onChange={(e) => set("branch")(e.target.value)}
               placeholder="Branch, e.g. dev"
               aria-label="Branch"
-              className="h-9 w-36 min-w-0"
+              className="h-9 w-40 min-w-0"
             />
           </>
         )}
@@ -143,7 +159,7 @@ export function EnvironmentsEditor({ source, repoOptions, jobOptions, onChange }
           type="button"
           variant="soft"
           size="sm"
-          className="self-start"
+          className="self-start bg-card"
           onClick={() => save([...list, { provider: list.at(-1)?.provider || "github_actions" }])}
         >
           Add environment

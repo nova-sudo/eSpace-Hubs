@@ -60,7 +60,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
     ? [
         worst == null
           ? `no failed deploys in ${count(summary.deploys, "deploy")} in ${windowLabel}`
-          : `longest restore ${span(worst)} (${worst} minutes) in ${windowLabel} · ${summary.within} of ${count(summary.outages, "outage")} restored within ${summary.limit} minutes`,
+          : `longest outage ${span(worst)} (${worst} minutes) in ${windowLabel} · ${summary.within} of ${count(summary.outages, "outage")} restored within ${summary.limit} minutes`,
         summary.open ? `${count(summary.open, "environment")} still down` : null,
         ...rows.map((r) => `${r.name}: ${outageText(r, summary)}, ${runbookText(r.runbook)}`),
         "on-call cover: not measured, a manager has to confirm it",
@@ -125,7 +125,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
             <p className="text-[12.5px] text-muted-fg">
               {worst == null
                 ? `${count(summary.deploys, "deploy")}, none failed`
-                : `Longest restore. ${summary.within} of ${count(summary.outages, "outage")} within ${summary.limit} min, ${count(summary.deploys, "deploy")}`}
+                : `Longest outage. ${summary.within} of ${count(summary.outages, "outage")} restored within ${summary.limit} min, ${count(summary.deploys, "deploy")}`}
             </p>
           ) : null}
 

@@ -87,6 +87,23 @@ test("a restore-time sentence with no outage never freezes its deploy count as m
   assert.equal(capture({ value: "longest restore 1h 35m (95 minutes)", score: 95 }), 95);
 });
 
+test("the assistant share freezes the quarter so far, not the week alone", () => {
+  const pr = (day, labels) => ({ merged_at: new Date(2026, 4, day, 12).toISOString(), labels });
+  const thisWeek = [pr(20, ["claude-code-assisted"])];
+  const out = captureGoalReadings({
+    weekStart: new Date(2026, 4, 17),
+    weekEnd: new Date(2026, 4, 22),
+    goals: { l1s: [{ id: "l1", l2s: [{ id: "g-ai" }] }] },
+    specs: new Map([["g-ai", { widget: SPEC_KINDS.ASSISTED_SHARE, source: { window: "quarter" } }]]),
+    mrs: thisWeek,
+    allMrs: [...thisWeek, pr(4, []), { ...pr(4, []), merged_at: new Date(2026, 1, 4).toISOString() }],
+    events: [],
+    tickets: [],
+    allInputs: {},
+  });
+  assert.equal(out["g-ai"].cumulative, 50);
+});
+
 /* ── compliance denominator counts missed windows ── */
 
 function monthLabel(offset) {

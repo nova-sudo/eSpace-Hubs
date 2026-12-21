@@ -10,8 +10,9 @@ import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { WidgetHeadline } from "../widget-headline";
 import { useGoalContext } from "@/features/goal-context";
-import { fmtDurationHours, useProviderLinks, githubMergedPrsUrl, gitlabMergedMrsUrl } from "@/features/integrations";
+import { fmtMs, useProviderLinks, githubMergedPrsUrl, gitlabMergedMrsUrl } from "@/features/integrations";
 import { SourceLinks } from "../source-links";
+import { DAY_MS } from "@/lib/date";
 
 /**
  * Labelled pull requests — merged PRs carrying one of the watched labels.
@@ -80,7 +81,7 @@ export function LabelShareWidget({
   const turnaround = assisted ? data?.turnaround : null;
   const comparesSpeed = turnaround?.assistedDays != null && turnaround?.otherDays != null;
   const speedText = comparesSpeed
-    ? `median open to merge ${fmtDurationHours(turnaround.assistedDays)} with an assistant, ${fmtDurationHours(turnaround.otherDays)} without`
+    ? `median open to merge ${fmtMs(turnaround.assistedDays * DAY_MS)} with an assistant, ${fmtMs(turnaround.otherDays * DAY_MS)} without`
     : null;
   // A signature can't be expressed as a label search, so link the whole list.
   const linkLabels = signature ? undefined : watched;

@@ -496,7 +496,8 @@ export function useDataSource(source) {
       error: environments.error,
       windowDays: days,
       windowLabel: quarter.label,
-      provenance: provenanceFor({
+      // Nothing is being fetched before setup, so there is no "loading" to show.
+      provenance: source.environments?.length ? provenanceFor({
         sample: rows ? (summary?.deploys ?? 0) : null,
         unit: "deploys",
         window: quarter.label,
@@ -506,7 +507,7 @@ export function useDataSource(source) {
           (readable.some((r) => r.truncated) ? "only the most recent deploys were read; " : "") +
           "sees outages a failed deploy started, not ones that began between deploys",
         error: environments.error,
-      }),
+      }) : null,
     };
   }
 

@@ -40,6 +40,7 @@ import {
   filterMrsByRepo,
   firstPassRatePct,
   assistedSharePct,
+  quarterOf,
   resolveWatchedLabels,
   watchesSignature,
   linkagePct,
@@ -60,6 +61,7 @@ const WEEK = 7 * DAY;
  *   goals:     { l1s: [...] }, // user's goal tree
  *   specs:     Map<goalId, spec>, // classified specs
  *   mrs:       Array<MR>,      // merged PRs visible in this snapshot's window
+ *   allMrs?:   Array<MR>,      // every merged PR fetched, when `mrs` is one week's
  *   events:    Array<Event>,   // event-feed entries (90d-capped)
  *   tickets:   Array<JiraIssue>,
  *   allInputs: { [goalId]: Array<entry> },
@@ -271,9 +273,14 @@ function readRubric(spec, ctx) {
  * else the legacy single filter, else the user's `label_select` answer,
  * else (assisted only) the assistant defaults. A LABEL_SHARE spec with
  * nothing to watch freezes null, not 0 — nothing was measured.
+ *
+ * ASSISTED_SHARE is a quarterly number, so its reading is the quarter up to
+ * this week. Freezing the week alone put "100" under a tile saying 96%.
  */
 function readLabelShare(spec, ctx, { assisted }) {
-  const inWindow = mrsInWindow(specMrs(spec, ctx), ctx.weekStart, ctx.weekEnd);
+  const from = assisted ? new Date(quarterOf(ctx.weekEnd.getTime()).startMs) : ctx.weekStart;
+  const mrs = assisted ? filterMrsByRepo(ctx.allMrs || ctx.mrs, spec?.source?.filter?.repo) : specMrs(spec, ctx);
+  const inWindow = mrsInWindow(mrs, from, ctx.weekEnd);
   const opts = { assisted, ctxLabels: labelSelectAnswers(spec) };
   const labels = resolveWatchedLabels(spec.source, opts);
   const result =
