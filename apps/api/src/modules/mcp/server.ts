@@ -279,7 +279,7 @@ export function createMcpServer(
 
   registerAnalysisTools(server, principal, data, run, now);
   if (options.agents) {
-    registerAgentTools(server, principal, data, options.agents, options.agentBudget ?? defaultAgentBudget, run);
+    registerAgentTools(server, principal, data, options.agents, options.agentBudget ?? defaultAgentBudget, run, now);
   }
   registerAnalysisPrompts(server);
 

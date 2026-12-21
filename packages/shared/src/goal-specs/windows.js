@@ -44,6 +44,30 @@ const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+/** What a period key looks like per cadence (see enumerateWindows). */
+const PERIOD_KEY_SHAPE = {
+  monthly: /^\d{4}-\d{2}$/,
+  quarterly: /^\d{4}-Q\d$/,
+  weekly: /^\d{4}-W\d+$/,
+  biweekly: /^\d{4}-B\d+$/,
+  daily: /^\d{4}-D\d+$/,
+};
+
+/**
+ * Was this plan entry logged for a plan with another cadence? Replacing a
+ * tracker keeps its entries, so a monthly plan's "2026-07" is still there
+ * under the weekly plan that took over, and its date would fill a week nobody
+ * logged. Only COMPOSED records (`{ periodKey, values }`) say which period
+ * they are for; every other entry belongs to whichever window its date is in.
+ */
+export function isReplacedPlanEntry(entry, cadence) {
+  const v = entry?.value;
+  if (!v || typeof v !== "object" || !("values" in v) || typeof v.periodKey !== "string") return false;
+  const own = PERIOD_KEY_SHAPE[cadence];
+  const key = v.periodKey.split("::")[0];
+  return Boolean(own) && !own.test(key) && Object.values(PERIOD_KEY_SHAPE).some((shape) => shape.test(key));
+}
+
 function entryFilled(entries, start, end) {
   for (const e of entries) {
     const ts = typeof e?.ts === "number" ? e.ts : null;
@@ -451,7 +475,8 @@ export function deriveCycleEndIso(cycleStartIso, cadence, periodCount) {
 /**
  * The cadence window grid for one tracker, each window tagged with a state:
  *
- *   filled   has an entry (always wins — a backfilled "before" window counts)
+ *   filled   has an entry (always wins — a backfilled "before" window counts;
+ *            a replaced plan's entry doesn't, see isReplacedPlanEntry)
  *   settled  the user marked it "nothing to report" (a goal-lock)
  *   before   ended before the tracker started counting (`trackingStart`) —
  *            optional backfill, never owed, excluded from every denominator
@@ -491,6 +516,7 @@ export function buildCycleWindows({
       ? trackingStart
       : null;
 
+  const logged = list.filter((e) => !isReplacedPlanEntry(e, cadence));
   const raw = enumerateWindows(cadence, year, start, end);
   const cycleKeys = locks ? new Set(raw.map((w) => w.key)) : null;
   const isSettled = (w) => {
@@ -512,7 +538,7 @@ export function buildCycleWindows({
   let beforeCount = 0;
 
   const windows = raw.map((w, i) => {
-    const filled = entryFilled(list, w.start, w.end);
+    const filled = entryFilled(logged, w.start, w.end);
     const settled = !filled && isSettled(w);
     if (filled) filledCount += 1;
     if (filled || settled) doneCount += 1;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { fieldsForPeriodKey } from "./composed-field-resolution.js";
+import { fieldsForPeriodKey } from "./field-resolution.js";
 
 /**
  * Regression cover for a real bug: nested-cadence entries are stored under a

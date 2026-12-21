@@ -40,8 +40,12 @@ export declare function deriveCycleEndIso(
   cadence: string,
   periodCount: number,
 ): string | null;
+export declare function isReplacedPlanEntry(
+  entry: { value?: unknown } | null | undefined,
+  cadence: string | null | undefined,
+): boolean;
 export declare function buildCycleWindows(args: {
-  entries: Array<{ ts?: number }>;
+  entries: Array<{ ts?: number; value?: unknown }>;
   cadence: string | null | undefined;
   now: number;
   cycleStart?: number;

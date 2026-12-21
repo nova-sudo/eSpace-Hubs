@@ -25,6 +25,7 @@ import {
   GOAL_STATUS as SHARED_STATUS,
   SEVERITY as SHARED_SEVERITY,
   isMeasurable as sharedIsMeasurable,
+  isReplacedPlanEntry,
   isSingleRecordWidget,
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
@@ -275,7 +276,7 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
               _id: string;
               count: number;
               lastTs: Date;
-              tss: Array<Date | number>;
+              tss: Array<{ ts: Date | number; periodKey?: unknown }>;
               firstId: ObjectId;
             }>([
               { $match: scope },
@@ -286,7 +287,16 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
                   lastTs: { $max: "$ts" },
                   // Every entry's time — the cadence windows need them to
                   // say which weeks were logged (the shared status model).
-                  tss: { $push: "$ts" },
+                  // A plan's record also names its period, so a replaced plan's
+                  // entries can be left out.
+                  tss: {
+                    $push: {
+                      ts: "$ts",
+                      periodKey: {
+                        $cond: [{ $eq: [{ $type: "$value.values" }, "object"] }, "$value.periodKey", null],
+                      },
+                    },
+                  },
                   firstId: { $min: "$_id" },
                 },
               },
@@ -423,7 +433,8 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
           spec,
           readiness,
           entryTs: (act?.tss ?? [])
-            .map((t) => (t instanceof Date ? t.getTime() : Number(t)))
+            .filter((t) => !isReplacedPlanEntry({ value: { periodKey: t.periodKey, values: {} } }, specCadence(spec)))
+            .map((t) => (t.ts instanceof Date ? t.ts.getTime() : Number(t.ts)))
             .filter((n) => Number.isFinite(n)),
           lockedKeys: locksByGoal.get(l2.id) ?? new Set(),
           createdAt: trackerStart.get(l2.id) ?? null,

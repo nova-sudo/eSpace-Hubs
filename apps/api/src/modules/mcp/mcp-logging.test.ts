@@ -62,6 +62,11 @@ test("planGrid lays out the plan's windows like the website's stepper", () => {
   assert.throws(() => planGrid({ widget: "COUNTER" }, [], FEB_15), /isn't a plan/);
 });
 
+test("planGrid doesn't fill a period from a replaced plan's entry", () => {
+  const old = entry("2027-01-10T00:00:00Z", { periodKey: "2027-Q1", values: { talk: true } });
+  assert.deepEqual(planGrid(PLAN, [old], FEB_15).windows.map((w) => w.state), ["owed", "current", "future"]);
+});
+
 test("pickWindow finds a period by current, number, key or label", () => {
   const grid = planGrid(PLAN, [], FEB_15);
   assert.equal(pickWindow(grid, undefined), 1);

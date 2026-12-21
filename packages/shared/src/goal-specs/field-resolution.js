@@ -1,8 +1,6 @@
 /**
  * Which field list a STORED COMPOSED entry's `values` should be read
- * against. Pure — no React — so it can be unit-tested directly instead of
- * only through whatever pulls in `use-goal-tier.js`'s full (React + store)
- * module graph.
+ * against.
  *
  * A nested-cadence COMPOSED spec stores a nested level's entry under a
  * compound periodKey ("2026-Q1::2026-W3" — see composed-widget.jsx's header
@@ -24,8 +22,8 @@
  * guessing.
  */
 
-import { buildCycleWindows, composedCycleBounds } from "@/features/goal-inputs";
-import { resolvePeriodContent, resolveNestedPeriodContent } from "@/features/goal-specs";
+import { resolveNestedPeriodContent, resolvePeriodContent } from "./types.js";
+import { buildCycleWindows, composedCycleBounds } from "./windows.js";
 
 export function fieldsForPeriodKey(spec, periodKey) {
   const baseFields = Array.isArray(spec?.fields) ? spec.fields : [];

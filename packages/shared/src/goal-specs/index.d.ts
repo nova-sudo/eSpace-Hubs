@@ -136,10 +136,13 @@ export {
   currentPeriodKey,
   deriveCycleEndIso,
   enumerateWindows,
+  isReplacedPlanEntry,
   specTrackingStart,
   toIsoDay,
   windowKeyAliases,
 } from "./windows.js";
+
+export { fieldsForPeriodKey, planGradingText } from "./plan-progress.js";
 
 // The Sunday-anchored work week (UTC) — the one week model shared by cadence
 // windows, snapshots and the API scheduler.

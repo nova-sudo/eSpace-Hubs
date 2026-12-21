@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { projectSpec } from "./goal-detail.js";
+import { aggregateWindows, projectSpec } from "./goal-detail.js";
 
 const FINAL = {
   notAchieved: "f-na",
@@ -36,4 +36,15 @@ test("neither ladder: both null, no fallback", () => {
   assert.equal(p?.tiers, null);
   assert.equal(p?.cadenceTiers, null);
   assert.equal(p?.cadenceFallback, false);
+});
+
+test("aggregateWindows leaves out entries logged for a replaced plan's periods", () => {
+  const spec = { widget: "COMPOSED", composed: { cadence: "weekly", cycleStart: "2026-07-01", cycleEnd: "2026-07-18" } };
+  const at = (day: string, periodKey: string) => ({ ts: Date.parse(`${day}T12:00:00Z`), value: { periodKey, values: { done: true } } });
+  const rows = aggregateWindows({
+    spec,
+    entries: [at("2026-07-16", "2026-07"), at("2026-07-15", "2026-W3"), at("2026-07-02", "2026-W1")],
+    now: Date.parse("2026-12-21T12:00:00Z"),
+  });
+  assert.deepEqual(rows?.map((r) => [r.key, r.entries]), [["2026-W3", 1], ["2026-W1", 1]]);
 });
