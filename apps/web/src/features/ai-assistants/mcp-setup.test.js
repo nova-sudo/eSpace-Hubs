@@ -21,5 +21,6 @@ test("uses a placeholder until a token exists", () => {
 test("labels a token's access from its scopes", () => {
   assert.equal(accessLabel(["goals:read"]), "Read only");
   assert.equal(accessLabel(["goals:read", "goals:write"]), "Read and write");
+  assert.equal(accessLabel(["goals:read", "team:read"]), "Read only, with team");
   assert.equal(accessLabel(undefined), "Read only");
 });

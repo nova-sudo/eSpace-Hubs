@@ -29,6 +29,16 @@ export interface McpPrincipal {
   scopes: McpScope[];
 }
 
+/** The scopes behind the two choices a user makes: allow changes, include my team. */
+export function scopesForAccess(write: boolean, team: boolean): McpScope[] {
+  return [
+    "goals:read",
+    ...(write ? (["goals:write"] as const) : []),
+    ...(team ? (["team:read"] as const) : []),
+    ...(team && write ? (["team:write"] as const) : []),
+  ];
+}
+
 export function hashMcpToken(plaintext: string): string {
   return createHash("sha256").update(plaintext, "utf8").digest("base64url");
 }
