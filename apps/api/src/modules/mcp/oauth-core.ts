@@ -19,7 +19,7 @@
 
 import { randomBytes } from "node:crypto";
 import { ALL_MCP_SCOPES, type McpScope } from "../../db/types.js";
-import { OAUTH_ACCESS_PREFIX, hashMcpToken } from "./tokens.js";
+import { OAUTH_ACCESS_PREFIX, hashMcpToken, scopesForAccess } from "./tokens.js";
 
 /** OAuth access tokens: distinct from personal tokens (esh_mcp_) so a lookup goes to the right store. */
 export { OAUTH_ACCESS_PREFIX };
@@ -119,9 +119,14 @@ export function parseScopes(raw: string[] | string | undefined | null): McpScope
   return ALL_MCP_SCOPES.filter((s) => set.has(s));
 }
 
-/** Scopes the user grants: read is always included; write only if asked for and allowed. */
-export function grantedScopes(requested: McpScope[], allowWrite: boolean): McpScope[] {
-  return allowWrite && requested.includes("goals:write") ? ["goals:read", "goals:write"] : ["goals:read"];
+/**
+ * Scopes the user grants: reading their own goals is always included; the
+ * rest only if asked for and allowed. Changing team data needs both
+ * switches, team access and changes.
+ */
+export function grantedScopes(requested: McpScope[], allowWrite: boolean, allowTeam = false): McpScope[] {
+  const allowed = new Set<McpScope>(scopesForAccess(allowWrite, allowTeam));
+  return ALL_MCP_SCOPES.filter((s) => s === "goals:read" || (allowed.has(s) && requested.includes(s)));
 }
 
 /** A resource indicator names this MCP endpoint (trailing slash tolerated). */

@@ -6,7 +6,8 @@
  * An AI assistant (Claude.ai, ChatGPT, …) sent the user here from
  * /api/v1/oauth/authorize with a one-time `?request=` id. The form shows
  * who is asking and where the browser will return, lets the user choose
- * read-only or read-and-write, and on Allow / Deny asks the API for the
+ * read-only or read-and-write and, for a manager, whether to include
+ * their team, and on Allow / Deny asks the API for the
  * redirect back to the assistant, then follows it.
  */
 
@@ -23,6 +24,7 @@ export function McpConsentForm() {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [allowWrite, setAllowWrite] = useState(true);
+  const [allowTeam, setAllowTeam] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function McpConsentForm() {
       request,
       approve,
       allowWrite: approve && allowWrite,
+      allowTeam: approve && allowTeam,
     });
     if (!r.ok || !r.data?.redirectTo) {
       setBusy(false);
@@ -100,6 +103,22 @@ export function McpConsentForm() {
             <span className="text-[12.5px] leading-[1.5] text-muted-fg">
               Add and edit goals, log readings, star evidence and answer context questions.
               Every change is recorded like one you made yourself.
+            </span>
+          </span>
+        </div>
+      ) : null}
+
+      {info.canShareTeam ? (
+        <div className="mt-3 flex items-start gap-3 rounded-[var(--radius-lg)] bg-card-alt p-3">
+          <Checkbox checked={allowTeam} onChange={() => setAllowTeam((v) => !v)} label="Include my team" />
+          <span className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-2 text-[13.5px] font-bold text-fg">
+              Include my team <Badge tone="sky">Manager</Badge>
+            </span>
+            <span className="text-[12.5px] leading-[1.5] text-muted-fg">
+              See your direct reports&apos; goals, progress and grades, and what is waiting on
+              you. If changes are allowed too, it can also approve trackers and grade goals for
+              you.
             </span>
           </span>
         </div>

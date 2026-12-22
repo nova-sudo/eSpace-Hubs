@@ -99,6 +99,8 @@ const decideSchema = z.object({
   approve: z.boolean(),
   /** Grant goals:write when the assistant asked for it. */
   allowWrite: z.boolean().default(false),
+  /** Grant team access (managers only) when the assistant asked for it. */
+  allowTeam: z.boolean().default(false),
 });
 
 export interface ConsentDeps {
@@ -117,7 +119,7 @@ export function buildOAuthConsentRouter(deps: ConsentDeps): Router {
       try {
         const { request } = describeSchema.parse(req.body);
         res.setHeader("Cache-Control", "no-store");
-        res.json(await deps.provider.describeRequest(request));
+        res.json(await deps.provider.describeRequest(request, await deps.loadUser(req)));
       } catch (err) {
         next(err);
       }
@@ -133,6 +135,7 @@ export function buildOAuthConsentRouter(deps: ConsentDeps): Router {
         const out = await deps.provider.decideRequest(body.request, user, {
           approve: body.approve,
           allowWrite: body.allowWrite,
+          allowTeam: body.allowTeam,
         });
         await deps.audit({
           orgId: user.orgId,

@@ -1442,8 +1442,10 @@ export interface CompanionDevice {
 }
 
 /** Scopes an MCP access token can carry. Every token can read;
- *  `goals:write` adds the tools that create and change data. */
-export const ALL_MCP_SCOPES = ["goals:read", "goals:write"] as const;
+ *  `goals:write` adds the tools that create and change data.
+ *  `team:read` / `team:write` open a manager's own direct reports, and only
+ *  while the user holds `manager.team.view` (modules/mcp/team-access.ts). */
+export const ALL_MCP_SCOPES = ["goals:read", "goals:write", "team:read", "team:write"] as const;
 export type McpScope = (typeof ALL_MCP_SCOPES)[number];
 
 /**
