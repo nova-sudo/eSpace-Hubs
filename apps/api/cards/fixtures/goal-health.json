@@ -1,0 +1,191 @@
+[
+  {
+    "title": "Mixed",
+    "calls": {
+      "get_goal": {
+        "goal": {
+          "id": "g1",
+          "code": "D1",
+          "title": "Raise merged PR throughput",
+          "category": ""
+        },
+        "l1": {
+          "id": "o1",
+          "code": "O1",
+          "title": "Delivery",
+          "category": ""
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "kindLabel": "Counter",
+          "variant": "manual",
+          "cadence": "weekly",
+          "unit": "PRs",
+          "target": {
+            "op": ">=",
+            "value": 6,
+            "period": "week"
+          },
+          "untrackable": null,
+          "source": null,
+          "tiers": [
+            {
+              "key": "not_achieved",
+              "criterion": "Fewer than 4 merged PRs a week"
+            },
+            {
+              "key": "achieved",
+              "criterion": "At least 4 merged PRs a week"
+            },
+            {
+              "key": "over_achieved",
+              "criterion": "At least 6 merged PRs a week"
+            },
+            {
+              "key": "role_model",
+              "criterion": "8 a week, and mentors two teammates on review quality"
+            }
+          ]
+        },
+        "ai": {
+          "tier": "achieved",
+          "reasoning": "Four or more PRs merged in most weeks, but six only once.",
+          "confidence": "high",
+          "gradedAt": "2026-12-14T09:00:00Z"
+        },
+        "manager": null,
+        "entries": [],
+        "evidence": [],
+        "entryCount": 9,
+        "windows": [
+          {
+            "key": "w51",
+            "label": "W51",
+            "total": 4,
+            "entries": 2,
+            "unit": "PRs"
+          },
+          {
+            "key": "w50",
+            "label": "W50",
+            "total": 6,
+            "entries": 1,
+            "unit": "PRs"
+          },
+          {
+            "key": "w49",
+            "label": "W49",
+            "total": 5,
+            "entries": 1,
+            "unit": "PRs"
+          }
+        ]
+      }
+    },
+    "result": {
+      "summary": {},
+      "objectives": [
+        {
+          "id": "o1",
+          "title": "Delivery",
+          "goals": [
+            {
+              "id": "g1",
+              "code": "",
+              "title": "Raise merged PR throughput",
+              "status": "behind",
+              "statusLabel": "behind",
+              "reason": "2 of 6 weeks logged",
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            },
+            {
+              "id": "g2",
+              "code": "",
+              "title": "Review turnaround",
+              "status": "auto",
+              "statusLabel": "auto",
+              "reason": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            },
+            {
+              "id": "g3",
+              "code": "",
+              "title": "Cut incident recovery time below thirty minutes on every production service",
+              "status": "on-pace",
+              "statusLabel": "on-pace",
+              "reason": "Everything due is logged",
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            },
+            {
+              "id": "g4",
+              "code": "",
+              "title": "Raise test coverage",
+              "status": "exceeding",
+              "statusLabel": "exceeding",
+              "reason": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            }
+          ]
+        },
+        {
+          "id": "o2",
+          "title": "Growth",
+          "goals": [
+            {
+              "id": "g5",
+              "code": "",
+              "title": "Personal development plan",
+              "status": "unclassified",
+              "statusLabel": "unclassified",
+              "reason": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            },
+            {
+              "id": "g6",
+              "code": "",
+              "title": "Run two tech talks",
+              "status": "not-logged",
+              "statusLabel": "not-logged",
+              "reason": "First entry due 31 Dec",
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            },
+            {
+              "id": "g7",
+              "code": "",
+              "title": "Mentor a junior",
+              "status": "needs-setup",
+              "statusLabel": "needs-setup",
+              "reason": "Waiting for approval",
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "tier": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "title": "Error",
+    "error": "Something went wrong reading eSpace Hubs. Try again."
+  }
+]

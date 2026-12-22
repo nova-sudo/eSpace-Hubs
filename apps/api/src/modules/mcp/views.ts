@@ -96,6 +96,8 @@ export interface NextAction {
   goalId: string | null;
   goalTitle: string | null;
   kind: "status" | "due" | "notifications";
+  /** The goal's status key, for kind "status". */
+  status?: string;
   message: string;
 }
 
@@ -151,6 +153,7 @@ export function whatsNext(args: {
       goalId: r.id,
       goalTitle: r.title,
       kind: "status",
+      status: r.status,
       message: r.statusReason ? `${r.statusLabel}. ${r.statusReason}` : r.statusLabel,
     });
   }

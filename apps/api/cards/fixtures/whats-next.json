@@ -1,18 +1,138 @@
 [
   {
     "title": "A few things to do",
-    "input": { "limit": 8 },
+    "input": {
+      "limit": 8
+    },
     "result": {
       "actions": [
-        { "goalId": "g1", "goalTitle": "Raise merged PR throughput", "kind": "status", "message": "Behind. 2 of 6 weeks logged." },
-        { "goalId": "g2", "goalTitle": "Personal development plan", "kind": "status", "message": "No tracker yet" },
-        { "goalId": "g3", "goalTitle": "Cut incident recovery time below thirty minutes on every production service", "kind": "due", "message": "Due in 9 days." },
-        { "goalId": null, "goalTitle": null, "kind": "notifications", "message": "3 unread notifications." }
+        {
+          "goalId": "g1",
+          "goalTitle": "Raise merged PR throughput",
+          "kind": "status",
+          "message": "Behind. 2 of 6 weeks logged.",
+          "status": "behind"
+        },
+        {
+          "goalId": "g2",
+          "goalTitle": "Personal development plan",
+          "kind": "status",
+          "message": "No tracker yet",
+          "status": "unclassified"
+        },
+        {
+          "goalId": "g3",
+          "goalTitle": "Cut incident recovery time below thirty minutes on every production service",
+          "kind": "due",
+          "message": "Due in 9 days."
+        },
+        {
+          "goalId": null,
+          "goalTitle": null,
+          "kind": "notifications",
+          "message": "3 unread notifications."
+        }
       ],
       "more": 0
     },
-    "calls": { "mark_notifications_read": { "marked": 3, "unread": 0 } }
+    "calls": {
+      "get_goal": {
+        "goal": {
+          "id": "g1",
+          "code": "D1",
+          "title": "Raise merged PR throughput",
+          "category": ""
+        },
+        "l1": {
+          "id": "o1",
+          "code": "O1",
+          "title": "Delivery",
+          "category": ""
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "kindLabel": "Counter",
+          "variant": "manual",
+          "cadence": "weekly",
+          "unit": "PRs",
+          "target": {
+            "op": ">=",
+            "value": 6,
+            "period": "week"
+          },
+          "untrackable": null,
+          "source": null,
+          "tiers": [
+            {
+              "key": "not_achieved",
+              "criterion": "Fewer than 4 merged PRs a week"
+            },
+            {
+              "key": "achieved",
+              "criterion": "At least 4 merged PRs a week"
+            },
+            {
+              "key": "over_achieved",
+              "criterion": "At least 6 merged PRs a week"
+            },
+            {
+              "key": "role_model",
+              "criterion": "8 a week, and mentors two teammates on review quality"
+            }
+          ]
+        },
+        "ai": {
+          "tier": "achieved",
+          "reasoning": "Four or more PRs merged in most weeks, but six only once.",
+          "confidence": "high",
+          "gradedAt": "2026-12-14T09:00:00Z"
+        },
+        "manager": null,
+        "entries": [],
+        "evidence": [],
+        "entryCount": 9,
+        "windows": [
+          {
+            "key": "w51",
+            "label": "W51",
+            "total": 4,
+            "entries": 2,
+            "unit": "PRs"
+          },
+          {
+            "key": "w50",
+            "label": "W50",
+            "total": 6,
+            "entries": 1,
+            "unit": "PRs"
+          },
+          {
+            "key": "w49",
+            "label": "W49",
+            "total": 5,
+            "entries": 1,
+            "unit": "PRs"
+          }
+        ]
+      },
+      "mark_notifications_read": {
+        "marked": 3,
+        "unread": 0
+      },
+      "acknowledge_grade": {
+        "saved": true
+      }
+    }
   },
-  { "title": "Nothing to do", "result": { "actions": [], "more": 0 } },
-  { "title": "Error", "error": "Something went wrong reading eSpace Hubs. Try again." }
+  {
+    "title": "Nothing to do",
+    "result": {
+      "actions": [],
+      "more": 0
+    }
+  },
+  {
+    "title": "Error",
+    "error": "Something went wrong reading eSpace Hubs. Try again."
+  }
 ]

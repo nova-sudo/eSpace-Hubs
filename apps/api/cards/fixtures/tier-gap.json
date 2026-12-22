@@ -1,0 +1,106 @@
+[
+  {
+    "title": "Below the target",
+    "result": {
+      "goal": {
+        "id": "g1",
+        "title": "Raise merged PR throughput"
+      },
+      "currentTier": {
+        "tier": "achieved",
+        "label": "Achieved",
+        "decidedBy": "ai",
+        "gradedAt": "2026-12-14"
+      },
+      "hasLadder": true,
+      "ladder": [
+        {
+          "tier": "not_achieved",
+          "label": "",
+          "criterion": "Fewer than 4 merged PRs a week"
+        },
+        {
+          "tier": "achieved",
+          "label": "",
+          "criterion": "At least 4 merged PRs a week"
+        },
+        {
+          "tier": "over_achieved",
+          "label": "",
+          "criterion": "At least 6 merged PRs a week"
+        },
+        {
+          "tier": "role_model",
+          "label": "",
+          "criterion": "8 a week, and mentors two teammates on review quality"
+        }
+      ],
+      "nextTier": {
+        "tier": "over_achieved",
+        "label": "Over achieved",
+        "criterion": "At least 6 merged PRs a week"
+      },
+      "numericGap": {
+        "window": "W51",
+        "logged": 4,
+        "target": 6,
+        "remaining": 2,
+        "unit": "PRs"
+      },
+      "message": ""
+    }
+  },
+  {
+    "title": "Top tier",
+    "result": {
+      "goal": {
+        "id": "g1",
+        "title": "Raise merged PR throughput"
+      },
+      "currentTier": {
+        "tier": "role_model",
+        "label": "Role model",
+        "decidedBy": "manager",
+        "gradedAt": "2026-12-14"
+      },
+      "hasLadder": true,
+      "ladder": [
+        {
+          "tier": "not_achieved",
+          "label": "",
+          "criterion": "Fewer than 4 merged PRs a week"
+        },
+        {
+          "tier": "achieved",
+          "label": "",
+          "criterion": "At least 4 merged PRs a week"
+        },
+        {
+          "tier": "over_achieved",
+          "label": "",
+          "criterion": "At least 6 merged PRs a week"
+        },
+        {
+          "tier": "role_model",
+          "label": "",
+          "criterion": "8 a week, and mentors two teammates on review quality"
+        }
+      ],
+      "nextTier": null,
+      "message": "Already at the top tier. Keep logging so the grade holds."
+    }
+  },
+  {
+    "title": "No criteria",
+    "result": {
+      "goal": {
+        "id": "g1",
+        "title": "Raise merged PR throughput"
+      },
+      "currentTier": null,
+      "hasLadder": false,
+      "nextTier": null,
+      "message": ""
+    }
+  }
+]

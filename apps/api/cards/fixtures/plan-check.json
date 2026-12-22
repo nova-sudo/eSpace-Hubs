@@ -1,0 +1,78 @@
+[
+  {
+    "title": "Gaps",
+    "calls": {
+      "get_goal": {
+        "goal": {
+          "id": "g2",
+          "code": "D1",
+          "title": "Personal development plan",
+          "category": ""
+        },
+        "l1": {
+          "id": "o1",
+          "code": "O1",
+          "title": "Delivery",
+          "category": ""
+        },
+        "spec": null,
+        "ai": null,
+        "manager": null,
+        "entries": [],
+        "evidence": [],
+        "entryCount": 0,
+        "windows": null
+      }
+    },
+    "result": {
+      "ok": false,
+      "counts": {
+        "fix": 2,
+        "check": 1,
+        "tip": 1
+      },
+      "issues": [
+        {
+          "severity": "fix",
+          "level": "plan",
+          "goalId": null,
+          "title": null,
+          "issue": "Objective weights add up to 90, not 100."
+        },
+        {
+          "severity": "fix",
+          "level": "goal",
+          "goalId": "g2",
+          "title": "Personal development plan",
+          "issue": "No tracker yet, so progress isn't measured."
+        },
+        {
+          "severity": "check",
+          "level": "objective",
+          "goalId": "o2",
+          "title": "Growth",
+          "issue": "Objective has no goals under it."
+        },
+        {
+          "severity": "tip",
+          "level": "goal",
+          "goalId": "g1",
+          "title": "Raise merged PR throughput",
+          "issue": "No description or rubric, so the AI and your manager have little to grade against."
+        }
+      ]
+    }
+  },
+  {
+    "title": "All good",
+    "result": {
+      "ok": true,
+      "counts": {
+        "fix": 0,
+        "check": 0,
+        "tip": 0
+      },
+      "issues": []
+    }
+  }
+]
