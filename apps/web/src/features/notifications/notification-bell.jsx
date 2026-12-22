@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useHubLink } from "@/features/hubs";
 import { humanizeIsoDays, notificationPath } from "./notification-kinds";
 import { useNotifications } from "./use-notifications";
+import { leaveThen } from "@/lib/leave-guard";
 
 // Where each kind leads lives in ./notification-kinds.js — shared with
 // the inbox page so a row opens the same place from either surface.
@@ -43,7 +44,7 @@ export function NotificationBell() {
     const path = notificationPath(n);
     if (path) {
       setOpen(false);
-      router.push(link(path));
+      leaveThen(() => router.push(link(path)));
     }
   };
 

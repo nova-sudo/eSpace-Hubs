@@ -18,6 +18,7 @@ import {
   getGoalsCollection,
   getGuidedProgressCollection,
 } from "../../db/collections.js";
+import { mongoPlanStore } from "../completion-plan/store.js";
 import { archiveGoalTree } from "../goals/archive.js";
 import { acknowledgeMyVerdict } from "../goal-verdicts/controller.js";
 import { runPublish, toPublic } from "../github-links/controller.js";
@@ -256,14 +257,7 @@ export const mongoMcpWrites: McpWrites = {
   },
 
   async tickPlanAction(p, actionId, doneAt) {
-    const res = await getGuidedProgressCollection().then((c) =>
-      c.updateOne(
-        { ...scopeOf(p), "plan.goals.actions.id": actionId },
-        { $set: { "plan.goals.$[].actions.$[a].doneAt": doneAt, updatedAt: new Date() } },
-        { arrayFilters: [{ "a.id": actionId }] },
-      ),
-    );
-    return res.matchedCount > 0;
+    return (await mongoPlanStore.tick(p, actionId, doneAt)) !== null;
   },
 
   testIntegration(p, providerId) {

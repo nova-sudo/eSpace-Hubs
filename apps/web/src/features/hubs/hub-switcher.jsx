@@ -26,6 +26,7 @@ import { useActiveHub } from "./hub-context.js";
 import { useAvailableHubs } from "./use-available-hubs.js";
 import { setActivePick, clearActivePick } from "./hub-pick-store.js";
 import { cn } from "@/lib/cn";
+import { leaveThen } from "@/lib/leave-guard";
 
 export function HubSwitcher() {
   const router = useRouter();
@@ -39,15 +40,21 @@ export function HubSwitcher() {
   if (!active) return null;
 
   function pick(hubId) {
-    setActivePick(hubId);
-    if (hubId !== active.id) {
-      router.push(`/${hubId}`);
+    if (hubId === active.id) {
+      setActivePick(hubId);
+      return;
     }
+    leaveThen(() => {
+      setActivePick(hubId);
+      router.push(`/${hubId}`);
+    });
   }
 
   function rePick() {
-    clearActivePick();
-    router.push("/");
+    leaveThen(() => {
+      clearActivePick();
+      router.push("/");
+    });
   }
 
   return (
@@ -77,10 +84,7 @@ export function HubSwitcher() {
           return (
             <DropdownMenuItem
               key={hub.id}
-              onSelect={(e) => {
-                e.preventDefault();
-                pick(hub.id);
-              }}
+              onSelect={() => pick(hub.id)}
               className={cn(
                 "flex cursor-pointer items-center justify-between rounded-[var(--radius-lg)] px-3 py-2.5 outline-none hover:bg-card-alt",
               )}
@@ -97,10 +101,7 @@ export function HubSwitcher() {
         })}
         <DropdownMenuSeparator className="my-1 h-px bg-line" />
         <DropdownMenuItem
-          onSelect={(e) => {
-            e.preventDefault();
-            rePick();
-          }}
+          onSelect={rePick}
           className="cursor-pointer rounded-[var(--radius-lg)] px-3 py-2.5 text-[13px] font-semibold text-muted-fg outline-none hover:bg-card-alt"
         >
           Re-open hub picker

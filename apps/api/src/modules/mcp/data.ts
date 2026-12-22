@@ -44,6 +44,9 @@ import { mongoTeamData, type TeamData } from "./team-data.js";
 import { loadRecentWork, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
 
+/** Whose data it is: all most reads need of a principal, so the website can use them too. */
+export type DataOwner = Pick<McpPrincipal, "orgId" | "userId" | "user">;
+
 export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
 export type GoalDetail = Awaited<ReturnType<typeof computeGoalDetail>>;
 
@@ -128,16 +131,16 @@ export interface CycleView {
 }
 
 export interface McpData {
-  goalTree(p: McpPrincipal): Promise<GoalTreeView>;
-  goalHealth(p: McpPrincipal): Promise<GoalHealth>;
-  goalDetail(p: McpPrincipal, goalId: string): Promise<GoalDetail>;
+  goalTree(p: DataOwner): Promise<GoalTreeView>;
+  goalHealth(p: DataOwner): Promise<GoalHealth>;
+  goalDetail(p: DataOwner, goalId: string): Promise<GoalDetail>;
   /** Raw tracker spec for a goal (own or shared), or null. */
-  goalSpec(p: McpPrincipal, goalId: string): Promise<Record<string, unknown> | null>;
+  goalSpec(p: DataOwner, goalId: string): Promise<Record<string, unknown> | null>;
   /** A goal's logged entries, newest first (ts in epoch ms). */
-  goalInputs(p: McpPrincipal, goalId: string, limit: number): Promise<RawEntry[]>;
+  goalInputs(p: DataOwner, goalId: string, limit: number): Promise<RawEntry[]>;
   /** The user's answers to a goal's context questions. */
-  goalContextAnswers(p: McpPrincipal, goalId: string): Promise<Record<string, unknown>>;
-  listEvidence(p: McpPrincipal, limit: number): Promise<EvidenceView[]>;
+  goalContextAnswers(p: DataOwner, goalId: string): Promise<Record<string, unknown>>;
+  listEvidence(p: DataOwner, limit: number): Promise<EvidenceView[]>;
   /** Manager grades on my goals, with my acknowledgement; one goal adds its history. */
   myGrades?(p: McpPrincipal, goalId: string | null): Promise<MyGradesView>;
   /** Plan periods published to GitHub, joined with readings and grades. */
@@ -153,12 +156,12 @@ export interface McpData {
   /** The user's connected providers. */
   integrations?(p: McpPrincipal): Promise<IntegrationView[]>;
   /** What the guided processes remember about the user. */
-  guided?(p: McpPrincipal): Promise<GuidedView>;
+  guided?(p: DataOwner): Promise<GuidedView>;
   /** A manager's reads over their direct reports (manager-read-tools.ts). */
   team?: TeamData;
 }
 
-const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
+const scopeOf = (p: DataOwner) => ({ orgId: p.orgId, userId: p.userId });
 
 export const mongoMcpData: McpData = {
   team: mongoTeamData,

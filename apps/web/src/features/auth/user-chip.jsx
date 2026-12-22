@@ -33,6 +33,7 @@ import { useSession } from "./use-session.js";
 import { useIntegrations } from "@/features/integrations";
 import { useActiveHub } from "@/features/hubs";
 import { cn } from "@/lib/cn";
+import { leaveThen } from "@/lib/leave-guard";
 
 function initialsOf(name, fallbackEmail) {
   const source = name || fallbackEmail || "";
@@ -83,11 +84,13 @@ export function UserChip() {
     const initials = initialsOf(user.displayName, user.email);
 
     const onLogout = () => {
-      startTransition(async () => {
-        await logout();
-        setOpen(false);
-        router.replace("/login");
-      });
+      leaveThen(() => {
+        startTransition(async () => {
+          await logout();
+          setOpen(false);
+          router.replace("/login");
+        });
+      }, () => setOpen(false));
     };
 
     return (

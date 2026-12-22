@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { Button, Card, PageHeader, SegmentedControl, PageContainer } from "@/components/ui";
+import { Button, Card, PageHeader, SegmentedControl, PageContainer, ConfirmDialog } from "@/components/ui";
 import {
   AssignedGoalEditor,
   AssignedGoalProgress,
@@ -25,7 +25,6 @@ import {
   useCreatedAssignedGoals,
 } from "@/features/assigned-goals";
 import { apiGet } from "@/lib/api-client";
-import { ConfirmDialog } from "./confirm-dialog";
 import { ManagerTierPolicies } from "./manager-tier-policies";
 
 const TABS = [

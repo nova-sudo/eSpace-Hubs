@@ -1,19 +1,19 @@
 "use client";
 
 /**
- * A small in-app confirmation, for the one destructive action in the
- * manager portal (removing a tier policy).
+ * A small in-app confirmation before something that can't be undone:
+ * removing a tier policy, leaving a page with unsaved work.
  *
  * `window.confirm` was doing this job: an OS chrome dialog in a system
  * font, unstyleable, unfocusable by the app, and silently suppressible
- * by the browser — a poor last gate in front of a write that changes how
- * every matching goal in the org is graded. Same overlay contract as the
+ * by the browser — a poor last gate. Same overlay contract as the
  * grading drawer: portal, focus trap, Escape, backdrop click.
  */
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Button, useFocusTrap } from "@/components/ui";
+import { Button } from "./button";
+import { useFocusTrap } from "./use-focus-trap";
 
 export function ConfirmDialog({
   open,

@@ -38,6 +38,7 @@ The bar at the top of every page has these tabs in the Dev Hub:
 
 - **Intelligence**: your home page.
 - **Goals**: every goal, in one place.
+- **Plan**: what is left to do to reach the tier you want on each goal.
 - **Evidence**: build the document you send your manager.
 - **Settings**: your goals, tokens, account and preferences.
 
@@ -431,6 +432,41 @@ your choice on this device.
 
 Shared goals from your manager appear under an objective called
 **Assigned to you**. You can fill them, but not edit them.
+
+### The Plan page
+
+**Plan** shows your Goal Completion Plan: the actions left on each goal,
+with their dates and the tier each goal is aiming for. It is the same plan
+your AI assistant works on in the chat, so a change there shows here when
+you come back to the tab. Only you can see it.
+
+To make a plan:
+
+1. Choose a tier for each goal. Pick **Leave out** for goals you don't
+   want in the plan.
+2. Press **Draft my plan**. You get a first list of actions with dates.
+3. Reword the actions, move the dates, add or remove some, then press
+   **Save plan**. Nothing is kept until you save.
+
+To work through it:
+
+- Actions are grouped as **Late**, **This week**, **Later**, **No date** and
+  **Done**, soonest first. A week runs from Sunday to Saturday.
+- Tick an action when it's done. It moves to **Done**, which is folded away:
+  open it to untick something.
+- Finishing the plan doesn't change any grade. Grades still come from what
+  you log on each goal and your manager's review.
+
+Good to know:
+
+- **Change plan** edits a saved plan. Goals whose tier you don't change
+  keep their actions and ticks.
+- A draft you started in the chat opens here, ready to edit and save.
+- If the plan was changed somewhere else while you were editing, nothing is
+  overwritten. You choose between **Load the latest** and **Save mine**.
+- Leaving with unsaved changes asks you first.
+- Goals whose tracker has no levels are listed with a **Set up tracker**
+  link. They can't be planned until they have one.
 
 ---
 

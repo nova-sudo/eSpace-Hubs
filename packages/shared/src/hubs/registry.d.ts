@@ -17,6 +17,7 @@ export type HubPageSlot =
   | "dashboard"
   | "goals"
   | "goalsv2"
+  | "plan"
   | "evidence"
   | "snapshots"
   | "reviews"

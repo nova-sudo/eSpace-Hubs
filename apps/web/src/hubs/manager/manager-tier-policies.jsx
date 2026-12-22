@@ -37,9 +37,9 @@ import {
   Label,
   PageHeader,
   PageContainer,
+  ConfirmDialog,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyCard } from "./manager-ui";
 import { plural } from "./manager-format";
 
