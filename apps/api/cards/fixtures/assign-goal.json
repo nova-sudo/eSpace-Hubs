@@ -1,0 +1,423 @@
+[
+  {
+    "title": "Prefilled from the chat",
+    "result": {
+      "saved": false,
+      "draft": {
+        "title": "Give one tech talk a month",
+        "plan": {
+          "cadence": "monthly",
+          "periods": 6,
+          "fields": [
+            {
+              "label": "Link to the slides",
+              "kind": "link"
+            }
+          ]
+        },
+        "assigneeIds": [
+          "u1"
+        ]
+      },
+      "people": [
+        {
+          "id": "u1",
+          "name": "Sam Lee",
+          "email": "p1@example.com",
+          "canFill": true,
+          "myReport": true
+        },
+        {
+          "id": "u2",
+          "name": "Dana Roy",
+          "email": "p2@example.com",
+          "canFill": true,
+          "myReport": true
+        },
+        {
+          "id": "u3",
+          "name": "Omar Aziz",
+          "email": "p3@example.com",
+          "canFill": true,
+          "myReport": true
+        }
+      ]
+    },
+    "calls": {
+      "preview_shared_goal": {
+        "saved": false,
+        "title": "Give one tech talk a month",
+        "preview": {
+          "kind": "Composed",
+          "widget": "COMPOSED",
+          "reasoning": "",
+          "howToLog": null,
+          "cadence": "monthly",
+          "unit": null,
+          "target": null,
+          "automatic": null,
+          "fields": [
+            {
+              "id": "f1",
+              "label": "Done",
+              "kind": "checkbox",
+              "unit": null,
+              "optional": false
+            },
+            {
+              "id": "f2",
+              "label": "Link to the slides",
+              "kind": "link",
+              "unit": null,
+              "optional": false
+            }
+          ],
+          "tiers": null,
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": {
+            "cadence": "monthly",
+            "cycleStart": "2027-01-01",
+            "cycleEnd": "2027-06-30",
+            "periodCount": 6,
+            "periods": [],
+            "morePeriods": 0
+          },
+          "contextQuestions": []
+        },
+        "spec": {
+          "widget": "COMPOSED"
+        }
+      },
+      "list_assignable_people": {
+        "people": [
+          {
+            "id": "u1",
+            "name": "Sam Lee",
+            "email": "p1@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u2",
+            "name": "Dana Roy",
+            "email": "p2@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u3",
+            "name": "Omar Aziz",
+            "email": "p3@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u4",
+            "name": "Kim Park",
+            "email": "p4@example.com",
+            "canFill": true,
+            "myReport": false
+          },
+          {
+            "id": "u5",
+            "name": "Noor Said",
+            "email": "p5@example.com",
+            "canFill": true,
+            "myReport": false
+          }
+        ]
+      },
+      "assign_goal": {
+        "saved": true,
+        "id": "a1",
+        "goalId": "asg_a1",
+        "title": "Give one tech talk a month",
+        "assignedTo": [
+          "Sam Lee",
+          "Dana Roy"
+        ],
+        "viewers": []
+      }
+    }
+  },
+  {
+    "title": "Empty form",
+    "result": {
+      "saved": false,
+      "draft": {
+        "title": "",
+        "plan": {},
+        "assigneeIds": []
+      },
+      "people": [
+        {
+          "id": "u1",
+          "name": "Sam Lee",
+          "email": "p1@example.com",
+          "canFill": true,
+          "myReport": true
+        },
+        {
+          "id": "u2",
+          "name": "Dana Roy",
+          "email": "p2@example.com",
+          "canFill": true,
+          "myReport": true
+        },
+        {
+          "id": "u3",
+          "name": "Omar Aziz",
+          "email": "p3@example.com",
+          "canFill": true,
+          "myReport": true
+        }
+      ]
+    },
+    "calls": {
+      "preview_shared_goal": {
+        "saved": false,
+        "title": "Give one tech talk a month",
+        "preview": {
+          "kind": "Composed",
+          "widget": "COMPOSED",
+          "reasoning": "",
+          "howToLog": null,
+          "cadence": "monthly",
+          "unit": null,
+          "target": null,
+          "automatic": null,
+          "fields": [
+            {
+              "id": "f1",
+              "label": "Done",
+              "kind": "checkbox",
+              "unit": null,
+              "optional": false
+            },
+            {
+              "id": "f2",
+              "label": "Link to the slides",
+              "kind": "link",
+              "unit": null,
+              "optional": false
+            }
+          ],
+          "tiers": null,
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": {
+            "cadence": "monthly",
+            "cycleStart": "2027-01-01",
+            "cycleEnd": "2027-06-30",
+            "periodCount": 6,
+            "periods": [],
+            "morePeriods": 0
+          },
+          "contextQuestions": []
+        },
+        "spec": {
+          "widget": "COMPOSED"
+        }
+      },
+      "list_assignable_people": {
+        "people": [
+          {
+            "id": "u1",
+            "name": "Sam Lee",
+            "email": "p1@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u2",
+            "name": "Dana Roy",
+            "email": "p2@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u3",
+            "name": "Omar Aziz",
+            "email": "p3@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u4",
+            "name": "Kim Park",
+            "email": "p4@example.com",
+            "canFill": true,
+            "myReport": false
+          },
+          {
+            "id": "u5",
+            "name": "Noor Said",
+            "email": "p5@example.com",
+            "canFill": true,
+            "myReport": false
+          }
+        ]
+      },
+      "assign_goal": {
+        "saved": true,
+        "id": "a1",
+        "goalId": "asg_a1",
+        "title": "Give one tech talk a month",
+        "assignedTo": [
+          "Sam Lee",
+          "Dana Roy"
+        ],
+        "viewers": []
+      }
+    }
+  },
+  {
+    "title": "Plan written by the composer",
+    "result": {
+      "saved": false,
+      "title": "Give one tech talk a month",
+      "preview": {
+        "kind": "Composed",
+        "widget": "COMPOSED",
+        "reasoning": "",
+        "howToLog": null,
+        "cadence": "monthly",
+        "unit": null,
+        "target": null,
+        "automatic": null,
+        "fields": [
+          {
+            "id": "f1",
+            "label": "Done",
+            "kind": "checkbox",
+            "unit": null,
+            "optional": false
+          },
+          {
+            "id": "f2",
+            "label": "Link to the slides",
+            "kind": "link",
+            "unit": null,
+            "optional": false
+          }
+        ],
+        "tiers": null,
+        "perPeriodTiers": null,
+        "untrackable": null,
+        "plan": {
+          "cadence": "monthly",
+          "cycleStart": "2027-01-01",
+          "cycleEnd": "2027-06-30",
+          "periodCount": 6,
+          "periods": [],
+          "morePeriods": 0
+        },
+        "contextQuestions": []
+      },
+      "spec": {
+        "widget": "COMPOSED"
+      },
+      "notCovered": [
+        "Budget sign-off"
+      ]
+    },
+    "calls": {
+      "preview_shared_goal": {
+        "saved": false,
+        "title": "Give one tech talk a month",
+        "preview": {
+          "kind": "Composed",
+          "widget": "COMPOSED",
+          "reasoning": "",
+          "howToLog": null,
+          "cadence": "monthly",
+          "unit": null,
+          "target": null,
+          "automatic": null,
+          "fields": [
+            {
+              "id": "f1",
+              "label": "Done",
+              "kind": "checkbox",
+              "unit": null,
+              "optional": false
+            },
+            {
+              "id": "f2",
+              "label": "Link to the slides",
+              "kind": "link",
+              "unit": null,
+              "optional": false
+            }
+          ],
+          "tiers": null,
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": {
+            "cadence": "monthly",
+            "cycleStart": "2027-01-01",
+            "cycleEnd": "2027-06-30",
+            "periodCount": 6,
+            "periods": [],
+            "morePeriods": 0
+          },
+          "contextQuestions": []
+        },
+        "spec": {
+          "widget": "COMPOSED"
+        }
+      },
+      "list_assignable_people": {
+        "people": [
+          {
+            "id": "u1",
+            "name": "Sam Lee",
+            "email": "p1@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u2",
+            "name": "Dana Roy",
+            "email": "p2@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u3",
+            "name": "Omar Aziz",
+            "email": "p3@example.com",
+            "canFill": true,
+            "myReport": true
+          },
+          {
+            "id": "u4",
+            "name": "Kim Park",
+            "email": "p4@example.com",
+            "canFill": true,
+            "myReport": false
+          },
+          {
+            "id": "u5",
+            "name": "Noor Said",
+            "email": "p5@example.com",
+            "canFill": true,
+            "myReport": false
+          }
+        ]
+      },
+      "assign_goal": {
+        "saved": true,
+        "id": "a1",
+        "goalId": "asg_a1",
+        "title": "Give one tech talk a month",
+        "assignedTo": [
+          "Sam Lee",
+          "Dana Roy"
+        ],
+        "viewers": []
+      }
+    }
+  }
+]

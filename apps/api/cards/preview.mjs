@@ -26,7 +26,7 @@ function host(cases) {
       ? { isError: true, content: [{ type: "text", text: error }] }
       : {
           content: [{ type: "text", text: JSON.stringify(value) }],
-          _meta: { "espace-hubs/card": { canWrite: true, appUrl: location.origin, at: Date.now() } },
+          _meta: { "espace-hubs/card": { canWrite: true, canWriteTeam: true, appUrl: location.origin, at: Date.now() } },
         };
   const frames = new Map();
   for (const el of document.querySelectorAll("iframe")) {

@@ -31,6 +31,8 @@ export interface ToolResult {
 export interface CardInfo {
   /** The connection may write. Hide write buttons when false. */
   canWrite: boolean;
+  /** The connection may approve, grade and assign for the user's reports. */
+  canWriteTeam: boolean;
   /** Website origin, for links. */
   appUrl: string | null;
   /** When the result was produced (epoch ms). */
@@ -185,7 +187,7 @@ export function readResult<T>(result: ToolResult): T {
 
 export function readInfo(result: ToolResult): CardInfo {
   const info = (result._meta?.["espace-hubs/card"] ?? {}) as Partial<CardInfo>;
-  return { canWrite: info.canWrite ?? true, appUrl: info.appUrl ?? null, at: info.at ?? null };
+  return { canWrite: info.canWrite ?? true, canWriteTeam: info.canWriteTeam ?? false, appUrl: info.appUrl ?? null, at: info.at ?? null };
 }
 
 export function callToolRaw(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {

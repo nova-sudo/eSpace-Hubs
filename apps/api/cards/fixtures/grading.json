@@ -1,0 +1,192 @@
+[
+  {
+    "title": "A dispute and two to grade",
+    "result": {
+      "toGrade": [
+        {
+          "user": {
+            "id": "u1",
+            "name": "Sam Lee",
+            "department": null
+          },
+          "goal": {
+            "id": "g3",
+            "title": "Mentor two junior engineers through their first production release",
+            "category": "people"
+          },
+          "tracker": "Composed",
+          "why": "Mentoring quality needs a person's judgement.",
+          "waitingDays": 12,
+          "levels": {
+            "not_achieved": "Fewer than 2 talks",
+            "achieved": "3 talks with slides shared",
+            "over_achieved": "5 talks, one outside the team",
+            "role_model": "6 talks and coached another speaker"
+          }
+        },
+        {
+          "user": {
+            "id": "u2",
+            "name": "Dana Roy",
+            "department": null
+          },
+          "goal": {
+            "id": "g4",
+            "title": "Improve on-call handover",
+            "category": "eng"
+          },
+          "tracker": null,
+          "why": null,
+          "waitingDays": 1,
+          "levels": null
+        }
+      ],
+      "disputes": [
+        {
+          "user": {
+            "id": "u2",
+            "name": "Dana Roy"
+          },
+          "goal": {
+            "id": "g5",
+            "title": "Ship the billing API"
+          },
+          "gradeId": "e1",
+          "tier": "achieved",
+          "myNote": "Shipped, two weeks late.",
+          "gradedBy": "You",
+          "gradedAt": "2026-12-15T09:00:00Z",
+          "period": "2026",
+          "theirReason": "The delay came from the vendor, and I also shipped the webhooks.",
+          "disputedAt": "2026-12-16T09:00:00Z"
+        }
+      ],
+      "alreadyGraded": 3,
+      "tiers": [
+        {
+          "value": "not_achieved",
+          "label": "Not achieved"
+        },
+        {
+          "value": "achieved",
+          "label": "Achieved"
+        },
+        {
+          "value": "over_achieved",
+          "label": "Over achieved"
+        },
+        {
+          "value": "role_model",
+          "label": "Role model"
+        }
+      ]
+    },
+    "calls": {
+      "set_goal_grade": {
+        "saved": true,
+        "report": "Dana Roy",
+        "goal": "x",
+        "tier": "achieved",
+        "previousTier": null,
+        "note": null,
+        "period": "2026"
+      },
+      "answer_grade_dispute": {
+        "saved": true,
+        "report": "Dana Roy",
+        "goal": "x",
+        "tier": "achieved",
+        "previousTier": null,
+        "note": null,
+        "period": "2026"
+      },
+      "list_grading_queue": {
+        "toGrade": [
+          {
+            "user": {
+              "id": "u1",
+              "name": "Sam Lee",
+              "department": null
+            },
+            "goal": {
+              "id": "g3",
+              "title": "Mentor two junior engineers through their first production release",
+              "category": "people"
+            },
+            "tracker": "Composed",
+            "why": "Mentoring quality needs a person's judgement.",
+            "waitingDays": 12,
+            "levels": {
+              "not_achieved": "Fewer than 2 talks",
+              "achieved": "3 talks with slides shared",
+              "over_achieved": "5 talks, one outside the team",
+              "role_model": "6 talks and coached another speaker"
+            }
+          },
+          {
+            "user": {
+              "id": "u2",
+              "name": "Dana Roy",
+              "department": null
+            },
+            "goal": {
+              "id": "g4",
+              "title": "Improve on-call handover",
+              "category": "eng"
+            },
+            "tracker": null,
+            "why": null,
+            "waitingDays": 1,
+            "levels": null
+          }
+        ],
+        "disputes": [],
+        "alreadyGraded": 3,
+        "tiers": [
+          {
+            "value": "not_achieved",
+            "label": "Not achieved"
+          },
+          {
+            "value": "achieved",
+            "label": "Achieved"
+          },
+          {
+            "value": "over_achieved",
+            "label": "Over achieved"
+          },
+          {
+            "value": "role_model",
+            "label": "Role model"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "title": "Nothing waiting",
+    "result": {
+      "toGrade": [],
+      "disputes": [],
+      "alreadyGraded": 3,
+      "tiers": [
+        {
+          "value": "not_achieved",
+          "label": "Not achieved"
+        },
+        {
+          "value": "achieved",
+          "label": "Achieved"
+        },
+        {
+          "value": "over_achieved",
+          "label": "Over achieved"
+        },
+        {
+          "value": "role_model",
+          "label": "Role model"
+        }
+      ]
+    }
+  }
+]

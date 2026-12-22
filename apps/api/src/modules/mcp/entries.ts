@@ -222,6 +222,45 @@ export function planGrid(spec: Obj, entries: RawEntry[], now: number): PlanGrid 
   return { cadence, periodic: true, windows, currentIndex: cycle.currentIndex as number };
 }
 
+/** How the website keys an entry on the management half of a plan. */
+const MANAGEMENT_KEY = "mgmt::";
+
+/**
+ * The management half of a lead's plan as a plan of its own, so the same
+ * grid, form and merge serve it. Like the website, a half with no dates of
+ * its own runs inside the main plan's current window.
+ */
+export function managementPlan(spec: Obj, entries: RawEntry[], now: number): { spec: Obj; entries: RawEntry[] } {
+  const composed = composedOf(spec);
+  const management = asObj(composed.management);
+  if (!management || !str(management.cadence)) {
+    throw new HttpError(400, "validation_error", "This plan has no management half.");
+  }
+  let bounds: Obj = {};
+  if (!management.cycleStart || !management.cycleEnd) {
+    const main = planGrid(spec, [], now);
+    const window = main.periodic ? main.windows[main.currentIndex] : undefined;
+    if (main.periodic && !window) {
+      throw new HttpError(400, "validation_error", "Today is outside this plan's cycle.");
+    }
+    if (window) bounds = { cycleStart: window.start, cycleEnd: window.end };
+  }
+  return {
+    spec: { ...spec, fields: management.fields ?? [], composed: { ...management, ...bounds } },
+    entries: entries.flatMap((e) => {
+      const v = asObj(e.value);
+      const key = v?.periodKey;
+      if (typeof key !== "string" || !key.startsWith(MANAGEMENT_KEY)) return [];
+      return [{ ...e, value: { ...v, periodKey: key.slice(MANAGEMENT_KEY.length) } }];
+    }),
+  };
+}
+
+/** A management fill, keyed the way the website reads it back. */
+export function asManagementEntry(value: Obj): Obj {
+  return { ...value, periodKey: `${MANAGEMENT_KEY}${String(value.periodKey)}` };
+}
+
 /** Find a window by "current", its key, its 1-based number or its label. */
 export function pickWindow(grid: PlanGrid, period: string | number | undefined): number {
   if (!grid.periodic) return -1;

@@ -1,0 +1,243 @@
+[
+  {
+    "title": "Two waiting",
+    "result": {
+      "count": 2,
+      "approvals": [
+        {
+          "user": {
+            "id": "u1",
+            "name": "Sam Lee",
+            "department": "Platform"
+          },
+          "goal": {
+            "id": "g1",
+            "title": "Give tech talks to the engineering group",
+            "category": "eng"
+          },
+          "submittedAt": "2026-12-17T09:00:00Z",
+          "waitingDays": 5,
+          "cadence": "monthly",
+          "fields": [
+            {
+              "kind": "text",
+              "label": "Talk topic"
+            },
+            {
+              "kind": "link",
+              "label": "Slides"
+            },
+            {
+              "kind": "scale",
+              "label": "Audience score"
+            }
+          ],
+          "automatic": [
+            {
+              "label": "Talks page",
+              "description": "Checks docs/talks.md exists in espace/hubs (GitHub)",
+              "provider": "github"
+            }
+          ],
+          "periods": [
+            {
+              "label": "January talk",
+              "dueAt": "2027-01-28"
+            },
+            {
+              "label": "February talk",
+              "dueAt": "2027-02-28"
+            },
+            {
+              "label": "March talk",
+              "dueAt": "2027-03-28"
+            },
+            {
+              "label": "April talk",
+              "dueAt": "2027-04-28"
+            },
+            {
+              "label": "May talk",
+              "dueAt": "2027-05-28"
+            },
+            {
+              "label": "June talk",
+              "dueAt": "2027-06-28"
+            }
+          ],
+          "levels": {
+            "not_achieved": "Fewer than 2 talks",
+            "achieved": "3 talks with slides shared",
+            "over_achieved": "5 talks, one outside the team",
+            "role_model": "6 talks and coached another speaker"
+          },
+          "levelsPerPeriod": null
+        },
+        {
+          "user": {
+            "id": "u2",
+            "name": "Dana Roy",
+            "department": null
+          },
+          "goal": {
+            "id": "g2",
+            "title": "Reduce flaky tests",
+            "category": "eng"
+          },
+          "submittedAt": "2026-12-22T07:00:00Z",
+          "waitingDays": 0,
+          "cadence": "weekly",
+          "fields": [
+            {
+              "kind": "counter",
+              "label": "Flaky tests fixed"
+            }
+          ],
+          "automatic": [],
+          "periods": [],
+          "levels": null,
+          "levelsPerPeriod": {
+            "not_achieved": "None fixed",
+            "achieved": "2 fixed",
+            "over_achieved": "4 fixed",
+            "role_model": null
+          }
+        }
+      ]
+    },
+    "calls": {
+      "decide_approval": {
+        "saved": true,
+        "decision": "approve",
+        "report": "Sam Lee",
+        "goal": "x",
+        "levelsChanged": false,
+        "left": 1
+      },
+      "list_approvals": {
+        "count": 1,
+        "approvals": [
+          {
+            "user": {
+              "id": "u2",
+              "name": "Dana Roy",
+              "department": null
+            },
+            "goal": {
+              "id": "g2",
+              "title": "Reduce flaky tests",
+              "category": "eng"
+            },
+            "submittedAt": "2026-12-22T07:00:00Z",
+            "waitingDays": 0,
+            "cadence": "weekly",
+            "fields": [
+              {
+                "kind": "counter",
+                "label": "Flaky tests fixed"
+              }
+            ],
+            "automatic": [],
+            "periods": [],
+            "levels": null,
+            "levelsPerPeriod": {
+              "not_achieved": "None fixed",
+              "achieved": "2 fixed",
+              "over_achieved": "4 fixed",
+              "role_model": null
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "title": "One waiting, already decided elsewhere",
+    "result": {
+      "count": 1,
+      "approvals": [
+        {
+          "user": {
+            "id": "u1",
+            "name": "Sam Lee",
+            "department": "Platform"
+          },
+          "goal": {
+            "id": "g1",
+            "title": "Give tech talks to the engineering group",
+            "category": "eng"
+          },
+          "submittedAt": "2026-12-17T09:00:00Z",
+          "waitingDays": 5,
+          "cadence": "monthly",
+          "fields": [
+            {
+              "kind": "text",
+              "label": "Talk topic"
+            },
+            {
+              "kind": "link",
+              "label": "Slides"
+            },
+            {
+              "kind": "scale",
+              "label": "Audience score"
+            }
+          ],
+          "automatic": [
+            {
+              "label": "Talks page",
+              "description": "Checks docs/talks.md exists in espace/hubs (GitHub)",
+              "provider": "github"
+            }
+          ],
+          "periods": [
+            {
+              "label": "January talk",
+              "dueAt": "2027-01-28"
+            },
+            {
+              "label": "February talk",
+              "dueAt": "2027-02-28"
+            },
+            {
+              "label": "March talk",
+              "dueAt": "2027-03-28"
+            },
+            {
+              "label": "April talk",
+              "dueAt": "2027-04-28"
+            },
+            {
+              "label": "May talk",
+              "dueAt": "2027-05-28"
+            },
+            {
+              "label": "June talk",
+              "dueAt": "2027-06-28"
+            }
+          ],
+          "levels": {
+            "not_achieved": "Fewer than 2 talks",
+            "achieved": "3 talks with slides shared",
+            "over_achieved": "5 talks, one outside the team",
+            "role_model": "6 talks and coached another speaker"
+          },
+          "levelsPerPeriod": null
+        }
+      ]
+    },
+    "calls": {
+      "decide_approval": {
+        "error": "This goal isn't waiting for approval any more."
+      }
+    }
+  },
+  {
+    "title": "Nothing waiting",
+    "result": {
+      "count": 0,
+      "approvals": []
+    }
+  }
+]
