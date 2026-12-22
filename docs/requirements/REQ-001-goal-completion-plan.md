@@ -205,7 +205,7 @@ Data and contracts:
 - Depends on: REQ-001.1, REQ-001.2
 - Design (link · version date): sketch agreed 22 Dec 2026
 - Estimate, including the items below: 3 points
-- Done when: [ ] tests  [ ] accessibility check  [ ] analytics (not applicable)  [ ] docs  [ ] reviewed
+- Done when: [x] tests  [ ] accessibility check  [ ] analytics (not applicable)  [x] docs  [ ] reviewed
 
 ## 5. Traceability
 
@@ -239,3 +239,6 @@ Every clause has a task. Every task has a clause.
 | 22 Dec 2026 | REQ-001.3: when a plan changed elsewhere, the user also needs a way to save what they typed. Only loading the latest version was written down | missing requirement | 1 | this ticket |
 | 22 Dec 2026 | REQ-001.3: a goal whose actions were all removed is left out of the save, and the page says so. Only an empty plan was written down | missing requirement | 1 | this ticket |
 | 22 Dec 2026 | REQ-001.3: a planned goal that has already reached its tier isn't in the read's list of goals to aim higher, so the editor must keep it itself | missing requirement | 4 | this ticket |
+| 23 Dec 2026 | REQ-001.4: "this week" was not defined. It is the app's own week, from Sunday, and it ends on Saturday so weekend dates are not lost | missing requirement | 1 | this ticket |
+| 23 Dec 2026 | REQ-001.4: a ticked action moves to another group, so keyboard focus has to move to the next one. Only reaching every tick was written down | missing requirement | 9 | this ticket |
+| 23 Dec 2026 | REQ-001.4: "Change plan" has to wait until ticks are saved, or the next save is refused as out of date | missing requirement | 4 | this ticket |

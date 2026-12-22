@@ -119,7 +119,7 @@ apps/web/src/
 │   ├── intelligence/                 # Dev home: focus hero, health grid, action queue
 │   ├── goals/                        # Goals editor, import, past cycles, goals-page/ (unrouted)
 │   ├── goals-flow/                   # The Goals page (/goals) — flow map
-│   ├── completion-plan/              # The Plan page (/plan) — view picker, editor (rules in plan-editor.js), saved plan
+│   ├── completion-plan/              # The Plan page (/plan) — view picker, editor (rules in plan-editor.js), checklist (grouping in plan-checklist.js)
 │   ├── evidence/                     # Evidence board, document builder, .md/.pdf export, pdf/
 │   ├── snapshots/                    # Store + page + capture-readings (per-goal readings) + compliance summary
 │   ├── goal-specs/ · goal-inputs/ · goal-context/ · goal-locks/ · goal-tiers/

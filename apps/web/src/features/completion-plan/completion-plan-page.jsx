@@ -11,13 +11,14 @@ import { Button, Card, Loading, PageContainer, PageHeader } from "@/components/u
 import { useHubLink } from "@/features/hubs";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
-import { PlanActions } from "./plan-actions";
+import { PlanChecklist } from "./plan-checklist-view";
 import { PlanEditor } from "./plan-editor-view";
 import { needsLevels, planCounts, planView } from "./plan-view";
 import { useCompletionPlan } from "./use-completion-plan";
+import { usePlanTicks } from "./use-plan-ticks";
 
 export function CompletionPlanPage() {
-  const { data, error, refreshing, reload, show } = useCompletionPlan();
+  const { data, error, refreshing, reload, show, ticked } = useCompletionPlan();
   // What unsaved edits started from, so a change made elsewhere can't replace them.
   const [held, setHeld] = useState(null);
   const [changing, setChanging] = useState(false);
@@ -40,7 +41,8 @@ export function CompletionPlanPage() {
     closed.current = false;
     changeRef.current?.focus();
   }, [editing]);
-  const { done, total } = planCounts(page?.goals ?? []);
+  const ticks = usePlanTicks({ goals: page?.goals ?? [], onTicked: ticked, reload });
+  const { done, total } = planCounts(ticks.goals);
   return (
     <PageContainer>
       <PageHeader
@@ -50,7 +52,7 @@ export function CompletionPlanPage() {
         right={view === "checklist" && !editing ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[14.5px] font-bold tabular-nums text-fg">{done} of {total} done</span>
-            <Button ref={changeRef} variant="soft" size="sm" onClick={() => setChanging(true)}>Change plan</Button>
+            <Button ref={changeRef} variant="soft" size="sm" disabled={ticks.saving} onClick={() => setChanging(true)}>Change plan</Button>
           </div>
         ) : null}
       />
@@ -77,8 +79,10 @@ export function CompletionPlanPage() {
             }}
             onCancel={view === "checklist" ? stop : null}
           />
+        ) : view === "checklist" ? (
+          <PlanChecklist goals={ticks.goals} onTick={ticks.tick} />
         ) : (
-          <PlanBody view={view} data={page} error={error} refreshing={refreshing} reload={reload} />
+          <PlanBody view={view} error={error} refreshing={refreshing} reload={reload} />
         )}
         {data ? <NeedsLevels goals={needsLevels(data)} /> : null}
       </div>
@@ -86,7 +90,7 @@ export function CompletionPlanPage() {
   );
 }
 
-function PlanBody({ view, data, error, refreshing, reload }) {
+function PlanBody({ view, error, refreshing, reload }) {
   const link = useHubLink();
   switch (view) {
     case "loading":
@@ -97,8 +101,6 @@ function PlanBody({ view, data, error, refreshing, reload }) {
           {error?.message || "Something went wrong."}
         </Empty>
       );
-    case "checklist":
-      return <PlanActions goals={data.goals} />;
     case "no-goals":
       return (
         <Empty title="No goals yet" action={<Button as={Link} href={link("/settings?tab=goals")} variant="ink" size="sm">Add or import goals</Button>}>

@@ -6,7 +6,8 @@
  */
 
 import useSWR from "swr";
-import { apiGet, apiPost, apiPut } from "@/lib/api-client";
+import { apiGet, apiPatch, apiPost, apiPut } from "@/lib/api-client";
+import { withTicks } from "./plan-checklist";
 
 export const PLAN_KEY = "/completion-plan";
 
@@ -28,6 +29,9 @@ export function useCompletionPlan() {
     reload: () => mutate(),
     /** Show a plan that was just saved, then read it again. */
     show: (saved) => void mutate((page) => ({ ...page, ...saved })),
+    /** Keep a tick that was just saved. */
+    ticked: ({ actionId, done, version }) =>
+      void mutate((page) => page && { ...page, version, goals: withTicks(page.goals, { [actionId]: done }) }, { revalidate: false }),
   };
 }
 
@@ -35,6 +39,8 @@ export function useCompletionPlan() {
 export const draftPlan = (targets) => apiPost(`${PLAN_KEY}/draft`, { targets });
 
 export const savePlan = (goals, baseVersion) => apiPut(PLAN_KEY, { goals, baseVersion });
+
+export const tickAction = (id, done) => apiPatch(`${PLAN_KEY}/actions/${encodeURIComponent(id)}`, { done });
 
 export async function latestVersion() {
   const r = await apiGet(PLAN_KEY);

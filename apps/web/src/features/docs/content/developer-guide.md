@@ -448,6 +448,15 @@ To make a plan:
 3. Reword the actions, move the dates, add or remove some, then press
    **Save plan**. Nothing is kept until you save.
 
+To work through it:
+
+- Actions are grouped as **Late**, **This week**, **Later**, **No date** and
+  **Done**, soonest first. A week runs from Sunday to Saturday.
+- Tick an action when it's done. It moves to **Done**, which is folded away:
+  open it to untick something.
+- Finishing the plan doesn't change any grade. Grades still come from what
+  you log on each goal and your manager's review.
+
 Good to know:
 
 - **Change plan** edits a saved plan. Goals whose tier you don't change
