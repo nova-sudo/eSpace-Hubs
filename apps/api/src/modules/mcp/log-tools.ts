@@ -12,8 +12,10 @@ import { HttpError } from "../../middleware/error-handler.js";
 import type { McpData } from "./data.js";
 import {
   applyChecklistEdit,
+  asManagementEntry,
   checklistState,
   fillTimestamp,
+  managementPlan,
   mergePeriodFill,
   periodForm,
   pickWindow,
@@ -35,6 +37,12 @@ const periodArg = z
   .union([z.string().trim().min(1).max(64), z.number().int().min(1).max(400)])
   .optional()
   .describe('"current" (default), a period number from 1, a key like "2027-Q1", or a label like "Jan".');
+
+const trackArg = z
+  .enum(["own", "management"])
+  .default("own")
+  .describe('"management" is the team-facing half of a lead\'s plan, when it has one.');
+type Track = "own" | "management";
 
 async function goalAndSpec(data: McpData, principal: McpPrincipal, goalId: string) {
   const tree = await data.goalTree(principal);
@@ -65,19 +73,23 @@ export function registerLogReadTools(server: McpServer, principal: McpPrincipal,
       title: "Get plan period",
       description:
         "For a goal whose tracker is a plan: the plan's periods with what is filled or owed, and one period's form (title, what it asks, fields with their kinds and options) plus what is already saved for it. Use before fill_period.",
-      inputSchema: { goal_id: z.string().min(1).max(200), period: periodArg },
+      inputSchema: { goal_id: z.string().min(1).max(200), period: periodArg, track: trackArg },
       annotations: READ_ONLY,
     },
-    run("get_period", async ({ goal_id, period }: { goal_id: string; period?: string | number }) => {
-      const { goal, spec } = await goalAndSpec(data, principal, goal_id);
-      const entries = await data.goalInputs(principal, goal_id, ENTRY_LIMIT);
+    run("get_period", async ({ goal_id, period, track }: { goal_id: string; period?: string | number; track: Track }) => {
+      const { goal, spec: whole } = await goalAndSpec(data, principal, goal_id);
+      const all = await data.goalInputs(principal, goal_id, ENTRY_LIMIT);
       const at = now().getTime();
+      const { spec, entries } =
+        track === "management" ? managementPlan(whole, all, at) : { spec: whole, entries: all };
       const grid = planGrid(spec, entries, at);
       const idx = pickWindow(grid, period);
       const form = periodForm(spec, grid, idx, entries);
       const owed = grid.windows.filter((w) => w.state === "owed");
       return {
         goal: goal.title,
+        track,
+        hasManagementHalf: Boolean((whole.composed as { management?: unknown } | undefined)?.management),
         cadence: grid.cadence,
         approval: (spec.approval as { status?: unknown } | undefined)?.status ?? null,
         periods: grid.windows.map((w) => ({ number: w.number, key: w.key, label: w.label, state: w.state })),
@@ -121,6 +133,7 @@ export function registerLogWriteTools(
       inputSchema: {
         goal_id: z.string().min(1).max(200),
         period: periodArg,
+        track: trackArg,
         values: z
           .record(z.string().min(1).max(200), z.union([z.string().max(8_000), z.number(), z.boolean(), z.null()]))
           .default({}),
@@ -137,14 +150,17 @@ export function registerLogWriteTools(
       async (args: {
         goal_id: string;
         period?: string | number;
+        track: Track;
         values: Record<string, unknown>;
         evidence: Record<string, string | null>;
         note?: string;
       }) => {
-        const { goal, spec } = await goalAndSpec(data, principal, args.goal_id);
-        assertLive(spec);
-        const entries = await data.goalInputs(principal, args.goal_id, ENTRY_LIMIT);
+        const { goal, spec: whole } = await goalAndSpec(data, principal, args.goal_id);
+        assertLive(whole);
+        const all = await data.goalInputs(principal, args.goal_id, ENTRY_LIMIT);
         const at = now().getTime();
+        const { spec, entries } =
+          args.track === "management" ? managementPlan(whole, all, at) : { spec: whole, entries: all };
         const grid = planGrid(spec, entries, at);
         const idx = pickWindow(grid, args.period);
         const form = periodForm(spec, grid, idx, entries);
@@ -152,7 +168,7 @@ export function registerLogWriteTools(
         const { value, changed } = mergePeriodFill(form, args.values, args.evidence);
         const saved = await writes.appendReading(principal, {
           goalId: args.goal_id,
-          value,
+          value: args.track === "management" ? asManagementEntry(value) : value,
           note: args.note?.trim() || null,
           ts,
         });

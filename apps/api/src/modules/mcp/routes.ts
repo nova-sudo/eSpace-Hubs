@@ -27,6 +27,7 @@ import {
 import { resolveMcpPrincipal } from "./principal.js";
 import type { McpPrincipal } from "./tokens.js";
 import { mongoMcpWrites, type McpWrites } from "./writes.js";
+import { mongoMcpManagerActions, type McpManagerActions } from "./manager-actions.js";
 import type { McpAgents } from "./agents.js";
 import { appMcpAgents } from "./agents-ai.js";
 import { ObjectId } from "mongodb";
@@ -147,6 +148,7 @@ export interface McpHandlerDeps {
   audit: McpServerOptions["audit"];
   writes?: McpWrites;
   agents?: McpAgents;
+  manager?: McpManagerActions;
   /** Where the 401 challenge points clients to sign in (OAuth discovery). */
   oauthUrls?: () => OAuthUrls;
   /** Tests shorten this; production uses MCP_KEEP_ALIVE_MS. */
@@ -187,7 +189,7 @@ export function buildMcpHandler(deps: McpHandlerDeps) {
         principal,
         deps.data,
         { clientName, ip: req.ip ?? null, ua: req.get("user-agent") ?? null },
-        { audit: deps.audit, writes: deps.writes, agents: deps.agents },
+        { audit: deps.audit, writes: deps.writes, agents: deps.agents, manager: deps.manager },
       );
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
@@ -231,6 +233,7 @@ const mcpHandler = buildMcpHandler({
   audit: writeAudit,
   writes: mongoMcpWrites,
   agents: appMcpAgents,
+  manager: mongoMcpManagerActions,
   oauthUrls: mcpOAuthUrls,
 });
 mcpRouter.post("/", mcpIpCeiling, mcpCredentialLimiter, (req, res, next) => {

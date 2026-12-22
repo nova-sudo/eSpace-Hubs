@@ -25,6 +25,7 @@ import {
   listManagerVerdictsForSubjects,
   PERIOD_YEAR_WINDOW,
   recordManagerVerdict,
+  verdictPeriodKey,
 } from "../../lib/manager-verdicts.js";
 import { createNotification } from "../../lib/notifications.js";
 import { primaryRole } from "../../lib/user-roles.js";
@@ -706,4 +707,65 @@ export async function decideApproval(
   });
 
   return { status: approved ? "approved" : "rejected", goalTitle, laddersChanged };
+}
+
+// ─── disputed grades ─────────────────────────────────────────────────
+
+export interface DisputedGrade {
+  user: { id: string; displayName: string };
+  goal: { id: string; title: string };
+  /** The grade event the report disagreed with. */
+  gradeId: string | null;
+  tier: GoalTier;
+  note: string;
+  gradedByName: string;
+  gradedAt: string;
+  periodKey: string;
+  dispute: { note: string; at: string };
+}
+
+/**
+ * Grades my active reports disagreed with and nobody has answered yet,
+ * oldest dispute first. A new grade clears the acknowledgement, so an
+ * answered dispute drops out by itself.
+ */
+export async function listDisputedGrades(
+  actor: Pick<ManagerActor, "orgId" | "userId">,
+): Promise<DisputedGrade[]> {
+  const { orgId } = actor;
+  const reports = await getUsersCollection().then((c) =>
+    c.find({ orgId, managerId: actor.userId, status: { $ne: "disabled" } }).toArray(),
+  );
+  const verdicts = await listManagerVerdictsForSubjects(orgId, reports.map((u) => u._id));
+  const disputed = verdicts.filter((v) => v.ack?.disagree === true);
+  if (disputed.length === 0) return [];
+
+  const out: DisputedGrade[] = [];
+  for (const user of reports) {
+    const mine = disputed.filter((v) => v.subjectUserId.equals(user._id));
+    if (mine.length === 0) continue;
+    const titles = goalTitleMap(
+      await withAssignedTree(
+        orgId,
+        user._id,
+        await getGoalsCollection().then((c) => c.findOne({ orgId, userId: user._id })),
+      ),
+    );
+    for (const v of mine) {
+      const title = titles.get(v.goalId);
+      if (title === undefined) continue; // the goal is gone from the tree
+      out.push({
+        user: { id: user._id.toHexString(), displayName: user.displayName },
+        goal: { id: v.goalId, title },
+        gradeId: v.eventId ? v.eventId.toHexString() : null,
+        tier: v.tier,
+        note: v.note,
+        gradedByName: v.gradedByName,
+        gradedAt: v.gradedAt.toISOString(),
+        periodKey: verdictPeriodKey(v),
+        dispute: { note: v.ack!.note, at: v.ack!.at.toISOString() },
+      });
+    }
+  }
+  return out.sort((a, b) => a.dispute.at.localeCompare(b.dispute.at));
 }

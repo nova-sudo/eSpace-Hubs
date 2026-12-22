@@ -36,6 +36,8 @@ import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
 import { registerWorkflowPrompts } from "./workflow-prompts.js";
+import { registerManagerActionTools } from "./manager-action-tools.js";
+import type { McpManagerActions } from "./manager-actions.js";
 import type { McpWrites } from "./writes.js";
 
 export const MCP_SERVER_NAME = "espace-hubs";
@@ -58,6 +60,9 @@ import_goals archives the current goals under Past cycles first. my_grades shows
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
+For a manager who connected their team: list_approvals then decide_approval, list_grading_queue then
+set_goal_grade or answer_grade_dispute, and list_assignable_people, preview_shared_goal, assign_goal.
+Those notify the report at once, so only save a decision the manager made themselves.
 Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
@@ -74,6 +79,8 @@ export interface McpServerOptions {
   writes?: McpWrites;
   /** The app's AI agents; the agent tools are registered only with them. */
   agents?: McpAgents;
+  /** Manager actions; their tools need them AND team access (team-access.ts). */
+  manager?: McpManagerActions;
   /** Per-token meter for agent calls (a shared default when omitted). */
   agentBudget?: AgentBudget;
 }
@@ -294,6 +301,15 @@ export function createMcpServer(
   if (writes && principal.scopes.includes("goals:write")) {
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
+  }
+
+  if (options.manager) {
+    registerManagerActionTools(server, principal, run, {
+      actions: options.manager,
+      agents: options.agents,
+      budget: options.agentBudget ?? defaultAgentBudget,
+      now,
+    });
   }
 
   server.registerPrompt(
