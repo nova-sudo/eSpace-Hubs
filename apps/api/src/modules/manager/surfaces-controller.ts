@@ -27,6 +27,7 @@ import {
   teamTrends,
   updateReportNote,
   type SurfaceDeps,
+  type SurfaceSession,
 } from "./report-surfaces.js";
 
 /**
@@ -107,6 +108,14 @@ function handler(run: Run) {
       next(err);
     }
   };
+}
+
+/** The same reads for callers without an Express request (the MCP manager tools). */
+export async function loadTeamGradingProgress(session: SurfaceSession) {
+  return teamGradingProgress(session, undefined, await liveDeps());
+}
+export async function loadReportSnapshots(session: SurfaceSession, userId: string, weeks: number) {
+  return reportSnapshots(session, userId, weeks, await liveDeps());
 }
 
 /** GET /manager/grading-progress?periodKey=2026 */

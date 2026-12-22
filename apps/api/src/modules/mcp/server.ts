@@ -20,6 +20,7 @@ import { registerAgentTools, registerAnalysisPrompts, registerAnalysisTools } fr
 import type { McpData } from "./data.js";
 import { cardMeta, registerCards, resultMeta } from "./cards.js";
 import { checkReading, loggingGuide } from "./logging.js";
+import { canReadTeam, managesTeam } from "./team-access.js";
 import type { McpPrincipal } from "./tokens.js";
 import {
   addGoal,
@@ -33,6 +34,7 @@ import {
   type ImportObjective,
 } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
@@ -56,7 +58,7 @@ grade_goal_tier and grade_pr run the app's own agents; they save nothing and are
 To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
 description or plan document), show the preview, then save_tracker once the user agrees. Build-your-own
 trackers wait for the manager's approval.
-All data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
+Unless a tool says otherwise, data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
 import_goals archives the current goals under Past cycles first. my_grades shows the manager's grades;
@@ -72,6 +74,22 @@ open_tracker_setup (choose, preview and save trackers) and open_evidence_picker 
 Some tools show their result as an interactive card in chat apps that support it. When a card is shown, don't
 repeat what is on it: add a one or two sentence takeaway, and let the user act with the card's buttons.
 Confirm with the user before writing anything they did not ask for.`;
+
+const MANAGER_INSTRUCTIONS = `
+This user is a manager. For anything about their team or a person in it, start with team_overview (who needs
+them first, and why), then team_member for one person and team_goal for one goal. waiting_on_me lists what is
+waiting on them: disputed grades, approvals, review packets and goals to judge.
+Team data is about other people: share it only with this user, and don't add it to their own goals.`;
+
+const MANAGER_WITHOUT_ACCESS = `
+This user is a manager, but this connection doesn't include their team. If they ask about it, tell them to
+disconnect eSpace Hubs, connect it again and tick "Include my team".`;
+
+/** What the assistant is told, with the manager part only for managers. */
+export function instructionsFor(p: McpPrincipal): string {
+  if (canReadTeam(p)) return INSTRUCTIONS + MANAGER_INSTRUCTIONS;
+  return managesTeam(p.user) ? INSTRUCTIONS + MANAGER_WITHOUT_ACCESS : INSTRUCTIONS;
+}
 
 export interface McpCallMeta {
   clientName: string | null;
@@ -126,7 +144,7 @@ export function createMcpServer(
   const audit = options.audit;
   const server = new McpServer(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-    { instructions: INSTRUCTIONS },
+    { instructions: instructionsFor(principal) },
   );
 
   registerCards(server);
@@ -310,6 +328,7 @@ export function createMcpServer(
 
   registerLogReadTools(server, principal, data, run, now);
   registerReviewReadTools(server, principal, data, run);
+  if (data.team) registerManagerReadTools(server, principal, data.team, run);
   const writes = options.writes;
   registerTrackerTools(server, principal, data, run, {
     agents: options.agents,
