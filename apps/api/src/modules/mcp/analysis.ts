@@ -42,6 +42,8 @@ export function gapToNextTier(detail: GoalDetail) {
     target: detail.spec?.target ?? null,
     recentWindows: windows,
     entryCount: detail.entryCount,
+    /** Measured from GitHub, GitLab, Jira or CI: nothing to log by hand. */
+    automatic: Boolean(detail.spec?.source),
   };
 
   if (ladder.length === 0) {
@@ -100,6 +102,7 @@ export type PlanSeverity = "fix" | "check" | "tip";
 
 export interface PlanIssue {
   severity: PlanSeverity;
+  level: "plan" | "objective" | "goal";
   goalId: string | null;
   title: string | null;
   issue: string;
@@ -128,12 +131,12 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
   const l1s: GoalL1[] = tree.l1s;
 
   if (l1s.length === 0) {
-    issues.push({ severity: "fix", goalId: null, title: null, issue: "There are no goals yet. Create objectives and goals first." });
+    issues.push({ severity: "fix", level: "plan", goalId: null, title: null, issue: "There are no goals yet. Create objectives and goals first." });
   }
 
   const l1Sum = sumWeights(l1s);
   if (l1s.length > 0 && l1Sum !== 100) {
-    issues.push({ severity: "fix", goalId: null, title: null, issue: `Objective weights add up to ${l1Sum}, not 100.` });
+    issues.push({ severity: "fix", level: "plan", goalId: null, title: null, issue: `Objective weights add up to ${l1Sum}, not 100.` });
   }
 
   const status = new Map<string, { status: string; reason: string | null }>();
@@ -144,16 +147,16 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
   for (const l1 of l1s) {
     const l2s = l1.l2s ?? [];
     if (l2s.length === 0) {
-      issues.push({ severity: "check", goalId: l1.id, title: l1.title, issue: "Objective has no goals under it." });
+      issues.push({ severity: "check", level: "objective", goalId: l1.id, title: l1.title, issue: "Objective has no goals under it." });
       continue;
     }
     const l2Sum = sumWeights(l2s);
     if (l2s.some((x) => Number(x.weightage) > 0) && l2Sum !== 100) {
-      issues.push({ severity: "fix", goalId: l1.id, title: l1.title, issue: `Goal weights in this objective add up to ${l2Sum}, not 100.` });
+      issues.push({ severity: "fix", level: "objective", goalId: l1.id, title: l1.title, issue: `Goal weights in this objective add up to ${l2Sum}, not 100.` });
     }
     for (const l2 of l2s) {
       const at = (issue: string, severity: PlanSeverity) =>
-        issues.push({ severity, goalId: l2.id, title: l2.title, issue });
+        issues.push({ severity, level: "goal", goalId: l2.id, title: l2.title, issue });
       const hasDue = isoDay.test(l2.dueDate ?? "");
       const hasStart = isoDay.test(l2.startDate ?? "");
       if (!hasDue) at("No due date.", "check");
@@ -210,11 +213,13 @@ export function progressReport(args: { snapshots: SnapshotView[]; tree: GoalTree
     for (const l2 of l1.l2s ?? []) titles.set(l2.id, l2.title);
   }
 
-  const headline: Record<string, { first: number; last: number; change: number; series: number[] }> = {};
+  // A partial week was frozen without the delivery metrics: its zeros mean "not measured".
+  const headline = {} as Record<(typeof HEADLINE)[number], { first: number; last: number; change: number; series: Array<number | null> }>;
   for (const k of HEADLINE) {
-    const series = weeks.map((w) => Number(w.metrics[k]) || 0);
-    const first = series[0] ?? 0;
-    const last = series[series.length - 1] ?? 0;
+    const series = weeks.map((w) => (w.partial ? null : Number(w.metrics[k]) || 0));
+    const known = series.filter((v): v is number => v !== null);
+    const first = known[0] ?? 0;
+    const last = known[known.length - 1] ?? 0;
     headline[k] = { first, last, change: Math.round((last - first) * 100) / 100, series };
   }
 

@@ -24,6 +24,7 @@ import {
   tierDataSummary,
   tierLadderFor,
 } from "./analysis.js";
+import { cardMeta } from "./cards.js";
 import type { McpData } from "./data.js";
 import type { McpPrincipal } from "./tokens.js";
 
@@ -52,6 +53,7 @@ export function registerAnalysisTools(
         "For one goal: its current tier (manager grade over AI grade), the full tier ladder, what the next tier needs, and the latest period's total against the target.",
       inputSchema: { goal_id: z.string().min(1).max(200) },
       annotations: READ_ONLY,
+      _meta: cardMeta("tier-gap"),
     },
     run("gap_to_next_tier", async ({ goal_id }: { goal_id: string }) =>
       gapToNextTier(await data.goalDetail(principal, goal_id)),
@@ -66,6 +68,7 @@ export function registerAnalysisTools(
         "Check the goal plan for problems: weights that don't add up to 100, missing, inverted or past due dates, goals without a tracker, and goals with no description or rubric. Issues are sorted fix, then check, then tip.",
       inputSchema: {},
       annotations: READ_ONLY,
+      _meta: cardMeta("plan-check"),
     },
     run("check_goal_plan", async () => {
       const [tree, health] = await Promise.all([data.goalTree(principal), data.goalHealth(principal)]);
@@ -83,6 +86,7 @@ export function registerAnalysisTools(
         weeks: z.number().int().min(2).max(52).default(8).describe("How many recent weeks to cover."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("progress"),
     },
     run("progress_report", async ({ weeks }: { weeks: number }) => {
       const [snapshots, tree] = await Promise.all([
@@ -103,6 +107,7 @@ export function registerAnalysisTools(
         cycle_id: z.string().max(64).optional().describe("Archived cycle id. Omit for the most recent."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("compare-cycles"),
     },
     run("compare_cycles", async ({ cycle_id }: { cycle_id?: string }) => {
       const archive = await data.pastCycle(principal, cycle_id ?? null);

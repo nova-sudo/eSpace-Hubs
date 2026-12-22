@@ -10,7 +10,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { HttpError } from "../../middleware/error-handler.js";
 import { repoSchema } from "../github-links/schemas.js";
-import type { McpData } from "./data.js";
+import { cardMeta } from "./cards.js";
+import type { GoalTreeView, McpData, MyGradesView } from "./data.js";
 import type { McpPrincipal } from "./tokens.js";
 import { findGoal } from "./tree-edit.js";
 import type { McpWrites } from "./writes.js";
@@ -28,6 +29,15 @@ async function knownGoal(data: McpData, principal: McpPrincipal, goalId: string)
   return goal;
 }
 
+/** Grades with each goal's title; null when the goal is no longer in the tree. */
+export function gradesView(view: MyGradesView, tree: GoalTreeView) {
+  const goals = [...tree.l1s, ...tree.assigned];
+  return {
+    ...view,
+    grades: view.grades.map((g) => ({ ...g, title: findGoal(goals, g.goalId)?.title ?? null })),
+  };
+}
+
 export function registerReviewReadTools(server: McpServer, principal: McpPrincipal, data: McpData, run: Run): void {
   const myGrades = data.myGrades?.bind(data);
   if (myGrades) {
@@ -39,8 +49,12 @@ export function registerReviewReadTools(server: McpServer, principal: McpPrincip
           "The grades my manager gave on my goals (the review of record), with whether I acknowledged or disputed each. Pass goal_id for one goal's full grade history.",
         inputSchema: { goal_id: z.string().min(1).max(200).optional() },
         annotations: READ_ONLY,
+        _meta: cardMeta("grades"),
       },
-      run("my_grades", ({ goal_id }: { goal_id?: string }) => myGrades(principal, goal_id ?? null)),
+      run("my_grades", async ({ goal_id }: { goal_id?: string }) => {
+        const [view, tree] = await Promise.all([myGrades(principal, goal_id ?? null), data.goalTree(principal)]);
+        return gradesView(view, tree);
+      }),
     );
   }
 

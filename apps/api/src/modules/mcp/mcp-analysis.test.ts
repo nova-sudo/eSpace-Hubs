@@ -137,10 +137,11 @@ test("progressReport trends oldest to newest and counts pace per goal", () => {
       snap("W49-2026", 3, null),
     ],
     tree,
-  }) as unknown as { from: string; to: string; headline: { merged: { change: number; series: number[] } }; goals: Array<{ title: string; weeksOnPace: number; weeksBehindPace: number; latest: { cumulative: number } }>; partialWeeks: string[] };
+  }) as unknown as { from: string; to: string; headline: { merged: { change: number; series: Array<number | null> } }; goals: Array<{ title: string; weeksOnPace: number; weeksBehindPace: number; latest: { cumulative: number } }>; partialWeeks: string[] };
   assert.equal(out.from, "W49-2026");
   assert.equal(out.to, "W51-2026");
-  assert.deepEqual(out.headline.merged.series, [3, 5, 9]);
+  // W50 is partial: frozen without the delivery metrics.
+  assert.deepEqual(out.headline.merged.series, [3, null, 9]);
   assert.equal(out.headline.merged.change, 6);
   assert.deepEqual(out.partialWeeks, ["W50-2026"]);
   assert.equal(out.goals[0]!.title, "Ship the API");

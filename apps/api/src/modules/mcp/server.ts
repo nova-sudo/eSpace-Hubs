@@ -18,6 +18,7 @@ import { primaryRole } from "../../lib/user-roles.js";
 import { AgentBudget, type McpAgents } from "./agents.js";
 import { registerAgentTools, registerAnalysisPrompts, registerAnalysisTools } from "./analysis-tools.js";
 import type { McpData } from "./data.js";
+import { cardMeta, registerCards, resultMeta } from "./cards.js";
 import { checkReading, loggingGuide } from "./logging.js";
 import type { McpPrincipal } from "./tokens.js";
 import {
@@ -58,6 +59,8 @@ import_goals archives the current goals under Past cycles first. my_grades shows
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
+Some tools show their result as an interactive card in chat apps that support it. When a card is shown, don't
+repeat what is on it: add a one or two sentence takeaway, and let the user act with the card's buttons.
 Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
@@ -87,8 +90,8 @@ const CHANGES = { readOnlyHint: false, destructiveHint: true, idempotentHint: tr
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 const priority = z.enum(["", "low", "medium", "high"]);
 
-function json(value: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
+function json(value: unknown, meta: Record<string, unknown>): CallToolResult {
+  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }], _meta: meta };
 }
 
 function toolError(err: unknown): CallToolResult {
@@ -114,6 +117,9 @@ export function createMcpServer(
     { instructions: INSTRUCTIONS },
   );
 
+  registerCards(server);
+  const canWrite = Boolean(options.writes) && principal.scopes.includes("goals:write");
+
   /** Wrap a tool body with error mapping and the audit row. */
   const run: Run =
     <A>(tool: string, body: (args: A) => Promise<unknown>) =>
@@ -121,7 +127,7 @@ export function createMcpServer(
       const started = Date.now();
       let ok = true;
       try {
-        return json(await body(args));
+        return json(await body(args), resultMeta(canWrite, now()));
       } catch (err) {
         ok = false;
         return toolError(err);
@@ -156,6 +162,7 @@ export function createMcpServer(
         include_shared: z.boolean().default(true).describe("Include goals a manager assigned."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("goals"),
     },
     run("list_goals", async ({ include_shared }: { include_shared: boolean }) =>
       goalListView(await data.goalTree(principal), include_shared),
@@ -170,6 +177,7 @@ export function createMcpServer(
         "Every goal's status (behind, not logged, needs setup, no tracker, on pace, automatic, exceeding) with the reason, entry count, last activity and current tier, plus a summary.",
       inputSchema: {},
       annotations: READ_ONLY,
+      _meta: cardMeta("goal-health"),
     },
     run("goal_health", async () => goalHealthView(await data.goalHealth(principal))),
   );
@@ -184,6 +192,7 @@ export function createMcpServer(
         limit: z.number().int().min(1).max(25).default(8).describe("Most actions to return."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("whats-next"),
     },
     run("whats_next", async ({ limit }: { limit: number }) => {
       const [health, tree, unread] = await Promise.all([
@@ -205,6 +214,7 @@ export function createMcpServer(
         goal_id: z.string().min(1).max(200).describe("The goal's id."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("goal"),
     },
     run("get_goal", async ({ goal_id }: { goal_id: string }) => {
       const [detail, spec] = await Promise.all([
@@ -257,6 +267,7 @@ export function createMcpServer(
         limit: z.number().int().min(1).max(100).default(20),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("notifications"),
     },
     run(
       "list_notifications",
@@ -291,7 +302,7 @@ export function createMcpServer(
     budget: options.agentBudget ?? defaultAgentBudget,
     writes,
   });
-  if (writes && principal.scopes.includes("goals:write")) {
+  if (writes && canWrite) {
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
   }

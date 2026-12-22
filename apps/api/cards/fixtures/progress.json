@@ -1,0 +1,274 @@
+[
+  {
+    "title": "Six weeks, one partial",
+    "calls": {
+      "get_goal": {
+        "goal": {
+          "id": "g1",
+          "code": "D1",
+          "title": "Raise merged PR throughput",
+          "category": ""
+        },
+        "l1": {
+          "id": "o1",
+          "code": "O1",
+          "title": "Delivery",
+          "category": ""
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "kindLabel": "Counter",
+          "variant": "manual",
+          "cadence": "weekly",
+          "unit": "PRs",
+          "target": {
+            "op": ">=",
+            "value": 6,
+            "period": "week"
+          },
+          "untrackable": null,
+          "source": null,
+          "tiers": [
+            {
+              "key": "not_achieved",
+              "criterion": "Fewer than 4 merged PRs a week"
+            },
+            {
+              "key": "achieved",
+              "criterion": "At least 4 merged PRs a week"
+            },
+            {
+              "key": "over_achieved",
+              "criterion": "At least 6 merged PRs a week"
+            },
+            {
+              "key": "role_model",
+              "criterion": "8 a week, and mentors two teammates on review quality"
+            }
+          ]
+        },
+        "ai": {
+          "tier": "achieved",
+          "reasoning": "Four or more PRs merged in most weeks, but six only once.",
+          "confidence": "high",
+          "gradedAt": "2026-12-14T09:00:00Z"
+        },
+        "manager": null,
+        "entries": [],
+        "evidence": [],
+        "entryCount": 9,
+        "windows": [
+          {
+            "key": "w51",
+            "label": "W51",
+            "total": 4,
+            "entries": 2,
+            "unit": "PRs"
+          },
+          {
+            "key": "w50",
+            "label": "W50",
+            "total": 6,
+            "entries": 1,
+            "unit": "PRs"
+          },
+          {
+            "key": "w49",
+            "label": "W49",
+            "total": 5,
+            "entries": 1,
+            "unit": "PRs"
+          }
+        ]
+      }
+    },
+    "result": {
+      "weeks": 6,
+      "from": "W46-2026",
+      "to": "W51-2026",
+      "partialWeeks": [
+        "W49-2026"
+      ],
+      "headline": {
+        "merged": {
+          "first": 3,
+          "last": 9,
+          "change": 6,
+          "series": [
+            3,
+            4,
+            6,
+            null,
+            5,
+            9
+          ]
+        },
+        "reviews": {
+          "first": 8,
+          "last": 5,
+          "change": -3,
+          "series": [
+            8,
+            7,
+            7,
+            null,
+            6,
+            5
+          ]
+        },
+        "turnaround": {
+          "first": 30,
+          "last": 19.5,
+          "change": -10.5,
+          "series": [
+            30,
+            28,
+            25,
+            null,
+            22,
+            19.5
+          ]
+        },
+        "linkage": {
+          "first": 80,
+          "last": 80,
+          "change": 0,
+          "series": [
+            80,
+            80,
+            85,
+            null,
+            90,
+            80
+          ]
+        },
+        "rounds": {
+          "first": 1.2,
+          "last": 2.1,
+          "change": 0.9,
+          "series": [
+            1.2,
+            1.4,
+            1.5,
+            null,
+            1.9,
+            2.1
+          ]
+        }
+      },
+      "goals": [
+        {
+          "goalId": "g1",
+          "title": "Raise merged PR throughput",
+          "weeksWithReadings": 6,
+          "weeksOnPace": 4,
+          "weeksBehindPace": 2,
+          "latest": null,
+          "series": [
+            {
+              "week": "W46-2026",
+              "added": 1,
+              "cumulative": 3,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W47-2026",
+              "added": 1,
+              "cumulative": 7,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W48-2026",
+              "added": 1,
+              "cumulative": 13,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W49-2026",
+              "added": 1,
+              "cumulative": 15,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W50-2026",
+              "added": 1,
+              "cumulative": 18,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W51-2026",
+              "added": 1,
+              "cumulative": 27,
+              "onPace": null,
+              "windowMet": null
+            }
+          ]
+        },
+        {
+          "goalId": "g5",
+          "title": "Personal development plan",
+          "weeksWithReadings": 1,
+          "weeksOnPace": 0,
+          "weeksBehindPace": 0,
+          "latest": null,
+          "series": [
+            {
+              "week": "W46-2026",
+              "added": 1,
+              "cumulative": null,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W47-2026",
+              "added": 1,
+              "cumulative": null,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W48-2026",
+              "added": 1,
+              "cumulative": null,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W49-2026",
+              "added": 1,
+              "cumulative": null,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W50-2026",
+              "added": 1,
+              "cumulative": null,
+              "onPace": null,
+              "windowMet": null
+            },
+            {
+              "week": "W51-2026",
+              "added": 1,
+              "cumulative": 1,
+              "onPace": null,
+              "windowMet": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "title": "None",
+    "result": {
+      "weeks": 0,
+      "message": ""
+    }
+  }
+]
