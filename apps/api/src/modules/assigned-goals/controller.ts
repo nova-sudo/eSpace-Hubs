@@ -27,7 +27,7 @@ import {
   getGoalInputsCollection,
   getUsersCollection,
 } from "../../db/collections.js";
-import type { AssignedGoal, User } from "../../db/types.js";
+import type { AssignedGoal, User, UserRole } from "../../db/types.js";
 import { networkMeta, writeAudit } from "../../lib/audit.js";
 import { canFillGoals } from "../../lib/assigned-goals.js";
 import { createNotification } from "../../lib/notifications.js";
@@ -311,27 +311,32 @@ function notifyMany(
 
 // ─── GET /people ─────────────────────────────────────────────────────
 
+/** Everyone active in the org, and whether they can fill a goal in. */
+export async function listAssignablePeople(orgId: ObjectId) {
+  const users = await getUsersCollection();
+  const rows = await users
+    .find(
+      { orgId, status: "active" },
+      { projection: { displayName: 1, email: 1, role: 1, roles: 1, managerId: 1 } },
+    )
+    .sort({ displayName: 1 })
+    .limit(2000)
+    .toArray();
+  return rows.map((u) => ({
+    id: u._id.toHexString(),
+    displayName: u.displayName || u.email,
+    email: u.email,
+    roles: effectiveRoles(u),
+    canFill: canFillGoals(u),
+    managerId: u.managerId ? u.managerId.toHexString() : null,
+  }));
+}
+
 export async function listPeopleHandler(req: Request, res: Response, next: NextFunction) {
   try {
     const session = requireSession(req);
-    const users = await getUsersCollection();
-    const rows = await users
-      .find(
-        { orgId: session.orgId, status: "active" },
-        { projection: { displayName: 1, email: 1, role: 1, roles: 1 } },
-      )
-      .sort({ displayName: 1 })
-      .limit(2000)
-      .toArray();
-    res.json({
-      people: rows.map((u) => ({
-        id: u._id.toHexString(),
-        displayName: u.displayName || u.email,
-        email: u.email,
-        roles: effectiveRoles(u),
-        canFill: canFillGoals(u),
-      })),
-    });
+    const people = await listAssignablePeople(session.orgId);
+    res.json({ people: people.map(({ managerId: _m, ...p }) => p) });
   } catch (err) {
     next(err);
   }
@@ -339,67 +344,91 @@ export async function listPeopleHandler(req: Request, res: Response, next: NextF
 
 // ─── POST / ──────────────────────────────────────────────────────────
 
+/** Who is acting on a shared goal, and what their audit rows carry. */
+export interface AssignedGoalActor {
+  orgId: ObjectId;
+  userId: ObjectId;
+  role: UserRole;
+  ip?: string | null;
+  ua?: string | null;
+  /** Extra fields for the audit row's `after`, e.g. `{ via: "mcp" }`. */
+  auditExtra?: Record<string, unknown>;
+}
+
+const actorOf = (req: Request): AssignedGoalActor => {
+  const s = requireSession(req);
+  return { orgId: s.orgId, userId: s.userId, role: s.role, ...networkMeta(req) };
+};
+
+/**
+ * Create a shared goal, assign it and tell everyone on it. Behind POST /
+ * and the MCP assign_goal tool; the caller checks `assigned_goals.manage`.
+ */
+export async function createAssignedGoal(actor: AssignedGoalActor, input: unknown) {
+  const payload = createAssignedGoalSchema.parse(input);
+  const spec = checkAssignableSpec(payload.spec);
+  const { assignees, viewers } = await checkPeople(
+    actor.orgId,
+    payload.assigneeIds,
+    payload.viewerIds,
+  );
+  const users = await getUsersCollection();
+  const me = await users.findOne({ _id: actor.userId, orgId: actor.orgId });
+  const now = new Date();
+  const doc: AssignedGoal = {
+    _id: new ObjectId(),
+    orgId: actor.orgId,
+    createdBy: actor.userId,
+    createdByName: me?.displayName || me?.email || "Your manager",
+    code: payload.code,
+    title: payload.title,
+    description: payload.description,
+    spec: { ...spec, title: payload.title },
+    assigneeIds: assignees,
+    viewerIds: viewers,
+    graceHours: payload.graceHours,
+    timeZone: payload.timeZone,
+    status: "active",
+    archivedAt: null,
+    specRevision: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const col = await getAssignedGoalsCollection();
+  await col.insertOne(doc);
+
+  await writeAudit({
+    orgId: actor.orgId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "assigned_goal.create",
+    targetType: "assigned_goal",
+    targetId: doc._id.toHexString(),
+    after: { title: doc.title, assignees: assignees.length, viewers: viewers.length, ...actor.auditExtra },
+    ip: actor.ip ?? null,
+    ua: actor.ua ?? null,
+  });
+
+  const id = doc._id.toHexString();
+  notifyMany(actor.orgId, actor.userId, assignees, () => ({
+    kind: "assigned_goal_assigned",
+    title: `New shared goal: ${doc.title}`.slice(0, 200),
+    body: `${doc.createdByName} shared "${doc.title}" with you. It's on your Goals page under "Assigned to you".`,
+    data: { assignedGoalId: id, goalId: assignedGoalId(id) },
+  }));
+  notifyMany(actor.orgId, actor.userId, viewers, () => ({
+    kind: "assigned_goal_shared",
+    title: `Shared with you: ${doc.title}`.slice(0, 200),
+    body: `${doc.createdByName} gave you access to the progress of "${doc.title}".`,
+    data: { assignedGoalId: id },
+  }));
+
+  return toPublic(doc, { withPeople: true });
+}
+
 export async function createAssignedGoalHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const session = requireSession(req);
-    const payload = createAssignedGoalSchema.parse(req.body);
-    const spec = checkAssignableSpec(payload.spec);
-    const { assignees, viewers } = await checkPeople(
-      session.orgId,
-      payload.assigneeIds,
-      payload.viewerIds,
-    );
-    const users = await getUsersCollection();
-    const me = await users.findOne({ _id: session.userId, orgId: session.orgId });
-    const now = new Date();
-    const doc: AssignedGoal = {
-      _id: new ObjectId(),
-      orgId: session.orgId,
-      createdBy: session.userId,
-      createdByName: me?.displayName || me?.email || "Your manager",
-      code: payload.code,
-      title: payload.title,
-      description: payload.description,
-      spec: { ...spec, title: payload.title },
-      assigneeIds: assignees,
-      viewerIds: viewers,
-      graceHours: payload.graceHours,
-      timeZone: payload.timeZone,
-      status: "active",
-      archivedAt: null,
-      specRevision: 0,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const col = await getAssignedGoalsCollection();
-    await col.insertOne(doc);
-
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "assigned_goal.create",
-      targetType: "assigned_goal",
-      targetId: doc._id.toHexString(),
-      after: { title: doc.title, assignees: assignees.length, viewers: viewers.length },
-      ...networkMeta(req),
-    });
-
-    const id = doc._id.toHexString();
-    notifyMany(session.orgId, session.userId, assignees, () => ({
-      kind: "assigned_goal_assigned",
-      title: `New shared goal: ${doc.title}`.slice(0, 200),
-      body: `${doc.createdByName} shared "${doc.title}" with you. It's on your Goals page under "Assigned to you".`,
-      data: { assignedGoalId: id, goalId: assignedGoalId(id) },
-    }));
-    notifyMany(session.orgId, session.userId, viewers, () => ({
-      kind: "assigned_goal_shared",
-      title: `Shared with you: ${doc.title}`.slice(0, 200),
-      body: `${doc.createdByName} gave you access to the progress of "${doc.title}".`,
-      data: { assignedGoalId: id },
-    }));
-
-    res.status(201).json({ goal: await toPublic(doc, { withPeople: true }) });
+    res.status(201).json({ goal: await createAssignedGoal(actorOf(req), req.body) });
   } catch (err) {
     next(err);
   }
