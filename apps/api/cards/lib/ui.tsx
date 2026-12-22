@@ -4,7 +4,7 @@
  * No menus or popovers: the chat clips them. Prefer visible choices.
  */
 
-import type { ComponentChildren, JSX } from "preact";
+import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import type { Action } from "./card.js";
 
@@ -548,13 +548,4 @@ export function PickList({ label, items, selected, onChange, initial = 6 }: {
       )} />
     </fieldset>
   );
-}
-
-/** A form that submits on Enter and never reloads the card. */
-export function Form({ onSubmit, children }: { onSubmit: () => void; children: ComponentChildren }) {
-  const submit = (e: JSX.TargetedEvent<HTMLFormElement, Event>) => {
-    e.preventDefault();
-    onSubmit();
-  };
-  return <form class="form" noValidate onSubmit={submit}>{children}</form>;
 }

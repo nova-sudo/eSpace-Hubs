@@ -1,10 +1,9 @@
 /**
  * The form model shared by the server and the in-chat cards: its shape, the
- * two forms a card builds from a result it already has, and buildArgs, the
+ * form a card builds from a tracker preview, and buildArgs, the
  * rule for what a button sends. Browser-safe: import types only.
  */
 
-import type { MyGradesView } from "./data.js";
 import type { TrackerPreview } from "./trackers.js";
 
 type Obj = Record<string, unknown>;
@@ -72,7 +71,7 @@ export interface FormAction {
 }
 
 export interface FormModel {
-  kind: "log" | "goal" | "context" | "tracker" | "tracker_preview" | "grade" | "notice";
+  kind: "log" | "goal" | "context" | "tracker" | "tracker_preview" | "notice";
   goalId: string | null;
   title: string;
   subtitle: string | null;
@@ -85,7 +84,6 @@ export interface FormModel {
 }
 
 export const fieldKey = (path: string[]) => path.join(".");
-const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
 
 // ─── trackers ────────────────────────────────────────────────────────
 
@@ -106,27 +104,6 @@ export function trackerSaveForm(goal: { id: string; title: string }, preview: Tr
         style: "primary",
       },
       { label: "Try something else", tool: "open_tracker_setup", args: { goal_id: goal.id }, style: "secondary" },
-    ],
-  };
-}
-
-// ─── grades ──────────────────────────────────────────────────────────
-
-/** "Seen" or "I disagree" on one manager grade. */
-export function gradeForm(goal: { id: string; title: string }, grade: MyGradesView["grades"][number]): FormModel {
-  const ack = obj(grade.ack);
-  const args = { goal_id: goal.id };
-  const note = typeof ack?.note === "string" ? ack.note : "";
-  return {
-    kind: "grade",
-    goalId: goal.id,
-    title: goal.title,
-    subtitle: ack ? (ack.disagree === true ? "You disagreed" : "Seen") : "Waiting for your answer",
-    message: grade.note || null,
-    fields: [{ path: ["note"], label: "Why you disagree", control: "textarea", value: note, always: true, maxLength: 2_000 }],
-    actions: [
-      { label: "Seen", tool: "acknowledge_grade", args: { ...args, disagree: false }, style: "primary", fields: [] },
-      { label: "I disagree", tool: "acknowledge_grade", args: { ...args, disagree: true }, style: "secondary", requires: ["note"] },
     ],
   };
 }

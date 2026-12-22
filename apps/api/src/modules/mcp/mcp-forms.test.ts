@@ -11,7 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { GoalL1, User } from "../../db/types.js";
 import type { GoalTreeView, McpData, RawEntry } from "./data.js";
-import { buildArgs, gradeForm, type FormModel } from "./form-model.js";
+import { buildArgs, type FormModel } from "./form-model.js";
 import { contextForm, goalForm, logForm, trackerSetupForm } from "./forms.js";
 import { fromGithubSearch, fromGitlabList, loadRecentWork, NO_WORK, type RecentWork } from "./recent-work.js";
 import { createMcpServer } from "./server.js";
@@ -212,9 +212,6 @@ test("every reading shape builds a value its tool accepts", async () => {
 test("a form names its empty required fields instead of sending", () => {
   const form = logForm({ goal: G, spec: { widget: "SCALE" }, entries: [], answers: {}, now: NOW.getTime() });
   assert.deepEqual(buildArgs(form, form.actions[0]!, {}).missing, ["value"]);
-  const grade = gradeForm(G, { goalId: "g", tier: "achieved", note: "", gradedBy: null, gradedAt: "", periodKey: "", eventId: null, ack: null });
-  assert.deepEqual(buildArgs(grade, grade.actions[1]!, {}).missing, ["note"]);
-  assert.deepEqual(buildArgs(grade, grade.actions[0]!, { note: "typed, then agreed" }), { args: { goal_id: "g", disagree: false }, missing: [] });
   const setupForm = trackerSetupForm(G, null);
   assert.deepEqual(buildArgs(setupForm, setupForm.actions[0]!, {}), { args: { goal_id: "g", mode: "analyze" }, missing: [] });
   assert.deepEqual(buildArgs(setupForm, setupForm.actions[1]!, {}).missing, ["description"]);

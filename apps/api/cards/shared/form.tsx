@@ -79,12 +79,6 @@ function outcome(action: FormAction, model: FormModel, result: Result): Summary 
         detail: result.approval === "pending" ? "You can log it once it's approved." : null,
         note: `Saved a tracker on "${model.title}" (${model.goalId}).${result.approval === "pending" ? " It waits for approval." : ""}`,
       };
-    case "acknowledge_grade":
-      return {
-        title: result.disputed ? "Your manager will be told you disagree" : "Marked as seen",
-        detail: null,
-        note: `${result.disputed ? "Disputed" : "Acknowledged"} the grade on "${model.title}" (${model.goalId}).`,
-      };
     default:
       return { title: "Saved", detail: null, note: `Saved "${model.title}".` };
   }
@@ -364,14 +358,15 @@ function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value">
 
 // ─── a goal's forms inside another card ──────────────────────────────
 
-/** One goal's log form (with its setup questions, if any), fetched and shown in place. */
-export function GoalForms({ goalId, only, onSaved }: {
+/** One goal's log form (with its setup questions, if any) or tracker setup, fetched and shown in place. */
+export function GoalForms({ goalId, tool = "open_check_in", only, onSaved }: {
   goalId: string;
+  tool?: "open_check_in" | "open_tracker_setup";
   only?: "context";
   onSaved?: (summary: Summary) => void;
 }) {
   return (
-    <ToolView<FormsResult> tool="open_check_in" args={{ goal_id: goalId }}>
+    <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId }}>
       {(data) => data.forms
         .filter((f) => !only || f.kind === only)
         .map((f) => <FormView key={formKey(f)} model={f} heading={false} onSaved={onSaved} />)}

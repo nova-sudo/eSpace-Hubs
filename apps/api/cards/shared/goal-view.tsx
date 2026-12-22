@@ -1,10 +1,12 @@
 /** One goal in depth, shown by the goal card and opened in place from every list of goals. */
 
 import type { GoalDetail } from "../../src/modules/mcp/data.js";
-import { ToolView, useAction, useCard } from "../lib/card.js";
+import { useState } from "preact/hooks";
+import { ToolView, useCard } from "../lib/card.js";
 import { TIERS, TierBadge, useDates } from "../lib/goals.js";
-import { askAssistant, can } from "../lib/host.js";
-import { ActionButton, Badge, Card, Footer, Header, Message, Meter, Row, Rows, Section } from "../lib/ui.js";
+import { can } from "../lib/host.js";
+import { Badge, Button, Card, Footer, Header, Message, Meter, Row, Rows, Section } from "../lib/ui.js";
+import { GoalForms } from "./form.js";
 
 /** The button a goal needs most: set up its tracker, or log on it. */
 export function GoalActions({ goal, hasTracker, size, kind }: {
@@ -13,27 +15,44 @@ export function GoalActions({ goal, hasTracker, size, kind }: {
   size?: "sm";
   kind?: "primary" | "secondary";
 }) {
-  const { canWrite } = useCard();
-  const ask = useAction(() =>
-    askAssistant(
-      hasTracker
-        ? `Open the check-in form for my goal "${goal.title}" (goal_id ${goal.id}).`
-        : `Open tracker setup for my goal "${goal.title}" (goal_id ${goal.id}).`,
-    ),
-  );
-  if (!canWrite || !can.sendMessage()) return null;
+  const { canWrite, cover, refresh } = useCard();
+  if (!canWrite || !can.callTools()) return null;
   const text = hasTracker ? "Log" : "Set up";
   return (
-    <ActionButton action={ask} kind={kind} size={size} label={`${text}: ${goal.title}`} doneLabel="Asked">
+    <Button kind={kind} size={size} label={`${text}: ${goal.title}`}
+      onClick={() => cover(
+        <GoalFormCard goal={goal} hasTracker={hasTracker} onBack={(saved) => {
+          cover(null);
+          if (saved) void refresh().catch(() => {});
+        }} />,
+      )}>
       {text}
-    </ActionButton>
+    </Button>
+  );
+}
+
+/** A goal's log or tracker setup form as a card of its own, with Back. */
+function GoalFormCard({ goal, hasTracker, onBack }: {
+  goal: { id: string; title: string };
+  hasTracker: boolean;
+  onBack: (saved: boolean) => void;
+}) {
+  const [saved, setSaved] = useState(false);
+  const done = () => setSaved(true);
+  return (
+    <Card>
+      <Header title={goal.title} sub={hasTracker ? "Log progress" : "Set up a tracker"} onBack={() => onBack(saved)} />
+      <GoalForms goalId={goal.id} tool={hasTracker ? "open_check_in" : "open_tracker_setup"} onSaved={done} />
+    </Card>
   );
 }
 
 export function GoalView({ goalId, onBack }: { goalId: string; onBack: () => void }) {
+  const { at } = useCard();
+  // Keyed by the card's age, so a save followed by refresh() refetches the goal too.
   return (
     <Card>
-      <ToolView<GoalDetail> tool="get_goal" args={{ goal_id: goalId }}>
+      <ToolView<GoalDetail> key={at} tool="get_goal" args={{ goal_id: goalId }}>
         {(detail) => <GoalBody detail={detail} onBack={onBack} />}
       </ToolView>
     </Card>
