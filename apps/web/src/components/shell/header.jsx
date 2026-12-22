@@ -43,6 +43,7 @@ const NAV_ITEMS = [
   // "checkin" retired — filling now lives on the Goals page via the per-widget
   // cadence stepper. The /checkin routes redirect to Goals for old bookmarks.
   { slot: "goals", subpath: "/goals" },
+  { slot: "plan", subpath: "/plan" },
   { slot: "evidence", subpath: "/evidence" },
   { slot: "hub-config", subpath: "/hub-config" },
   { slot: "users", subpath: "/users" },
@@ -60,6 +61,7 @@ const NAV_ITEMS = [
 const DEFAULT_LABELS = {
   dashboard: "Dashboard",
   goals: "Goals",
+  plan: "Plan",
   evidence: "Evidence",
   "hub-config": "Hubs",
   users: "Users",
@@ -169,7 +171,9 @@ export function Header() {
 
   // Manager and admin carry more pages than fit beside the logo on a small
   // laptop, so their row folds into the menu sooner.
-  const wide = navItems.length > 4;
+  const wide = navItems.length > 5;
+  // Dev and QA have five: tighter pills keep them in the room four took.
+  const five = navItems.length === 5;
 
   return (
     <header className="sticky top-0 z-20 h-[72px] bg-bg">
@@ -212,14 +216,14 @@ export function Header() {
           <div className="hidden md:block">
             <HubSwitcher />
           </div>
-          <nav className={cn("hidden", wide ? "gap-0.5 xl:flex" : "gap-1 lg:flex")}>
+          <nav className={cn("hidden", wide ? "gap-0.5 xl:flex" : five ? "gap-0.5 lg:flex" : "gap-1 lg:flex")}>
             {navItems.map((item) => (
               <NavPill
                 key={item.slot}
                 href={item.href}
                 label={item.label}
                 active={item.active}
-                className={navItems.length > 6 ? "px-3" : undefined}
+                className={five || navItems.length > 6 ? "px-3" : undefined}
               />
             ))}
           </nav>

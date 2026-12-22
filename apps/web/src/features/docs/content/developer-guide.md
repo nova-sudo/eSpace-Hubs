@@ -38,6 +38,7 @@ The bar at the top of every page has these tabs in the Dev Hub:
 
 - **Intelligence**: your home page.
 - **Goals**: every goal, in one place.
+- **Plan**: what is left to do to reach the tier you want on each goal.
 - **Evidence**: build the document you send your manager.
 - **Settings**: your goals, tokens, account and preferences.
 
@@ -431,6 +432,19 @@ your choice on this device.
 
 Shared goals from your manager appear under an objective called
 **Assigned to you**. You can fill them, but not edit them.
+
+### The Plan page
+
+**Plan** shows your Goal Completion Plan: the actions left on each goal,
+with their dates and the tier each goal is aiming for. It is the same plan
+your AI assistant works on in the chat, so a change there shows here when
+you come back to the tab. Only you can see it.
+
+- With no plan yet, it lists the tiers each goal can still reach and what
+  each one takes. Make the plan in the chat for now.
+- A draft you haven't saved in the chat shows as a draft.
+- Goals whose tracker has no levels are listed with a **Set up tracker**
+  link. They can't be planned until they have one.
 
 ---
 

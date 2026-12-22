@@ -70,7 +70,7 @@ Data and contracts:
 | `draft_completion_plan` | It stores the draft over the current plan and marks it as a draft | True today. The page drafts without storing anything |
 | Tracker tiers | A goal with no written tiers has nothing to aim for | List the goal and say it needs a tracker with levels |
 | Goal tree | Goals can be deleted or replaced after planning | Hide those goals from the plan, as the chat does |
-| Saved hub settings | A new menu item may be missing for hubs with stored settings | Check stored settings before release |
+| Saved hub settings | A new menu item may be missing for hubs with stored settings | Checked 22 Dec 2026: stored settings are merged over the defaults, so it shows |
 
 ## 4. Tasks
 
@@ -232,3 +232,6 @@ Every clause has a task. Every task has a clause.
 | 22 Dec 2026 | REQ-001.1: reading the plan must also name the goals that can't be planned, and why. REQ-001.2 needs it, but the contract left it out | missing requirement | 4 | this ticket |
 | 22 Dec 2026 | REQ-001.1: ticking an action must return the plan's new version, or the next save from the same tab is refused as out of date | missing requirement | 4 | this ticket |
 | 22 Dec 2026 | REQ-001.1: a date that doesn't exist, such as 31 February, must be refused. Only the length limits were written down | missing requirement | 1 | this ticket |
+| 22 Dec 2026 | REQ-001.2: a fifth menu item collided with the header buttons at 1024px. Only the phone width was written down | missing requirement | 4 | this ticket |
+| 22 Dec 2026 | REQ-001.2: when a refresh fails with a plan already on screen, keep the plan and say it may be out of date. Only a failed first load was written down | missing requirement | 1 | this ticket |
+| 22 Dec 2026 | REQ-001.2: the admin pages list pages and logged actions by name, so the Plan page and saving a plan each need one | missing requirement | 4 | this ticket |

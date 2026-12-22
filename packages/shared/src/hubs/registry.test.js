@@ -75,3 +75,9 @@ test("the manager hub offers GitHub only (posting notes / grades on linked issue
   assert.deepEqual([...HUBS.manager.allowedIntegrations], ["github"]);
   assert.ok(Object.isFrozen(HUBS.manager.allowedIntegrations));
 });
+
+test("the Plan page is on exactly the hubs that have Goals", () => {
+  for (const hub of Object.values(HUBS)) {
+    assert.equal(Boolean(hub.pages.plan), Boolean(hub.pages.goals), hub.id);
+  }
+});

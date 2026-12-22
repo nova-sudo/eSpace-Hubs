@@ -52,6 +52,7 @@ what a feature is allowed to import from.
 |---|---|
 | `intelligence` | `/[hub]` (Goal Intelligence Hub — Dev home) |
 | `goals-flow` | `/[hub]/goals` (the flow map — L1 cards → L2 rows, expand in place) |
+| `completion-plan` | `/[hub]/plan` (the Goal Completion Plan; same plan as the chat's) |
 | `goals` | goals editor / import / past cycles (mounted in Settings → Onboarding). `goals-page/` is the pre-cutover two-section page — kept, no longer routed. |
 | `evidence` | `/[hub]/evidence` |
 | `settings` | `/[hub]/settings` |
@@ -91,7 +92,7 @@ apps/web/src/
 │   ├── page.jsx                      # → <RootGate /> (signed-out → /login, else hub redirect)
 │   ├── [hub]/                        # Every product page is hub-prefixed
 │   │   ├── page.jsx                  # dev → Intelligence · manager → Team · admin/qa → Overview
-│   │   ├── goals/ (flow map) · goals-v2/ (redirect) · evidence/ · snapshots/ · reviews/ · settings/
+│   │   ├── goals/ (flow map) · plan/ · goals-v2/ (redirect) · evidence/ · snapshots/ · reviews/ · settings/
 │   │   ├── employees/ · delegated/ · approvals/ · tier-policies/   # manager
 │   │   ├── users/ · audit/ · hub-config/                            # admin
 │   │   └── checkin/                  # redirect only (retired slice)
@@ -118,6 +119,7 @@ apps/web/src/
 │   ├── intelligence/                 # Dev home: focus hero, health grid, action queue
 │   ├── goals/                        # Goals editor, import, past cycles, goals-page/ (unrouted)
 │   ├── goals-flow/                   # The Goals page (/goals) — flow map
+│   ├── completion-plan/              # The Plan page (/plan) — view picker + read-only views
 │   ├── evidence/                     # Evidence board, document builder, .md/.pdf export, pdf/
 │   ├── snapshots/                    # Store + page + capture-readings (per-goal readings) + compliance summary
 │   ├── goal-specs/ · goal-inputs/ · goal-context/ · goal-locks/ · goal-tiers/

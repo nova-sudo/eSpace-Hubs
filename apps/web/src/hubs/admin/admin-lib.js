@@ -67,6 +67,7 @@ const PAGE_LABELS = {
   dashboard: "Dashboard",
   goals: "Goals",
   goalsv2: "Goals (legacy route)",
+  plan: "Plan",
   evidence: "Evidence",
   snapshots: "Snapshots",
   reviews: "Reviews",

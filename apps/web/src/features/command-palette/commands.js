@@ -35,6 +35,12 @@ const ROUTES = [
     keywords: ["objectives", "tracking", "ai", "tree", "flow", "map", "canvas"],
   },
   {
+    label: "Plan",
+    path: "/plan",
+    slot: "plan",
+    keywords: ["completion", "actions", "tier", "target", "todo", "next"],
+  },
+  {
     label: "Evidence",
     path: "/evidence",
     slot: "evidence",

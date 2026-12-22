@@ -61,6 +61,8 @@ export const PAGE_SLOTS = Object.freeze([
   // Kept because dev's `pages` map still registers it and stored hub configs
   // may reference it — the contract list must cover every registered slot.
   "goalsv2",
+  // The Goal Completion Plan: on every hub that has Goals.
+  "plan",
   "evidence",
   "snapshots",
   "reviews",
@@ -135,6 +137,7 @@ const DEV_HUB = Object.freeze({
     dashboard: "dev:dashboard",
     goals: "dev:goals",
     goalsv2: "dev:goals-v2",
+    plan: "dev:plan",
     evidence: "dev:evidence",
     snapshots: "dev:snapshots",
     reviews: "dev:reviews",
@@ -169,6 +172,7 @@ const QA_HUB = Object.freeze({
   pages: Object.freeze({
     dashboard: "qa:dashboard",
     goals: "qa:goals",
+    plan: "qa:plan",
     evidence: "qa:evidence",
     settings: "qa:settings",
     sharedgoals: "qa:shared-goals",
