@@ -27,7 +27,7 @@ export function Checkbox({ checked, onChange, id, label, disabled = false }) {
         }
       }}
       className={cn(
-        "inline-grid h-[18px] w-[18px] cursor-pointer place-items-center rounded-[6px]",
+        "inline-grid h-[18px] w-[18px] shrink-0 cursor-pointer place-items-center rounded-[6px]",
         // UNCHECKED NEEDS A VISIBLE EDGE, and a fill alone cannot give it one.
         // `bg-card-alt` against a `bg-card` surface is 1.07:1 — WCAG 1.4.11
         // asks 3:1 for the boundary of a control, so on every white card in
