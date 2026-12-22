@@ -1,0 +1,18 @@
+[
+  {
+    "title": "A few things to do",
+    "input": { "limit": 8 },
+    "result": {
+      "actions": [
+        { "goalId": "g1", "goalTitle": "Raise merged PR throughput", "kind": "status", "message": "Behind. 2 of 6 weeks logged." },
+        { "goalId": "g2", "goalTitle": "Personal development plan", "kind": "status", "message": "No tracker yet" },
+        { "goalId": "g3", "goalTitle": "Cut incident recovery time below thirty minutes on every production service", "kind": "due", "message": "Due in 9 days." },
+        { "goalId": null, "goalTitle": null, "kind": "notifications", "message": "3 unread notifications." }
+      ],
+      "more": 0
+    },
+    "calls": { "mark_notifications_read": { "marked": 3, "unread": 0 } }
+  },
+  { "title": "Nothing to do", "result": { "actions": [], "more": 0 } },
+  { "title": "Error", "error": "Something went wrong reading eSpace Hubs. Try again." }
+]
