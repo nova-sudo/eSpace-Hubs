@@ -5,7 +5,7 @@
  * No IO here, so it is unit-tested directly (mcp-analysis.test.ts).
  */
 
-import { GOAL_STATUS, isReplacedPlanEntry, planGradingText, specCadence } from "@espace-devhub/shared/goal-specs";
+import { GOAL_STATUS, goalWeightsOff, isReplacedPlanEntry, planGradingText, specCadence, sumWeights } from "@espace-devhub/shared/goal-specs";
 import type { GoalCycleReportRow, GoalL1, GoalTier } from "../../db/types.js";
 import type { GoalDetail, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
 
@@ -110,10 +110,6 @@ export interface PlanIssue {
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
-function sumWeights(xs: Array<{ weightage: number }>): number {
-  return Math.round(xs.reduce((n, x) => n + (Number(x.weightage) || 0), 0) * 100) / 100;
-}
-
 /**
  * Structural problems in the user's own goal plan: weights that don't add
  * up, dates that are missing, inverted or past, goals without a tracker,
@@ -150,8 +146,8 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
       issues.push({ severity: "check", level: "objective", goalId: l1.id, title: l1.title, issue: "Objective has no goals under it." });
       continue;
     }
-    const l2Sum = sumWeights(l2s);
-    if (l2s.some((x) => Number(x.weightage) > 0) && l2Sum !== 100) {
+    const l2Sum = goalWeightsOff(l1, l1s);
+    if (l2Sum !== null) {
       issues.push({ severity: "fix", level: "objective", goalId: l1.id, title: l1.title, issue: `Goal weights in this objective add up to ${l2Sum}, not 100.` });
     }
     for (const l2 of l2s) {

@@ -202,3 +202,5 @@ export { resolveLadders } from "./ladders.js";
 export type { LadderPolicy, ResolvedLadders } from "./ladders.js";
 
 export { uniqueGoalIds } from "./unique-ids.js";
+
+export { goalWeightsOff, sumWeights, weighsWholePlan } from "./weights.js";

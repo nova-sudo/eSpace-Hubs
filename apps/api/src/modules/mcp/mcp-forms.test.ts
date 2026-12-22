@@ -305,3 +305,12 @@ test("loadRecentWork skips what isn't connected and names what failed, without l
   assert.deepEqual([down.items, down.unavailable], [[], ["GitHub"]]);
   assert.ok(!JSON.stringify(down).includes("secret-token"));
 });
+
+test("a new goal's weight counts the whole plan when that is how goals are weighed", () => {
+  const weight = (l1s: GoalL1[], parentId?: string) => goalForm(l1s, { parentId }).fields.find((f) => f.label === "Weight")!;
+  const o = tree()[0]!;
+  const plan = [{ ...o, id: "o1", l2s: [l2("a", "A", 60)] }, { ...o, id: "o2", l2s: [l2("b", "B", 40)] }];
+  assert.deepEqual([weight(plan, "o1").value, weight(plan, "o1").help], [0, "The plan's other goals add up to 100%."]);
+  const each = [{ ...o, id: "o1", l2s: [l2("a", "A", 60)] }, { ...o, id: "o2", l2s: [l2("b", "B", 100)] }];
+  assert.deepEqual([weight(each, "o1").value, weight(each, "o1").help], [40, "The others here add up to 60%."]);
+});

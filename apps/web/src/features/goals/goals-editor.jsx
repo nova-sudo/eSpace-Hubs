@@ -18,6 +18,7 @@ import {
   Label,
   Select,
 } from "@/components/ui";
+import { goalWeightsOff } from "@espace-devhub/shared/goal-specs";
 import { cn } from "@/lib/cn";
 import { dueStatus } from "@/lib/date";
 import {
@@ -140,7 +141,7 @@ export function GoalsEditor() {
 
       <div className="flex flex-col gap-2.5">
         {goals.l1s.map((l1) => (
-          <L1Card key={l1.id} l1={l1} />
+          <L1Card key={l1.id} l1={l1} l1s={goals.l1s} />
         ))}
         {goals.l1s.length === 0 ? <EmptyHint /> : null}
       </div>
@@ -176,12 +177,11 @@ function EmptyHint() {
  * six rows; open it shows its own fields and the goals under it. A new
  * objective (no title yet) starts open.
  */
-function L1Card({ l1 }) {
+function L1Card({ l1, l1s }) {
   const [open, setOpen] = useState(!l1.title);
   const l2Weight = l1.l2s.reduce((s, l2) => s + (Number(l2.weightage) || 0), 0);
   const goalCount = `${l1.l2s.length} ${l1.l2s.length === 1 ? "goal" : "goals"}`;
-  // Goals under one objective share out its 100%. Zero means nobody weighs them.
-  const weightOff = l2Weight > 0 && l2Weight !== 100;
+  const weightOff = goalWeightsOff(l1, l1s) !== null;
   return (
     <Card padding={0}>
       <div className="flex items-center gap-2 pr-4">
