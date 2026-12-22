@@ -117,10 +117,20 @@ test("goalListView flattens the tree and counts goals", () => {
   assert.deepEqual(v.objectives[0]!.goals.map((g) => g.id), ["g1", "g2", "g3"]);
 });
 
-test("goalHealthView says a delegated goal is delegated, not that it needs setup", () => {
-  const goals = [{ ...row("g1", "Restore", "needs-setup", null), readiness: "delegated" }, row("g2", "Docs", "needs-setup", null)];
-  const v = goalHealthView({ ...health, groups: [{ ...health.groups[0]!, goals }] } as unknown as GoalHealth);
-  assert.deepEqual(v.objectives[0]!.goals.map((g) => [g.statusLabel, g.delegated]), [["Delegated", true], ["needs-setup", false]]);
+const delegated = (id: string, title: string) => ({ ...row(id, title, "needs-setup", null), readiness: "delegated" });
+const withGoals = (goals: unknown[], byStatus = {}) =>
+  ({ ...health, summary: { ...health.summary, byStatus }, groups: [{ ...health.groups[0]!, goals }] }) as unknown as GoalHealth;
+
+test("goalHealthView gives a delegated goal its own status, apart from the ones that need setup", () => {
+  const v = goalHealthView(withGoals([delegated("g1", "Restore"), row("g2", "Docs", "needs-setup", null)], { "needs-setup": 2 }));
+  assert.deepEqual(v.objectives[0]!.goals.map((g) => [g.status, g.statusLabel]), [["delegated", "Delegated"], ["needs-setup", "needs-setup"]]);
+  assert.deepEqual(v.summary.byStatus, { "needs-setup": 1, delegated: 1 });
+  assert.deepEqual(goalHealthView(withGoals([delegated("g1", "Restore")], { "needs-setup": 1 })).summary.byStatus, { delegated: 1 });
+});
+
+test("whatsNext leaves out a delegated goal, even when it is due", () => {
+  const out = whatsNext({ health: withGoals([delegated("g1", "Ship the API"), row("g3", "Docs", "needs-setup", null)]), tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
+  assert.deepEqual(out.actions.map((a) => [a.kind, a.goalId]), [["status", "g3"]]);
 });
 
 test("whatsNext puts worst status first, then due dates, then notifications, without repeats", () => {

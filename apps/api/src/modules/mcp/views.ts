@@ -61,13 +61,37 @@ export function goalListView(tree: GoalTreeView, includeShared: boolean) {
   };
 }
 
+type HealthRow = GoalHealth["groups"][number]["goals"][number];
+
+/**
+ * Someone else judges this goal. The shared status model files it under
+ * "Needs setup", but there is nothing for the user to set up or log.
+ */
+export const isDelegated = (r: Pick<HealthRow, "readiness">): boolean => r.readiness === "delegated";
+
+/** Whether a goal's status asks the user to do something. */
+export const needsUser = (r: Pick<HealthRow, "readiness" | "status">): boolean =>
+  ACTIONABLE.has(r.status) && !isDelegated(r);
+
+/** Goals per status, with the delegated ones counted on their own. */
+function statusCounts(health: GoalHealth): Record<string, number> {
+  const counts = { ...health.summary.byStatus };
+  for (const r of health.groups.flatMap((g) => g.goals).filter(isDelegated)) {
+    const left = (counts[r.status] ?? 0) - 1;
+    if (left > 0) counts[r.status] = left;
+    else delete counts[r.status];
+    counts.delegated = (counts.delegated ?? 0) + 1;
+  }
+  return counts;
+}
+
 export function goalHealthView(health: GoalHealth) {
   const { summary } = health;
   return {
     summary: {
       total: summary.total,
       graded: summary.graded,
-      byStatus: summary.byStatus,
+      byStatus: statusCounts(health),
       byTier: summary.byTier,
       weakestGoal: summary.worst,
       lastEntryAt: summary.lastEntryAt,
@@ -80,10 +104,8 @@ export function goalHealthView(health: GoalHealth) {
         id: r.id,
         code: r.code,
         title: r.title,
-        status: r.status,
-        // Someone else judges it, so there is nothing for the user to set up.
-        delegated: r.readiness === "delegated",
-        statusLabel: r.readiness === "delegated" ? "Delegated" : r.statusLabel,
+        status: isDelegated(r) ? "delegated" : r.status,
+        statusLabel: isDelegated(r) ? "Delegated" : r.statusLabel,
         reason: r.statusReason,
         cadence: r.cadence,
         entries: r.entryCount,
@@ -106,7 +128,7 @@ export interface NextAction {
 }
 
 /** Statuses that ask the user to do something. */
-export const ACTIONABLE: ReadonlySet<string> = new Set<string>([
+const ACTIONABLE: ReadonlySet<string> = new Set<string>([
   GOAL_STATUS.BEHIND,
   GOAL_STATUS.NOT_LOGGED,
   GOAL_STATUS.NEEDS_SETUP,
@@ -144,7 +166,8 @@ export function whatsNext(args: {
     const i = SEVERITY.indexOf(s as (typeof SEVERITY)[number]);
     return i < 0 ? SEVERITY.length : i;
   };
-  const seen = new Set<string>();
+  // Nothing to do on a goal someone else judges, so it is never listed.
+  const seen = new Set<string>(args.health.groups.flatMap((g) => g.goals).filter(isDelegated).map((r) => r.id));
   const actions: NextAction[] = [];
 
   const automaticIds = new Set(
@@ -154,7 +177,7 @@ export function whatsNext(args: {
 
   const flagged = args.health.groups
     .flatMap((g) => g.goals)
-    .filter((r) => ACTIONABLE.has(r.status))
+    .filter(needsUser)
     .sort((a, b) => rank(a.status) - rank(b.status));
   for (const r of flagged) {
     seen.add(r.id);

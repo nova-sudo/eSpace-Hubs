@@ -66,6 +66,7 @@ function setup(over: { entries?: Record<string, RawEntry[]>; work?: RecentWork; 
         goals: [
           row("bare", "New thing", "unclassified"),
           row("ctx", "Labels", "needs-setup"),
+          { ...row("judged", "Restore", "needs-setup"), readiness: "delegated" },
           row("list", "Certs", "on-pace"),
           row("count", "Mentoring", "not-logged"),
           row("plan", "PDP", "behind"),

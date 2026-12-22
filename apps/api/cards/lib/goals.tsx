@@ -31,6 +31,8 @@ export function TierPicker({ value, onChange, criteria, label = "Tier", error }:
 }
 
 export function StatusBadge({ status }: { status: string }) {
+  // Only the health view tells these apart; the shared model has no such status.
+  if (status === "delegated") return <Badge>Delegated</Badge>;
   const meta = STATUS_META[status as GoalStatusKey];
   return meta ? <Badge tone={meta.tone as Tone}>{meta.label}</Badge> : <Badge>{status}</Badge>;
 }

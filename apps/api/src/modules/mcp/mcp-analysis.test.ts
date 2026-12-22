@@ -121,6 +121,16 @@ test("checkGoalPlan passes a clean plan and catches inverted and past dates", ()
   assert.deepEqual(out.issues.map((i) => i.issue), ["Start date is after the due date.", "Due date 2026-12-01 has passed."]);
 });
 
+test("checkGoalPlan asks for setup on a half-set-up tracker, not on a delegated goal", () => {
+  const issues = (over: object) => {
+    const rows = [{ ...healthRow("g1", "needs-setup"), ...over }];
+    const h = { ...health, groups: [{ ...health.groups[0]!, goals: rows }] } as unknown as GoalHealth;
+    return checkGoalPlan({ tree, health: h, now: new Date("2026-12-21T00:00:00Z") }).issues.filter((i) => i.kind === "tracker").map((i) => i.goalId);
+  };
+  assert.deepEqual(issues({}), ["g1"]);
+  assert.deepEqual(issues({ readiness: "delegated" }), []);
+});
+
 test("checkGoalPlan accepts goal weights that add up to 100 across the whole plan", () => {
   const plan: GoalTreeView = { ...tree, l1s: [
     { ...tree.l1s[0]!, id: "o1", weightage: 60, l2s: [l2("g1", "A", { weightage: 60 })] },
