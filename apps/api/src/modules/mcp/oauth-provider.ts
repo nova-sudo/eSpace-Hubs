@@ -30,8 +30,9 @@ import type {
   OAuthTokenRevocationRequest,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { McpOAuthGrant, McpScope } from "../../db/types.js";
+import { ALL_MCP_SCOPES, type McpOAuthGrant, type McpScope, type User } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
+import { managesTeam } from "./team-access.js";
 import {
   ACCESS_TTL_SECONDS,
   CODE_TTL_MS,
@@ -94,6 +95,8 @@ export interface ConsentUser {
   _id: ObjectId;
   orgId: ObjectId;
   status: string;
+  role: User["role"];
+  roles?: User["roles"];
 }
 
 /** What the consent page shows for a pending request. */
@@ -102,6 +105,8 @@ export interface ConsentRequestView {
   clientUri: string | null;
   redirectHost: string;
   requestedScopes: McpScope[];
+  /** The signed-in user is a manager and the app asked for team access. */
+  canShareTeam: boolean;
   expiresAt: string;
 }
 
@@ -146,7 +151,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
       codeChallenge: params.codeChallenge,
       state: params.state ?? null,
       // No (known) scope asked for: offer everything and let the user choose.
-      requestedScopes: asked.length > 0 ? asked : ["goals:read", "goals:write"],
+      requestedScopes: asked.length > 0 ? asked : [...ALL_MCP_SCOPES],
       resource: params.resource ? params.resource.href : null,
       requestHash: request.hash,
       codeHash: null,
@@ -239,7 +244,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
 
   // ─── consent (called by the website's consent page) ────────────────
 
-  async describeRequest(requestId: string): Promise<ConsentRequestView> {
+  async describeRequest(requestId: string, user: ConsentUser | null = null): Promise<ConsentRequestView> {
     const grant = await this.store.findPending(hashSecret(requestId), this.now());
     if (!grant) throw requestNotFound();
     const client = await this.store.getClient(grant.clientId);
@@ -248,6 +253,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
       clientUri: typeof client?.client_uri === "string" ? client.client_uri : null,
       redirectHost: redirectHost(grant.redirectUri),
       requestedScopes: grant.requestedScopes,
+      canShareTeam: grant.requestedScopes.includes("team:read") && user !== null && managesTeam(user),
       expiresAt: grant.expiresAt.toISOString(),
     };
   }
@@ -256,7 +262,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
   async decideRequest(
     requestId: string,
     user: ConsentUser,
-    decision: { approve: boolean; allowWrite: boolean },
+    decision: { approve: boolean; allowWrite: boolean; allowTeam?: boolean },
   ): Promise<{ redirectTo: string; grant: McpOAuthGrant }> {
     const now = this.now();
     const requestHash = hashSecret(requestId);
@@ -282,7 +288,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
     const approved = await this.store.approve(requestHash, now, {
       userId: user._id,
       orgId: user.orgId,
-      scopes: grantedScopes(pending.requestedScopes, decision.allowWrite),
+      scopes: grantedScopes(pending.requestedScopes, decision.allowWrite, decision.allowTeam === true && managesTeam(user)),
       codeHash: code.hash,
       expiresAt: new Date(now.getTime() + CODE_TTL_MS),
     });

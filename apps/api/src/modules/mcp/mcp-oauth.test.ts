@@ -12,7 +12,7 @@ import test from "node:test";
 import express from "express";
 import { ObjectId } from "mongodb";
 import type { OAuthClientInformationFull } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { McpOAuthGrant, Session, User } from "../../db/types.js";
+import { ALL_MCP_SCOPES, type McpOAuthGrant, type Session, type User } from "../../db/types.js";
 import { errorHandler } from "../../middleware/error-handler.js";
 import type { McpData } from "./data.js";
 import {
@@ -44,6 +44,9 @@ test("oauth urls, scopes, resources and redirects", () => {
   assert.deepEqual(grantedScopes(["goals:read", "goals:write"], true), ["goals:read", "goals:write"]);
   assert.deepEqual(grantedScopes(["goals:read", "goals:write"], false), ["goals:read"]);
   assert.deepEqual(grantedScopes(["goals:read"], true), ["goals:read"]);
+  assert.deepEqual(grantedScopes([...ALL_MCP_SCOPES], true, true), [...ALL_MCP_SCOPES]);
+  assert.deepEqual(grantedScopes([...ALL_MCP_SCOPES], false, true), ["goals:read", "team:read"]);
+  assert.deepEqual(grantedScopes(["goals:read", "goals:write"], true, true), ["goals:read", "goals:write"]);
 
   assert.equal(resourceMatches(undefined, u), true);
   assert.equal(resourceMatches("https://hubs.example.com/api/v1/mcp/", u), true);
@@ -118,7 +121,7 @@ function memoryStore() {
 
 const user = { _id: new ObjectId(), orgId: new ObjectId(), status: "active", role: "dev", roles: ["dev"] } as unknown as User;
 
-async function startServer() {
+async function startServer(consentUser: User = user) {
   const { store, grants } = memoryStore();
   let urls: OAuthUrls = oauthUrls("http://127.0.0.1");
   const provider = new McpOAuthProvider(store, () => urls);
@@ -137,7 +140,7 @@ async function startServer() {
     "/api/v1/oauth",
     buildOAuthConsentRouter({
       provider,
-      loadUser: async (req) => (req.session ? user : null),
+      loadUser: async (req) => (req.session ? consentUser : null),
       audit: async (e) => { audits.push(e.action); },
     }) as unknown as express.RequestHandler,
   );
@@ -337,7 +340,7 @@ test("approving with changes allowed grants write; denying returns access_denied
   const b = pkce();
   const req2 = (await authorize(srv, client.client_id, b.challenge, { scope: "unknown" })).searchParams.get("request")!;
   const desc = (await (await fetch(`${srv.origin}/api/v1/oauth/requests/describe`, asUser({ request: req2 }))).json()) as { requestedScopes: string[] };
-  assert.deepEqual(desc.requestedScopes, ["goals:read", "goals:write"]);
+  assert.deepEqual(desc.requestedScopes, [...ALL_MCP_SCOPES]);
   const no = (await (await fetch(`${srv.origin}/api/v1/oauth/requests/decide`, asUser({ request: req2, approve: false }))).json()) as { redirectTo: string };
   const back = new URL(no.redirectTo);
   assert.equal(back.searchParams.get("error"), "access_denied");
@@ -345,6 +348,26 @@ test("approving with changes allowed grants write; denying returns access_denied
   assert.equal(back.searchParams.has("code"), false);
   assert.deepEqual(srv.audits, ["mcp.oauth_approve", "mcp.oauth_deny"]);
   await srv.close();
+});
+
+test("team access: offered to and granted to managers only", async () => {
+  const scope = ALL_MCP_SCOPES.join(" ");
+  for (const [roles, offered, granted] of [
+    [["manager"], true, "goals:read team:read"],
+    [["dev"], false, "goals:read"],
+  ] as const) {
+    const srv = await startServer({ ...user, role: roles[0], roles: [...roles] } as User);
+    const client = await register(srv.origin);
+    const p = pkce();
+    const request = (await authorize(srv, client.client_id, p.challenge, { scope })).searchParams.get("request")!;
+    const desc = (await (await fetch(`${srv.origin}/api/v1/oauth/requests/describe`, asUser({ request }))).json()) as { canShareTeam: boolean };
+    assert.equal(desc.canShareTeam, offered);
+    const ok = (await (await fetch(`${srv.origin}/api/v1/oauth/requests/decide`, asUser({ request, approve: true, allowTeam: true }))).json()) as { redirectTo: string };
+    const code = new URL(ok.redirectTo).searchParams.get("code")!;
+    const tok = (await (await fetch(`${srv.origin}/api/v1/oauth/token`, form({ grant_type: "authorization_code", client_id: client.client_id, code, code_verifier: p.verifier }))).json()) as { scope: string };
+    assert.equal(tok.scope, granted);
+    await srv.close();
+  }
 });
 
 test("authorize refuses another resource and an unregistered redirect", async () => {
