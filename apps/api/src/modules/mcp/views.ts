@@ -81,7 +81,9 @@ export function goalHealthView(health: GoalHealth) {
         code: r.code,
         title: r.title,
         status: r.status,
-        statusLabel: r.statusLabel,
+        // Someone else judges it, so there is nothing for the user to set up.
+        delegated: r.readiness === "delegated",
+        statusLabel: r.readiness === "delegated" ? "Delegated" : r.statusLabel,
         reason: r.statusReason,
         cadence: r.cadence,
         entries: r.entryCount,

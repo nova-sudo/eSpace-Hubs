@@ -128,6 +128,31 @@ export function delegatedJudge(spec: Spec | null): string | null {
 }
 
 /**
+ * Whether an AI grade counts for this goal. It doesn't while someone else
+ * judges it, while it can't be tracked, or before its setup questions are
+ * answered: a grade made earlier stays stored but no longer applies. Mirrors
+ * `specNeedsSetup` in apps/web/src/features/goal-tiers/use-goal-tier.js.
+ */
+export function aiGradeCounts(spec: Spec | null, ctxComplete: boolean): boolean {
+  if (!spec) return true;
+  if (spec.untrackable) return false;
+  if (asObj(spec.delegated)?.delegated === true) return false;
+  return asObj(spec.context)?.required !== true || ctxComplete;
+}
+
+/** The grade to show: the manager's, else the AI's when it counts. */
+export function displayedVerdict<M, A>(args: {
+  spec: Spec | null;
+  contextComplete: boolean;
+  manager: M | null;
+  ai: A | null;
+}): { source: "manager"; verdict: M } | { source: "ai"; verdict: A } | null {
+  if (args.manager) return { source: "manager", verdict: args.manager };
+  if (args.ai && aiGradeCounts(args.spec, args.contextComplete)) return { source: "ai", verdict: args.ai };
+  return null;
+}
+
+/**
  * Collapse readiness + variant + data-presence into one board status.
  * AUTO goals are computed (no fill obligation); a ready manual goal with
  * no entries is "no data", otherwise "tracking" (the tier verdict, not

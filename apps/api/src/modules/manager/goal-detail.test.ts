@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { aggregateWindows, projectSpec } from "./goal-detail.js";
+import { aggregateWindows, buildGoalDetail, projectSpec } from "./goal-detail.js";
 
 const FINAL = {
   notAchieved: "f-na",
@@ -47,4 +47,27 @@ test("aggregateWindows leaves out entries logged for a replaced plan's periods",
     now: Date.parse("2026-12-21T12:00:00Z"),
   });
   assert.deepEqual(rows?.map((r) => [r.key, r.entries]), [["2026-W3", 1], ["2026-W1", 1]]);
+});
+
+test("projectSpec reports a delegated goal only while it is delegated", () => {
+  assert.deepEqual(projectSpec({ widget: "COUNTER", delegated: { delegated: true } })?.delegated, { judge: null, note: null });
+  assert.equal(projectSpec({ widget: "COUNTER", delegated: { delegated: false } })?.delegated, null);
+});
+
+test("a delegated goal hides the old AI grade from its owner, not from the manager", () => {
+  const args = {
+    l2: { id: "g1", code: "", title: "Restore", category: "" },
+    l1: null,
+    spec: { widget: "COUNTER", delegated: { delegated: true } },
+    aiVerdict: {
+      verdict: { tier: "not_achieved" as const, reasoning: "No data", confidence: "low" as const },
+      gradedAt: new Date("2026-12-22T00:00:00Z"),
+    },
+    managerVerdict: null,
+    inputs: [],
+    totalEntryCount: 0,
+  };
+  assert.equal(buildGoalDetail({ ...args, owner: { contextComplete: true } }).ai, null);
+  assert.equal(buildGoalDetail(args).ai?.tier, "not_achieved");
+  assert.equal(buildGoalDetail({ ...args, spec: { widget: "COUNTER" }, owner: { contextComplete: true } }).ai?.tier, "not_achieved");
 });

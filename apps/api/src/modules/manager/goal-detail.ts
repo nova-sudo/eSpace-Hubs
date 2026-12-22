@@ -33,6 +33,7 @@ import {
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
 import {
+  aiGradeCounts,
   delegatedJudge,
   specKindLabel,
   specVariant,
@@ -137,7 +138,8 @@ export function projectSpec(spec: Spec | null): SpecProjection | null {
   const manual = asObj(spec.manual);
   const composed = asObj(spec.composed);
   const source = asObj(spec.source);
-  const delegated = asObj(spec.delegated);
+  // The flag stays on the spec, set to false, after a goal is taken back.
+  const delegated = asObj(spec.delegated)?.delegated === true ? asObj(spec.delegated) : null;
   const untrackable = asObj(spec.untrackable);
   const ladders = resolveLadders(spec, null);
 
@@ -435,15 +437,21 @@ export function buildGoalDetail(args: {
   /** Every entry's ts + value, for the per-window readings. */
   allEntries?: Array<{ ts: Date | number; value: unknown }>;
   rubric?: string | null;
+  /**
+   * Set when the goal's owner is reading: they see an AI grade only while it
+   * counts. A manager always gets it, as a suggestion to grade from.
+   */
+  owner?: { contextComplete: boolean };
 }): GoalDetail {
   const spec = projectSpec(args.spec);
   const { entries, evidence } = normalizeEntries(args.inputs, spec?.fields ?? null);
+  const showAi = !args.owner || aiGradeCounts(args.spec, args.owner.contextComplete);
 
   return {
     goal: args.l2,
     l1: args.l1,
     spec,
-    ai: args.aiVerdict
+    ai: args.aiVerdict && showAi
       ? {
           tier: args.aiVerdict.verdict.tier,
           reasoning: args.aiVerdict.verdict.reasoning,

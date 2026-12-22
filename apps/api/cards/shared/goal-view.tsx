@@ -69,8 +69,9 @@ export function GoalBody({ detail: d, onBack }: { detail: GoalDetail; onBack?: (
   const untracked = !d.spec;
   return (
     <>
-      <Header title={d.goal.title} sub={d.l1?.title} right={<TierBadge tier={grade?.tier} />} onBack={onBack} />
+      <Header title={d.goal.title} sub={d.l1?.title} right={!grade && d.spec?.delegated ? <Badge>Delegated</Badge> : <TierBadge tier={grade?.tier} />} onBack={onBack} />
       {untracked && <Message tone="lemon">No tracker yet, so progress isn't measured.</Message>}
+      {!grade && d.spec?.delegated && <Message tone="lemon">Someone else judges this goal. It has no grade from them yet.</Message>}
       {d.spec?.untrackable && <Message tone="lemon">{d.spec.untrackable.reason}</Message>}
       {latest && latest.total !== null && target && atLeast && (
         <Section title={`${latest.label}: ${latest.total} of ${target.value}${latest.unit ? ` ${latest.unit}` : ""}`}>

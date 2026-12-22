@@ -192,5 +192,86 @@
       "entryCount": 0,
       "windows": null
     }
+  },
+  {
+    "title": "Delegated, no grade yet",
+    "result": {
+      "goal": {
+        "id": "g1",
+        "code": "D1",
+        "title": "Raise merged PR throughput",
+        "category": ""
+      },
+      "l1": {
+        "id": "o1",
+        "code": "O1",
+        "title": "Delivery",
+        "category": ""
+      },
+      "spec": {
+        "widget": "COUNTER",
+        "kindLabel": "Counter",
+        "variant": "manual",
+        "cadence": "weekly",
+        "unit": "PRs",
+        "target": {
+          "op": ">=",
+          "value": 6,
+          "period": "week"
+        },
+        "untrackable": null,
+        "source": null,
+        "tiers": [
+          {
+            "key": "not_achieved",
+            "criterion": "Fewer than 4 merged PRs a week"
+          },
+          {
+            "key": "achieved",
+            "criterion": "At least 4 merged PRs a week"
+          },
+          {
+            "key": "over_achieved",
+            "criterion": "At least 6 merged PRs a week"
+          },
+          {
+            "key": "role_model",
+            "criterion": "8 a week, and mentors two teammates on review quality"
+          }
+        ],
+        "delegated": {
+          "judge": null,
+          "note": null
+        }
+      },
+      "ai": null,
+      "manager": null,
+      "entries": [],
+      "evidence": [],
+      "entryCount": 9,
+      "windows": [
+        {
+          "key": "w51",
+          "label": "W51",
+          "total": 4,
+          "entries": 2,
+          "unit": "PRs"
+        },
+        {
+          "key": "w50",
+          "label": "W50",
+          "total": 6,
+          "entries": 1,
+          "unit": "PRs"
+        },
+        {
+          "key": "w49",
+          "label": "W49",
+          "total": 5,
+          "entries": 1,
+          "unit": "PRs"
+        }
+      ]
+    }
   }
 ]

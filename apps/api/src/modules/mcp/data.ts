@@ -181,7 +181,7 @@ export const mongoMcpData: McpData = {
   },
 
   goalDetail(p, goalId) {
-    return computeGoalDetail(p.orgId, p.user, goalId);
+    return computeGoalDetail(p.orgId, p.user, goalId, { asOwner: true });
   },
 
   async goalSpec(p, goalId) {
