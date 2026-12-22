@@ -1,0 +1,375 @@
+/**
+ * Renders any FormModel (src/modules/mcp/form-model.ts) and saves it with
+ * the tool its button names. Use <FormView model={…} /> for one form, or
+ * <GoalForms /> to open a goal's form inside another card.
+ */
+
+import type { ComponentChildren } from "preact";
+import { useRef, useState } from "preact/hooks";
+import { buildArgs, fieldKey, trackerSaveForm, type FormAction, type FormField, type FormModel } from "../../src/modules/mcp/form-model.js";
+import type { TrackerPreview } from "../../src/modules/mcp/trackers.js";
+import {
+  Button, CheckRow, Choice, Footer, Message, NumberField, PickList, Saved, Select, TextArea, TextField, ToolView,
+  callTool, can, tellAssistant, useAction, useCard,
+} from "../lib/index.js";
+import { TrackerPreviewView } from "./tracker-preview.js";
+
+export type Result = Record<string, unknown>;
+type Input = Record<string, unknown>;
+
+/** What was saved, in words. */
+export interface Summary {
+  title: string;
+  detail: string | null;
+}
+
+export interface FormsResult {
+  heading: string;
+  forms: FormModel[];
+}
+
+export interface FormViewProps {
+  model: FormModel;
+  /** After a save that finished the form (a preview or a period switch isn't one). */
+  onSaved?: (summary: Summary) => void;
+  onCancel?: () => void;
+  /** Show the goal's name and subtitle. Off when a header or row already does. */
+  heading?: boolean;
+}
+
+/** Same goal, same period, same kind: the same form, whatever it holds now. */
+export const formKey = (m: FormModel) =>
+  [m.kind, m.goalId, m.periods?.find((p) => p.selected)?.number].filter((x) => x !== undefined && x !== null).join(":");
+
+/** What was entered, kept while a form is closed so folding a row loses nothing. */
+const drafts = new Map<string, Input>();
+
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** The saved message, and the note the assistant gets. */
+function outcome(action: FormAction, model: FormModel, result: Result): Summary & { note: string } {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String).join(", ") : "");
+  switch (action.tool) {
+    case "record_reading": {
+      const v = typeof result.value === "object" ? JSON.stringify(result.value) : String(result.value);
+      return { title: "Logged", detail: null, note: `Logged ${v} on "${model.title}" (${model.goalId}).` };
+    }
+    case "fill_period": {
+      const label = text((result.period as { label?: string } | null)?.label);
+      const empty = list(result.stillEmpty);
+      return {
+        title: label ? `${label} saved` : "Saved",
+        detail: empty ? `Still empty: ${empty}` : null,
+        note: `Filled ${label || "the plan"} on "${model.title}" (${model.goalId}).${empty ? ` Still empty: ${empty}.` : ""}`,
+      };
+    }
+    case "update_checklist": {
+      const count = `${result.done} of ${result.total} done`;
+      return { title: "Checklist saved", detail: count, note: `Updated the checklist on "${model.title}" (${model.goalId}): ${count}.` };
+    }
+    case "answer_goal_context":
+      return { title: "Answers saved", detail: null, note: `Answered the setup questions on "${model.title}" (${model.goalId}).` };
+    case "create_goal":
+      return { title: `Added ${text(result.title)}`, detail: null, note: `Created the ${result.created} "${text(result.title)}" (${result.id}).` };
+    case "update_goal":
+      return { title: "Changes saved", detail: null, note: `Changed ${list(result.changed)} on "${model.subtitle}" (${model.goalId}).` };
+    case "save_tracker":
+      return {
+        title: result.approval === "pending" ? "Sent for approval" : "Tracker saved",
+        detail: result.approval === "pending" ? "You can log it once it's approved." : null,
+        note: `Saved a tracker on "${model.title}" (${model.goalId}).${result.approval === "pending" ? " It waits for approval." : ""}`,
+      };
+    default:
+      return { title: "Saved", detail: null, note: `Saved "${model.title}".` };
+  }
+}
+
+const hasQuestions = (r: Result) => Array.isArray(r.contextQuestions) && r.contextQuestions.length > 0;
+
+interface TrackerPreviewResult {
+  valid: boolean;
+  preview: TrackerPreview;
+  spec: Record<string, unknown>;
+  notCovered?: string[];
+}
+
+export function FormView(props: FormViewProps) {
+  const { model, heading = true, onSaved } = props;
+  const [period, setPeriod] = useState<number | null>(null);
+  const [preview, setPreview] = useState<TrackerPreviewResult | null>(null);
+
+  if (preview && model.goalId) {
+    const next = trackerSaveForm({ id: model.goalId, title: model.title }, preview.preview, preview.spec);
+    return (
+      <>
+        <TrackerPreviewView preview={preview.preview} notCovered={preview.notCovered ?? []} />
+        <Fields {...props} model={next} heading={false} onSaved={onSaved} onLeave={() => setPreview(null)} />
+      </>
+    );
+  }
+  const periods = model.periods ?? [];
+  const selected = period ?? periods.find((p) => p.selected)?.number ?? null;
+  return (
+    <>
+      {heading && (model.title || model.subtitle) && (
+        <div>
+          <h2>{model.title}</h2>
+          {model.subtitle && <p class="sub">{model.subtitle}</p>}
+        </div>
+      )}
+      {periods.length > 1 && can.callTools() && (
+        <Select
+          label="Period"
+          options={periods.map((p) => ({ value: String(p.number), label: `${p.label}${PERIOD_STATE[p.state] ?? ""}` }))}
+          value={selected === null ? null : String(selected)}
+          onChange={(v) => setPeriod(Number(v))}
+        />
+      )}
+      {period === null || period === periods.find((p) => p.selected)?.number ? (
+        <Fields {...props} onPreview={setPreview} />
+      ) : (
+        <ToolView<FormsResult> tool="open_check_in" args={{ goal_id: model.goalId, period }}>
+          {(data) => data.forms.filter((f) => f.kind !== "context").map((f) => <Fields key={formKey(f)} {...props} model={f} />)}
+        </ToolView>
+      )}
+    </>
+  );
+}
+
+const PERIOD_STATE: Record<string, string> = { owed: " (missed)", current: " (now)", filled: " (filled)" };
+
+/** The fields and buttons of one form, and what it turns into once saved. */
+function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps & {
+  onPreview?: (result: TrackerPreviewResult) => void;
+  onLeave?: () => void;
+}) {
+  const { canWrite } = useCard();
+  const id = formKey(model);
+  const [input, setInput] = useState<Input>(() => drafts.get(id) ?? {});
+  const [missing, setMissing] = useState<string[]>([]);
+  const [saved, setSaved] = useState<{ action: FormAction; result: Result } | null>(null);
+  const [showMore, setShowMore] = useState(() => model.fields.some((f) => f.more && drafts.get(id)?.[fieldKey(f.path)] !== undefined));
+  const pressed = useRef<FormAction | null>(null);
+
+  const change = (f: FormField, value: unknown) => {
+    const next = { ...input, [fieldKey(f.path)]: value };
+    drafts.set(id, next);
+    setInput(next);
+    setMissing((m) => m.filter((k) => k !== fieldKey(f.path)));
+  };
+
+  const send = useAction(async (action: FormAction) => {
+    const { args } = buildArgs(model, action, input);
+    const result = await callTool<Result>(action.tool, args);
+    if (action.tool === "preview_tracker") {
+      onPreview?.(result as unknown as TrackerPreviewResult);
+      return;
+    }
+    drafts.delete(id);
+    setSaved({ action, result });
+    const out = outcome(action, model, result);
+    void tellAssistant(out.note);
+    // A tracker with setup questions is finished once they are answered.
+    if (!hasQuestions(result)) onSaved?.({ title: out.title, detail: out.detail });
+  });
+
+  const press = (action: FormAction) => {
+    if (action.tool === "open_tracker_setup" && onLeave) return onLeave();
+    const need = buildArgs(model, action, input).missing;
+    if (!showMore && model.fields.some((f) => f.more && need.includes(fieldKey(f.path)))) {
+      // The field wasn't on screen yet, so show it before calling it missing.
+      setShowMore(true);
+      return;
+    }
+    setMissing(need);
+    if (need.length > 0) return;
+    pressed.current = action;
+    void send.run(action);
+  };
+
+  if (saved) {
+    const out = outcome(saved.action, model, saved.result);
+    return (
+      <>
+        <Saved title={out.title}>{out.detail}</Saved>
+        {hasQuestions(saved.result) && model.goalId && <GoalForms goalId={model.goalId} only="context" onSaved={onSaved} />}
+      </>
+    );
+  }
+
+  const writable = canWrite && can.callTools();
+  const main = model.fields.filter((f) => !f.more);
+  const more = model.fields.filter((f) => f.more);
+  const field = (f: FormField) => {
+    const k = fieldKey(f.path);
+    return (
+      <FieldControl key={k} field={f} value={k in input ? input[k] : undefined}
+        error={missing.includes(k) ? "Fill this in first." : null} onChange={(v) => change(f, v)} />
+    );
+  };
+  // Plain buttons, not a <form>: a chat's sandbox may block form submission,
+  // and then a submit button silently does nothing.
+  return (
+    <div class="form">
+      {model.message && (model.kind === "notice" ? <Message>{model.message}</Message> : <p>{model.message}</p>)}
+      {main.map(field)}
+      {showMore && more.map(field)}
+      {more.length > 0 && !showMore && model.kind !== "tracker" && (
+        <button type="button" class="more" onClick={() => setShowMore(true)}>
+          {model.actions[0]?.tool === "fill_period" ? "Add evidence" : "More options"}
+        </button>
+      )}
+      {model.actions.length > 0 && !writable && <Message>Tell the assistant what to save here.</Message>}
+      {writable && (model.actions.length > 0 || onCancel) && (
+        <Footer>
+          {model.actions.map((a) => (
+            <Button key={a.label} kind={a.style}
+              busy={send.busy && pressed.current === a} disabled={send.busy}
+              onClick={() => press(a)}>
+              {a.label}
+            </Button>
+          ))}
+          {onCancel && <Button kind="secondary" disabled={send.busy} onClick={onCancel}>Cancel</Button>}
+        </Footer>
+      )}
+      {send.error && <Message tone="peach">{send.error}</Message>}
+    </div>
+  );
+}
+
+// ─── fields ──────────────────────────────────────────────────────────
+
+interface ControlProps {
+  field: FormField;
+  /** Undefined until the user changes it. */
+  value: unknown;
+  error: string | null;
+  onChange: (value: unknown) => void;
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+
+function FieldControl({ field: f, value: entered, error, onChange }: ControlProps) {
+  const value = entered === undefined ? f.value : entered;
+  const base = { label: f.label, hint: f.help, error };
+  if (f.readOnly) {
+    return (
+      <div class="field">
+        <span class="hint">{f.label}, filled automatically</span>
+        <strong>{value === null || value === undefined || value === "" ? "Nothing yet" : `${String(value)}${f.unit ? ` ${f.unit}` : ""}`}</strong>
+      </div>
+    );
+  }
+  switch (f.control) {
+    case "toggle":
+      return <CheckRow label={f.label} hint={f.help} checked={value === true} onChange={onChange} />;
+    case "number":
+      return <NumberField {...base} value={num(value)} onChange={onChange} unit={f.unit} min={f.min} max={f.max} step={f.step} />;
+    case "date":
+      return <TextField {...base} type="date" value={text(value)} onChange={onChange} />;
+    case "link":
+      return <TextField {...base} type="url" placeholder="https://" value={text(value)} onChange={onChange} />;
+    case "textarea":
+      return <TextArea {...base} value={text(value)} onChange={onChange} maxLength={f.maxLength} />;
+    case "choice":
+      return (
+        <Clearable field={f} value={value} onChange={onChange}>
+          <Choice {...base} options={f.options ?? []} value={(value ?? null) as string | number | null} onChange={onChange} />
+        </Clearable>
+      );
+    case "select": {
+      // The device's picker only knows text; hand back the option's own value.
+      const options = f.options ?? [];
+      const i = options.findIndex((o) => o.value === value);
+      return (
+        <Clearable field={f} value={value} onChange={onChange}>
+          <Select {...base} options={options.map((o, n) => ({ value: String(n), label: o.label }))} value={i < 0 ? null : String(i)}
+            onChange={(n) => onChange(options[Number(n)]!.value)} />
+        </Clearable>
+      );
+    }
+    case "checklist": {
+      const options = f.options ?? [];
+      const on = new Set(entered === undefined ? options.filter((o) => o.checked).map((o) => o.value) : (entered as unknown[]));
+      if (options.length === 0) return null;
+      return (
+        <fieldset class="field">
+          <legend>{f.label}</legend>
+          {options.map((o) => (
+            <CheckRow key={o.value} label={o.label} checked={on.has(o.value)}
+              onChange={(tick) => onChange(options.map((x) => x.value).filter((v) => (v === o.value ? tick : on.has(v))))} />
+          ))}
+        </fieldset>
+      );
+    }
+    case "multi":
+      return <Multi field={f} value={list(value)} error={error} onChange={onChange} />;
+    case "lines":
+      return <Lines field={f} value={list(value)} error={error} onChange={onChange} />;
+    default:
+      return <TextField {...base} value={text(value)} onChange={onChange} maxLength={f.maxLength} />;
+  }
+}
+
+/** Radios and pickers can't be emptied by themselves. */
+function Clearable({ field, value, onChange, children }: Pick<ControlProps, "field" | "value" | "onChange"> & { children: ComponentChildren }) {
+  const empty = value === null || value === undefined || value === "" || (field.options ?? []).some((o) => o.value === "");
+  return (
+    <div class="field">
+      {children}
+      {!field.required && !empty && (
+        <button type="button" class="more" aria-label={`Clear ${field.label}`} onClick={() => onChange(null)}>Clear</button>
+      )}
+    </div>
+  );
+}
+
+const splitLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+
+/** One entry per line. The raw text stays local, so a new line isn't trimmed away while typing. */
+function Lines({ field: f, value, error, onChange }: Omit<ControlProps, "value"> & { value: string[] }) {
+  const [raw, setRaw] = useState(value.join("\n"));
+  return (
+    <TextArea label={f.label} hint={f.help ?? "One per line."} error={error} value={raw}
+      onChange={(v) => { setRaw(v); onChange(splitLines(v)); }} />
+  );
+}
+
+function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value"> & { value: string[] }) {
+  const known = (f.options ?? []).map((o) => String(o.value));
+  const picked = value.filter((v) => known.includes(v));
+  const [raw, setRaw] = useState(value.filter((v) => !known.includes(v)).join("\n"));
+  const emit = (ids: string[], extra: string) => onChange([...new Set([...ids, ...splitLines(extra)])]);
+  return (
+    <>
+      {known.length > 0 && (
+        <PickList label={f.label} items={(f.options ?? []).map((o) => ({ id: String(o.value), label: o.label }))}
+          selected={picked} onChange={(ids) => emit(ids, raw)} />
+      )}
+      {f.allowOther && (
+        <TextArea label={known.length > 0 ? "Not in the list" : f.label} hint="One per line." rows={2} value={raw}
+          onChange={(v) => { setRaw(v); emit(picked, v); }} />
+      )}
+      {error && <span class="field-error" role="alert">{error}</span>}
+    </>
+  );
+}
+
+// ─── a goal's forms inside another card ──────────────────────────────
+
+/** One goal's log form (with its setup questions, if any) or tracker setup, fetched and shown in place. */
+export function GoalForms({ goalId, tool = "open_check_in", only, onSaved }: {
+  goalId: string;
+  tool?: "open_check_in" | "open_tracker_setup";
+  only?: "context";
+  onSaved?: (summary: Summary) => void;
+}) {
+  return (
+    <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId }}>
+      {(data) => data.forms
+        .filter((f) => !only || f.kind === only)
+        .map((f) => <FormView key={formKey(f)} model={f} heading={false} onSaved={onSaved} />)}
+    </ToolView>
+  );
+}
