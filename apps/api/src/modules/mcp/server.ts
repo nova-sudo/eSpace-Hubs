@@ -32,6 +32,7 @@ import {
   type ImportObjective,
 } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { registerFormTools } from "./form-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
@@ -58,6 +59,8 @@ import_goals archives the current goals under Past cycles first. my_grades shows
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
+Prefer forms over asking the user to type: open_check_in (log what is owed, or one goal), open_goal_form (add or edit a goal),
+open_tracker_setup (choose, preview and save trackers) and open_evidence_picker (star merged PRs). They need a read-and-write token.
 Confirm with the user before writing anything they did not ask for.`;
 
 export interface McpCallMeta {
@@ -294,6 +297,7 @@ export function createMcpServer(
   if (writes && principal.scopes.includes("goals:write")) {
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
+    registerFormTools(server, principal, data, writes, run, now);
   }
 
   server.registerPrompt(
@@ -312,8 +316,8 @@ export function createMcpServer(
               "Run my weekly eSpace Hubs check-in.",
               "1. Call whats_next and goal_health.",
               "2. For each goal that is behind or has nothing logged, call get_goal and read howToLog.",
-              "3. Ask me for this week's value for each goal, one at a time, and save it with the tool howToLog.logWith names (record_reading, update_checklist, or get_period then fill_period for plans).",
-              "4. Ask whether any merged PR or ticket this week should be starred as evidence, and save it with log_evidence.",
+              "3. Call open_check_in so I can fill in this week's values in the form. If the form isn't shown, ask me for each value, one goal at a time, and save it with the tool howToLog.logWith names (record_reading, update_checklist, or get_period then fill_period for plans).",
+              "4. Call open_evidence_picker with days: 7 so I can star this week's merged PRs.",
               "5. Finish with a short summary of what changed and what is still behind.",
               "If my token is read-only, skip the saving steps and just tell me what to log on the website.",
             ].join("\n"),

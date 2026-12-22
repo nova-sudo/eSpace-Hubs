@@ -389,7 +389,7 @@ async function resolveProvider(
  * contributes the org, which reaches the template as ctx), so there is
  * no env var to read for it.
  */
-function resolveBaseUrl(provider: QueryProvider, engagement: Engagement): string {
+export function resolveBaseUrl(provider: QueryProvider, engagement: Engagement): string {
   if (provider === "github") return "https://api.github.com";
   const cfg = getEngagementConfig(engagement);
   const raw = cfg.gitlabBaseUrl?.trim();

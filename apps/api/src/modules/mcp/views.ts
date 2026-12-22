@@ -100,7 +100,7 @@ export interface NextAction {
 }
 
 /** Statuses that ask the user to do something. */
-const ACTIONABLE = new Set<string>([
+export const ACTIONABLE: ReadonlySet<string> = new Set<string>([
   GOAL_STATUS.BEHIND,
   GOAL_STATUS.NOT_LOGGED,
   GOAL_STATUS.NEEDS_SETUP,

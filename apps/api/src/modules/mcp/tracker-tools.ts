@@ -192,8 +192,8 @@ export function registerTrackerTools(
             type: "text",
             text: [
               "Help me set up trackers for my eSpace Hubs goals.",
-              "1. Call goal_health and list the goals that have no tracker yet.",
-              "2. For each one, ask me whether to let the analyst pick a tracker, or to build my own from a description or my plan document (paste its text).",
+              "1. If open_tracker_setup is available, call it: it lists the goals with no tracker and lets me choose, preview and save in the form. Do the steps below only if the form isn't shown.",
+              "2. Call goal_health, and for each goal with no tracker ask me whether to let the analyst pick one, or to build my own from a description or my plan document (paste its text).",
               '3. Call preview_tracker (mode "analyze" or "describe") and show me the preview in plain words: how I log it, how often, the target and the tier criteria.',
               '4. If I want changes, edit the spec and re-check it with preview_tracker mode "check".',
               "5. Only when I say yes, call save_tracker. Then answer any context questions with answer_goal_context, and tell me if it waits for my manager's approval.",

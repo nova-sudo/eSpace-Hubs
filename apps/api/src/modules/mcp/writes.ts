@@ -195,7 +195,8 @@ export const mongoMcpWrites: McpWrites = {
           date: input.date,
           ...(input.impact ? { impact: input.impact } : {}),
         },
-        $setOnInsert: { ...scopeOf(p), id: input.id, impact: input.impact, starredAt: new Date() },
+        // impact can sit in only one of the two operators, or Mongo refuses the update.
+        $setOnInsert: { ...scopeOf(p), id: input.id, ...(input.impact ? {} : { impact: "" }), starredAt: new Date() },
       },
       { upsert: true, returnDocument: "before" },
     );
