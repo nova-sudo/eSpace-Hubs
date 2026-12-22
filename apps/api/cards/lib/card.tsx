@@ -28,6 +28,8 @@ export interface CardProps<T, A = Record<string, unknown>> {
 interface CardApi extends CardInfo {
   /** Run the card's tool again and show the new data. Rejects if it fails. */
   refresh(): Promise<void>;
+  /** Show something else in place of the whole card, or null to return to it. What is under it keeps its state. */
+  cover(node: ComponentChildren | null): void;
   locale: string | undefined;
   timeZone: string | undefined;
 }
@@ -38,6 +40,7 @@ const Ctx = createContext<CardApi>({
   appUrl: null,
   at: null,
   refresh: async () => {},
+  cover: () => {},
   locale: undefined,
   timeZone: undefined,
 });
@@ -63,6 +66,7 @@ export function mountCard<T, A = Record<string, unknown>>(
     const [result, setResult] = useState<ToolResult | null>(null);
     const [cancelled, setCancelled] = useState(false);
     const [ctx, setCtx] = useState<HostContext>({});
+    const [cover, setCover] = useState<ComponentChildren | null>(null);
     const inputRef = useRef(input);
     inputRef.current = input;
 
@@ -107,10 +111,13 @@ export function mountCard<T, A = Record<string, unknown>>(
         </Card>
       );
     }
-    const api: CardApi = { ...readInfo(result), refresh, locale: ctx.locale, timeZone: ctx.timeZone };
+    const api: CardApi = { ...readInfo(result), refresh, cover: setCover, locale: ctx.locale, timeZone: ctx.timeZone };
     return (
       <Ctx.Provider value={api}>
-        <View data={data} input={input as A} />
+        <div hidden={cover !== null}>
+          <View data={data} input={input as A} />
+        </div>
+        {cover}
       </Ctx.Provider>
     );
   }

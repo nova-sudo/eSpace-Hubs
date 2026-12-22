@@ -33,6 +33,7 @@ import {
   type ImportObjective,
 } from "./tree-edit.js";
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { registerFormTools } from "./form-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
@@ -66,6 +67,8 @@ For a manager who connected their team: list_approvals then decide_approval, lis
 set_goal_grade or answer_grade_dispute. To assign a goal, call open_assign_goal with what the user already said;
 without cards, use list_assignable_people, preview_shared_goal, assign_goal.
 Those notify the report at once, so only save a decision the manager made themselves.
+Prefer forms over asking the user to type: open_check_in (log what is owed, or one goal), open_goal_form (add or edit a goal),
+open_tracker_setup (choose, preview and save trackers) and open_evidence_picker (star merged PRs). They need a read-and-write token.
 Some tools show their result as an interactive card in chat apps that support it. When a card is shown, don't
 repeat what is on it: add a one or two sentence takeaway, and let the user act with the card's buttons.
 Confirm with the user before writing anything they did not ask for.`;
@@ -316,6 +319,7 @@ export function createMcpServer(
   if (writes && canWrite) {
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
+    registerFormTools(server, principal, data, writes, run, now);
   }
 
   if (options.manager) {
@@ -343,8 +347,8 @@ export function createMcpServer(
               "Run my weekly eSpace Hubs check-in.",
               "1. Call whats_next and goal_health.",
               "2. For each goal that is behind or has nothing logged, call get_goal and read howToLog.",
-              "3. Ask me for this week's value for each goal, one at a time, and save it with the tool howToLog.logWith names (record_reading, update_checklist, or get_period then fill_period for plans).",
-              "4. Ask whether any merged PR or ticket this week should be starred as evidence, and save it with log_evidence.",
+              "3. Call open_check_in so I can fill in this week's values in the form. If the form isn't shown, ask me for each value, one goal at a time, and save it with the tool howToLog.logWith names (record_reading, update_checklist, or get_period then fill_period for plans).",
+              "4. Call open_evidence_picker with days: 7 so I can star this week's merged PRs.",
               "5. Finish with a short summary of what changed and what is still behind.",
               "If my token is read-only, skip the saving steps and just tell me what to log on the website.",
             ].join("\n"),

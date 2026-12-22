@@ -37,6 +37,7 @@ import {
   verdictPeriodKey,
 } from "../../lib/manager-verdicts.js";
 import type { CycleArchiveView } from "./analysis.js";
+import { loadRecentWork, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export type GoalHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
@@ -124,6 +125,8 @@ export interface McpData {
   myGrades?(p: McpPrincipal, goalId: string | null): Promise<MyGradesView>;
   /** Plan periods published to GitHub, joined with readings and grades. */
   githubStatus?(p: McpPrincipal, goalId: string | null): Promise<CorrelationGoal[]>;
+  /** Pull requests I merged since a date, from my connected GitHub and GitLab. */
+  recentWork?(p: McpPrincipal, since: Date): Promise<RecentWork>;
   listSnapshots(p: McpPrincipal, limit: number): Promise<SnapshotView[]>;
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
   countUnreadNotifications(p: McpPrincipal): Promise<number>;
@@ -215,6 +218,10 @@ export const mongoMcpData: McpData = {
       impact: r.impact,
       starredAt: r.starredAt.toISOString(),
     }));
+  },
+
+  recentWork(p, since) {
+    return loadRecentWork({ ...scopeOf(p), engagement: p.user.engagement }, since);
   },
 
   async listSnapshots(p, limit) {
