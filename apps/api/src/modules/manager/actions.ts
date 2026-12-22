@@ -269,6 +269,8 @@ export interface DelegatedItem {
   };
   goal: { id: string; title: string; category: string };
   kindLabel: string | null;
+  /** What each tier takes for this goal, so it can be graded against. */
+  tiers: ApprovalLadders["tiers"];
   note: string;
   /** When the goal was classified as yours to judge — the queue shows
    *  how long each item has been waiting, which a bare list can't. */
@@ -352,6 +354,7 @@ export async function listDelegatedQueue(
       },
       goal: { id: s.goalId, title: meta.title, category: meta.category },
       kindLabel: specKindLabel(s.spec),
+      tiers: projectApprovalLadders(s.spec).tiers,
       note: typeof dnote === "string" ? dnote : "",
       since: s.generatedAt ? s.generatedAt.toISOString() : null,
       verdict: v

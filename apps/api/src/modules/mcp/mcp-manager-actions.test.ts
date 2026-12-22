@@ -20,7 +20,7 @@ import type { McpPrincipal } from "./tokens.js";
 const NOW = new Date("2027-02-15T10:00:00Z");
 const ALL: McpScope[] = ["goals:read", "goals:write", "team:read", "team:write"];
 const READ_TOOLS = ["list_approvals", "list_grading_queue"];
-const WRITE_TOOLS = ["decide_approval", "set_goal_grade", "answer_grade_dispute", "list_assignable_people", "preview_shared_goal", "assign_goal"];
+const WRITE_TOOLS = ["decide_approval", "set_goal_grade", "answer_grade_dispute", "list_assignable_people", "open_assign_goal", "preview_shared_goal", "assign_goal"];
 
 const LEVELS = { notAchieved: "none", achieved: "one", overAchieved: "two", roleModel: "three" };
 
@@ -48,8 +48,8 @@ async function connect(options: { scopes?: McpScope[]; role?: string } = {}) {
       },
     ],
     toGrade: async () => [
-      { user, goal, kindLabel: "Composed", note: "Needs judgement", since: "2027-02-10T10:00:00Z", verdict: null },
-      { user, goal: { ...goal, id: "g2" }, kindLabel: null, note: "", since: null, verdict: { tier: "achieved" } },
+      { user, goal, kindLabel: "Composed", tiers: LEVELS, note: "Needs judgement", since: "2027-02-10T10:00:00Z", verdict: null },
+      { user, goal: { ...goal, id: "g2" }, kindLabel: null, tiers: null, note: "", since: null, verdict: { tier: "achieved" } },
     ],
     disputes: async () => [
       { user, goal, gradeId: "e1", tier: "achieved" as const, note: "Solid", gradedByName: "Me", gradedAt: "x", periodKey: "2026", dispute: { note: "I shipped more", at: "y" } },
@@ -117,6 +117,7 @@ test("the queues list what is waiting, with ids and tier names a card can use", 
   const queue = (await c.call("list_grading_queue")).body;
   assert.deepEqual(queue.toGrade.map((x: { goal: { id: string } }) => x.goal.id), ["g1"]);
   assert.equal(queue.alreadyGraded, 1);
+  assert.equal(queue.toGrade[0].levels.over_achieved, "two");
   assert.equal(queue.disputes[0].theirReason, "I shipped more");
   await c.close();
 });
@@ -215,4 +216,16 @@ test("the management half of a plan has its own periods, entries and keys", () =
   assert.deepEqual(jan.values, { f1: 4 });
   assert.equal(asManagementEntry({ periodKey: "2027-02", values: {} }).periodKey, "mgmt::2027-02");
   assert.throws(() => managementPlan({ ...spec, composed: { cadence: "monthly" } }, [], NOW.getTime()), /no management half/);
+});
+
+test("open_assign_goal prefills the form with my reports, plus anyone already named, and saves nothing", async () => {
+  const c = await connect();
+  const empty = (await c.call("open_assign_goal")).body;
+  assert.deepEqual(empty.people.map((x: { id: string }) => x.id), ["u1"]);
+  assert.deepEqual(empty.draft, { title: "", plan: {}, assigneeIds: [] });
+  const named = (await c.call("open_assign_goal", { title: "Talks", plan: { cadence: "monthly" }, assignee_ids: ["u2", "gone"] })).body;
+  assert.deepEqual(named.people.map((x: { id: string }) => x.id), ["u1", "u2"]);
+  assert.deepEqual(named.draft, { title: "Talks", plan: { cadence: "monthly" }, assigneeIds: ["u2"] });
+  assert.equal(c.calls.length, 0);
+  await c.close();
 });

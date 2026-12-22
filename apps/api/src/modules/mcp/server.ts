@@ -39,6 +39,7 @@ import { registerTrackerTools } from "./tracker-tools.js";
 import { registerWorkflowPrompts } from "./workflow-prompts.js";
 import { registerManagerActionTools } from "./manager-action-tools.js";
 import type { McpManagerActions } from "./manager-actions.js";
+import { canWriteTeam } from "./team-access.js";
 import type { McpWrites } from "./writes.js";
 
 export const MCP_SERVER_NAME = "espace-hubs";
@@ -62,7 +63,8 @@ acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan'
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
 For a manager who connected their team: list_approvals then decide_approval, list_grading_queue then
-set_goal_grade or answer_grade_dispute, and list_assignable_people, preview_shared_goal, assign_goal.
+set_goal_grade or answer_grade_dispute. To assign a goal, call open_assign_goal with what the user already said;
+without cards, use list_assignable_people, preview_shared_goal, assign_goal.
 Those notify the report at once, so only save a decision the manager made themselves.
 Some tools show their result as an interactive card in chat apps that support it. When a card is shown, don't
 repeat what is on it: add a one or two sentence takeaway, and let the user act with the card's buttons.
@@ -127,6 +129,8 @@ export function createMcpServer(
   registerCards(server);
   const canWrite = Boolean(options.writes) && principal.scopes.includes("goals:write");
 
+  const teamWrite = Boolean(options.manager) && canWriteTeam(principal);
+
   /** Wrap a tool body with error mapping and the audit row. */
   const run: Run =
     <A>(tool: string, body: (args: A) => Promise<unknown>) =>
@@ -134,7 +138,7 @@ export function createMcpServer(
       const started = Date.now();
       let ok = true;
       try {
-        return json(await body(args), resultMeta(canWrite, now()));
+        return json(await body(args), resultMeta({ write: canWrite, writeTeam: teamWrite }, now()));
       } catch (err) {
         ok = false;
         return toolError(err);

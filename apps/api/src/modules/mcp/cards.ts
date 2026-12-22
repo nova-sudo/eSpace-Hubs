@@ -29,8 +29,8 @@ export function cardOnlyMeta(): Record<string, unknown> {
 }
 
 /** `_meta` on every result, for the card only: what it may do, and how fresh it is. */
-export function resultMeta(canWrite: boolean, now: Date): Record<string, unknown> {
-  return { "espace-hubs/card": { canWrite, appUrl: appOrigin(), at: now.getTime() } };
+export function resultMeta(can: { write: boolean; writeTeam: boolean }, now: Date): Record<string, unknown> {
+  return { "espace-hubs/card": { canWrite: can.write, canWriteTeam: can.writeTeam, appUrl: appOrigin(), at: now.getTime() } };
 }
 
 export function registerCards(server: McpServer): void {

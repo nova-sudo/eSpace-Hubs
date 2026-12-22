@@ -34,6 +34,7 @@ interface CardApi extends CardInfo {
 
 const Ctx = createContext<CardApi>({
   canWrite: false,
+  canWriteTeam: false,
   appUrl: null,
   at: null,
   refresh: async () => {},

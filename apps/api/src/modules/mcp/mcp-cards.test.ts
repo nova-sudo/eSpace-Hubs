@@ -11,18 +11,19 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { User } from "../../db/types.js";
 import type { GoalHealth, McpData } from "./data.js";
 import { createMcpServer } from "./server.js";
+import type { McpManagerActions } from "./manager-actions.js";
 import type { McpPrincipal } from "./tokens.js";
 import type { McpWrites } from "./writes.js";
 
 const now = new Date("2026-12-21T12:00:00Z");
 
-async function connect(scopes: McpPrincipal["scopes"]) {
+async function connect(scopes: McpPrincipal["scopes"], role = "dev") {
   const principal: McpPrincipal = {
     tokenId: new ObjectId(),
     userId: new ObjectId(),
     orgId: new ObjectId(),
     scopes,
-    user: { role: "dev" } as unknown as User,
+    user: { status: "active", role, roles: [role] } as unknown as User,
   } as McpPrincipal;
   const data = {
     goalTree: async () => ({ l1s: [], assigned: [], updatedAt: null }),
@@ -33,6 +34,7 @@ async function connect(scopes: McpPrincipal["scopes"]) {
     now: () => now,
     audit: async () => {},
     writes: {} as McpWrites,
+    manager: {} as McpManagerActions,
   });
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -43,7 +45,8 @@ async function connect(scopes: McpPrincipal["scopes"]) {
 type UiMeta = { ui?: { resourceUri?: string; prefersBorder?: boolean } } | undefined;
 
 test("every tool's card is a page the server serves, and every page is used", async () => {
-  const client = await connect(["goals:read", "goals:write"]);
+  // A manager with every scope sees every tool.
+  const client = await connect(["goals:read", "goals:write", "team:read", "team:write"], "manager");
   const { resources } = await client.listResources();
   const { tools } = await client.listTools();
   const linked = tools.map((t) => (t._meta as UiMeta)?.ui?.resourceUri).filter((u): u is string => !!u);
@@ -63,11 +66,13 @@ test("every tool's card is a page the server serves, and every page is used", as
 });
 
 test("results stay JSON text, with card info only in _meta", async () => {
-  for (const [scopes, canWrite] of [
-    [["goals:read"], false],
-    [["goals:read", "goals:write"], true],
+  for (const [scopes, role, canWrite, canWriteTeam] of [
+    [["goals:read"], "dev", false, false],
+    [["goals:read", "goals:write"], "dev", true, false],
+    [["goals:read", "goals:write", "team:read"], "manager", true, false],
+    [["goals:read", "goals:write", "team:read", "team:write"], "manager", true, true],
   ] as const) {
-    const client = await connect([...scopes]);
+    const client = await connect([...scopes], role);
     const out = await client.callTool({ name: "whats_next", arguments: {} });
     const content = out.content as Array<{ type: string; text: string }>;
     assert.equal(content.length, 1);
@@ -75,8 +80,9 @@ test("results stay JSON text, with card info only in _meta", async () => {
       actions: [{ goalId: null, goalTitle: null, kind: "notifications", message: "2 unread notifications." }],
       more: 0,
     });
-    const info = (out._meta as Record<string, { canWrite: boolean; at: number }>)["espace-hubs/card"]!;
+    const info = (out._meta as Record<string, { canWrite: boolean; canWriteTeam: boolean; at: number }>)["espace-hubs/card"]!;
     assert.equal(info.canWrite, canWrite);
+    assert.equal(info.canWriteTeam, canWriteTeam);
     assert.equal(info.at, now.getTime());
   }
 });

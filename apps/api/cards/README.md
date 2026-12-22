@@ -14,7 +14,7 @@ The file name is the card's name; there is no list to update. `npm run cards` bu
 
 Import everything from `../lib/index.js`.
 
-- `data` is the tool's result, typed from the server function that builds it. `useCard()` gives `canWrite` (hide write buttons when false), `appUrl`, and `refresh()`, which calls the card's tool again.
+- `data` is the tool's result, typed from the server function that builds it. `useCard()` gives `canWrite` (hide write buttons when false), `canWriteTeam` (the same for approving, grading and assigning), `appUrl`, and `refresh()`, which calls the card's tool again.
 - `callTool(name, args)` calls one of our tools and returns its data, or throws an error whose message can be shown as is.
 - `useAction(work)` runs a button's work. Pass it to `ActionButton` or `ConfirmButton` for the busy, done and error states.
 - `tellAssistant("Logged 3 PRs on goal X.")` after a save, so the assistant knows without the user typing.

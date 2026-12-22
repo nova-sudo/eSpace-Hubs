@@ -16,13 +16,14 @@ import type { GoalTier } from "../../db/types.js";
 import { effectiveCapabilities } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { checkAssignableSpec } from "../assigned-goals/controller.js";
-import { TIER_LABEL, TIERS } from "../manager/actions.js";
+import { TIER_LABEL } from "../manager/actions.js";
 import type { AgentBudget, McpAgents } from "./agents.js";
+import { cardMeta } from "./cards.js";
+import { approvalsView, assignablePeopleView, gradingQueueView, LADDER_ROW, sharedGoalPreview } from "./manager-action-views.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import { PLAN_CADENCES, PLAN_FIELD_KINDS, quickPlanSpec, type QuickPlan } from "./shared-goal-plan.js";
 import { canReadTeam, canWriteTeam } from "./team-access.js";
 import type { McpPrincipal } from "./tokens.js";
-import { trackerPreview } from "./trackers.js";
 
 type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) => Promise<CallToolResult>;
 
@@ -30,8 +31,6 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 const PREVIEW = { readOnlyHint: true, destructiveHint: false, openWorldHint: true } as const;
 /** Final for the report: they are notified as soon as it is saved. */
 const DECIDES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const reportId = z.string().min(1).max(64).describe("The report's id (user.id in the lists).");
 const goalId = z.string().min(1).max(200);
@@ -49,13 +48,6 @@ const ladderEdit = z
   .strict();
 type LadderEdit = z.infer<typeof ladderEdit>;
 
-const LADDER_ROW = {
-  not_achieved: "notAchieved",
-  achieved: "achieved",
-  over_achieved: "overAchieved",
-  role_model: "roleModel",
-} as const;
-
 /** A stored ladder with only the edited rows replaced: the service takes all four. */
 function mergeLadder(
   current: Record<string, string> | null,
@@ -65,12 +57,6 @@ function mergeLadder(
   const out: Record<string, string> = { ...current };
   for (const [k, v] of Object.entries(edit)) out[LADDER_ROW[k as GoalTier]] = v as string;
   return out;
-}
-
-/** A stored ladder under the tier names every other tool uses. */
-function ladderView(l: Record<string, string> | null): Record<string, string | null> | null {
-  if (!l) return null;
-  return Object.fromEntries(TIERS.map((t) => [t, l[LADDER_ROW[t]] ?? null]));
 }
 
 export interface ManagerActionDeps {
@@ -88,9 +74,6 @@ export function registerManagerActionTools(
 ): void {
   if (!canReadTeam(principal)) return;
   const { actions, now } = deps;
-  const waiting = (since: number | null) =>
-    since === null ? null : Math.max(0, Math.floor((now().getTime() - since) / DAY_MS));
-
   server.registerTool(
     "list_approvals",
     {
@@ -99,25 +82,9 @@ export function registerManagerActionTools(
         "Build-your-own trackers my reports submitted that wait for my decision, oldest first: who, which goal, what they fill in and how often, what is read automatically, the plan's periods and the tier levels they will be graded against. Decide one with decide_approval.",
       inputSchema: {},
       annotations: READ_ONLY,
+      _meta: cardMeta("approvals"),
     },
-    run("list_approvals", async () => {
-      const items = await actions.approvals(principal);
-      return {
-        count: items.length,
-        approvals: items.map((i) => ({
-          user: { id: i.user.id, name: i.user.displayName, department: i.user.department },
-          goal: i.goal,
-          submittedAt: i.submittedAt === null ? null : new Date(i.submittedAt).toISOString(),
-          waitingDays: waiting(i.submittedAt),
-          cadence: i.cadence,
-          fields: i.fields,
-          automatic: i.autoFields,
-          periods: i.periods,
-          levels: ladderView(i.tiers),
-          levelsPerPeriod: ladderView(i.cadenceTiers),
-        })),
-      };
-    }),
+    run("list_approvals", async () => approvalsView(await actions.approvals(principal), now())),
   );
 
   server.registerTool(
@@ -128,33 +95,11 @@ export function registerManagerActionTools(
         "What needs a grading decision from me: goals that are mine to judge and have no grade yet, and grades a report disagreed with. Grade with set_goal_grade; answer a disagreement with answer_grade_dispute.",
       inputSchema: {},
       annotations: READ_ONLY,
+      _meta: cardMeta("grading"),
     },
     run("list_grading_queue", async () => {
       const [queue, disputes] = await Promise.all([actions.toGrade(principal), actions.disputes(principal)]);
-      const toGrade = queue.filter((i) => !i.verdict);
-      return {
-        toGrade: toGrade.map((i) => ({
-          user: { id: i.user.id, name: i.user.displayName, department: i.user.department },
-          goal: i.goal,
-          tracker: i.kindLabel,
-          why: i.note || null,
-          waitingDays: waiting(i.since ? Date.parse(i.since) : null),
-        })),
-        disputes: disputes.map((d) => ({
-          user: { id: d.user.id, name: d.user.displayName },
-          goal: d.goal,
-          gradeId: d.gradeId,
-          tier: d.tier,
-          myNote: d.note || null,
-          gradedBy: d.gradedByName,
-          gradedAt: d.gradedAt,
-          period: d.periodKey,
-          theirReason: d.dispute.note || null,
-          disputedAt: d.dispute.at,
-        })),
-        alreadyGraded: queue.length - toGrade.length,
-        tiers: TIERS.map((t) => ({ value: t, label: TIER_LABEL[t] })),
-      };
+      return gradingQueueView(queue, disputes, now());
     }),
   );
 
@@ -310,14 +255,7 @@ export function registerManagerActionTools(
       annotations: READ_ONLY,
     },
     run("list_assignable_people", async ({ everyone }: { everyone: boolean }) => {
-      const me = principal.userId.toHexString();
-      const all = (await actions.people(principal)).map((x) => ({
-        id: x.id,
-        name: x.displayName,
-        email: x.email,
-        canFill: x.canFill,
-        myReport: x.managerId === me,
-      }));
+      const all = assignablePeopleView(await actions.people(principal), principal.userId.toHexString());
       return { people: everyone ? all : all.filter((x) => x.myReport) };
     }),
   );
@@ -342,6 +280,31 @@ export function registerManagerActionTools(
   });
 
   server.registerTool(
+    "open_assign_goal",
+    {
+      title: "Assign a goal",
+      description:
+        "Open the form to assign a shared goal to my reports, prefilled with whatever the user already said. They pick the schedule, what to fill in and the people, check the plan, and assign it from the form. It saves nothing by itself. For a plan written in prose or a document, use preview_shared_goal with description instead.",
+      inputSchema: {
+        title: z.string().trim().max(300).optional(),
+        plan: quickPlan.partial().optional(),
+        assignee_ids: z.array(z.string().min(1).max(64)).max(500).optional().describe("From list_assignable_people."),
+      },
+      annotations: READ_ONLY,
+      _meta: cardMeta("assign-goal"),
+    },
+    run("open_assign_goal", async (a: { title?: string; plan?: Partial<QuickPlan>; assignee_ids?: string[] }) => {
+      const all = assignablePeopleView(await actions.people(principal), principal.userId.toHexString());
+      const picked = new Set(a.assignee_ids ?? []);
+      return {
+        saved: false as const,
+        draft: { title: a.title ?? "", plan: a.plan ?? {}, assigneeIds: all.filter((x) => x.canFill && picked.has(x.id)).map((x) => x.id) },
+        people: all.filter((x) => x.canFill && (x.myReport || picked.has(x.id))),
+      };
+    }),
+  );
+
+  server.registerTool(
     "preview_shared_goal",
     {
       title: "Preview a shared goal",
@@ -354,6 +317,7 @@ export function registerManagerActionTools(
         document_text: z.string().min(1).max(20_000).optional(),
       },
       annotations: PREVIEW,
+      _meta: cardMeta("assign-goal"),
     },
     run(
       "preview_shared_goal",
@@ -382,9 +346,7 @@ export function registerManagerActionTools(
           throw new HttpError(400, "validation_error", "Pass plan, or a description of what to track.");
         }
         const spec = checkAssignableSpec({ ...raw, title: a.title });
-        // A shared goal needs no approval: the person assigning it is the approval.
-        const { needsApproval: _n, ...preview } = trackerPreview(spec);
-        return { saved: false, title: a.title, preview, ...(notCovered.length ? { notCovered } : {}), spec };
+        return sharedGoalPreview(a.title, spec, notCovered);
       },
     ),
   );
