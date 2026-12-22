@@ -37,3 +37,6 @@ apps/web/next-env.d.ts
 # SDD scratch workspaces
 .superpowers/
 apps/api/.email-preview/
+
+# In-chat cards, bundled by apps/api/cards/build.mjs
+apps/api/src/modules/mcp/cards.generated.ts
