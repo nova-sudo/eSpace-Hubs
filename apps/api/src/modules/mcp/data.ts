@@ -17,10 +17,12 @@ import {
   getGoalInputsCollection,
   getGoalSpecsCollection,
   getGoalsCollection,
+  getGuidedProgressCollection,
+  getIntegrationsCollection,
   getNotificationsCollection,
   getSnapshotsCollection,
 } from "../../db/collections.js";
-import type { GoalL1 } from "../../db/types.js";
+import type { GoalL1, GuidedProgress } from "../../db/types.js";
 import {
   assignedSpecRecordFor,
   listActiveAssignedFor,
@@ -82,8 +84,21 @@ export interface EvidenceView {
   title: string;
   date: string;
   impact: string;
+  /** Goals it supports; absent = not matched yet, empty = none. */
+  goalIds?: string[];
   starredAt: string;
 }
+
+/** A connected provider, without anything secret. */
+export interface IntegrationView {
+  providerId: string;
+  account: string | null;
+  connectedAt: string;
+  lastUsedAt: string | null;
+  lastError: string | null;
+}
+
+export type GuidedView = Pick<GuidedProgress, "tools" | "skipped" | "plan">;
 
 export interface SnapshotView {
   week: string;
@@ -135,6 +150,10 @@ export interface McpData {
   listPastCycles(p: McpPrincipal): Promise<CycleView[]>;
   /** One archived cycle with its tree and report card; the newest when id is null. */
   pastCycle(p: McpPrincipal, id: string | null): Promise<CycleArchiveView | null>;
+  /** The user's connected providers. */
+  integrations?(p: McpPrincipal): Promise<IntegrationView[]>;
+  /** What the guided processes remember about the user. */
+  guided?(p: McpPrincipal): Promise<GuidedView>;
   /** A manager's reads over their direct reports (manager-read-tools.ts). */
   team?: TeamData;
 }
@@ -222,12 +241,31 @@ export const mongoMcpData: McpData = {
       title: r.title,
       date: r.date,
       impact: r.impact,
+      ...(r.goalIds ? { goalIds: r.goalIds } : {}),
       starredAt: r.starredAt.toISOString(),
     }));
   },
 
   recentWork(p, since) {
     return loadRecentWork({ ...scopeOf(p), engagement: p.user.engagement }, since);
+  },
+
+  async integrations(p) {
+    const rows = await getIntegrationsCollection().then((c) => c.find(scopeOf(p)).toArray());
+    return rows
+      .filter((r) => r.encryptedToken || r.encryptedApiToken)
+      .map((r) => ({
+        providerId: r.providerId,
+        account: r.username || r.email || null,
+        connectedAt: r.connectedAt.toISOString(),
+        lastUsedAt: r.lastUsedAt?.toISOString() ?? null,
+        lastError: r.lastError,
+      }));
+  },
+
+  async guided(p) {
+    const doc = await getGuidedProgressCollection().then((c) => c.findOne(scopeOf(p)));
+    return { tools: doc?.tools, skipped: doc?.skipped, plan: doc?.plan };
   },
 
   async listSnapshots(p, limit) {

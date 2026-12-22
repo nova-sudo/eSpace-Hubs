@@ -36,6 +36,7 @@ import {
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
+import { registerProcessTools } from "./process-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
@@ -65,6 +66,9 @@ import_goals archives the current goals under Past cycles first. my_grades shows
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
+For anything with several steps, start with open_process: it opens a guided process the user clicks through and can come back to.
+connect = connect their tools, goals = add goals and analyze them, evidence = prepare evidence, plan = Goal Completion Plan.
+Omit process when they ask how to start. Never ask for a password, token or key: tools are connected on the website.
 For a manager who connected their team: list_approvals then decide_approval, list_grading_queue then
 set_goal_grade or answer_grade_dispute. To assign a goal, call open_assign_goal with what the user already said;
 without cards, use list_assignable_people, preview_shared_goal, assign_goal.
@@ -339,6 +343,7 @@ export function createMcpServer(
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
     registerFormTools(server, principal, data, writes, run, now);
+    registerProcessTools(server, principal, data, writes, run, now);
   }
 
   if (options.manager) {

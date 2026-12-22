@@ -16,6 +16,7 @@ import {
   getGoalInputsCollection,
   getGoalSpecsCollection,
   getGoalsCollection,
+  getGuidedProgressCollection,
 } from "../../db/collections.js";
 import { archiveGoalTree } from "../goals/archive.js";
 import { acknowledgeMyVerdict } from "../goal-verdicts/controller.js";
@@ -23,11 +24,13 @@ import { runPublish, toPublic } from "../github-links/controller.js";
 import { getNotificationsCollection } from "../../db/collections.js";
 import { ObjectId } from "mongodb";
 import {
+  DEFAULT_ENGAGEMENT,
   GOALS_SCHEMA_VERSION,
   type EvidenceKind,
   type GoalInputEntry,
   type GoalInputValue,
   type GoalL1,
+  type GuidedProgress,
 } from "../../db/types.js";
 import { writeAudit } from "../../lib/audit.js";
 import {
@@ -38,6 +41,8 @@ import { primaryRole } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { goalsUpsertSchema } from "../goals/schemas.js";
 import { saveGoalSpec } from "../goal-specs/save-spec.js";
+import { testConnection } from "../integrations/proxy.js";
+import type { ToolId } from "./process-model.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export interface TreeEditResult<T> {
@@ -100,6 +105,14 @@ export interface McpWrites {
     repo: string,
     periodIndexes: number[] | undefined,
   ): Promise<{ created: number; adopted: number; skipped: number; remaining: number; links: unknown[] }>;
+  /** Say which goals starred work supports, or what it achieved. Returns the ids that exist. */
+  linkEvidence?(p: McpPrincipal, items: Array<{ id: string; goalIds?: string[]; impact?: string }>): Promise<string[]>;
+  /** Remember a choice in a guided process. */
+  saveGuided?(p: McpPrincipal, change: { tools?: string[]; skip?: string; plan?: NonNullable<GuidedProgress["plan"]> }): Promise<void>;
+  /** Tick or untick one completion plan action; false when it isn't in the plan. */
+  tickPlanAction?(p: McpPrincipal, actionId: string, doneAt: Date | null): Promise<boolean>;
+  /** Try a provider with the stored credentials; the outcome lands on the integration. */
+  testIntegration?(p: McpPrincipal, providerId: ToolId): Promise<void>;
   /** Save a tracker through the website's own save path (goal-specs/save-spec). */
   saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
 }
@@ -202,6 +215,59 @@ export const mongoMcpWrites: McpWrites = {
     );
     await audit(p, "evidence.star", "evidence", input.id, null, { kind: input.kind });
     return { created: res === null };
+  },
+
+  async linkEvidence(p, items) {
+    const col = await getEvidenceCollection();
+    const saved: string[] = [];
+    for (const { id, goalIds, impact } of items) {
+      const $set = { ...(goalIds ? { goalIds } : {}), ...(impact !== undefined ? { impact } : {}) };
+      const res = await col.updateOne({ ...scopeOf(p), id }, { $set });
+      if (res.matchedCount === 0) continue;
+      saved.push(id);
+      await audit(p, "evidence.link", "evidence", id, null, { goalIds: goalIds ?? null, impact: impact !== undefined });
+    }
+    return saved;
+  },
+
+  async saveGuided(p, { tools, skip, plan }) {
+    const now = new Date();
+    await getGuidedProgressCollection().then((c) =>
+      c.updateOne(
+        scopeOf(p),
+        {
+          $set: {
+            ...(tools ? { tools } : {}),
+            ...(skip ? { [`skipped.${skip}`]: now } : {}),
+            ...(plan ? { plan } : {}),
+            updatedAt: now,
+          },
+          $setOnInsert: scopeOf(p),
+        },
+        { upsert: true },
+      ),
+    );
+    if (plan) {
+      await audit(p, "completion_plan.save", "completion_plan", p.userId.toHexString(), null, {
+        status: plan.status,
+        goals: plan.goals.length,
+      });
+    }
+  },
+
+  async tickPlanAction(p, actionId, doneAt) {
+    const res = await getGuidedProgressCollection().then((c) =>
+      c.updateOne(
+        { ...scopeOf(p), "plan.goals.actions.id": actionId },
+        { $set: { "plan.goals.$[].actions.$[a].doneAt": doneAt, updatedAt: new Date() } },
+        { arrayFilters: [{ "a.id": actionId }] },
+      ),
+    );
+    return res.matchedCount > 0;
+  },
+
+  testIntegration(p, providerId) {
+    return testConnection({ ...scopeOf(p), engagement: p.user.engagement ?? DEFAULT_ENGAGEMENT }, providerId);
   },
 
   async putContext(p, goalId, answers) {

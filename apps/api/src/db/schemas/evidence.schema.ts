@@ -40,6 +40,8 @@ export const evidenceValidator: Document = {
       title: { bsonType: "string", maxLength: 1_000 },
       date: { bsonType: "string", maxLength: 64 },
       impact: { bsonType: "string", maxLength: 4_000 },
+      // Goals this work supports. Absent = not matched yet; [] = none.
+      goalIds: { bsonType: "array", maxItems: 20, items: { bsonType: "string", maxLength: 200 } },
       starredAt: { bsonType: "date" },
     },
   },

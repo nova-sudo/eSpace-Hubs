@@ -106,6 +106,8 @@ export interface PlanIssue {
   goalId: string | null;
   title: string | null;
   issue: string;
+  /** Set for the problems a guided step fixes in its own way. */
+  kind?: "weights" | "tracker";
 }
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
@@ -132,7 +134,7 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
 
   const l1Sum = sumWeights(l1s);
   if (l1s.length > 0 && l1Sum !== 100) {
-    issues.push({ severity: "fix", level: "plan", goalId: null, title: null, issue: `Objective weights add up to ${l1Sum}, not 100.` });
+    issues.push({ severity: "fix", level: "plan", goalId: null, title: null, issue: `Objective weights add up to ${l1Sum}, not 100.`, kind: "weights" });
   }
 
   const status = new Map<string, { status: string; reason: string | null }>();
@@ -148,11 +150,11 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
     }
     const l2Sum = goalWeightsOff(l1, l1s);
     if (l2Sum !== null) {
-      issues.push({ severity: "fix", level: "objective", goalId: l1.id, title: l1.title, issue: `Goal weights in this objective add up to ${l2Sum}, not 100.` });
+      issues.push({ severity: "fix", level: "objective", goalId: l1.id, title: l1.title, issue: `Goal weights in this objective add up to ${l2Sum}, not 100.`, kind: "weights" });
     }
     for (const l2 of l2s) {
-      const at = (issue: string, severity: PlanSeverity) =>
-        issues.push({ severity, level: "goal", goalId: l2.id, title: l2.title, issue });
+      const at = (issue: string, severity: PlanSeverity, kind?: PlanIssue["kind"]) =>
+        issues.push({ severity, level: "goal", goalId: l2.id, title: l2.title, issue, ...(kind ? { kind } : {}) });
       const hasDue = isoDay.test(l2.dueDate ?? "");
       const hasStart = isoDay.test(l2.startDate ?? "");
       if (!hasDue) at("No due date.", "check");
@@ -168,6 +170,7 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
             ? "No tracker yet, so progress isn't measured. Run analyze_goals or set it up on the Goals page."
             : `Tracker needs setup${s.reason ? `: ${s.reason}` : "."}`,
           "fix",
+          "tracker",
         );
       }
     }

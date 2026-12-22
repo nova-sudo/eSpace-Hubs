@@ -56,6 +56,7 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { Readable } from "node:stream";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { ObjectId } from "mongodb";
@@ -529,7 +530,8 @@ async function runProxy(
     // stream errors set res.errored which the pino-http access log
     // captures.
     if (upstream.body) {
-      Readable.fromWeb(upstream.body).pipe(res);
+      // Named type: with the browser's types loaded (the cards), body is theirs.
+      Readable.fromWeb(upstream.body as NodeReadableStream).pipe(res);
     } else {
       res.end();
     }
@@ -547,6 +549,54 @@ async function runProxy(
       );
       if (!res.writableEnded) res.end();
     }
+  }
+}
+
+// ─── connection test ─────────────────────────────────────────────────
+
+const PROBES: Record<ProxyContext["providerId"], { ctx: ProxyContext; path: string }> = {
+  github: { ctx: GITHUB, path: "user" },
+  gitlab: { ctx: GITLAB, path: "user" },
+  jira: { ctx: JIRA, path: "myself" },
+  jenkins: { ctx: JENKINS, path: "me/api/json" },
+};
+
+const PROBE_TIMEOUT_MS = 10_000;
+
+/**
+ * Ask a provider who the user is, with their stored credentials, and
+ * record the outcome on the integration row like any proxied call. Same
+ * SSRF guard as the proxy; nothing from the answer is returned.
+ */
+export async function testConnection(
+  who: { orgId: ObjectId; userId: ObjectId; engagement: Engagement },
+  providerId: ProxyContext["providerId"],
+): Promise<void> {
+  const { ctx, path } = PROBES[providerId];
+  const row = { orgId: who.orgId, userId: who.userId, providerId };
+  const tokens = await loadDecryptedTokens(row);
+  if (!tokens) {
+    await markIntegrationError({ ...row, message: `${providerId} 401` });
+    return;
+  }
+  try {
+    const problem = ctx.validate(tokens, who.engagement);
+    if (problem) throw new Error(`${providerId} 401`);
+    const url = ctx.buildUrl({ restPath: path, search: "", endpointUrl: tokens.endpointUrl, engagement: who.engagement });
+    await assertUpstreamAllowed(url, providerId);
+    const res = await fetch(url, {
+      headers: ctx.buildHeaders(tokens),
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    await res.body?.cancel();
+    // A sign-in page behind a redirect answers 200 too, but not with JSON.
+    if (res.ok && !res.headers.get("content-type")?.includes("json")) throw new Error(`${providerId} 401`);
+    // Rate limited still means the sign-in was accepted.
+    if (res.ok || isRateLimitedUpstream(res.status, res.headers)) await markIntegrationUsed(row);
+    else await markIntegrationError({ ...row, message: `${providerId} ${res.status}` });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await markIntegrationError({ ...row, message: / \d{3}$/.test(message) ? message : `Network: ${message}` });
   }
 }
 

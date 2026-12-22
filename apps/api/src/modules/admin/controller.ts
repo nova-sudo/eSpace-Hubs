@@ -33,6 +33,7 @@ import {
   getAuditLogCollection,
   getGoalContextCollection,
   getGoalInputsCollection,
+  getGuidedProgressCollection,
   getGoalSpecsCollection,
   getGoalsCollection,
   getGradingVerdictsCollection,
@@ -789,6 +790,7 @@ export async function resetUserPersonalDataHandler(
       specs,
       context,
       inputs,
+      guided,
     ] = await Promise.all([
       getGoalsCollection(),
       getSnapshotsCollection(),
@@ -796,6 +798,7 @@ export async function resetUserPersonalDataHandler(
       getGoalSpecsCollection(),
       getGoalContextCollection(),
       getGoalInputsCollection(),
+      getGuidedProgressCollection(),
     ]);
 
     const filter = { orgId: session.orgId, userId: targetId };
@@ -807,6 +810,7 @@ export async function resetUserPersonalDataHandler(
       specsRes,
       contextRes,
       inputsRes,
+      guidedRes,
     ] = await Promise.all([
       goals.deleteMany(filter),
       snapshots.deleteMany(filter),
@@ -814,6 +818,7 @@ export async function resetUserPersonalDataHandler(
       specs.deleteMany(filter),
       context.deleteMany(filter),
       inputs.deleteMany(filter),
+      guided.deleteMany(filter),
     ]);
 
     const deleted = {
@@ -823,6 +828,7 @@ export async function resetUserPersonalDataHandler(
       goalSpecs: specsRes.deletedCount,
       goalContext: contextRes.deletedCount,
       goalInputs: inputsRes.deletedCount,
+      guidedProgress: guidedRes.deletedCount,
     };
 
     await writeAudit({

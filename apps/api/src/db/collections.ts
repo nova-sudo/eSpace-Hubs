@@ -22,6 +22,7 @@ import type {
   AuthToken,
   CompanionDevice,
   CompanionPairing,
+  GuidedProgress,
   McpOAuthClient,
   McpOAuthGrant,
   McpToken,
@@ -194,6 +195,12 @@ export async function getMcpOAuthClientsCollection(): Promise<Collection<McpOAut
 export async function getMcpOAuthGrantsCollection(): Promise<Collection<McpOAuthGrant>> {
   const db = await getDb();
   return db.collection<McpOAuthGrant>("mcp_oauth_grants");
+}
+
+/** Step-by-step processes in chat: choices, skips and the completion plan. */
+export async function getGuidedProgressCollection(): Promise<Collection<GuidedProgress>> {
+  const db = await getDb();
+  return db.collection<GuidedProgress>("guided_progress");
 }
 
 export async function getNotificationsCollection(): Promise<
@@ -850,6 +857,11 @@ async function ensureIndexes(): Promise<void> {
     { key: { userId: 1 }, name: "trusted_devices_user" },
     { key: { tokenHash: 1 }, unique: true, name: "trusted_devices_hash_uniq" },
     { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: "trusted_devices_ttl" },
+  ]);
+
+  const guidedProgress = await getGuidedProgressCollection();
+  await guidedProgress.createIndexes([
+    { key: { orgId: 1, userId: 1 }, unique: true, name: "guided_progress_org_user_uniq" },
   ]);
 
   const githubLinks = await getGithubLinksCollection();

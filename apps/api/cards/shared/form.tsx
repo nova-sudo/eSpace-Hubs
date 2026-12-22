@@ -390,17 +390,18 @@ function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value">
 // ─── a goal's forms inside another card ──────────────────────────────
 
 /** One goal's log form (with its setup questions, if any) or tracker setup, fetched and shown in place. */
-export function GoalForms({ goalId, tool = "open_check_in", only, onSaved }: {
+export function GoalForms({ goalId, tool = "open_check_in", only, heading = false, onSaved }: {
   goalId: string;
   tool?: "open_check_in" | "open_tracker_setup";
   only?: "context";
+  heading?: boolean;
   onSaved?: (summary: Summary) => void;
 }) {
   return (
     <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId }}>
       {(data) => data.forms
         .filter((f) => !only || f.kind === only)
-        .map((f) => <FormView key={formKey(f)} model={f} heading={false} onSaved={onSaved} />)}
+        .map((f) => <FormView key={formKey(f)} model={f} heading={heading} onSaved={onSaved} />)}
     </ToolView>
   );
 }

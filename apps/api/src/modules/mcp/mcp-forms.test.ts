@@ -124,7 +124,7 @@ test("form tools need a read-and-write token", async () => {
     return out.sort();
   };
   assert.deepEqual(await names(["goals:read"]), []);
-  assert.deepEqual(await names(["goals:read", "goals:write"]), ["open_check_in", "open_evidence_picker", "open_goal_form", "open_tracker_setup", "star_evidence"]);
+  assert.deepEqual(await names(["goals:read", "goals:write"]), ["open_check_in", "open_evidence_picker", "open_goal_form", "open_process", "open_tracker_setup", "star_evidence"]);
 });
 
 test("open_check_in gathers what needs logging, worst first, with missed periods", async () => {
