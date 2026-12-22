@@ -131,7 +131,7 @@
           "tiers": [
             {
               "tier": "not_achieved",
-              "criterion": null
+              "criterion": "Fewer than 6 sessions"
             },
             {
               "tier": "achieved",
@@ -139,11 +139,11 @@
             },
             {
               "tier": "over_achieved",
-              "criterion": null
+              "criterion": "10 sessions"
             },
             {
               "tier": "role_model",
-              "criterion": null
+              "criterion": "15 sessions and a guide"
             }
           ],
           "perPeriodTiers": null,
@@ -161,10 +161,10 @@
             "cadence": "weekly"
           },
           "tiers": {
-            "not_achieved": "Fewer than 6 sessions",
+            "notAchieved": "Fewer than 6 sessions",
             "achieved": "6 sessions",
-            "over_achieved": "10 sessions",
-            "role_model": "15 sessions and a guide"
+            "overAchieved": "10 sessions",
+            "roleModel": "15 sessions and a guide"
           }
         },
         "notCovered": []
@@ -314,7 +314,7 @@
           "tiers": [
             {
               "tier": "not_achieved",
-              "criterion": null
+              "criterion": "Fewer than 6 sessions"
             },
             {
               "tier": "achieved",
@@ -322,11 +322,11 @@
             },
             {
               "tier": "over_achieved",
-              "criterion": null
+              "criterion": "10 sessions"
             },
             {
               "tier": "role_model",
-              "criterion": null
+              "criterion": "15 sessions and a guide"
             }
           ],
           "perPeriodTiers": null,
@@ -344,10 +344,10 @@
             "cadence": "weekly"
           },
           "tiers": {
-            "not_achieved": "Fewer than 6 sessions",
+            "notAchieved": "Fewer than 6 sessions",
             "achieved": "6 sessions",
-            "over_achieved": "10 sessions",
-            "role_model": "15 sessions and a guide"
+            "overAchieved": "10 sessions",
+            "roleModel": "15 sessions and a guide"
           }
         },
         "notCovered": []
