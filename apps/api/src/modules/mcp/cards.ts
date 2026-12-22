@@ -8,9 +8,9 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { appOrigin } from "../../lib/app-url.js";
-import { CARD_HTML } from "./cards.generated.js";
+import { CARD_HTML, type CardName } from "./cards.generated.js";
 
-export type CardName = keyof typeof CARD_HTML;
+export type { CardName };
 
 const CARD_MIME = "text/html;profile=mcp-app";
 
