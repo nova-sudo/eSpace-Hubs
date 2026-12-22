@@ -33,8 +33,8 @@ export function useMcpTokens() {
 
   /** Returns `{ ok, token?, error? }`; `token` is the one-time plaintext. */
   const create = useCallback(
-    async ({ name, expiresInDays, access }) => {
-      const r = await apiPost("/mcp-tokens", { name, expiresInDays, access });
+    async ({ name, expiresInDays, access, team = false }) => {
+      const r = await apiPost("/mcp-tokens", { name, expiresInDays, access, team });
       if (!r.ok) return { ok: false, error: r.error?.message || "Couldn't create the token." };
       await refresh();
       return { ok: true, token: r.data?.token };
