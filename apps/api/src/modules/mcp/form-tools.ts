@@ -25,7 +25,7 @@ import { NO_WORK, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
 import { trackerPreview } from "./trackers.js";
 import { findGoal } from "./tree-edit.js";
-import { ACTIONABLE } from "./views.js";
+import { needsUser } from "./views.js";
 import type { McpWrites } from "./writes.js";
 
 type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) => Promise<CallToolResult>;
@@ -111,7 +111,7 @@ export function registerFormTools(
         const health = await data.goalHealth(principal);
         const rows = health.groups
           .flatMap((g) => g.goals)
-          .filter((r) => ACTIONABLE.has(r.status) || (args.include_on_pace && r.status === GOAL_STATUS.ON_PACE))
+          .filter((r) => needsUser(r) || (args.include_on_pace && r.status === GOAL_STATUS.ON_PACE))
           .sort((a, b) => rank(a.status) - rank(b.status));
         const noTracker = rows.filter((r) => r.status === GOAL_STATUS.UNCLASSIFIED).map((r) => ({ goalId: r.id, goal: r.title }));
         const loggable = rows.filter((r) => r.status !== GOAL_STATUS.UNCLASSIFIED);

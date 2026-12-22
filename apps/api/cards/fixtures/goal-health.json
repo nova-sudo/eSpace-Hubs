@@ -178,6 +178,18 @@
               "entries": 3,
               "lastActivityAt": null,
               "tier": null
+            },
+            {
+              "id": "g7",
+              "code": "",
+              "title": "Restore environments within two hours",
+              "status": "delegated",
+              "statusLabel": "Delegated",
+              "reason": null,
+              "cadence": null,
+              "entries": 0,
+              "lastActivityAt": null,
+              "tier": null
             }
           ]
         }

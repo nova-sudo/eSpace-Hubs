@@ -8,6 +8,7 @@
 import { GOAL_STATUS, goalWeightsOff, isReplacedPlanEntry, planGradingText, specCadence, sumWeights } from "@espace-devhub/shared/goal-specs";
 import type { GoalCycleReportRow, GoalL1, GoalTier } from "../../db/types.js";
 import type { GoalDetail, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
+import { isDelegated } from "./views.js";
 
 export const TIER_ORDER: readonly GoalTier[] = [
   "not_achieved",
@@ -139,7 +140,7 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
 
   const status = new Map<string, { status: string; reason: string | null }>();
   for (const g of health.groups) {
-    for (const r of g.goals) status.set(r.id, { status: r.status, reason: r.statusReason });
+    for (const r of g.goals) if (!isDelegated(r)) status.set(r.id, { status: r.status, reason: r.statusReason });
   }
 
   for (const l1 of l1s) {
