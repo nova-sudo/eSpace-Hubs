@@ -63,8 +63,8 @@ const ALL_TABS = [
     id: "ai-assistants",
     label: "AI assistants",
     Component: AiAssistantsPanel,
-    // The MCP tools read goals, so only hubs that track goals get it.
-    hubVisible: (h) => Boolean(h?.pages?.goals),
+    // The MCP tools read goals, and a manager's team: hubs with either get it.
+    hubVisible: (h) => Boolean(h?.pages?.goals || h?.pages?.employees),
   },
   { id: "account", label: "Account", Component: AccountTab },
   // Every hub: per-kind mutes + the email switch (hub-audit §1.6/§3.4 —
