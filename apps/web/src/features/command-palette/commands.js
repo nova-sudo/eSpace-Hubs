@@ -16,6 +16,8 @@
  * derived from existing data (e.g. sections).
  */
 
+import { leaveThen } from "@/lib/leave-guard";
+
 // `slot` is the hub page slot the route needs — a route the active hub
 // doesn't expose (the manager hub has no /goals, /evidence, /reviews) is
 // left out instead of bouncing the user back to the hub home.
@@ -138,7 +140,7 @@ export function buildCommands(ctx) {
       category: "Go to",
       label: r.label,
       keywords: r.keywords,
-      run: () => router.push(target),
+      run: () => leaveThen(() => router.push(target)),
     });
   });
 
@@ -202,7 +204,7 @@ export function buildCommands(ctx) {
     sub: "open the builder, export .pdf or .md",
     keywords: ["pdf", "export", "compile", "review", "evidence"],
     run: () =>
-      router.push(link ? link("/evidence?view=compile") : "/evidence?view=compile"),
+      leaveThen(() => router.push(link ? link("/evidence?view=compile") : "/evidence?view=compile")),
   });
 
   // ── Shortcuts cheatsheet (informational) ───────────────────────────

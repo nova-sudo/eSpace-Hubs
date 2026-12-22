@@ -440,9 +440,22 @@ with their dates and the tier each goal is aiming for. It is the same plan
 your AI assistant works on in the chat, so a change there shows here when
 you come back to the tab. Only you can see it.
 
-- With no plan yet, it lists the tiers each goal can still reach and what
-  each one takes. Make the plan in the chat for now.
-- A draft you haven't saved in the chat shows as a draft.
+To make a plan:
+
+1. Choose a tier for each goal. Pick **Leave out** for goals you don't
+   want in the plan.
+2. Press **Draft my plan**. You get a first list of actions with dates.
+3. Reword the actions, move the dates, add or remove some, then press
+   **Save plan**. Nothing is kept until you save.
+
+Good to know:
+
+- **Change plan** edits a saved plan. Goals whose tier you don't change
+  keep their actions and ticks.
+- A draft you started in the chat opens here, ready to edit and save.
+- If the plan was changed somewhere else while you were editing, nothing is
+  overwritten. You choose between **Load the latest** and **Save mine**.
+- Leaving with unsaved changes asks you first.
 - Goals whose tracker has no levels are listed with a **Set up tracker**
   link. They can't be planned until they have one.
 

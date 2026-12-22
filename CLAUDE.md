@@ -119,7 +119,7 @@ apps/web/src/
 │   ├── intelligence/                 # Dev home: focus hero, health grid, action queue
 │   ├── goals/                        # Goals editor, import, past cycles, goals-page/ (unrouted)
 │   ├── goals-flow/                   # The Goals page (/goals) — flow map
-│   ├── completion-plan/              # The Plan page (/plan) — view picker + read-only views
+│   ├── completion-plan/              # The Plan page (/plan) — view picker, editor (rules in plan-editor.js), saved plan
 │   ├── evidence/                     # Evidence board, document builder, .md/.pdf export, pdf/
 │   ├── snapshots/                    # Store + page + capture-readings (per-goal readings) + compliance summary
 │   ├── goal-specs/ · goal-inputs/ · goal-context/ · goal-locks/ · goal-tiers/
@@ -132,6 +132,7 @@ apps/web/src/
 │
 └── lib/                              # Framework-agnostic helpers.
     ├── api-client.js                 # fetch wrapper: 401 redirect, companion-offline toast
+    ├── leave-guard.js                # leaveThen(go): code that navigates asks first when a page has unsaved work
     ├── cn.js · date.js (weekNumber, dueStatus, …) · fmt.js · regex.js (hasJiraKey)
     └── oauth-pkce.js
 

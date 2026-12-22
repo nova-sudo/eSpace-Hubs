@@ -138,7 +138,7 @@ Data and contracts:
 - Depends on: REQ-001.1
 - Design (link · version date): `docs/design-system-v2.md` · sketch agreed 22 Dec 2026
 - Estimate, including the items below: 3 points
-- Done when: [ ] tests  [ ] accessibility check  [ ] analytics (not applicable)  [ ] docs  [ ] reviewed
+- Done when: [x] tests  [ ] accessibility check  [ ] analytics (not applicable)  [x] docs  [ ] reviewed
 
 ### REQ-001.3 · Create and change a plan
 
@@ -173,7 +173,7 @@ Data and contracts:
 - Depends on: REQ-001.1, REQ-001.2
 - Design (link · version date): sketch agreed 22 Dec 2026
 - Estimate, including the items below: 5 points
-- Done when: [ ] tests  [ ] accessibility check  [ ] analytics (not applicable)  [ ] docs  [ ] reviewed
+- Done when: [x] tests  [ ] accessibility check  [ ] analytics (not applicable)  [x] docs  [ ] reviewed
 
 ### REQ-001.4 · Work through the plan
 
@@ -235,3 +235,7 @@ Every clause has a task. Every task has a clause.
 | 22 Dec 2026 | REQ-001.2: a fifth menu item collided with the header buttons at 1024px. Only the phone width was written down | missing requirement | 4 | this ticket |
 | 22 Dec 2026 | REQ-001.2: when a refresh fails with a plan already on screen, keep the plan and say it may be out of date. Only a failed first load was written down | missing requirement | 1 | this ticket |
 | 22 Dec 2026 | REQ-001.2: the admin pages list pages and logged actions by name, so the Plan page and saving a plan each need one | missing requirement | 4 | this ticket |
+| 22 Dec 2026 | REQ-001.3: asking before leaving also covers the hub switcher, search, shortcuts, the bell and signing out. They are shared code, and the hub menu had to close first | missing requirement | 4 | this ticket |
+| 22 Dec 2026 | REQ-001.3: when a plan changed elsewhere, the user also needs a way to save what they typed. Only loading the latest version was written down | missing requirement | 1 | this ticket |
+| 22 Dec 2026 | REQ-001.3: a goal whose actions were all removed is left out of the save, and the page says so. Only an empty plan was written down | missing requirement | 1 | this ticket |
+| 22 Dec 2026 | REQ-001.3: a planned goal that has already reached its tier isn't in the read's list of goals to aim higher, so the editor must keep it itself | missing requirement | 4 | this ticket |

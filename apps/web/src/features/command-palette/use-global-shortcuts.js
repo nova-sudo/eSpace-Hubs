@@ -27,6 +27,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useHubLink } from "@/features/hubs";
+import { leaveThen } from "@/lib/leave-guard";
 
 const CHORD_TIMEOUT_MS = 1200;
 
@@ -87,7 +88,7 @@ export function useGlobalShortcuts() {
           const dest = link(sub);
           if (dest && dest !== pathname) {
             e.preventDefault();
-            router.push(dest);
+            leaveThen(() => router.push(dest));
           }
           return;
         }

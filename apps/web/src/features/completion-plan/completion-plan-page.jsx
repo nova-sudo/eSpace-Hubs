@@ -5,35 +5,81 @@
  * the user wants on each goal. The same plan the chat edits.
  */
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Loading, PageContainer, PageHeader } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
 import { NeedsLevels } from "./needs-levels";
+import { Notice } from "./notice";
 import { PlanActions } from "./plan-actions";
+import { PlanEditor } from "./plan-editor-view";
 import { needsLevels, planCounts, planView } from "./plan-view";
-import { TargetsOverview } from "./targets-overview";
 import { useCompletionPlan } from "./use-completion-plan";
 
 export function CompletionPlanPage() {
-  const { data, error, refreshing, reload } = useCompletionPlan();
-  const view = planView({ data, error });
-  const { done, total } = planCounts(data?.goals ?? []);
+  const { data, error, refreshing, reload, show } = useCompletionPlan();
+  // What unsaved edits started from, so a change made elsewhere can't replace them.
+  const [held, setHeld] = useState(null);
+  const [changing, setChanging] = useState(false);
+  const page = held ?? data;
+  const view = planView({ data: page, error });
+  const editing = view === "targets" || view === "draft" || (view === "checklist" && changing);
+  const changeRef = useRef(null);
+  const closed = useRef(false);
+  const shown = useRef(page);
+  shown.current = page;
+  const onDirty = useCallback((dirty) => setHeld(dirty ? shown.current : null), []);
+  const stop = () => {
+    setHeld(null);
+    setChanging(false);
+    closed.current = true;
+  };
+  // The editor's buttons are gone once it closes: move on to "Change plan".
+  useEffect(() => {
+    if (editing || !closed.current) return;
+    closed.current = false;
+    changeRef.current?.focus();
+  }, [editing]);
+  const { done, total } = planCounts(page?.goals ?? []);
   return (
     <PageContainer>
       <PageHeader
         crumb="Goals"
         title="Completion plan."
         subtitle="What is left to do, and by when, to reach the tier you want on each goal. Only you can see it."
-        right={view === "checklist" ? <span className="text-[14.5px] font-bold tabular-nums text-fg">{done} of {total} done</span> : null}
+        right={view === "checklist" && !editing ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[14.5px] font-bold tabular-nums text-fg">{done} of {total} done</span>
+            <Button ref={changeRef} variant="soft" size="sm" onClick={() => setChanging(true)}>Change plan</Button>
+          </div>
+        ) : null}
       />
       {data && error ? (
-        <Notice>
+        <Notice role="status" className="mb-4">
           <span>Couldn&apos;t check for changes, so this may be out of date.</span>
           <Button variant="soft" size="sm" disabled={refreshing} onClick={reload}>Try again</Button>
         </Notice>
       ) : null}
       <div className="flex flex-col gap-4">
-        <PlanBody view={view} data={data} error={error} refreshing={refreshing} reload={reload} />
+        {view === "draft" ? <Notice role="status">This is a draft from the chat. Save it to make it your plan.</Notice> : null}
+        {editing ? (
+          <PlanEditor
+            key={page.version ?? "none"}
+            page={page}
+            onDirty={onDirty}
+            onSaved={(saved) => {
+              show(saved);
+              stop();
+            }}
+            onLatest={async () => {
+              await reload();
+              setHeld(null);
+            }}
+            onCancel={view === "checklist" ? stop : null}
+          />
+        ) : (
+          <PlanBody view={view} data={page} error={error} refreshing={refreshing} reload={reload} />
+        )}
         {data ? <NeedsLevels goals={needsLevels(data)} /> : null}
       </div>
     </PageContainer>
@@ -53,15 +99,6 @@ function PlanBody({ view, data, error, refreshing, reload }) {
       );
     case "checklist":
       return <PlanActions goals={data.goals} />;
-    case "draft":
-      return (
-        <>
-          <Notice className="mb-0">This is a draft from the chat. It isn&apos;t saved as your plan yet.</Notice>
-          <PlanActions goals={data.goals} />
-        </>
-      );
-    case "targets":
-      return <TargetsOverview candidates={data.candidates} />;
     case "no-goals":
       return (
         <Empty title="No goals yet" action={<Button as={Link} href={link("/settings?tab=goals")} variant="ink" size="sm">Add or import goals</Button>}>
@@ -81,14 +118,6 @@ function PlanBody({ view, data, error, refreshing, reload }) {
         </Empty>
       );
   }
-}
-
-function Notice({ children, className = "mb-4" }) {
-  return (
-    <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-lemon p-3.5 text-[13px] font-semibold text-lemon-ink ${className}`}>
-      {children}
-    </div>
-  );
 }
 
 function Empty({ title, children, action, role }) {

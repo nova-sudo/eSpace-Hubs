@@ -6,7 +6,7 @@
  */
 
 import useSWR from "swr";
-import { apiGet } from "@/lib/api-client";
+import { apiGet, apiPost, apiPut } from "@/lib/api-client";
 
 export const PLAN_KEY = "/completion-plan";
 
@@ -21,5 +21,22 @@ export function useCompletionPlan() {
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   });
-  return { data, error, refreshing: isValidating, reload: () => void mutate() };
+  return {
+    data,
+    error,
+    refreshing: isValidating,
+    reload: () => mutate(),
+    /** Show a plan that was just saved, then read it again. */
+    show: (saved) => void mutate((page) => ({ ...page, ...saved })),
+  };
+}
+
+/** First actions for the chosen tiers. Stores nothing. */
+export const draftPlan = (targets) => apiPost(`${PLAN_KEY}/draft`, { targets });
+
+export const savePlan = (goals, baseVersion) => apiPut(PLAN_KEY, { goals, baseVersion });
+
+export async function latestVersion() {
+  const r = await apiGet(PLAN_KEY);
+  return r.ok ? { ok: true, data: r.data.version } : r;
 }

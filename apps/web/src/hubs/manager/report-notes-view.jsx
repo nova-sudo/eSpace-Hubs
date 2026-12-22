@@ -17,7 +17,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Card, Label, SegmentedControl, Select } from "@/components/ui";
+import { Badge, Button, Card, Label, SegmentedControl, Select, ConfirmDialog } from "@/components/ui";
 import {
   hasPost,
   isActiveLink,
@@ -26,7 +26,6 @@ import {
   useReportGithubLinks,
 } from "@/features/github-links";
 import { useIntegrations } from "@/features/integrations";
-import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyCard } from "./manager-ui";
 import { onDate } from "./manager-format";
 import { useReportNotes } from "./use-report-notes";
