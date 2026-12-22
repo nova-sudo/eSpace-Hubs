@@ -1,0 +1,50 @@
+[
+  {
+    "title": "With grades",
+    "result": {
+      "archive": {
+        "id": "c1",
+        "label": "2025 cycle",
+        "archivedAt": "2026-01-02",
+        "hasReportCard": true
+      },
+      "then": {
+        "objectives": 2,
+        "goals": 5,
+        "tiers": {}
+      },
+      "now": {
+        "objectives": 2,
+        "goals": 4,
+        "tiers": {}
+      },
+      "carriedOver": [
+        {
+          "title": "Raise merged PR throughput",
+          "then": "achieved",
+          "now": "over_achieved",
+          "change": "up"
+        },
+        {
+          "title": "Review turnaround",
+          "then": "over_achieved",
+          "now": "achieved",
+          "change": "down"
+        },
+        {
+          "title": "Raise test coverage",
+          "then": "achieved",
+          "now": null,
+          "change": "unknown"
+        }
+      ],
+      "newThisCycle": [
+        "Personal development plan"
+      ],
+      "notCarriedOver": [
+        "Learn Kubernetes",
+        "Move CI to GitHub Actions"
+      ]
+    }
+  }
+]

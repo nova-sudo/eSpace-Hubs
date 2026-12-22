@@ -162,6 +162,7 @@ export function createMcpServer(
         include_shared: z.boolean().default(true).describe("Include goals a manager assigned."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("goals"),
     },
     run("list_goals", async ({ include_shared }: { include_shared: boolean }) =>
       goalListView(await data.goalTree(principal), include_shared),
@@ -176,6 +177,7 @@ export function createMcpServer(
         "Every goal's status (behind, not logged, needs setup, no tracker, on pace, automatic, exceeding) with the reason, entry count, last activity and current tier, plus a summary.",
       inputSchema: {},
       annotations: READ_ONLY,
+      _meta: cardMeta("goal-health"),
     },
     run("goal_health", async () => goalHealthView(await data.goalHealth(principal))),
   );
@@ -212,6 +214,7 @@ export function createMcpServer(
         goal_id: z.string().min(1).max(200).describe("The goal's id."),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("goal"),
     },
     run("get_goal", async ({ goal_id }: { goal_id: string }) => {
       const [detail, spec] = await Promise.all([
@@ -264,6 +267,7 @@ export function createMcpServer(
         limit: z.number().int().min(1).max(100).default(20),
       },
       annotations: READ_ONLY,
+      _meta: cardMeta("notifications"),
     },
     run(
       "list_notifications",
