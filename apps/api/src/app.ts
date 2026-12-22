@@ -138,7 +138,10 @@ export function buildApp(): Application {
   // through to the parsers below. See middleware/companion-proxy.ts.
   app.use(companionProxy());
 
-  app.use(mw(express.json({ limit: "1mb" })));
+  // The MCP endpoint reads its own body (it may carry a plan document),
+  // after its rate limits: see modules/mcp/routes.ts.
+  const jsonBody = mw(express.json({ limit: "1mb" }));
+  app.use((req, res, next) => (/^\/api\/v1\/mcp\/?$/i.test(req.path) ? next() : jsonBody(req, res, next)));
   app.use(mw(express.urlencoded({ extended: false, limit: "1mb" })));
 
   app.use(

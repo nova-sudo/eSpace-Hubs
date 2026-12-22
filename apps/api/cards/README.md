@@ -22,6 +22,10 @@ Import everything from `../lib/index.js`.
 - `ToolView` shows another read tool's result inside the card, `useViews` stacks views, and `Header onBack` returns.
 - `goals.tsx` has the tier and status badges, the tier picker and date formatting.
 
+## Guided processes
+
+`views/process.tsx` maps each step id to a component; the steps live in `shared/process/`, and `frame.tsx` draws the numbered list. To add a step: add its id to `STEP_IDS` in `src/modules/mcp/process-model.ts`, its title and done rule in `processes.ts`, and its component. A step calls `next()` after a save, which reads the process again and opens whatever comes next. Always leave a way forward: a step with nothing left to do shows `Continue`.
+
 ## Things to know
 
 - A tool called from a card returns its data to that card. **The chat app does not open that tool's own card.** To show another card's screen, export its component from `cards/shared/` and render it in place, or use `askAssistant` to have the assistant open it.

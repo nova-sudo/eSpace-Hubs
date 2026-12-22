@@ -36,6 +36,7 @@ import {
 import { goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
+import { registerProcessTools } from "./process-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
@@ -57,7 +58,9 @@ progress_report (weekly trends) and compare_cycles (against an archived cycle). 
 grade_goal_tier and grade_pr run the app's own agents; they save nothing and are limited per hour.
 To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
 description or plan document), show the preview, then save_tracker once the user agrees. Build-your-own
-trackers wait for the manager's approval.
+trackers wait for the manager's approval. A personal development plan (PDP) goal needs the user's plan document:
+ask them to attach it and pass its text, or let them upload it in open_tracker_setup.
+If their goals are in Zoho, offer to read them there with your browser tools, in the browser where they are signed in.
 Unless a tool says otherwise, data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
@@ -65,6 +68,9 @@ import_goals archives the current goals under Past cycles first. my_grades shows
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
 and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
+For anything with several steps, start with open_process: it opens a guided process the user clicks through and can come back to.
+connect = connect their tools, goals = add goals and analyze them, evidence = prepare evidence, plan = Goal Completion Plan.
+Omit process when they ask how to start. Never ask for a password, token or key: tools are connected on the website.
 For a manager who connected their team: list_approvals then decide_approval, list_grading_queue then
 set_goal_grade or answer_grade_dispute. To assign a goal, call open_assign_goal with what the user already said;
 without cards, use list_assignable_people, preview_shared_goal, assign_goal.
@@ -339,6 +345,7 @@ export function createMcpServer(
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
     registerFormTools(server, principal, data, writes, run, now);
+    registerProcessTools(server, principal, data, writes, run, now);
   }
 
   if (options.manager) {

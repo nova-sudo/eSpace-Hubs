@@ -1324,7 +1324,44 @@ export interface EvidenceItem {
   date: string;
   /** Optional user-written impact note. Empty string when unused. */
   impact: string;
+  /** Goals this work supports. Absent = not matched yet; [] = none of them. */
+  goalIds?: string[];
   starredAt: Date;
+}
+
+// ─── guided progress (the step-by-step processes in chat) ────────────
+
+export interface CompletionPlanAction {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  due: string | null;
+  doneAt: Date | null;
+}
+
+export interface CompletionPlanGoal {
+  goalId: string;
+  /** The tier the user wants to end on. */
+  tier: GoalTier;
+  actions: CompletionPlanAction[];
+}
+
+/**
+ * One row per (orgId, userId). Whether a step is done is read from the
+ * user's real goals, trackers, evidence and integrations; only what those
+ * can't say is stored here.
+ */
+export interface GuidedProgress {
+  _id: ObjectId;
+  orgId: ObjectId;
+  userId: ObjectId;
+  /** Provider ids the user said they work with. */
+  tools?: string[];
+  /** "process:step" → when it was skipped. */
+  skipped?: Record<string, Date>;
+  /** The Goal Completion Plan. */
+  plan?: { status: "draft" | "active"; goals: CompletionPlanGoal[] };
+  updatedAt: Date;
 }
 
 // ─── integrations (per-user provider tokens) ────────────────────────

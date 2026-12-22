@@ -20,7 +20,7 @@ function prompt(server: McpServer, name: string, title: string, description: str
 export function registerWorkflowPrompts(server: McpServer): void {
   prompt(server, "onboard_me", "Onboard me", "First-time setup: load my goals, set up every tracker and learn how to log.", [
     "Set me up on eSpace Hubs from scratch.",
-    "1. Call list_goals. If I have no goals, or only a placeholder, ask me to paste my goals from the review system (objectives, goals, weights, descriptions) and load them with import_goals. If I already have goals, ask before replacing them, and give the old ones an archive_label.",
+    "1. Call list_goals. If I have no goals, or only a placeholder, offer to read them from Zoho People in the browser where I'm signed in (ask me for browser access, only read, never ask for my password), or ask me to attach or paste them (objectives, goals, weights, descriptions). Show me what you found and load it with import_goals. If I already have goals, ask before replacing them, and give the old ones an archive_label.",
     "2. Call check_goal_plan. For each goal it flags (weights not adding up to 100, missing due dates or descriptions), call open_goal_form with that goal_id and your suggested values in prefill, so I only confirm.",
     "3. Call open_tracker_setup so I can choose, preview and save a tracker for every goal that has none. If the form isn't shown, follow set_up_my_trackers in text. Then call open_check_in for each new tracker with setup questions.",
     "4. Tell me which trackers wait for my manager's approval.",

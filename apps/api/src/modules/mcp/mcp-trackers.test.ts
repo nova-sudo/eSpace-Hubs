@@ -13,6 +13,7 @@ import type { GoalL1, User } from "../../db/types.js";
 import { AgentBudget, type McpAgents } from "./agents.js";
 import type { GoalTreeView, McpData } from "./data.js";
 import { createMcpServer } from "./server.js";
+import { isDevelopmentPlan } from "./plan-goal.js";
 import type { McpPrincipal } from "./tokens.js";
 import { checkTrackerSpec, trackerPreview } from "./trackers.js";
 import type { McpWrites, SavedTracker } from "./writes.js";
@@ -94,11 +95,11 @@ test("trackerPreview reads a counter and a build-your-own plan", () => {
 
 // ─── tools through a real client ────────────────────────────────────
 
-function setup(scopes: McpPrincipal["scopes"], opts: { budget?: AgentBudget; save?: Partial<SavedTracker> } = {}) {
+function setup(scopes: McpPrincipal["scopes"], opts: { engagement?: string; budget?: AgentBudget; save?: Partial<SavedTracker> } = {}) {
   const principal: McpPrincipal = {
     userId: new ObjectId(),
     orgId: new ObjectId(),
-    user: { status: "active", role: "dev", roles: ["dev"] } as unknown as User,
+    user: { status: "active", role: "dev", roles: ["dev"], ...(opts.engagement ? { engagement: opts.engagement } : {}) } as unknown as User,
     tokenId: new ObjectId(),
     scopes,
   };
@@ -118,6 +119,10 @@ function setup(scopes: McpPrincipal["scopes"], opts: { budget?: AgentBudget; sav
     async compose(owner, input) {
       calls.push({ fn: "compose", arg: { owner, input } });
       return { spec: { ...COMPOSED, goalId: input.goalId }, seeded: false, unrepresented: ["Quarterly 360 feedback"] };
+    },
+    async readDocument({ bytes, filename }) {
+      calls.push({ fn: "readDocument", arg: { bytes: bytes.toString(), filename } });
+      return { text: "Jan: learn Rust.", truncated: false, warnings: [] };
     },
     async gradeTier() { throw new Error("unused"); },
     async gradePr() { throw new Error("unused"); },
@@ -191,7 +196,7 @@ test("preview_tracker analyze runs the analyst and saves nothing", async () => {
   assert.equal(sent[0]!.parentL1Title, "Growth");
   assert.deepEqual(c.calls.map((x) => x.fn), ["classify"]);
 
-  const failed = await c.call("preview_tracker", { goal_id: "g2", mode: "analyze" });
+  const failed = await c.call("preview_tracker", { goal_id: "g2", mode: "analyze", not_my_plan: true });
   assert.match(failed.body, /boom/);
   await c.close();
 });
@@ -209,8 +214,48 @@ test("preview_tracker describe runs the composer with the document text", async 
   assert.match(input.description, /PDP/);
   assert.match(input.documentText ?? "", /Rust/);
 
-  const none = await c.call("preview_tracker", { goal_id: "g2", mode: "describe" });
+  const none = await c.call("preview_tracker", { goal_id: "g1", mode: "describe" });
   assert.match(none.body, /needs a description/);
+  await c.close();
+});
+
+test("a development plan goal needs its document before any AI call", async () => {
+  const c = await connect(["goals:read"]);
+  for (const args of [{ mode: "analyze" }, { mode: "describe", description: "Track my plan" }, { mode: "describe", document_text: "  " }]) {
+    const out = await c.call("preview_tracker", { goal_id: "g2", ...args });
+    assert.match(out.body, /attach it/);
+  }
+  assert.equal(c.calls.length, 0);
+  await c.close();
+});
+
+test("isDevelopmentPlan finds a person's own plan, not a team's", () => {
+  for (const t of [
+    "PDP",
+    "Complete 100% of Personalized Development Plan Milestones as Defined by Chapter Lead",
+    "Finish my personal development plan",
+    "Individual Development Plan 2027",
+    "Personalised Professional Development Plans",
+  ]) assert.equal(isDevelopmentPlan(t), true, t);
+  for (const t of ["85% of staff complete their Professional Development Plans", "Every team member has a PDP", "Software development plan", "Give talks"]) {
+    assert.equal(isDevelopmentPlan(t), false, t);
+  }
+});
+
+test("read_plan_document returns the file's text and is hidden from the assistant", async () => {
+  const c = await connect(["goals:read"]);
+  const tool = (await c.client.listTools()).tools.find((t) => t.name === "read_plan_document");
+  assert.deepEqual((tool?._meta?.ui as { visibility: string[] }).visibility, ["app"]);
+  const out = await c.call("read_plan_document", { filename: "plan.csv", content_base64: Buffer.from("a,b").toString("base64") });
+  assert.deepEqual(out.body, { filename: "plan.csv", text: "Jan: learn Rust.", truncated: false, warnings: [] });
+  assert.deepEqual(c.calls[0], { fn: "readDocument", arg: { bytes: "a,b", filename: "plan.csv" } });
+  await c.close();
+});
+
+test("someone who may not send documents describes the tracker instead", async () => {
+  const c = await connect(["goals:read"], { engagement: "crealogix" });
+  assert.equal((await c.call("preview_tracker", { goal_id: "g2", mode: "describe", description: "Track my plan" })).isError, false);
+  assert.match((await c.call("read_plan_document", { filename: "plan.csv", content_base64: "YQ==" })).body, /isn't available/);
   await c.close();
 });
 

@@ -56,6 +56,14 @@ export interface ComposeTrackerOutcome {
   unrepresented: string[];
 }
 
+export interface PlanDocument {
+  text: string;
+  /** Cut at the longest text the composer takes. */
+  truncated: boolean;
+  /** Things to check: a skipped sheet, a dropped table. */
+  warnings: string[];
+}
+
 export interface McpAgents {
   classify(goals: ClassifyGoalInput[]): Promise<ClassifyOutcome[]>;
   /** The "Build my own" composer: a COMPOSED tracker from a description. */
@@ -63,6 +71,8 @@ export interface McpAgents {
     owner: { orgId: ObjectId; userId: ObjectId },
     input: ComposeTrackerInput,
   ): Promise<ComposeTrackerOutcome>;
+  /** The text of an uploaded plan document. Nothing is stored. */
+  readDocument(file: { bytes: Buffer; filename: string }): Promise<PlanDocument>;
   gradeTier(input: { goalTitle: string; tiers: TierLadder; currentData: string }): Promise<{
     verdict: GoalTierVerdictBody;
     model: string | null;
@@ -84,6 +94,7 @@ export class AgentBudget {
   constructor(
     private readonly max = 30,
     private readonly windowMs = 60 * 60 * 1000,
+    private readonly what = "AI analysis",
   ) {}
 
   /** Spend `cost` calls for `key`, or throw 429 when the hour is used up. */
@@ -95,7 +106,7 @@ export class AgentBudget {
       throw new HttpError(
         429,
         "rate_limited",
-        `AI analysis is limited to ${this.max} calls an hour for each token. Try again later.`,
+        `${this.what} is limited to ${this.max} calls an hour for each token. Try again later.`,
       );
     }
     for (let i = 0; i < cost; i += 1) recent.push(now);

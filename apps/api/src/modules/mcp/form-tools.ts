@@ -19,6 +19,7 @@ import type { McpData } from "./data.js";
 import type { FormModel } from "./form-model.js";
 import { contextForm, goalForm, logForm, needsContext, owedPeriods, trackerSetupForm } from "./forms.js";
 import { cardMeta } from "./cards.js";
+import { canUsePlanDocument } from "./plan-goal.js";
 import { loggingGuide } from "./logging.js";
 import { NO_WORK, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
@@ -191,7 +192,7 @@ export function registerFormTools(
     "open_tracker_setup",
     {
       title: "Open tracker setup",
-      description: `Open a form to set up trackers by tapping: pick "Suggest a tracker" or describe your own, see the preview, save. One goal with goal_id, or every goal that has none. ${TELL}`,
+      description: `Open a form to set up trackers by tapping: pick "Suggest a tracker" or describe your own, see the preview, save. A personal development plan goal asks for the plan document instead. One goal with goal_id, or every goal that has none. ${TELL}`,
       inputSchema: {
         goal_id: z.string().min(1).max(200).optional(),
         limit: z.number().int().min(1).max(20).default(8),
@@ -218,7 +219,7 @@ export function registerFormTools(
         heading: open.length > 0 ? "Set up trackers" : "Every goal has a tracker",
         forms: open.slice(0, args.limit).map(({ goal, spec }) => {
           const p = spec ? trackerPreview(spec) : null;
-          return trackerSetupForm(goal, p ? (p.kind ?? p.widget) : null);
+          return trackerSetupForm(goal, p ? (p.kind ?? p.widget) : null, canUsePlanDocument(principal.user));
         }),
         more: Math.max(0, open.length - args.limit),
       };

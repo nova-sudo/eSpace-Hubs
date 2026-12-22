@@ -6,11 +6,11 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { buildArgs, fieldKey, trackerSaveForm, type FormAction, type FormField, type FormModel } from "../../src/modules/mcp/form-model.js";
+import { MAX_CARD_DOCUMENT_BYTES, buildArgs, fieldKey, trackerSaveForm, type FormAction, type FormField, type FormModel } from "../../src/modules/mcp/form-model.js";
 import type { TrackerPreview } from "../../src/modules/mcp/trackers.js";
 import {
   Button, CheckRow, Choice, Footer, Message, NumberField, PickList, Saved, Select, TextArea, TextField, ToolView,
-  callTool, can, tellAssistant, useAction, useCard,
+  Field, askAssistant, callTool, can, tellAssistant, useAction, useCard,
 } from "../lib/index.js";
 import { TrackerPreviewView } from "./tracker-preview.js";
 
@@ -177,9 +177,12 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
   const pressed = useRef<FormAction | null>(null);
 
   const change = (f: FormField, value: unknown) => {
-    const next = { ...input, [fieldKey(f.path)]: value };
-    drafts.set(id, next);
-    setInput(next);
+    // From the latest input: a file can finish loading while another field is typed in.
+    setInput((now) => {
+      const next = { ...now, [fieldKey(f.path)]: value };
+      drafts.set(id, next);
+      return next;
+    });
     setNothing(false);
     setMissing((m) => m.filter((k) => k !== fieldKey(f.path)));
   };
@@ -233,7 +236,7 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
   const field = (f: FormField) => {
     const k = fieldKey(f.path);
     return (
-      <FieldControl key={k} field={f} value={k in input ? input[k] : undefined}
+      <FieldControl key={k} field={f} about={model.title} value={k in input ? input[k] : undefined}
         error={missing.includes(k) ? "Fill this in first." : null} onChange={(v) => change(f, v)} />
     );
   };
@@ -272,6 +275,8 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
 
 interface ControlProps {
   field: FormField;
+  /** The goal's title, for messages to the assistant. */
+  about: string;
   /** Undefined until the user changes it. */
   value: unknown;
   error: string | null;
@@ -281,7 +286,7 @@ interface ControlProps {
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
-function FieldControl({ field: f, value: entered, error, onChange }: ControlProps) {
+function FieldControl({ field: f, about, value: entered, error, onChange }: ControlProps) {
   const value = entered === undefined ? f.value : entered;
   const base = { label: f.label, hint: f.help, error };
   if (f.readOnly) {
@@ -338,6 +343,8 @@ function FieldControl({ field: f, value: entered, error, onChange }: ControlProp
       return <Multi field={f} value={list(value)} error={error} onChange={onChange} />;
     case "lines":
       return <Lines field={f} value={list(value)} error={error} onChange={onChange} />;
+    case "document":
+      return <DocumentField field={f} about={about} value={text(value)} error={error} onChange={onChange} />;
     default:
       return <TextField {...base} value={text(value)} onChange={onChange} maxLength={f.maxLength} />;
   }
@@ -359,7 +366,7 @@ function Clearable({ field, value, onChange, children }: Pick<ControlProps, "fie
 const splitLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 /** One entry per line. The raw text stays local, so a new line isn't trimmed away while typing. */
-function Lines({ field: f, value, error, onChange }: Omit<ControlProps, "value"> & { value: string[] }) {
+function Lines({ field: f, value, error, onChange }: Omit<ControlProps, "value" | "about"> & { value: string[] }) {
   const [raw, setRaw] = useState(value.join("\n"));
   return (
     <TextArea label={f.label} hint={f.help ?? "One per line."} error={error} value={raw}
@@ -367,7 +374,69 @@ function Lines({ field: f, value, error, onChange }: Omit<ControlProps, "value">
   );
 }
 
-function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value"> & { value: string[] }) {
+/** The file as base64, without the data: prefix. */
+const base64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("Couldn't open that file. Try again."));
+    reader.readAsDataURL(file);
+  });
+
+interface ReadDocument {
+  filename: string;
+  text: string;
+  warnings: string[];
+}
+
+/** Pick a file; the server reads it and the form sends its text. Nothing is stored. */
+function DocumentField({ field: f, about, value, error, onChange }: Omit<ControlProps, "value"> & { value: string }) {
+  const [doc, setDoc] = useState<ReadDocument | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const read = useAction(async (file: File) => {
+    setDoc(null);
+    onChange("");
+    if (file.size > MAX_CARD_DOCUMENT_BYTES) {
+      throw new Error(`That file is over ${MAX_CARD_DOCUMENT_BYTES / 1024 / 1024} MB. Attach it in the chat instead.`);
+    }
+    const result = await callTool<ReadDocument>("read_plan_document", { filename: file.name, content_base64: await base64(file) });
+    setDoc(result);
+    onChange(result.text);
+  });
+  const ask = useAction(() =>
+    askAssistant(`I want to attach the plan document for my goal "${about}" here in the chat. Ask me for the file, read all of it, and build the tracker from its text with preview_tracker (mode "describe"). Show me the preview before saving.`));
+  const added = value !== "";
+  return (
+    <Field label={f.label} hint={f.help ?? "PDF, Word, Excel or CSV, up to 4 MB."} error={read.error ?? error}>
+      {(p) => (
+        <>
+          <input {...p} ref={input} type="file" class="sr-only" tabIndex={-1} accept=".pdf,.docx,.xlsx,.xls,.csv"
+            onChange={(e) => {
+              const el = e.currentTarget as HTMLInputElement;
+              const file = el.files?.[0];
+              // Cleared so picking the same file again counts as a change.
+              el.value = "";
+              if (file) void read.run(file);
+            }} />
+          <div class="file">
+            {added && <strong class="grow">{doc?.filename ?? "Document added"}</strong>}
+            <Button kind="secondary" busy={read.busy} onClick={() => input.current?.click()}>
+              {added ? "Change file" : "Choose file"}
+            </Button>
+          </div>
+          {added && doc && doc.warnings.length > 0 && <Message tone="lemon">{doc.warnings.join(" ")}</Message>}
+          {!added && can.sendMessage() && (
+            <button type="button" class="more" disabled={ask.busy || ask.done} onClick={() => void ask.run()}>
+              {ask.done ? "Asked in the chat" : "Attach it in the chat instead"}
+            </button>
+          )}
+        </>
+      )}
+    </Field>
+  );
+}
+
+function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value" | "about"> & { value: string[] }) {
   const known = (f.options ?? []).map((o) => String(o.value));
   const picked = value.filter((v) => known.includes(v));
   const [raw, setRaw] = useState(value.filter((v) => !known.includes(v)).join("\n"));
@@ -390,17 +459,18 @@ function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value">
 // ─── a goal's forms inside another card ──────────────────────────────
 
 /** One goal's log form (with its setup questions, if any) or tracker setup, fetched and shown in place. */
-export function GoalForms({ goalId, tool = "open_check_in", only, onSaved }: {
+export function GoalForms({ goalId, tool = "open_check_in", only, heading = false, onSaved }: {
   goalId: string;
   tool?: "open_check_in" | "open_tracker_setup";
   only?: "context";
+  heading?: boolean;
   onSaved?: (summary: Summary) => void;
 }) {
   return (
     <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId }}>
       {(data) => data.forms
         .filter((f) => !only || f.kind === only)
-        .map((f) => <FormView key={formKey(f)} model={f} heading={false} onSaved={onSaved} />)}
+        .map((f) => <FormView key={formKey(f)} model={f} heading={heading} onSaved={onSaved} />)}
     </ToolView>
   );
 }

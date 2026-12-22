@@ -24,7 +24,12 @@ export type FieldControl =
   /** Tick rows; sends the newly ticked ids at `path`, the unticked at `uncheckPath`. */
   | "checklist"
   /** One entry per line; sends an array. */
-  | "lines";
+  | "lines"
+  /** A file, read by read_plan_document; sends its text. */
+  | "document";
+
+/** Largest plan document a card sends: it travels inside one chat message. */
+export const MAX_CARD_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
 export interface FieldOption {
   value: string | number;

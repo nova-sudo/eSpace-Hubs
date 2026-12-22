@@ -9,7 +9,10 @@ import {
   runComposeWidget,
   runPrGrade,
   runTierGrade,
+  toExtractHttpError,
 } from "../ai/controller.js";
+import { extractDocumentLazily } from "../ai/extract/lazy.js";
+import { logger } from "../../lib/logger.js";
 import { aiUnconfigured } from "../ai/unconfigured.js";
 import type { ClassifyOutcome, McpAgents } from "./agents.js";
 
@@ -66,6 +69,16 @@ export const appMcpAgents: McpAgents = {
       { streaming: true, onDelta: () => undefined },
     );
     return { spec: r.spec, seeded: r.seeded, unrepresented: r.unrepresented };
+  },
+
+  async readDocument({ bytes, filename }) {
+    try {
+      const { text, truncated, warnings } = await extractDocumentLazily(bytes, filename, "");
+      return { text, truncated, warnings };
+    } catch (err) {
+      logger.warn({ err: err instanceof Error ? err.message : String(err), bytes: bytes.length }, "[mcp] plan document not read");
+      throw toExtractHttpError(err);
+    }
   },
 
   async gradeTier(input) {

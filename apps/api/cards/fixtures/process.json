@@ -1,0 +1,1950 @@
+[
+  {
+    "title": "The four processes",
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": null
+    }
+  },
+  {
+    "title": "Connect: choose",
+    "input": {
+      "process": "connect"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "connect",
+        "title": "Connect your tools",
+        "about": "So your work is counted for you",
+        "done": 0,
+        "total": 3,
+        "now": "Choose your tools",
+        "steps": [
+          {
+            "id": "choose",
+            "title": "Choose your tools",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "sign_in",
+            "title": "Sign in to each one",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "check",
+            "title": "Test the connections",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "goals",
+          "title": "Add your goals and analyze them"
+        },
+        "notes": [],
+        "connect": {
+          "settingsUrl": "https://hubs.example.com/dev/settings?tab=integrations",
+          "tools": [
+            {
+              "id": "github",
+              "label": "GitHub",
+              "gives": "Merged pull requests, reviews and deploys",
+              "chosen": true,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "gitlab",
+              "label": "GitLab",
+              "gives": "Merge requests and review rounds",
+              "chosen": true,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "jira",
+              "label": "Jira",
+              "gives": "Ticket cycle time and bug fixes",
+              "chosen": true,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "jenkins",
+              "label": "Jenkins",
+              "gives": "Builds and deploys",
+              "chosen": false,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Connect: sign in",
+    "input": {
+      "process": "connect"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "connect",
+        "title": "Connect your tools",
+        "about": "So your work is counted for you",
+        "done": 1,
+        "total": 3,
+        "now": "Sign in to each one",
+        "steps": [
+          {
+            "id": "choose",
+            "title": "Choose your tools",
+            "state": "done",
+            "note": "GitHub, GitLab and Jira",
+            "how": ""
+          },
+          {
+            "id": "sign_in",
+            "title": "Sign in to each one",
+            "state": "now",
+            "note": "1 of 3 connected",
+            "how": ""
+          },
+          {
+            "id": "check",
+            "title": "Test the connections",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "goals",
+          "title": "Add your goals and analyze them"
+        },
+        "notes": [],
+        "connect": {
+          "settingsUrl": "https://hubs.example.com/dev/settings?tab=integrations",
+          "tools": [
+            {
+              "id": "github",
+              "label": "GitHub",
+              "gives": "Merged pull requests, reviews and deploys",
+              "chosen": true,
+              "connected": true,
+              "account": "sample-dev",
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "gitlab",
+              "label": "GitLab",
+              "gives": "Merge requests and review rounds",
+              "chosen": true,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "jira",
+              "label": "Jira",
+              "gives": "Ticket cycle time and bug fixes",
+              "chosen": true,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            },
+            {
+              "id": "jenkins",
+              "label": "Jenkins",
+              "gives": "Builds and deploys",
+              "chosen": false,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Connect: one isn't working",
+    "input": {
+      "process": "connect"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "connect",
+        "title": "Connect your tools",
+        "about": "So your work is counted for you",
+        "done": 2,
+        "total": 3,
+        "now": "Test the connections",
+        "steps": [
+          {
+            "id": "choose",
+            "title": "Choose your tools",
+            "state": "done",
+            "note": "GitHub, GitLab and Jira",
+            "how": ""
+          },
+          {
+            "id": "sign_in",
+            "title": "Sign in to each one",
+            "state": "done",
+            "note": "All connected",
+            "how": ""
+          },
+          {
+            "id": "check",
+            "title": "Test the connections",
+            "state": "now",
+            "note": "Jira isn't working",
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "goals",
+          "title": "Add your goals and analyze them"
+        },
+        "notes": [],
+        "connect": {
+          "settingsUrl": "https://hubs.example.com/dev/settings?tab=integrations",
+          "tools": [
+            {
+              "id": "github",
+              "label": "GitHub",
+              "gives": "Merged pull requests, reviews and deploys",
+              "chosen": true,
+              "connected": true,
+              "account": "sample-dev",
+              "works": true,
+              "problem": null
+            },
+            {
+              "id": "gitlab",
+              "label": "GitLab",
+              "gives": "Merge requests and review rounds",
+              "chosen": true,
+              "connected": true,
+              "account": "sample.dev",
+              "works": true,
+              "problem": null
+            },
+            {
+              "id": "jira",
+              "label": "Jira",
+              "gives": "Ticket cycle time and bug fixes",
+              "chosen": true,
+              "connected": true,
+              "account": null,
+              "works": false,
+              "problem": "Jira didn't accept your sign-in. Connect it again on the website."
+            },
+            {
+              "id": "jenkins",
+              "label": "Jenkins",
+              "gives": "Builds and deploys",
+              "chosen": false,
+              "connected": false,
+              "account": null,
+              "works": null,
+              "problem": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Connect: finished",
+    "input": {
+      "process": "connect"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "connect",
+        "title": "Connect your tools",
+        "about": "So your work is counted for you",
+        "done": 3,
+        "total": 3,
+        "now": null,
+        "steps": [
+          {
+            "id": "choose",
+            "title": "Choose your tools",
+            "state": "done",
+            "note": "GitHub",
+            "how": ""
+          },
+          {
+            "id": "sign_in",
+            "title": "Sign in to each one",
+            "state": "done",
+            "note": "Connected",
+            "how": ""
+          },
+          {
+            "id": "check",
+            "title": "Test the connections",
+            "state": "done",
+            "note": "Works",
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "goals",
+          "title": "Add your goals and analyze them"
+        },
+        "notes": [],
+        "connect": {
+          "settingsUrl": "https://hubs.example.com/dev/settings?tab=integrations",
+          "tools": [
+            {
+              "id": "github",
+              "label": "GitHub",
+              "gives": "Merged pull requests, reviews and deploys",
+              "chosen": true,
+              "connected": true,
+              "account": "sample-dev",
+              "works": true,
+              "problem": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Goals: add",
+    "input": {
+      "process": "goals"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "goals",
+        "title": "Add your goals and analyze them",
+        "about": "From your document to a tracker on every goal",
+        "done": 0,
+        "total": 4,
+        "now": "Add your goals",
+        "steps": [
+          {
+            "id": "add",
+            "title": "Add your goals",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "review",
+            "title": "Check weights and dates",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "trackers",
+            "title": "Set up a tracker for each goal",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "questions",
+            "title": "Answer the trackers' questions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "evidence",
+          "title": "Prepare your evidence"
+        },
+        "notes": [],
+        "goals": {
+          "objectives": 0,
+          "goals": 0,
+          "questions": []
+        }
+      }
+    }
+  },
+  {
+    "title": "Goals: add, with goals already there",
+    "input": {
+      "process": "goals"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "goals",
+        "title": "Add your goals and analyze them",
+        "about": "From your document to a tracker on every goal",
+        "done": 0,
+        "total": 4,
+        "now": "Add your goals",
+        "steps": [
+          {
+            "id": "add",
+            "title": "Add your goals",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "review",
+            "title": "Check weights and dates",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "trackers",
+            "title": "Set up a tracker for each goal",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "questions",
+            "title": "Answer the trackers' questions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "evidence",
+          "title": "Prepare your evidence"
+        },
+        "notes": [],
+        "goals": {
+          "objectives": 2,
+          "goals": 3,
+          "questions": []
+        }
+      }
+    }
+  },
+  {
+    "title": "Goals: weights and dates",
+    "input": {
+      "process": "goals"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "goals",
+        "title": "Add your goals and analyze them",
+        "about": "From your document to a tracker on every goal",
+        "done": 1,
+        "total": 4,
+        "now": "Check weights and dates",
+        "steps": [
+          {
+            "id": "add",
+            "title": "Add your goals",
+            "state": "done",
+            "note": "8 goals, 3 objectives",
+            "how": ""
+          },
+          {
+            "id": "review",
+            "title": "Check weights and dates",
+            "state": "now",
+            "note": "2 things to fix",
+            "how": ""
+          },
+          {
+            "id": "trackers",
+            "title": "Set up a tracker for each goal",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "questions",
+            "title": "Answer the trackers' questions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "evidence",
+          "title": "Prepare your evidence"
+        },
+        "notes": [],
+        "goals": {
+          "objectives": 3,
+          "goals": 8,
+          "questions": []
+        }
+      }
+    },
+    "calls": {
+      "check_goal_plan": {
+        "ok": false,
+        "counts": {
+          "fix": 1,
+          "check": 1,
+          "tip": 0
+        },
+        "issues": [
+          {
+            "severity": "fix",
+            "level": "plan",
+            "goalId": null,
+            "title": null,
+            "issue": "Objective weights add up to 90, not 100.",
+            "kind": "weights"
+          },
+          {
+            "severity": "check",
+            "level": "goal",
+            "goalId": "g2",
+            "title": "Mentor two junior engineers",
+            "issue": "No due date."
+          }
+        ]
+      },
+      "list_goals": {
+        "objectives": [
+          {
+            "id": "o1",
+            "code": "",
+            "title": "Reliable product",
+            "category": "",
+            "weightage": 40,
+            "goals": []
+          },
+          {
+            "id": "o2",
+            "code": "",
+            "title": "Growing the team",
+            "category": "",
+            "weightage": 30,
+            "goals": []
+          },
+          {
+            "id": "o3",
+            "code": "",
+            "title": "Faster delivery",
+            "category": "",
+            "weightage": 20,
+            "goals": []
+          }
+        ],
+        "sharedGoals": [],
+        "totals": {},
+        "updatedAt": null
+      }
+    }
+  },
+  {
+    "title": "Goals: trackers",
+    "input": {
+      "process": "goals"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "goals",
+        "title": "Add your goals and analyze them",
+        "about": "From your document to a tracker on every goal",
+        "done": 2,
+        "total": 4,
+        "now": "Set up a tracker for each goal",
+        "steps": [
+          {
+            "id": "add",
+            "title": "Add your goals",
+            "state": "done",
+            "note": "8 goals, 3 objectives",
+            "how": ""
+          },
+          {
+            "id": "review",
+            "title": "Check weights and dates",
+            "state": "done",
+            "note": "All good",
+            "how": ""
+          },
+          {
+            "id": "trackers",
+            "title": "Set up a tracker for each goal",
+            "state": "now",
+            "note": "2 of 8 goals have none",
+            "how": ""
+          },
+          {
+            "id": "questions",
+            "title": "Answer the trackers' questions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "evidence",
+          "title": "Prepare your evidence"
+        },
+        "notes": [
+          "1 tracker is waiting for your manager's approval."
+        ],
+        "goals": {
+          "objectives": 3,
+          "goals": 8,
+          "questions": []
+        }
+      }
+    },
+    "calls": {
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "m",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "m",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "m",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "tracker",
+            "goalId": "o",
+            "title": "Improve on-call handover",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "o",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "o",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "Evidence: pick",
+    "input": {
+      "process": "evidence"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "evidence",
+        "title": "Prepare your evidence",
+        "about": "Your best work, matched to your goals",
+        "done": 1,
+        "total": 4,
+        "now": "Pick your best work",
+        "steps": [
+          {
+            "id": "log",
+            "title": "Log what you owe",
+            "state": "done",
+            "note": "Nothing owed",
+            "how": ""
+          },
+          {
+            "id": "pick",
+            "title": "Pick your best work",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "match",
+            "title": "Match it to your goals",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "impact",
+            "title": "Say what it achieved",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "plan",
+          "title": "Goal Completion Plan"
+        },
+        "notes": [],
+        "evidence": {
+          "items": [],
+          "goals": [
+            {
+              "id": "g1",
+              "title": "Reduce checkout failures below 1%"
+            },
+            {
+              "id": "g2",
+              "title": "Mentor two junior engineers"
+            },
+            {
+              "id": "g3",
+              "title": "Move the reporting service to the new build pipeline"
+            }
+          ]
+        }
+      }
+    },
+    "calls": {
+      "open_evidence_picker": {
+        "heading": "Pick your evidence",
+        "days": 30,
+        "items": [
+          {
+            "id": "mr-gh-412",
+            "kind": "merged-pr",
+            "ref": "!412",
+            "title": "Cache the goal health query",
+            "repo": "acme/api",
+            "url": null,
+            "mergedAt": "2027-02-17T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-415",
+            "kind": "merged-pr",
+            "ref": "!415",
+            "title": "Retry failed webhook deliveries with backoff",
+            "repo": "acme/app",
+            "url": null,
+            "mergedAt": "2027-02-11T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-418",
+            "kind": "merged-pr",
+            "ref": "!418",
+            "title": "Fix race in the retry counter",
+            "repo": "acme/api",
+            "url": null,
+            "mergedAt": "2027-02-14T09:00:00Z",
+            "labels": [],
+            "starred": true,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-421",
+            "kind": "merged-pr",
+            "ref": "!421",
+            "title": "Add dark mode to the snapshots page",
+            "repo": "acme/app",
+            "url": null,
+            "mergedAt": "2027-02-17T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-423",
+            "kind": "merged-pr",
+            "ref": "!423",
+            "title": "Split the billing worker",
+            "repo": "acme/app",
+            "url": null,
+            "mergedAt": "2027-02-10T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-425",
+            "kind": "merged-pr",
+            "ref": "!425",
+            "title": "Document the release checklist",
+            "repo": "acme/app",
+            "url": null,
+            "mergedAt": "2027-02-12T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-427",
+            "kind": "merged-pr",
+            "ref": "!427",
+            "title": "Drop the legacy dashboard",
+            "repo": "acme/app",
+            "url": null,
+            "mergedAt": "2027-02-14T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          },
+          {
+            "id": "mr-gh-430",
+            "kind": "merged-pr",
+            "ref": "!430",
+            "title": "Speed up CI",
+            "repo": "acme/api",
+            "url": null,
+            "mergedAt": "2027-02-17T09:00:00Z",
+            "labels": [],
+            "starred": false,
+            "impact": ""
+          }
+        ],
+        "problem": null
+      }
+    }
+  },
+  {
+    "title": "Evidence: match",
+    "input": {
+      "process": "evidence"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "evidence",
+        "title": "Prepare your evidence",
+        "about": "Your best work, matched to your goals",
+        "done": 2,
+        "total": 4,
+        "now": "Match it to your goals",
+        "steps": [
+          {
+            "id": "log",
+            "title": "Log what you owe",
+            "state": "done",
+            "note": "Nothing owed",
+            "how": ""
+          },
+          {
+            "id": "pick",
+            "title": "Pick your best work",
+            "state": "done",
+            "note": "3 starred",
+            "how": ""
+          },
+          {
+            "id": "match",
+            "title": "Match it to your goals",
+            "state": "now",
+            "note": "3 to match",
+            "how": ""
+          },
+          {
+            "id": "impact",
+            "title": "Say what it achieved",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "plan",
+          "title": "Goal Completion Plan"
+        },
+        "notes": [],
+        "evidence": {
+          "items": [
+            {
+              "id": "mr-gh-1",
+              "ref": "!412",
+              "title": "Retry failed card payments once",
+              "date": "2026-12-02",
+              "impact": ""
+            },
+            {
+              "id": "mr-gh-2",
+              "ref": "!398",
+              "title": "Cache dependencies in the reporting build",
+              "date": "2026-11-20",
+              "impact": "Cut the build from 12 to 5 minutes"
+            },
+            {
+              "id": "mr-gh-3",
+              "ref": "!377",
+              "title": "Pairing guide for new joiners",
+              "date": "2026-11-04",
+              "impact": ""
+            }
+          ],
+          "goals": [
+            {
+              "id": "g1",
+              "title": "Reduce checkout failures below 1%"
+            },
+            {
+              "id": "g2",
+              "title": "Mentor two junior engineers"
+            },
+            {
+              "id": "g3",
+              "title": "Move the reporting service to the new build pipeline"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Evidence: impact",
+    "input": {
+      "process": "evidence"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "evidence",
+        "title": "Prepare your evidence",
+        "about": "Your best work, matched to your goals",
+        "done": 3,
+        "total": 4,
+        "now": "Say what it achieved",
+        "steps": [
+          {
+            "id": "log",
+            "title": "Log what you owe",
+            "state": "done",
+            "note": "Nothing owed",
+            "how": ""
+          },
+          {
+            "id": "pick",
+            "title": "Pick your best work",
+            "state": "done",
+            "note": "3 starred",
+            "how": ""
+          },
+          {
+            "id": "match",
+            "title": "Match it to your goals",
+            "state": "done",
+            "note": "All matched",
+            "how": ""
+          },
+          {
+            "id": "impact",
+            "title": "Say what it achieved",
+            "state": "now",
+            "note": "2 without a note",
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "plan",
+          "title": "Goal Completion Plan"
+        },
+        "notes": [],
+        "evidence": {
+          "items": [
+            {
+              "id": "mr-gh-1",
+              "ref": "!412",
+              "title": "Retry failed card payments once",
+              "date": "2026-12-02",
+              "impact": "",
+              "goalIds": [
+                "g1"
+              ]
+            },
+            {
+              "id": "mr-gh-2",
+              "ref": "!398",
+              "title": "Cache dependencies in the reporting build",
+              "date": "2026-11-20",
+              "impact": "Cut the build from 12 to 5 minutes",
+              "goalIds": [
+                "g3"
+              ]
+            }
+          ],
+          "goals": [
+            {
+              "id": "g1",
+              "title": "Reduce checkout failures below 1%"
+            },
+            {
+              "id": "g2",
+              "title": "Mentor two junior engineers"
+            },
+            {
+              "id": "g3",
+              "title": "Move the reporting service to the new build pipeline"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Plan: targets",
+    "input": {
+      "process": "plan"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "plan",
+        "title": "Goal Completion Plan",
+        "about": "What to do, and by when, to reach the tier you want",
+        "done": 0,
+        "total": 3,
+        "now": "Choose where each goal should end",
+        "steps": [
+          {
+            "id": "targets",
+            "title": "Choose where each goal should end",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "actions",
+            "title": "Review the actions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "work",
+            "title": "Work through it",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": null,
+        "notes": [],
+        "plan": {
+          "status": "none",
+          "goals": [],
+          "candidates": [
+            {
+              "goalId": "g1",
+              "title": "Reduce checkout failures below 1%",
+              "dueDate": "2027-03-31",
+              "current": "achieved",
+              "targets": [
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Failure rate under 0.7% for two months"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Under 0.5% and the approach adopted by another team"
+                }
+              ]
+            },
+            {
+              "goalId": "g2",
+              "title": "Mentor two junior engineers",
+              "dueDate": "2027-06-30",
+              "current": null,
+              "targets": [
+                {
+                  "tier": "achieved",
+                  "criterion": "One session a month with each"
+                },
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Both lead a feature on their own"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Both mentor someone else"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Plan: actions",
+    "input": {
+      "process": "plan"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "plan",
+        "title": "Goal Completion Plan",
+        "about": "What to do, and by when, to reach the tier you want",
+        "done": 1,
+        "total": 3,
+        "now": "Review the actions",
+        "steps": [
+          {
+            "id": "targets",
+            "title": "Choose where each goal should end",
+            "state": "done",
+            "note": "2 goals",
+            "how": ""
+          },
+          {
+            "id": "actions",
+            "title": "Review the actions",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "work",
+            "title": "Work through it",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": null,
+        "notes": [],
+        "plan": {
+          "status": "draft",
+          "goals": [
+            {
+              "goalId": "g1",
+              "title": "Reduce checkout failures below 1%",
+              "tier": "over_achieved",
+              "actions": [
+                {
+                  "id": "a1",
+                  "title": "Log the November and December failure rate",
+                  "due": "2026-12-29",
+                  "done": false
+                },
+                {
+                  "id": "a2",
+                  "title": "Reach: failure rate under 0.7% for two months",
+                  "due": "2027-03-17",
+                  "done": false
+                },
+                {
+                  "id": "a3",
+                  "title": "Star two pull requests that prove it",
+                  "due": "2027-03-24",
+                  "done": false
+                }
+              ]
+            },
+            {
+              "goalId": "g2",
+              "title": "Mentor two junior engineers",
+              "tier": "achieved",
+              "actions": [
+                {
+                  "id": "a4",
+                  "title": "Log 4 more sessions, about 1 a month",
+                  "due": "2027-06-16",
+                  "done": false
+                },
+                {
+                  "id": "a5",
+                  "title": "Star one piece of evidence",
+                  "due": "2027-06-23",
+                  "done": false
+                }
+              ]
+            }
+          ],
+          "candidates": [
+            {
+              "goalId": "g1",
+              "title": "Reduce checkout failures below 1%",
+              "dueDate": "2027-03-31",
+              "current": "achieved",
+              "targets": [
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Failure rate under 0.7% for two months"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Under 0.5% and the approach adopted by another team"
+                }
+              ]
+            },
+            {
+              "goalId": "g2",
+              "title": "Mentor two junior engineers",
+              "dueDate": "2027-06-30",
+              "current": null,
+              "targets": [
+                {
+                  "tier": "achieved",
+                  "criterion": "One session a month with each"
+                },
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Both lead a feature on their own"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Both mentor someone else"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "title": "Plan: work through it",
+    "input": {
+      "process": "plan"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "plan",
+        "title": "Goal Completion Plan",
+        "about": "What to do, and by when, to reach the tier you want",
+        "done": 2,
+        "total": 3,
+        "now": "Work through it",
+        "steps": [
+          {
+            "id": "targets",
+            "title": "Choose where each goal should end",
+            "state": "done",
+            "note": "2 goals",
+            "how": ""
+          },
+          {
+            "id": "actions",
+            "title": "Review the actions",
+            "state": "done",
+            "note": "5 actions",
+            "how": ""
+          },
+          {
+            "id": "work",
+            "title": "Work through it",
+            "state": "now",
+            "note": "1 of 5 done",
+            "how": ""
+          }
+        ],
+        "then": null,
+        "notes": [],
+        "plan": {
+          "status": "active",
+          "goals": [
+            {
+              "goalId": "g1",
+              "title": "Reduce checkout failures below 1%",
+              "tier": "over_achieved",
+              "actions": [
+                {
+                  "id": "a1",
+                  "title": "Log the November and December failure rate",
+                  "due": "2026-12-29",
+                  "done": true
+                },
+                {
+                  "id": "a2",
+                  "title": "Reach: failure rate under 0.7% for two months",
+                  "due": "2027-03-17",
+                  "done": false
+                },
+                {
+                  "id": "a3",
+                  "title": "Star two pull requests that prove it",
+                  "due": "2027-03-24",
+                  "done": false
+                }
+              ]
+            },
+            {
+              "goalId": "g2",
+              "title": "Mentor two junior engineers",
+              "tier": "achieved",
+              "actions": [
+                {
+                  "id": "a4",
+                  "title": "Log 4 more sessions, about 1 a month",
+                  "due": "2027-06-16",
+                  "done": false
+                },
+                {
+                  "id": "a5",
+                  "title": "Star one piece of evidence",
+                  "due": "2026-12-10",
+                  "done": false
+                }
+              ]
+            }
+          ],
+          "candidates": [
+            {
+              "goalId": "g1",
+              "title": "Reduce checkout failures below 1%",
+              "dueDate": "2027-03-31",
+              "current": "achieved",
+              "targets": [
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Failure rate under 0.7% for two months"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Under 0.5% and the approach adopted by another team"
+                }
+              ]
+            },
+            {
+              "goalId": "g2",
+              "title": "Mentor two junior engineers",
+              "dueDate": "2027-06-30",
+              "current": null,
+              "targets": [
+                {
+                  "tier": "achieved",
+                  "criterion": "One session a month with each"
+                },
+                {
+                  "tier": "over_achieved",
+                  "criterion": "Both lead a feature on their own"
+                },
+                {
+                  "tier": "role_model",
+                  "criterion": "Both mentor someone else"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+]

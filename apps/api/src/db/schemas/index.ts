@@ -38,6 +38,7 @@ import { assignedGoalsValidator } from "./assigned-goals.schema.js";
 import { notificationPrefsValidator } from "./notification-prefs.schema.js";
 import { managerReportNotesValidator } from "./manager-report-notes.schema.js";
 import { githubLinksValidator } from "./github-links.schema.js";
+import { guidedProgressValidator } from "./guided-progress.schema.js";
 import type { Document } from "mongodb";
 
 export interface CollectionDef {
@@ -82,4 +83,5 @@ export const COLLECTION_DEFS: readonly CollectionDef[] = [
   { name: "manager_report_notes", validator: managerReportNotesValidator },
   { name: "github_links", validator: githubLinksValidator },
   { name: "trusted_devices", validator: trustedDevicesValidator },
+  { name: "guided_progress", validator: guidedProgressValidator },
 ] as const;

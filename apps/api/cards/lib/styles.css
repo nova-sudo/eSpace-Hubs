@@ -148,6 +148,8 @@ legend { margin-bottom: 6px; }
   font-size: 16px; background: var(--inset);
   border: 1px solid var(--field-line); border-radius: 14px;
 }
+.file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.file strong { overflow-wrap: anywhere; }
 .input::placeholder { color: var(--muted); }
 .input[aria-invalid] { border-color: var(--bad-text); }
 textarea.input { resize: vertical; }
@@ -200,3 +202,27 @@ textarea.input { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+
+/* guided processes */
+.dashes { display: flex; gap: 6px; }
+.dashes span { flex: 1; height: 6px; border-radius: 999px; background: var(--track); }
+.dashes .done { background: var(--ink); }
+.dashes .skipped { background: var(--ink); opacity: .35; }
+.steps { list-style: none; margin: 0; padding: 0; }
+/* A line runs from each number to the next. */
+.step-item { position: relative; }
+.step-item:not(:last-child)::before { content: ""; position: absolute; top: 38px; bottom: -10px; left: 14px; width: 2px; background: var(--line); }
+.step-head { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 48px; padding: 9px 0; text-align: start; border-radius: 10px; }
+.step-head .grow { padding-top: 5px; }
+.step-item.later .row-title, .step-item.skipped .row-title { color: var(--muted); }
+.mark { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--inset); color: var(--muted); font-size: 13px; font-weight: 700; }
+.mark.now { background: var(--ink); color: var(--ink-on); }
+.mark.done { background: var(--mint); color: var(--mint-ink); }
+.step-body { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 18px 42px; }
+@media (max-width: 420px) { .step-body { padding-left: 0; } .step-item:has(.step-body)::before { display: none; } }
+.count { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.count.t-mint { color: var(--mint-ink); }
+.total { font-weight: 700; font-variant-numeric: tabular-nums; }
+.target { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; }
+.row.edit { display: flex; flex-direction: column; gap: 12px; padding: 12px 0; }
+.row.row-line { padding: 2px 0; }
