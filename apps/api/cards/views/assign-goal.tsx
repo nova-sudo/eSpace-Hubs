@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import type { AssignablePeople, SharedGoalPreview } from "../../src/modules/mcp/manager-action-views.js";
 import type { PlanCadence, QuickPlan, QuickPlanField } from "../../src/modules/mcp/shared-goal-plan.js";
 import {
-  ActionButton, Card, CheckRow, Choice, ConfirmButton, Footer, Form, Header, Message, NumberField, PickList, Saved, Section,
+  ActionButton, Card, CheckRow, Choice, ConfirmButton, Footer, Header, Message, NumberField, PickList, Saved, Section,
   TextField, ToolView, callTool, mountCard, tellAssistant, useAction, useDates, type CardProps,
 } from "../lib/index.js";
 import { useCanManage } from "../shared/manager-actions.js";
@@ -138,7 +138,7 @@ function Builder({ data, onAssigned }: { data: OpenData; onAssigned: (a: Assigne
   return (
     <Card>
       <Header title="Assign a goal" sub="Nothing is sent until you confirm" />
-      <Form onSubmit={() => { if (!missing) void review.run(); }}>
+      <div class="form">
         <TextField label="Goal" value={title} onChange={setTitle} placeholder="Give one tech talk a month" maxLength={300} />
         <Choice label="How often" options={CADENCES} value={cadence}
           onChange={(c) => { setCadence(c); setPeriods(cadenceOf(c)!.periods); }} />
@@ -157,7 +157,7 @@ function Builder({ data, onAssigned }: { data: OpenData; onAssigned: (a: Assigne
           <ActionButton action={review} disabled={missing !== null}>Check the plan</ActionButton>
         </Footer>
         {missing && <p class="hint">{missing}</p>}
-      </Form>
+      </div>
     </Card>
   );
 }
