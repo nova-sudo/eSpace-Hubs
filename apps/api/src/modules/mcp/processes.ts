@@ -6,15 +6,13 @@
  */
 
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
-import type { CompletionPlanGoal, GoalL2, GoalTier } from "../../db/types.js";
-import { projectSpec } from "../manager/goal-detail.js";
-import { checkGoalPlan, gapToNextTier, TIER_ORDER } from "./analysis.js";
-import type { EvidenceView, GoalDetail, GoalHealth, GoalTreeView, GuidedView, IntegrationView } from "./data.js";
+import { allGoals, DAY_MS, listed, livePlan, planCandidates, planGoalsView, type PlanFacts } from "../completion-plan/plan.js";
+import { checkGoalPlan } from "./analysis.js";
+import type { EvidenceView, IntegrationView } from "./data.js";
 import {
   PROCESS_IDS,
   STEP_IDS,
   TOOL_IDS,
-  type PlanCandidate,
   type ProcessDetail,
   type ProcessId,
   type ProcessStep,
@@ -24,25 +22,13 @@ import {
   type ToolStatus,
 } from "./process-model.js";
 
-type Spec = Record<string, unknown>;
-
-export interface ProcessFacts {
-  now: Date;
-  tree: GoalTreeView;
-  health: GoalHealth;
-  /** Tracker per goal id, for every goal that has one. */
-  specs: ReadonlyMap<string, Spec>;
-  /** Goals whose tracker still has required questions open. */
-  questions: readonly string[];
-  evidence: readonly EvidenceView[];
+export interface ProcessFacts extends PlanFacts {
   integrations: readonly IntegrationView[];
-  guided: GuidedView;
   /** Tools this user's hubs work with. */
   toolIds: readonly ToolId[];
   settingsUrl: string;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A skipped step is asked again after this long. */
 const SKIP_DAYS = 30;
 /** Evidence older than this belongs to an earlier review. */
@@ -51,9 +37,6 @@ const EVIDENCE_DAYS = 365;
 const LOGGED_DAYS = 7;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const listed = (names: string[]) =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 const TEXT: Record<ProcessId, { title: string; about: string }> = {
   connect: { title: "Connect your tools", about: "So your work is counted for you" },
@@ -123,7 +106,6 @@ function toolStatuses(f: ProcessFacts): ToolStatus[] {
 
 type Standing = { done: boolean; note?: string | null };
 
-const allGoals = (tree: GoalTreeView): GoalL2[] => [...tree.l1s, ...tree.assigned].flatMap((l1) => l1.l2s ?? []);
 
 function recentEvidence(f: ProcessFacts): EvidenceView[] {
   const since = new Date(f.now.getTime() - EVIDENCE_DAYS * DAY_MS).toISOString();
@@ -179,14 +161,6 @@ function evidenceSteps(f: ProcessFacts): Standing[] {
     { done: any && unmatched === 0, note: !any ? null : unmatched === 0 ? "All matched" : `${unmatched} to match` },
     { done: any && silent === 0, note: !any ? null : silent === 0 ? "All have a note" : `${silent} without a note` },
   ];
-}
-
-/** The stored plan, without goals that no longer exist. */
-export function livePlan(guided: GuidedView, tree: GoalTreeView): { status: "draft" | "active"; goals: CompletionPlanGoal[] } | null {
-  if (!guided.plan) return null;
-  const ids = new Set(allGoals(tree).map((g) => g.id));
-  const goals = guided.plan.goals.filter((g) => ids.has(g.goalId));
-  return goals.length > 0 ? { status: guided.plan.status, goals } : null;
 }
 
 function planSteps(f: ProcessFacts): Standing[] {
@@ -269,81 +243,14 @@ export function processDetail(id: ProcessId, f: ProcessFacts): ProcessDetail {
       };
     case "plan": {
       const plan = livePlan(f.guided, f.tree);
-      const titles = new Map(allGoals(f.tree).map((g) => [g.id, g.title]));
       return {
         ...base,
         plan: {
           status: plan?.status ?? "none",
-          goals: (plan?.goals ?? []).map((g) => ({
-            goalId: g.goalId,
-            title: titles.get(g.goalId)!,
-            tier: g.tier,
-            actions: g.actions.map((a) => ({ id: a.id, title: a.title, due: a.due, done: a.doneAt !== null })),
-          })),
+          goals: planGoalsView(plan?.goals ?? [], f.tree),
           candidates: planCandidates(f),
         },
       };
     }
   }
-}
-
-// ─── completion plan ─────────────────────────────────────────────────
-
-/** Goals with a tier above the current one to aim for. */
-export function planCandidates(f: Pick<ProcessFacts, "tree" | "health" | "specs">): PlanCandidate[] {
-  const tierOf = new Map(f.health.groups.flatMap((g) => g.goals).map((r) => [r.id, r.tier?.tier ?? null]));
-  return allGoals(f.tree).flatMap((g): PlanCandidate[] => {
-    const spec = f.specs.get(g.id);
-    const ladder = spec ? projectSpec(spec as Parameters<typeof projectSpec>[0])?.tiers : null;
-    const current = (tierOf.get(g.id) ?? null) as GoalTier | null;
-    const rank = current ? TIER_ORDER.indexOf(current) : 0;
-    const targets = (ladder ?? [])
-      .filter((t) => t.criterion?.trim() && TIER_ORDER.indexOf(t.key) > rank)
-      .map((t) => ({ tier: t.key, criterion: t.criterion }));
-    return targets.length > 0 ? [{ goalId: g.id, title: g.title, dueDate: g.dueDate || null, current, targets }] : [];
-  });
-}
-
-const MAX_TITLE = 300;
-const clip = (s: string) => (s.length > MAX_TITLE ? `${s.slice(0, MAX_TITLE - 1)}…` : s);
-
-/**
- * First actions towards a tier, from what the goal's own data says is
- * missing: open questions, missed periods, the distance to the target, the
- * tier's criterion and evidence for it. A start to edit, not advice.
- */
-export function draftActions(input: {
-  detail: GoalDetail;
-  target: PlanCandidate["targets"][number];
-  dueDate: string | null;
-  /** Labels of missed plan periods, oldest first. */
-  missed: readonly string[];
-  hasQuestions: boolean;
-  hasEvidence: boolean;
-  now: Date;
-}): Array<{ title: string; due: string }> {
-  const { detail, target, missed, now } = input;
-  const today = now.getTime();
-  const yearEnd = Date.UTC(now.getUTCFullYear(), 11, 31);
-  const due = input.dueDate ? Date.parse(input.dueDate) : NaN;
-  // A cycle is a calendar year, so a goal with no date (or a past one) ends with it.
-  const end = Math.max(Number.isFinite(due) && due > today ? due : yearEnd, today + DAY_MS);
-  const soon = isoDay(Math.min(end, today + 7 * DAY_MS));
-  /** Days before the end, but never before tomorrow. */
-  const before = (days: number) => isoDay(Math.max(today + DAY_MS, end - days * DAY_MS));
-
-  const out: Array<{ title: string; due: string }> = [];
-  if (input.hasQuestions) out.push({ title: "Answer the tracker's setup questions", due: soon });
-  if (missed.length > 0) {
-    const shown = missed.slice(0, 3);
-    out.push({ title: `Fill in ${listed(missed.length > 3 ? [...shown, `${missed.length - 3} more`] : shown)}`, due: soon });
-  }
-  const gap = gapToNextTier(detail);
-  if ("numericGap" in gap && gap.numericGap && gap.numericGap.remaining > 0 && !gap.automatic) {
-    const { remaining, unit, window } = gap.numericGap;
-    out.push({ title: `Log ${remaining} more${unit ? ` ${unit}` : ""} for ${window}`, due: before(14) });
-  }
-  out.push({ title: clip(`Reach: ${target.criterion}`), due: before(14) });
-  if (!input.hasEvidence) out.push({ title: "Star work that proves it", due: before(7) });
-  return out;
 }

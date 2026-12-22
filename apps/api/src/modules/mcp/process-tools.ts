@@ -8,7 +8,6 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { resolveHubsForCapabilities } from "@espace-devhub/shared/hubs";
 import type { CompletionPlanGoal, GoalTier } from "../../db/types.js";
@@ -16,11 +15,11 @@ import { appOrigin } from "../../lib/app-url.js";
 import { effectiveCapabilities } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { cardMeta } from "./cards.js";
-import type { McpData } from "./data.js";
-import { planGrid } from "./entries.js";
-import { needsContext, owedPeriods } from "./forms.js";
+import { mergePlanGoals, PLAN_LIMITS, PLAN_TIERS, planGoalsView } from "../completion-plan/plan.js";
+import { draftPlanGoals, loadPlanFacts } from "../completion-plan/service.js";
+import type { GoalTreeView, McpData } from "./data.js";
 import { PROCESS_IDS, STEP_IDS, TOOL_IDS, type ProcessId, type ProcessResult, type ToolId } from "./process-model.js";
-import { draftActions, livePlan, planCandidates, processDetail, processList, skipKey, TOOL_TEXT, type ProcessFacts } from "./processes.js";
+import { processDetail, processList, skipKey, TOOL_TEXT, type ProcessFacts } from "./processes.js";
 import type { McpPrincipal } from "./tokens.js";
 import type { McpWrites } from "./writes.js";
 
@@ -31,10 +30,8 @@ const SAVES = { readOnlyHint: false, destructiveHint: false, idempotentHint: tru
 const REPLACES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 const TESTS = { readOnlyHint: true, destructiveHint: false, openWorldHint: true } as const;
 
-const ENTRY_LIMIT = 500;
-const MAX_PLAN_GOALS = 50;
 const goalId = z.string().min(1).max(200);
-const tier = z.enum(["achieved", "over_achieved", "role_model"]);
+const tier = z.enum(PLAN_TIERS);
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 
 /** The tools this user's hubs measure with, and the settings page that connects them. */
@@ -57,30 +54,8 @@ export function registerProcessTools(
   now: () => Date,
 ): void {
   async function facts(): Promise<ProcessFacts> {
-    const [tree, health, evidence, integrations, guided] = await Promise.all([
-      data.goalTree(principal),
-      data.goalHealth(principal),
-      data.listEvidence(principal, 200),
-      data.integrations?.(principal) ?? [],
-      data.guided?.(principal) ?? {},
-    ]);
-    const goals = [...tree.l1s, ...tree.assigned].flatMap((l1) => l1.l2s ?? []);
-    const loaded = await Promise.all(goals.map(async (g) => {
-      const spec = await data.goalSpec(principal, g.id);
-      const asks = (spec?.context as { required?: unknown } | undefined)?.required === true;
-      return { id: g.id, spec, open: asks && needsContext(spec, await data.goalContextAnswers(principal, g.id)) };
-    }));
-    return {
-      now: now(),
-      tree,
-      health,
-      specs: new Map(loaded.flatMap((x) => (x.spec ? [[x.id, x.spec] as const] : []))),
-      questions: loaded.filter((x) => x.open).map((x) => x.id),
-      evidence,
-      integrations,
-      guided,
-      ...toolsFor(principal.user),
-    };
+    const [plan, integrations] = await Promise.all([loadPlanFacts(data, principal, now()), data.integrations?.(principal) ?? []]);
+    return { ...plan, integrations, ...toolsFor(principal.user) };
   }
 
   /** A write this server was started without (tests, older stubs). */
@@ -194,17 +169,7 @@ export function registerProcessTools(
     }),
   );
 
-  const planView = (goals: CompletionPlanGoal[], titles: Map<string, string>, status: "draft" | "active") => ({
-    status,
-    goals: goals.map((g) => ({
-      goalId: g.goalId,
-      title: titles.get(g.goalId) ?? null,
-      tier: g.tier,
-      actions: g.actions.map((a) => ({ id: a.id, title: a.title, due: a.due, done: a.doneAt !== null })),
-    })),
-  });
-  const titlesOf = (f: Pick<ProcessFacts, "tree">) =>
-    new Map([...f.tree.l1s, ...f.tree.assigned].flatMap((l1) => (l1.l2s ?? []).map((g) => [g.id, g.title] as const)));
+  const planView = (goals: CompletionPlanGoal[], tree: GoalTreeView, status: "draft" | "active") => ({ status, goals: planGoalsView(goals, tree) });
 
   server.registerTool(
     "draft_completion_plan",
@@ -212,41 +177,14 @@ export function registerProcessTools(
       title: "Draft completion plan",
       description:
         "Start the user's Goal Completion Plan: for each goal and the tier they want, draft actions with dates from what the goal's data says is missing. Kept as a draft until save_completion_plan. Goals already in the plan with the same tier keep their actions; goals left out leave the plan.",
-      inputSchema: { targets: z.array(z.object({ goal_id: goalId, tier })).min(1).max(MAX_PLAN_GOALS) },
+      inputSchema: { targets: z.array(z.object({ goal_id: goalId, tier })).min(1).max(PLAN_LIMITS.goals) },
       annotations: REPLACES,
     },
     run("draft_completion_plan", async ({ targets }: { targets: Array<{ goal_id: string; tier: GoalTier }> }) => {
       const f = await facts();
-      const candidates = new Map(planCandidates(f).map((c) => [c.goalId, c]));
-      const current = new Map((livePlan(f.guided, f.tree)?.goals ?? []).map((g) => [g.goalId, g]));
-      const proven = new Set(f.evidence.flatMap((e) => e.goalIds ?? []));
-      const wanted = new Map(targets.map((t) => [t.goal_id, t.tier]));
-      const goals = await Promise.all([...wanted].map(async ([id, to]): Promise<CompletionPlanGoal> => {
-        const kept = current.get(id);
-        if (kept?.tier === to) return kept;
-        const c = candidates.get(id);
-        const target = c?.targets.find((t) => t.tier === to);
-        if (!c || !target) {
-          throw new HttpError(400, "validation_error", `"${titlesOf(f).get(id) ?? id}" can't aim for that tier. Use plan.candidates from open_process.`);
-        }
-        const spec = f.specs.get(id) ?? null;
-        const [detail, entries] = await Promise.all([
-          data.goalDetail(principal, id),
-          spec?.widget === "COMPOSED" ? data.goalInputs(principal, id, ENTRY_LIMIT) : [],
-        ]);
-        const owed = new Set(owedPeriods(spec, entries, f.now.getTime()));
-        const missed = owed.size > 0
-          ? planGrid(spec!, entries, f.now.getTime()).windows.filter((w) => owed.has(w.number)).map((w) => w.label)
-          : [];
-        const actions = draftActions({
-          detail, target, missed, dueDate: c.dueDate, now: f.now,
-          hasQuestions: f.questions.includes(id),
-          hasEvidence: proven.has(id),
-        });
-        return { goalId: id, tier: to, actions: actions.map((a) => ({ id: randomUUID(), title: a.title, due: a.due, doneAt: null })) };
-      }));
+      const goals = await draftPlanGoals(data, principal, f, targets.map((t) => ({ goalId: t.goal_id, tier: t.tier })), "Use plan.candidates from open_process.");
       await need("saveGuided")(principal, { plan: { status: "draft", goals } });
-      return planView(goals, titlesOf(f), "draft");
+      return planView(goals, f.tree, "draft");
     }),
   );
 
@@ -262,11 +200,11 @@ export function registerProcessTools(
           tier,
           actions: z.array(z.object({
             id: z.string().min(1).max(64).optional(),
-            title: z.string().trim().min(1).max(300),
+            title: z.string().trim().min(1).max(PLAN_LIMITS.title),
             due: isoDay.optional(),
             done: z.boolean().optional(),
-          })).min(1).max(20),
-        })).min(1).max(MAX_PLAN_GOALS),
+          })).min(1).max(PLAN_LIMITS.actionsPerGoal),
+        })).min(1).max(PLAN_LIMITS.goals),
       },
       annotations: REPLACES,
     },
@@ -274,25 +212,9 @@ export function registerProcessTools(
       goals: Array<{ goal_id: string; tier: GoalTier; actions: Array<{ id?: string; title: string; due?: string; done?: boolean }> }>;
     }) => {
       const [tree, guided] = await Promise.all([data.goalTree(principal), data.guided?.(principal)]);
-      const titles = titlesOf({ tree });
-      const ids = args.goals.map((g) => g.goal_id);
-      const unknown = ids.filter((id) => !titles.has(id));
-      if (unknown.length > 0) throw new HttpError(404, "not_found", `Not one of your goals: ${unknown.join(", ")}.`);
-      if (new Set(ids).size !== ids.length) throw new HttpError(400, "validation_error", "Each goal can be in the plan once.");
-      const before = new Map((guided?.plan?.goals ?? []).flatMap((g) => g.actions).map((a) => [a.id, a]));
-      const used = new Set<string>();
-      const goals = args.goals.map((g): CompletionPlanGoal => ({
-        goalId: g.goal_id,
-        tier: g.tier,
-        actions: g.actions.map((a) => {
-          const old = a.id && !used.has(a.id) ? before.get(a.id) : undefined;
-          if (old) used.add(old.id);
-          const done = a.done ?? (old ? old.doneAt !== null : false);
-          return { id: old?.id ?? randomUUID(), title: a.title, due: a.due ?? null, doneAt: done ? (old?.doneAt ?? now()) : null };
-        }),
-      }));
+      const goals = mergePlanGoals(args.goals.map((g) => ({ goalId: g.goal_id, tier: g.tier, actions: g.actions })), guided?.plan, tree, now());
       await need("saveGuided")(principal, { plan: { status: "active", goals } });
-      return { saved: true, ...planView(goals, titles, "active") };
+      return { saved: true, ...planView(goals, tree, "active") };
     }),
   );
 

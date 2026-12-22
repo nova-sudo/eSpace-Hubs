@@ -57,6 +57,7 @@ import { notificationsRouter } from "./modules/notifications/routes.js";
 import { goalVerdictsRouter } from "./modules/goal-verdicts/routes.js";
 import { tierPoliciesRouter } from "./modules/tier-policies/routes.js";
 import { assignedGoalsRouter } from "./modules/assigned-goals/routes.js";
+import { completionPlanRouter } from "./modules/completion-plan/routes.js";
 import { companionRouter } from "./modules/companion/routes.js";
 import { githubLinksRouter } from "./modules/github-links/routes.js";
 import {
@@ -180,6 +181,7 @@ export function buildApp(): Application {
   app.use("/api/v1/goal-spec-meta", goalSpecMetaRouter);
   app.use("/api/v1/goal-context", goalContextRouter);
   app.use("/api/v1/goal-locks", goalLocksRouter);
+  app.use("/api/v1/completion-plan", completionPlanRouter);
   app.use("/api/v1/review-packets", reviewPacketsRouter);
   app.use("/api/v1/goal-inputs", goalInputsRouter);
   app.use("/api/v1/snapshots", snapshotsRouter);
