@@ -1,0 +1,1606 @@
+[
+  {
+    "title": "Several goals",
+    "input": {},
+    "result": {
+      "heading": "Check-in",
+      "forms": [
+        {
+          "kind": "log",
+          "goalId": "plan",
+          "title": "Personal development plan",
+          "subtitle": "Jan · Kickoff",
+          "message": "Agree the learning plan with your lead.",
+          "fields": [
+            {
+              "path": [
+                "values",
+                "talk"
+              ],
+              "label": "Gave a talk",
+              "value": false,
+              "required": true,
+              "clear": null,
+              "control": "toggle"
+            },
+            {
+              "path": [
+                "evidence",
+                "talk"
+              ],
+              "label": "Evidence for Gave a talk",
+              "control": "text",
+              "value": "",
+              "maxLength": 4000,
+              "clear": null,
+              "more": true
+            },
+            {
+              "path": [
+                "values",
+                "hours"
+              ],
+              "label": "Learning hours",
+              "value": null,
+              "required": true,
+              "clear": null,
+              "unit": "hours",
+              "control": "number"
+            },
+            {
+              "path": [
+                "evidence",
+                "hours"
+              ],
+              "label": "Evidence for Learning hours",
+              "control": "text",
+              "value": "",
+              "maxLength": 4000,
+              "clear": null,
+              "more": true
+            },
+            {
+              "path": [
+                "values",
+                "lvl"
+              ],
+              "label": "Confidence",
+              "value": null,
+              "required": true,
+              "clear": null,
+              "control": "choice",
+              "options": [
+                {
+                  "value": "Low",
+                  "label": "Low"
+                },
+                {
+                  "value": "Medium",
+                  "label": "Medium"
+                },
+                {
+                  "value": "High",
+                  "label": "High"
+                }
+              ]
+            },
+            {
+              "path": [
+                "evidence",
+                "lvl"
+              ],
+              "label": "Evidence for Confidence",
+              "control": "text",
+              "value": "",
+              "maxLength": 4000,
+              "clear": null,
+              "more": true
+            },
+            {
+              "path": [
+                "values",
+                "sum"
+              ],
+              "label": "What you learned",
+              "value": null,
+              "required": true,
+              "clear": null,
+              "control": "textarea",
+              "maxLength": 8000
+            },
+            {
+              "path": [
+                "evidence",
+                "sum"
+              ],
+              "label": "Evidence for What you learned",
+              "control": "text",
+              "value": "",
+              "maxLength": 4000,
+              "clear": null,
+              "more": true
+            },
+            {
+              "path": [
+                "values",
+                "prs"
+              ],
+              "label": "Merged PRs",
+              "value": null,
+              "required": false,
+              "clear": null,
+              "readOnly": true,
+              "control": "number"
+            },
+            {
+              "path": [
+                "evidence",
+                "prs"
+              ],
+              "label": "Evidence for Merged PRs",
+              "control": "text",
+              "value": "",
+              "maxLength": 4000,
+              "clear": null,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Save",
+              "tool": "fill_period",
+              "args": {
+                "goal_id": "plan",
+                "period": 1
+              },
+              "style": "primary"
+            }
+          ],
+          "periods": [
+            {
+              "number": 1,
+              "label": "Jan",
+              "state": "owed",
+              "selected": true
+            },
+            {
+              "number": 2,
+              "label": "Feb",
+              "state": "current",
+              "selected": false
+            }
+          ]
+        },
+        {
+          "kind": "log",
+          "goalId": "count",
+          "title": "Mentor two junior engineers",
+          "subtitle": "Nothing logged yet",
+          "message": "How many mentoring sessions did you run?",
+          "fields": [
+            {
+              "path": [
+                "value"
+              ],
+              "label": "Amount to add",
+              "control": "number",
+              "value": 1,
+              "always": true,
+              "required": true,
+              "unit": "sessions"
+            },
+            {
+              "path": [
+                "date"
+              ],
+              "label": "For",
+              "control": "date",
+              "value": "2027-02-15",
+              "more": true
+            },
+            {
+              "path": [
+                "note"
+              ],
+              "label": "Note",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Log",
+              "tool": "record_reading",
+              "args": {
+                "goal_id": "count"
+              },
+              "style": "primary"
+            }
+          ]
+        },
+        {
+          "kind": "log",
+          "goalId": "list",
+          "title": "Earn two certifications",
+          "subtitle": "0 of 3 done",
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "check"
+              ],
+              "uncheckPath": [
+                "uncheck"
+              ],
+              "label": "Items",
+              "control": "checklist",
+              "value": null,
+              "options": [
+                {
+                  "value": "seed-0",
+                  "label": "AWS Solutions Architect",
+                  "checked": false
+                },
+                {
+                  "value": "seed-1",
+                  "label": "Kubernetes CKA",
+                  "checked": false
+                },
+                {
+                  "value": "seed-2",
+                  "label": "Write up the lessons",
+                  "checked": false
+                }
+              ]
+            },
+            {
+              "path": [
+                "add"
+              ],
+              "label": "Add items, one per line",
+              "control": "lines",
+              "value": [],
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Save",
+              "tool": "update_checklist",
+              "args": {
+                "goal_id": "list"
+              },
+              "style": "primary"
+            }
+          ]
+        },
+        {
+          "kind": "context",
+          "goalId": "ctx",
+          "title": "AI-assisted delivery",
+          "subtitle": "2 setup questions to answer",
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "answers",
+                "labels"
+              ],
+              "label": "Which labels mark AI-assisted work?",
+              "required": true,
+              "clear": null,
+              "control": "multi",
+              "options": [
+                {
+                  "value": "ai",
+                  "label": "ai"
+                },
+                {
+                  "value": "claude",
+                  "label": "claude"
+                },
+                {
+                  "value": "infra",
+                  "label": "infra"
+                }
+              ],
+              "allowOther": true,
+              "value": []
+            },
+            {
+              "path": [
+                "answers",
+                "repo"
+              ],
+              "label": "Which repositories count?",
+              "required": true,
+              "clear": null,
+              "control": "multi",
+              "options": [
+                {
+                  "value": "acme/app",
+                  "label": "acme/app"
+                },
+                {
+                  "value": "acme/api",
+                  "label": "acme/api"
+                }
+              ],
+              "allowOther": true,
+              "value": []
+            }
+          ],
+          "actions": [
+            {
+              "label": "Save answers",
+              "tool": "answer_goal_context",
+              "args": {
+                "goal_id": "ctx"
+              },
+              "style": "primary"
+            }
+          ]
+        }
+      ],
+      "cantLog": [
+        {
+          "goalId": "x",
+          "goal": "Platform migration plan",
+          "why": "This tracker is waiting for approval. It can be filled once it's approved."
+        }
+      ],
+      "noTracker": [
+        {
+          "goalId": "bare",
+          "goal": "Improve on-call handover"
+        }
+      ],
+      "more": 0
+    },
+    "calls": {
+      "fill_period": {
+        "saved": true,
+        "period": {
+          "number": 1,
+          "label": "Jan"
+        },
+        "stillEmpty": [
+          "What you learned"
+        ]
+      },
+      "record_reading": {
+        "saved": true,
+        "value": 1
+      },
+      "update_checklist": {
+        "saved": true,
+        "done": 2,
+        "total": 3
+      },
+      "answer_goal_context": {
+        "saved": true
+      },
+      "open_check_in": {
+        "heading": "",
+        "forms": [
+          {
+            "kind": "log",
+            "goalId": "plan",
+            "title": "Personal development plan",
+            "subtitle": "Feb · Build",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "values",
+                  "talk"
+                ],
+                "label": "Gave a talk",
+                "value": false,
+                "required": true,
+                "clear": null,
+                "control": "toggle"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "talk"
+                ],
+                "label": "Evidence for Gave a talk",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "hours"
+                ],
+                "label": "Learning hours",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "unit": "hours",
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "hours"
+                ],
+                "label": "Evidence for Learning hours",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "lvl"
+                ],
+                "label": "Confidence",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "choice",
+                "options": [
+                  {
+                    "value": "Low",
+                    "label": "Low"
+                  },
+                  {
+                    "value": "Medium",
+                    "label": "Medium"
+                  },
+                  {
+                    "value": "High",
+                    "label": "High"
+                  }
+                ]
+              },
+              {
+                "path": [
+                  "evidence",
+                  "lvl"
+                ],
+                "label": "Evidence for Confidence",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "sum"
+                ],
+                "label": "What you learned",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "textarea",
+                "maxLength": 8000
+              },
+              {
+                "path": [
+                  "evidence",
+                  "sum"
+                ],
+                "label": "Evidence for What you learned",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "prs"
+                ],
+                "label": "Merged PRs",
+                "value": null,
+                "required": false,
+                "clear": null,
+                "readOnly": true,
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "prs"
+                ],
+                "label": "Evidence for Merged PRs",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Save",
+                "tool": "fill_period",
+                "args": {
+                  "goal_id": "plan",
+                  "period": 2
+                },
+                "style": "primary"
+              }
+            ],
+            "periods": [
+              {
+                "number": 1,
+                "label": "Jan",
+                "state": "owed",
+                "selected": false
+              },
+              {
+                "number": 2,
+                "label": "Feb",
+                "state": "current",
+                "selected": true
+              }
+            ]
+          }
+        ],
+        "cantLog": [],
+        "noTracker": [],
+        "more": 0
+      },
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "role_model",
+              "criterion": null
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "not_achieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "over_achieved": "10 sessions",
+            "role_model": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      },
+      "save_tracker": {
+        "saved": true,
+        "approval": null,
+        "contextQuestions": []
+      },
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "bare",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "One counter",
+    "input": {
+      "goal_id": "count"
+    },
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "log",
+          "goalId": "count",
+          "title": "Mentor two junior engineers",
+          "subtitle": "Nothing logged yet",
+          "message": "How many mentoring sessions did you run?",
+          "fields": [
+            {
+              "path": [
+                "value"
+              ],
+              "label": "Amount to add",
+              "control": "number",
+              "value": 1,
+              "always": true,
+              "required": true,
+              "unit": "sessions"
+            },
+            {
+              "path": [
+                "date"
+              ],
+              "label": "For",
+              "control": "date",
+              "value": "2027-02-15",
+              "more": true
+            },
+            {
+              "path": [
+                "note"
+              ],
+              "label": "Note",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Log",
+              "tool": "record_reading",
+              "args": {
+                "goal_id": "count"
+              },
+              "style": "primary"
+            }
+          ]
+        }
+      ],
+      "cantLog": [],
+      "noTracker": [],
+      "more": 0
+    },
+    "calls": {
+      "fill_period": {
+        "saved": true,
+        "period": {
+          "number": 1,
+          "label": "Jan"
+        },
+        "stillEmpty": [
+          "What you learned"
+        ]
+      },
+      "record_reading": {
+        "saved": true,
+        "value": 1
+      },
+      "update_checklist": {
+        "saved": true,
+        "done": 2,
+        "total": 3
+      },
+      "answer_goal_context": {
+        "saved": true
+      },
+      "open_check_in": {
+        "heading": "",
+        "forms": [
+          {
+            "kind": "log",
+            "goalId": "plan",
+            "title": "Personal development plan",
+            "subtitle": "Feb · Build",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "values",
+                  "talk"
+                ],
+                "label": "Gave a talk",
+                "value": false,
+                "required": true,
+                "clear": null,
+                "control": "toggle"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "talk"
+                ],
+                "label": "Evidence for Gave a talk",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "hours"
+                ],
+                "label": "Learning hours",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "unit": "hours",
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "hours"
+                ],
+                "label": "Evidence for Learning hours",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "lvl"
+                ],
+                "label": "Confidence",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "choice",
+                "options": [
+                  {
+                    "value": "Low",
+                    "label": "Low"
+                  },
+                  {
+                    "value": "Medium",
+                    "label": "Medium"
+                  },
+                  {
+                    "value": "High",
+                    "label": "High"
+                  }
+                ]
+              },
+              {
+                "path": [
+                  "evidence",
+                  "lvl"
+                ],
+                "label": "Evidence for Confidence",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "sum"
+                ],
+                "label": "What you learned",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "textarea",
+                "maxLength": 8000
+              },
+              {
+                "path": [
+                  "evidence",
+                  "sum"
+                ],
+                "label": "Evidence for What you learned",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "prs"
+                ],
+                "label": "Merged PRs",
+                "value": null,
+                "required": false,
+                "clear": null,
+                "readOnly": true,
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "prs"
+                ],
+                "label": "Evidence for Merged PRs",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Save",
+                "tool": "fill_period",
+                "args": {
+                  "goal_id": "plan",
+                  "period": 2
+                },
+                "style": "primary"
+              }
+            ],
+            "periods": [
+              {
+                "number": 1,
+                "label": "Jan",
+                "state": "owed",
+                "selected": false
+              },
+              {
+                "number": 2,
+                "label": "Feb",
+                "state": "current",
+                "selected": true
+              }
+            ]
+          }
+        ],
+        "cantLog": [],
+        "noTracker": [],
+        "more": 0
+      },
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "role_model",
+              "criterion": null
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "not_achieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "over_achieved": "10 sessions",
+            "role_model": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      },
+      "save_tracker": {
+        "saved": true,
+        "approval": null,
+        "contextQuestions": []
+      },
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "bare",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "An incident log",
+    "input": {
+      "goal_id": "inc"
+    },
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "log",
+          "goalId": "inc",
+          "title": "Keep production stable",
+          "subtitle": "Nothing logged yet",
+          "message": "Log each production incident.",
+          "fields": [
+            {
+              "path": [
+                "value",
+                "severity"
+              ],
+              "label": "Severity",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "P1",
+                  "label": "P1"
+                },
+                {
+                  "value": "P2",
+                  "label": "P2"
+                },
+                {
+                  "value": "P3",
+                  "label": "P3"
+                },
+                {
+                  "value": "P4",
+                  "label": "P4"
+                }
+              ],
+              "value": null,
+              "required": true
+            },
+            {
+              "path": [
+                "value",
+                "downtime"
+              ],
+              "label": "Downtime",
+              "control": "number",
+              "value": null,
+              "min": 0,
+              "unit": "minutes"
+            },
+            {
+              "path": [
+                "value",
+                "rca"
+              ],
+              "label": "Root cause",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 4000,
+              "more": true
+            },
+            {
+              "path": [
+                "value",
+                "action"
+              ],
+              "label": "Follow-up action",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 4000,
+              "more": true
+            },
+            {
+              "path": [
+                "value",
+                "preventive"
+              ],
+              "label": "Preventive work",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "open",
+                  "label": "Open"
+                },
+                {
+                  "value": "closed",
+                  "label": "Closed"
+                }
+              ],
+              "value": null,
+              "more": true
+            },
+            {
+              "path": [
+                "date"
+              ],
+              "label": "For",
+              "control": "date",
+              "value": "2027-02-15",
+              "more": true
+            },
+            {
+              "path": [
+                "note"
+              ],
+              "label": "Note",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Log",
+              "tool": "record_reading",
+              "args": {
+                "goal_id": "inc"
+              },
+              "style": "primary"
+            }
+          ]
+        }
+      ],
+      "cantLog": [],
+      "noTracker": [],
+      "more": 0
+    },
+    "calls": {
+      "record_reading": {
+        "error": "This goal takes an incident object."
+      }
+    }
+  },
+  {
+    "title": "A score",
+    "input": {
+      "goal_id": "scale"
+    },
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "log",
+          "goalId": "scale",
+          "title": "Better code reviews",
+          "subtitle": "Nothing logged yet",
+          "message": "How well did reviews go this month?",
+          "fields": [
+            {
+              "path": [
+                "value"
+              ],
+              "label": "Score",
+              "control": "choice",
+              "options": [
+                {
+                  "value": 1,
+                  "label": "1"
+                },
+                {
+                  "value": 2,
+                  "label": "2"
+                },
+                {
+                  "value": 3,
+                  "label": "3"
+                },
+                {
+                  "value": 4,
+                  "label": "4"
+                },
+                {
+                  "value": 5,
+                  "label": "5"
+                }
+              ],
+              "value": null,
+              "required": true
+            },
+            {
+              "path": [
+                "date"
+              ],
+              "label": "For",
+              "control": "date",
+              "value": "2027-02-15",
+              "more": true
+            },
+            {
+              "path": [
+                "note"
+              ],
+              "label": "Note",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Log",
+              "tool": "record_reading",
+              "args": {
+                "goal_id": "scale"
+              },
+              "style": "primary"
+            }
+          ]
+        }
+      ],
+      "cantLog": [],
+      "noTracker": [],
+      "more": 0
+    },
+    "calls": {
+      "fill_period": {
+        "saved": true,
+        "period": {
+          "number": 1,
+          "label": "Jan"
+        },
+        "stillEmpty": [
+          "What you learned"
+        ]
+      },
+      "record_reading": {
+        "saved": true,
+        "value": 1
+      },
+      "update_checklist": {
+        "saved": true,
+        "done": 2,
+        "total": 3
+      },
+      "answer_goal_context": {
+        "saved": true
+      },
+      "open_check_in": {
+        "heading": "",
+        "forms": [
+          {
+            "kind": "log",
+            "goalId": "plan",
+            "title": "Personal development plan",
+            "subtitle": "Feb · Build",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "values",
+                  "talk"
+                ],
+                "label": "Gave a talk",
+                "value": false,
+                "required": true,
+                "clear": null,
+                "control": "toggle"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "talk"
+                ],
+                "label": "Evidence for Gave a talk",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "hours"
+                ],
+                "label": "Learning hours",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "unit": "hours",
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "hours"
+                ],
+                "label": "Evidence for Learning hours",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "lvl"
+                ],
+                "label": "Confidence",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "choice",
+                "options": [
+                  {
+                    "value": "Low",
+                    "label": "Low"
+                  },
+                  {
+                    "value": "Medium",
+                    "label": "Medium"
+                  },
+                  {
+                    "value": "High",
+                    "label": "High"
+                  }
+                ]
+              },
+              {
+                "path": [
+                  "evidence",
+                  "lvl"
+                ],
+                "label": "Evidence for Confidence",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "sum"
+                ],
+                "label": "What you learned",
+                "value": null,
+                "required": true,
+                "clear": null,
+                "control": "textarea",
+                "maxLength": 8000
+              },
+              {
+                "path": [
+                  "evidence",
+                  "sum"
+                ],
+                "label": "Evidence for What you learned",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              },
+              {
+                "path": [
+                  "values",
+                  "prs"
+                ],
+                "label": "Merged PRs",
+                "value": null,
+                "required": false,
+                "clear": null,
+                "readOnly": true,
+                "control": "number"
+              },
+              {
+                "path": [
+                  "evidence",
+                  "prs"
+                ],
+                "label": "Evidence for Merged PRs",
+                "control": "text",
+                "value": "",
+                "maxLength": 4000,
+                "clear": null,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Save",
+                "tool": "fill_period",
+                "args": {
+                  "goal_id": "plan",
+                  "period": 2
+                },
+                "style": "primary"
+              }
+            ],
+            "periods": [
+              {
+                "number": 1,
+                "label": "Jan",
+                "state": "owed",
+                "selected": false
+              },
+              {
+                "number": 2,
+                "label": "Feb",
+                "state": "current",
+                "selected": true
+              }
+            ]
+          }
+        ],
+        "cantLog": [],
+        "noTracker": [],
+        "more": 0
+      },
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "role_model",
+              "criterion": null
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "not_achieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "over_achieved": "10 sessions",
+            "role_model": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      },
+      "save_tracker": {
+        "saved": true,
+        "approval": null,
+        "contextQuestions": []
+      },
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "bare",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "Nothing to log",
+    "input": {},
+    "result": {
+      "heading": "Nothing to log right now",
+      "forms": [],
+      "cantLog": [],
+      "noTracker": [],
+      "more": 0
+    }
+  }
+]

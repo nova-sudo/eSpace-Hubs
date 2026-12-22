@@ -1,0 +1,430 @@
+[
+  {
+    "title": "Two goals",
+    "result": {
+      "heading": "Set up trackers",
+      "forms": [
+        {
+          "kind": "tracker",
+          "goalId": "m",
+          "title": "Mentor two junior engineers",
+          "subtitle": "No tracker yet",
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "description"
+              ],
+              "label": "What to track, in your words",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "help": "For example: one talk each quarter, with a link to the slides.",
+              "more": true
+            },
+            {
+              "path": [
+                "document_text"
+              ],
+              "label": "Plan document text, if you have one",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 20000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Suggest a tracker",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "m",
+                "mode": "analyze"
+              },
+              "style": "primary",
+              "fields": []
+            },
+            {
+              "label": "Build my own",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "m",
+                "mode": "describe"
+              },
+              "style": "secondary",
+              "requires": [
+                "description"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "tracker",
+          "goalId": "o",
+          "title": "Improve on-call handover",
+          "subtitle": "No tracker yet",
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "description"
+              ],
+              "label": "What to track, in your words",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "help": "For example: one talk each quarter, with a link to the slides.",
+              "more": true
+            },
+            {
+              "path": [
+                "document_text"
+              ],
+              "label": "Plan document text, if you have one",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 20000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Suggest a tracker",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "o",
+                "mode": "analyze"
+              },
+              "style": "primary",
+              "fields": []
+            },
+            {
+              "label": "Build my own",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "o",
+                "mode": "describe"
+              },
+              "style": "secondary",
+              "requires": [
+                "description"
+              ]
+            }
+          ]
+        }
+      ],
+      "more": 0
+    },
+    "calls": {
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "role_model",
+              "criterion": null
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "not_achieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "over_achieved": "10 sessions",
+            "role_model": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      },
+      "save_tracker": {
+        "saved": true,
+        "approval": null,
+        "contextQuestions": []
+      },
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "bare",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "One goal, already tracked",
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "tracker",
+          "goalId": "m",
+          "title": "Mentor two junior engineers",
+          "subtitle": "Tracked now: Counter",
+          "message": "Saving a new tracker replaces the current one. Logged entries stay.",
+          "fields": [
+            {
+              "path": [
+                "description"
+              ],
+              "label": "What to track, in your words",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 2000,
+              "help": "For example: one talk each quarter, with a link to the slides.",
+              "more": true
+            },
+            {
+              "path": [
+                "document_text"
+              ],
+              "label": "Plan document text, if you have one",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 20000,
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Suggest a tracker",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "m",
+                "mode": "analyze"
+              },
+              "style": "primary",
+              "fields": []
+            },
+            {
+              "label": "Build my own",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "m",
+                "mode": "describe"
+              },
+              "style": "secondary",
+              "requires": [
+                "description"
+              ]
+            }
+          ]
+        }
+      ],
+      "more": 0
+    },
+    "calls": {
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": null
+            },
+            {
+              "tier": "role_model",
+              "criterion": null
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "not_achieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "over_achieved": "10 sessions",
+            "role_model": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      },
+      "save_tracker": {
+        "saved": true,
+        "approval": null,
+        "contextQuestions": []
+      },
+      "open_tracker_setup": {
+        "heading": "Set up trackers",
+        "forms": [
+          {
+            "kind": "tracker",
+            "goalId": "bare",
+            "title": "Mentor two junior engineers",
+            "subtitle": "No tracker yet",
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "description"
+                ],
+                "label": "What to track, in your words",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 2000,
+                "help": "For example: one talk each quarter, with a link to the slides.",
+                "more": true
+              },
+              {
+                "path": [
+                  "document_text"
+                ],
+                "label": "Plan document text, if you have one",
+                "control": "textarea",
+                "value": "",
+                "maxLength": 20000,
+                "more": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Suggest a tracker",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "analyze"
+                },
+                "style": "primary",
+                "fields": []
+              },
+              {
+                "label": "Build my own",
+                "tool": "preview_tracker",
+                "args": {
+                  "goal_id": "bare",
+                  "mode": "describe"
+                },
+                "style": "secondary",
+                "requires": [
+                  "description"
+                ]
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    }
+  },
+  {
+    "title": "None left",
+    "result": {
+      "heading": "Every goal has a tracker",
+      "forms": [],
+      "more": 0
+    }
+  }
+]

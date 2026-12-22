@@ -16,7 +16,9 @@ import { GOAL_STATUS, isAssignedGoalId, SEVERITY } from "@espace-devhub/shared/g
 import type { GoalL2 } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { McpData } from "./data.js";
-import { contextForm, goalForm, logForm, needsContext, owedPeriods, trackerSetupForm, type FormModel } from "./forms.js";
+import type { FormModel } from "./form-model.js";
+import { contextForm, goalForm, logForm, needsContext, owedPeriods, trackerSetupForm } from "./forms.js";
+import { cardMeta } from "./cards.js";
 import { loggingGuide } from "./logging.js";
 import { NO_WORK, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
@@ -90,6 +92,7 @@ export function registerFormTools(
         limit: z.number().int().min(1).max(20).default(8).describe("Most goals to include."),
       },
       annotations: OPENS,
+      _meta: cardMeta("check-in"),
     },
     run(
       "open_check_in",
@@ -162,6 +165,7 @@ export function registerFormTools(
           .describe("Values to start the form with. The user still presses save."),
       },
       annotations: OPENS,
+      _meta: cardMeta("goal-form"),
     },
     run(
       "open_goal_form",
@@ -193,6 +197,7 @@ export function registerFormTools(
         limit: z.number().int().min(1).max(20).default(8),
       },
       annotations: OPENS,
+      _meta: cardMeta("tracker-setup"),
     },
     run("open_tracker_setup", async (args: { goal_id?: string; limit: number }) => {
       if (args.goal_id && isAssignedGoalId(args.goal_id)) {
@@ -229,6 +234,7 @@ export function registerFormTools(
         days: z.number().int().min(1).max(365).default(30).describe("How far back to look."),
       },
       annotations: OPENS_LIVE,
+      _meta: cardMeta("evidence-picker"),
     },
     run("open_evidence_picker", async ({ days }: { days: number }) => {
       const [recent, starred] = await Promise.all([work(days), data.listEvidence(principal, 200)]);

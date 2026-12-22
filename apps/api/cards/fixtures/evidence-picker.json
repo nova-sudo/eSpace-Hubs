@@ -1,0 +1,124 @@
+[
+  {
+    "title": "Recent work",
+    "result": {
+      "heading": "Pick your evidence",
+      "days": 30,
+      "items": [
+        {
+          "id": "mr-gh-412",
+          "kind": "merged-pr",
+          "ref": "!412",
+          "title": "Cache the goal health query",
+          "repo": "acme/api",
+          "url": null,
+          "mergedAt": "2027-02-17T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-415",
+          "kind": "merged-pr",
+          "ref": "!415",
+          "title": "Retry failed webhook deliveries with backoff",
+          "repo": "acme/app",
+          "url": null,
+          "mergedAt": "2027-02-11T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-418",
+          "kind": "merged-pr",
+          "ref": "!418",
+          "title": "Fix race in the retry counter",
+          "repo": "acme/api",
+          "url": null,
+          "mergedAt": "2027-02-14T09:00:00Z",
+          "labels": [],
+          "starred": true,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-421",
+          "kind": "merged-pr",
+          "ref": "!421",
+          "title": "Add dark mode to the snapshots page",
+          "repo": "acme/app",
+          "url": null,
+          "mergedAt": "2027-02-17T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-423",
+          "kind": "merged-pr",
+          "ref": "!423",
+          "title": "Split the billing worker",
+          "repo": "acme/app",
+          "url": null,
+          "mergedAt": "2027-02-10T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-425",
+          "kind": "merged-pr",
+          "ref": "!425",
+          "title": "Document the release checklist",
+          "repo": "acme/app",
+          "url": null,
+          "mergedAt": "2027-02-12T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-427",
+          "kind": "merged-pr",
+          "ref": "!427",
+          "title": "Drop the legacy dashboard",
+          "repo": "acme/app",
+          "url": null,
+          "mergedAt": "2027-02-14T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        },
+        {
+          "id": "mr-gh-430",
+          "kind": "merged-pr",
+          "ref": "!430",
+          "title": "Speed up CI",
+          "repo": "acme/api",
+          "url": null,
+          "mergedAt": "2027-02-17T09:00:00Z",
+          "labels": [],
+          "starred": false,
+          "impact": ""
+        }
+      ],
+      "problem": null
+    },
+    "calls": {
+      "star_evidence": {
+        "saved": true,
+        "added": 2,
+        "updated": 0
+      }
+    }
+  },
+  {
+    "title": "Not connected",
+    "result": {
+      "heading": "Pick your evidence",
+      "days": 30,
+      "items": [],
+      "problem": "GitHub and GitLab aren't connected. Connect one on the website under Settings, then try again."
+    }
+  }
+]

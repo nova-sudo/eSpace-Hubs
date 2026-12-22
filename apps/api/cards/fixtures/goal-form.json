@@ -1,0 +1,324 @@
+[
+  {
+    "title": "New goal",
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "goal",
+          "goalId": null,
+          "title": "New goal",
+          "subtitle": null,
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "parent_id"
+              ],
+              "label": "Objective",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "o1",
+                  "label": "Engineering excellence"
+                },
+                {
+                  "value": "o2",
+                  "label": "Growth"
+                }
+              ],
+              "value": "o1",
+              "required": true,
+              "always": true
+            },
+            {
+              "path": [
+                "title"
+              ],
+              "label": "Title",
+              "control": "text",
+              "value": "",
+              "required": true,
+              "maxLength": 1000
+            },
+            {
+              "path": [
+                "weightage"
+              ],
+              "label": "Weight",
+              "control": "number",
+              "value": 20,
+              "always": true,
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "help": "The others here add up to 80%."
+            },
+            {
+              "path": [
+                "due_date"
+              ],
+              "label": "Due",
+              "control": "date",
+              "value": null
+            },
+            {
+              "path": [
+                "priority"
+              ],
+              "label": "Priority",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "",
+                  "label": "None"
+                },
+                {
+                  "value": "low",
+                  "label": "Low"
+                },
+                {
+                  "value": "medium",
+                  "label": "Medium"
+                },
+                {
+                  "value": "high",
+                  "label": "High"
+                }
+              ],
+              "value": "",
+              "clear": ""
+            },
+            {
+              "path": [
+                "start_date"
+              ],
+              "label": "Starts",
+              "control": "date",
+              "value": null,
+              "more": true
+            },
+            {
+              "path": [
+                "description"
+              ],
+              "label": "Description",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 8000,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "rubric"
+              ],
+              "label": "How it is graded",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 8000,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "category"
+              ],
+              "label": "Category",
+              "control": "text",
+              "value": "",
+              "maxLength": 200,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "code"
+              ],
+              "label": "Goal code",
+              "control": "text",
+              "value": "",
+              "maxLength": 200,
+              "clear": "",
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Add goal",
+              "tool": "create_goal",
+              "args": {},
+              "style": "primary"
+            }
+          ]
+        }
+      ]
+    },
+    "calls": {
+      "create_goal": {
+        "created": "goal",
+        "id": "n",
+        "title": "Write the runbook"
+      },
+      "update_goal": {
+        "updated": "goal",
+        "changed": [
+          "weightage"
+        ]
+      }
+    }
+  },
+  {
+    "title": "Edit a goal",
+    "result": {
+      "heading": "",
+      "forms": [
+        {
+          "kind": "goal",
+          "goalId": "b",
+          "title": "Edit goal",
+          "subtitle": "Cut review time",
+          "message": null,
+          "fields": [
+            {
+              "path": [
+                "title"
+              ],
+              "label": "Title",
+              "control": "text",
+              "value": "Cut review time",
+              "required": true,
+              "maxLength": 1000
+            },
+            {
+              "path": [
+                "weightage"
+              ],
+              "label": "Weight",
+              "control": "number",
+              "value": 30,
+              "always": false,
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "help": "The others here add up to 50%."
+            },
+            {
+              "path": [
+                "due_date"
+              ],
+              "label": "Due",
+              "control": "date",
+              "value": "2027-06-30"
+            },
+            {
+              "path": [
+                "priority"
+              ],
+              "label": "Priority",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "",
+                  "label": "None"
+                },
+                {
+                  "value": "low",
+                  "label": "Low"
+                },
+                {
+                  "value": "medium",
+                  "label": "Medium"
+                },
+                {
+                  "value": "high",
+                  "label": "High"
+                }
+              ],
+              "value": "medium",
+              "clear": ""
+            },
+            {
+              "path": [
+                "start_date"
+              ],
+              "label": "Starts",
+              "control": "date",
+              "value": null,
+              "more": true
+            },
+            {
+              "path": [
+                "description"
+              ],
+              "label": "Description",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 8000,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "rubric"
+              ],
+              "label": "How it is graded",
+              "control": "textarea",
+              "value": "",
+              "maxLength": 8000,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "category"
+              ],
+              "label": "Category",
+              "control": "text",
+              "value": "",
+              "maxLength": 200,
+              "clear": "",
+              "more": true
+            },
+            {
+              "path": [
+                "code"
+              ],
+              "label": "Goal code",
+              "control": "text",
+              "value": "",
+              "maxLength": 200,
+              "clear": "",
+              "more": true
+            }
+          ],
+          "actions": [
+            {
+              "label": "Save changes",
+              "tool": "update_goal",
+              "args": {
+                "goal_id": "b"
+              },
+              "style": "primary"
+            }
+          ]
+        }
+      ]
+    },
+    "calls": {
+      "create_goal": {
+        "created": "goal",
+        "id": "n",
+        "title": "Write the runbook"
+      },
+      "update_goal": {
+        "updated": "goal",
+        "changed": [
+          "weightage"
+        ]
+      }
+    }
+  }
+]
