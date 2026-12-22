@@ -41,5 +41,7 @@ export const ACCESS_OPTIONS = [
 ];
 
 export function accessLabel(scopes) {
-  return Array.isArray(scopes) && scopes.includes("goals:write") ? "Read and write" : "Read only";
+  const has = (s) => Array.isArray(scopes) && scopes.includes(s);
+  const base = has("goals:write") ? "Read and write" : "Read only";
+  return has("team:read") ? `${base}, with team` : base;
 }

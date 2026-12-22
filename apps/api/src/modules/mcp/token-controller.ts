@@ -8,11 +8,12 @@
 import type { NextFunction, Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
-import { getMcpTokensCollection } from "../../db/collections.js";
-import type { McpScope, McpToken } from "../../db/types.js";
+import { getMcpTokensCollection, getUsersCollection } from "../../db/collections.js";
+import type { McpToken } from "../../db/types.js";
 import { networkMeta, writeAudit } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
-import { MAX_ACTIVE_TOKENS, generateMcpToken } from "./tokens.js";
+import { managesTeam } from "./team-access.js";
+import { MAX_ACTIVE_TOKENS, generateMcpToken, scopesForAccess } from "./tokens.js";
 
 export const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -20,11 +21,9 @@ export const createTokenSchema = z.object({
   expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.null()]).default(90),
   /** "read" = look only; "read_write" = can also create and change data. */
   access: z.enum(["read", "read_write"]).default("read"),
+  /** Include the manager's own direct reports. */
+  team: z.boolean().default(false),
 });
-
-export function scopesFor(access: "read" | "read_write"): McpScope[] {
-  return access === "read_write" ? ["goals:read", "goals:write"] : ["goals:read"];
-}
 
 export interface PublicMcpToken {
   id: string;
@@ -93,6 +92,14 @@ export async function createTokenHandler(
   try {
     const session = requireSession(req);
     const payload = createTokenSchema.parse(req.body);
+    if (payload.team) {
+      const user = await getUsersCollection().then((c) =>
+        c.findOne({ _id: session.userId, orgId: session.orgId }),
+      );
+      if (!user || !managesTeam(user)) {
+        throw new HttpError(403, "forbidden", "Only managers can create a token with team access.");
+      }
+    }
     const col = await getMcpTokensCollection();
     const now = new Date();
     const active = await col.countDocuments(activeFilter(session.orgId, session.userId, now));
@@ -111,7 +118,7 @@ export async function createTokenHandler(
       tokenHash: hash,
       prefix,
       name: payload.name,
-      scopes: scopesFor(payload.access),
+      scopes: scopesForAccess(payload.access === "read_write", payload.team),
       createdAt: now,
       lastUsedAt: null,
       lastClient: null,

@@ -10,6 +10,7 @@
  * A token is read-only by default. "Read and write" also lets the
  * assistant add and edit goals, record readings, star evidence and answer
  * context questions; every write shows up here like one made by hand.
+ * Managers can also include their team (direct reports only).
  */
 
 import { useEffect, useState } from "react";
@@ -19,6 +20,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Field,
   IconButton,
   Input,
@@ -27,6 +29,7 @@ import {
   TileState,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { hasCapability, useSession } from "@/features/auth";
 import {
   ACCESS_OPTIONS,
   EXPIRY_OPTIONS,
@@ -69,12 +72,15 @@ function useOrigin() {
 export function AiAssistantsPanel() {
   const origin = useOrigin();
   const url = mcpUrl(origin);
+  const { user } = useSession();
+  const canShareTeam = hasCapability(user, "manager.team.view");
   const { tokens, error, create, revoke } = useMcpTokens();
   const { connections, error: connError, disconnect } = useMcpConnections();
   const [disconnectingId, setDisconnectingId] = useState(null);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("90");
   const [access, setAccess] = useState("read");
+  const [team, setTeam] = useState(false);
   const [creating, setCreating] = useState(false);
   const [fresh, setFresh] = useState(null); // one-time plaintext token
   const [revokingId, setRevokingId] = useState(null);
@@ -85,7 +91,7 @@ export function AiAssistantsPanel() {
     if (!trimmed) return;
     setCreating(true);
     const days = EXPIRY_OPTIONS.find((o) => o.value === expiry)?.days ?? 90;
-    const r = await create({ name: trimmed, expiresInDays: days, access });
+    const r = await create({ name: trimmed, expiresInDays: days, access, team: canShareTeam && team });
     setCreating(false);
     if (!r.ok) {
       toast.error(r.error);
@@ -180,6 +186,12 @@ export function AiAssistantsPanel() {
               ))}
             </Select>
           </Field>
+          {canShareTeam ? (
+            <span className="flex h-10 items-center gap-2 text-[13.5px] font-bold text-fg">
+              <Checkbox checked={team} onChange={() => setTeam((v) => !v)} label="Include my team" />
+              Include my team
+            </span>
+          ) : null}
           <Button type="submit" disabled={creating || !name.trim()}>
             {creating ? "Creating…" : "Create token"}
           </Button>
