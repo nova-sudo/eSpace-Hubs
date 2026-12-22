@@ -98,6 +98,8 @@ export interface NextAction {
   kind: "status" | "due" | "notifications";
   /** The goal's status key, for kind "status". */
   status?: string;
+  /** Measured from connected tools, so there is nothing to log. */
+  automatic?: true;
   message: string;
 }
 
@@ -143,6 +145,11 @@ export function whatsNext(args: {
   const seen = new Set<string>();
   const actions: NextAction[] = [];
 
+  const automaticIds = new Set(
+    args.health.groups.flatMap((g) => g.goals).filter((r) => r.variant === "auto").map((r) => r.id),
+  );
+  const automatic = (id: string) => (automaticIds.has(id) ? { automatic: true as const } : {});
+
   const flagged = args.health.groups
     .flatMap((g) => g.goals)
     .filter((r) => ACTIONABLE.has(r.status))
@@ -154,6 +161,7 @@ export function whatsNext(args: {
       goalTitle: r.title,
       kind: "status",
       status: r.status,
+      ...automatic(r.id),
       message: r.statusReason ? `${r.statusLabel}. ${r.statusReason}` : r.statusLabel,
     });
   }
@@ -173,6 +181,7 @@ export function whatsNext(args: {
       goalId: d.id,
       goalTitle: d.title,
       kind: "due",
+      ...automatic(d.id),
       message:
         d.days < 0
           ? `Overdue by ${-d.days} day${d.days === -1 ? "" : "s"}.`

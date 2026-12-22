@@ -1,5 +1,6 @@
 /** my_grades: the manager's grades, with "Seen" and "I disagree" in place. */
 
+import { useState } from "preact/hooks";
 import type { gradesView } from "../../src/modules/mcp/review-tools.js";
 import {
   Badge, Card, Header, Row, Rows, Section, TierBadge, can, mountCard, useCard, useDates, type CardProps,
@@ -14,7 +15,8 @@ type Past = { tier: string; note: string; gradedAt: string; periodKey: string };
 function Grades({ data }: CardProps<Data>) {
   const date = useDates();
   const { grades } = data;
-  const waiting = grades.filter((g) => !g.ack).length;
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  const waiting = grades.filter((g) => !g.ack && !answered.has(g.goalId)).length;
   const history = ((data.history ?? []) as Past[]).slice(0, -1).reverse();
   if (grades.length === 0) {
     return (
@@ -29,7 +31,8 @@ function Grades({ data }: CardProps<Data>) {
     <Card>
       <Header title="Your manager's grades"
         sub={waiting === 0 ? "You've answered every grade." : `${waiting} ${waiting === 1 ? "is" : "are"} waiting for your answer`} />
-      <Rows items={rows} render={(g) => <GradeRow key={g.goalId} grade={g} open={rows.length === 1} />} />
+      <Rows items={rows} render={(g) => <GradeRow key={g.goalId} grade={g} open={rows.length === 1}
+        onAnswered={() => setAnswered((s) => new Set(s).add(g.goalId))} />} />
       {history.length > 0 && (
         <Section title="Earlier grades">
           <Rows items={history} initial={3} render={(h, i) => (
@@ -41,7 +44,7 @@ function Grades({ data }: CardProps<Data>) {
   );
 }
 
-function GradeRow({ grade: g, open }: { grade: Grade; open: boolean }) {
+function GradeRow({ grade: g, open, onAnswered }: { grade: Grade; open: boolean; onAnswered: () => void }) {
   const { canWrite } = useCard();
   const date = useDates();
   const ack = g.ack as Ack;
@@ -57,7 +60,7 @@ function GradeRow({ grade: g, open }: { grade: Grade; open: boolean }) {
               {ack.disagree && ack.note && <p class="sub">{ack.note}</p>}
             </div>
           ) : (
-            canWrite && can.callTools() && g.title !== null && <GradeAnswer goal={{ id: g.goalId, title }} />
+            canWrite && can.callTools() && g.title !== null && <GradeAnswer goal={{ id: g.goalId, title }} onSaved={onAnswered} />
           )}
         </>
       } />

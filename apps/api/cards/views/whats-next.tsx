@@ -29,15 +29,16 @@ function WhatsNext({ data }: CardProps<Data>) {
 }
 
 function GoalItem({ action: a, goalId, open }: { action: NextAction; goalId: string; open: (id: string) => void }) {
-  const needsSetup = a.status === GOAL_STATUS.NEEDS_SETUP;
+  // What a half-set-up tracker needs varies, so its detail explains instead.
+  // An automatic goal has nothing to log.
+  const hasButton = a.status !== GOAL_STATUS.NEEDS_SETUP && !a.automatic;
   const title = a.goalTitle ?? "Untitled goal";
   return (
     <Row
       title={title}
       sub={a.message}
       onOpen={can.callTools() ? () => open(goalId) : undefined}
-      // What a half-set-up tracker needs varies, so its detail explains instead.
-      right={!needsSetup && (
+      right={hasButton && (
         <GoalActions goal={{ id: goalId, title }} hasTracker={a.status !== GOAL_STATUS.UNCLASSIFIED} size="sm" kind="secondary" />
       )}
     />

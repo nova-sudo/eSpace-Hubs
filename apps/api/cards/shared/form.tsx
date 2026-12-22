@@ -5,7 +5,7 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { buildArgs, fieldKey, trackerSaveForm, type FormAction, type FormField, type FormModel } from "../../src/modules/mcp/form-model.js";
 import type { TrackerPreview } from "../../src/modules/mcp/trackers.js";
 import {
@@ -35,6 +35,8 @@ export interface FormViewProps {
   onCancel?: () => void;
   /** Show the goal's name and subtitle. Off when a header or row already does. */
   heading?: boolean;
+  /** After a period switch: the subtitle of the period now shown. */
+  onSubtitle?: (subtitle: string | null) => void;
 }
 
 /** Same goal, same period, same kind: the same form, whatever it holds now. */
@@ -94,8 +96,13 @@ interface TrackerPreviewResult {
 }
 
 export function FormView(props: FormViewProps) {
-  const { model, heading = true, onSaved } = props;
+  const { model, heading = true, onSaved, onSubtitle } = props;
   const [period, setPeriod] = useState<number | null>(null);
+  const [subtitle, setSubtitle] = useState(model.subtitle);
+  const showSubtitle = (next: string | null) => {
+    setSubtitle(next);
+    onSubtitle?.(next);
+  };
   const [preview, setPreview] = useState<TrackerPreviewResult | null>(null);
 
   if (preview && model.goalId) {
@@ -108,13 +115,14 @@ export function FormView(props: FormViewProps) {
     );
   }
   const periods = model.periods ?? [];
-  const selected = period ?? periods.find((p) => p.selected)?.number ?? null;
+  const original = periods.find((p) => p.selected)?.number;
+  const selected = period ?? original ?? null;
   return (
     <>
-      {heading && (model.title || model.subtitle) && (
+      {heading && (model.title || subtitle) && (
         <div>
           <h2>{model.title}</h2>
-          {model.subtitle && <p class="sub">{model.subtitle}</p>}
+          {subtitle && <p class="sub">{subtitle}</p>}
         </div>
       )}
       {periods.length > 1 && can.callTools() && (
@@ -122,18 +130,34 @@ export function FormView(props: FormViewProps) {
           label="Period"
           options={periods.map((p) => ({ value: String(p.number), label: `${p.label}${PERIOD_STATE[p.state] ?? ""}` }))}
           value={selected === null ? null : String(selected)}
-          onChange={(v) => setPeriod(Number(v))}
+          onChange={(v) => {
+            const number = Number(v);
+            setPeriod(number);
+            // The loaded form may know the period's own title too.
+            showSubtitle(number === original ? model.subtitle : (periods.find((p) => p.number === number)?.label ?? null));
+          }}
         />
       )}
-      {period === null || period === periods.find((p) => p.selected)?.number ? (
+      {period === null || period === original ? (
         <Fields {...props} onPreview={setPreview} />
       ) : (
         <ToolView<FormsResult> tool="open_check_in" args={{ goal_id: model.goalId, period }}>
-          {(data) => data.forms.filter((f) => f.kind !== "context").map((f) => <Fields key={formKey(f)} {...props} model={f} />)}
+          {(data) => data.forms.filter((f) => f.kind !== "context").map((f) => (
+            <LoadedPeriod key={formKey(f)} {...props} model={f} onSubtitle={showSubtitle} />
+          ))}
         </ToolView>
       )}
     </>
   );
+}
+
+/** A period fetched after a switch, which brings its own subtitle. */
+function LoadedPeriod(props: FormViewProps) {
+  const { model, onSubtitle } = props;
+  useEffect(() => {
+    if (model.subtitle) onSubtitle?.(model.subtitle);
+  }, [model.subtitle]);
+  return <Fields {...props} />;
 }
 
 const PERIOD_STATE: Record<string, string> = { owed: " (missed)", current: " (now)", filled: " (filled)" };
@@ -147,6 +171,7 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
   const id = formKey(model);
   const [input, setInput] = useState<Input>(() => drafts.get(id) ?? {});
   const [missing, setMissing] = useState<string[]>([]);
+  const [nothing, setNothing] = useState(false);
   const [saved, setSaved] = useState<{ action: FormAction; result: Result } | null>(null);
   const [showMore, setShowMore] = useState(() => model.fields.some((f) => f.more && drafts.get(id)?.[fieldKey(f.path)] !== undefined));
   const pressed = useRef<FormAction | null>(null);
@@ -155,6 +180,7 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
     const next = { ...input, [fieldKey(f.path)]: value };
     drafts.set(id, next);
     setInput(next);
+    setNothing(false);
     setMissing((m) => m.filter((k) => k !== fieldKey(f.path)));
   };
 
@@ -183,6 +209,10 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
     }
     setMissing(need);
     if (need.length > 0) return;
+    if (action.tool === "fill_period" && Object.keys(input).length === 0) {
+      setNothing(true);
+      return;
+    }
     pressed.current = action;
     void send.run(action);
   };
@@ -232,6 +262,7 @@ function Fields({ model, onSaved, onCancel, onPreview, onLeave }: FormViewProps 
           {onCancel && <Button kind="secondary" disabled={send.busy} onClick={onCancel}>Cancel</Button>}
         </Footer>
       )}
+      {nothing && <Message>Change something first, then save.</Message>}
       {send.error && <Message tone="peach">{send.error}</Message>}
     </div>
   );

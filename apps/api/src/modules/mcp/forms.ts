@@ -10,6 +10,7 @@
  * them the way it always does. Pure, unit-tested in mcp-forms.test.ts.
  */
 
+import { weighsWholePlan } from "@espace-devhub/shared/goal-specs";
 import type { GoalL1 } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { RawEntry } from "./data.js";
@@ -301,10 +302,12 @@ export function goalForm(
   const editing = Boolean(current);
 
   // Weight left in the group, so a new goal starts from a sensible number.
-  const siblings = objective ? l1s : (parent?.l2s ?? []);
+  // Goals weighed across the whole plan count every goal, not just this objective's.
+  const wholePlan = !objective && weighsWholePlan(l1s);
+  const siblings = objective ? l1s : wholePlan ? l1s.flatMap((x) => x.l2s) : (parent?.l2s ?? []);
   const others = siblings.filter((s) => s.id !== input.goalId).reduce((n, s) => n + (s.weightage || 0), 0);
   const left = Math.max(0, 100 - others);
-  const knowsGroup = objective || Boolean(parent);
+  const knowsGroup = objective || wholePlan || Boolean(parent);
 
   const fields: FormField[] = [];
   if (!editing && !objective) {
@@ -331,7 +334,7 @@ export function goalForm(
       min: 0,
       max: 100,
       step: 5,
-      ...(knowsGroup ? { help: `The others here add up to ${others}%.` } : {}),
+      ...(knowsGroup ? { help: wholePlan ? `The plan's other goals add up to ${others}%.` : `The others here add up to ${others}%.` } : {}),
     },
   );
   if (!objective) {

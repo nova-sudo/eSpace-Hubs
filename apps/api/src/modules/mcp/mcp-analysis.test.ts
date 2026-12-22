@@ -121,6 +121,17 @@ test("checkGoalPlan passes a clean plan and catches inverted and past dates", ()
   assert.deepEqual(out.issues.map((i) => i.issue), ["Start date is after the due date.", "Due date 2026-12-01 has passed."]);
 });
 
+test("checkGoalPlan accepts goal weights that add up to 100 across the whole plan", () => {
+  const plan: GoalTreeView = { ...tree, l1s: [
+    { ...tree.l1s[0]!, id: "o1", weightage: 60, l2s: [l2("g1", "A", { weightage: 60 })] },
+    { ...tree.l1s[0]!, id: "o2", weightage: 40, l2s: [l2("g2", "B", { weightage: 40 })] },
+  ] };
+  const weights = (t: GoalTreeView) => checkGoalPlan({ tree: t, health, now: new Date("2026-12-21T00:00:00Z") }).issues.filter((i) => i.issue.includes("weights"));
+  assert.deepEqual(weights(plan), []);
+  plan.l1s[1]!.l2s[0]!.weightage = 30;
+  assert.deepEqual(weights(plan).map((i) => i.goalId), ["o1", "o2"]);
+});
+
 // ─── progress report ─────────────────────────────────────────────────
 
 const snap = (week: string, merged: number, g1: Record<string, unknown> | null, partial = false): SnapshotView => ({
