@@ -5,9 +5,11 @@ import type { FormModel } from "../../src/modules/mcp/form-model.js";
 import { Badge, Row } from "../lib/index.js";
 import { FormView, formKey, type Summary } from "./form.js";
 
-export function FormList({ forms }: { forms: FormModel[] }) {
+export function FormList({ forms, onSaved }: { forms: FormModel[]; onSaved?: (form: FormModel) => void }) {
   const [saved, setSaved] = useState<ReadonlyMap<string, Summary>>(new Map());
-  if (forms.length === 1) return <FormView model={forms[0]!} />;
+  /** Subtitles of forms whose period was switched. */
+  const [subtitles, setSubtitles] = useState<ReadonlyMap<string, string | null>>(new Map());
+  if (forms.length === 1) return <FormView model={forms[0]!} onSaved={() => onSaved?.(forms[0]!)} />;
   const next = forms.find((f) => !saved.has(formKey(f)));
   return (
     <ul class="rows">
@@ -21,8 +23,15 @@ export function FormList({ forms }: { forms: FormModel[] }) {
         const isNext = f === next;
         return (
           // Remounted when its turn comes, so it opens by itself.
-          <Row key={`${key}${isNext ? ":next" : ""}`} title={f.title} sub={f.subtitle} defaultOpen={isNext}
-            detail={<FormView model={f} heading={false} onSaved={(summary) => setSaved((s) => new Map(s).set(key, summary))} />} />
+          <Row key={`${key}${isNext ? ":next" : ""}`} title={f.title} sub={subtitles.has(key) ? subtitles.get(key) : f.subtitle} defaultOpen={isNext}
+            detail={
+              <FormView model={f} heading={false}
+                onSubtitle={(subtitle) => setSubtitles((s) => new Map(s).set(key, subtitle))}
+                onSaved={(summary) => {
+                  setSaved((s) => new Map(s).set(key, summary));
+                  onSaved?.(f);
+                }} />
+            } />
         );
       })}
     </ul>

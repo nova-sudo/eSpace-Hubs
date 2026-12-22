@@ -190,7 +190,8 @@ export function Meter({ value, max, label }: { value: number; max: number; label
 /** A small trend line. Null points leave a gap. `label` is read out: say what moved, from what to what. */
 export function Sparkline({ values, label }: { values: ReadonlyArray<number | null>; label: string }) {
   const known = values.filter((v): v is number => v !== null);
-  if (known.length < 2) return null;
+  // Weeks with gaps on both sides would only be loose dots, not a line.
+  if (!values.some((v, i) => v !== null && i > 0 && values[i - 1] !== null)) return null;
   const min = Math.min(...known);
   const span = Math.max(...known) - min;
   const x = (i: number) => 3 + (i / (values.length - 1)) * 90;
@@ -429,7 +430,13 @@ export interface Option<V extends string | number> {
   tone?: Tone;
 }
 
-/** One of a few, all visible: 1-5 scores, P1-P4, tiers. `stacked` gives each option its own line with its hint. */
+/** Longer labels than this wrap on a phone, and a pill can't hold two lines. */
+const PILL_LABEL = 28;
+
+/**
+ * One of a few, all visible: 1-5 scores, P1-P4, tiers. `stacked` gives each
+ * option its own line with its hint. Long labels become a list of rows.
+ */
 export function Choice<V extends string | number>({ label, options, value, onChange, stacked, error, hideLabel }: {
   label: string;
   options: ReadonlyArray<Option<V>>;
@@ -440,10 +447,11 @@ export function Choice<V extends string | number>({ label, options, value, onCha
   hideLabel?: boolean;
 }) {
   const name = useId();
+  const long = !stacked && options.some((o) => o.label.length > PILL_LABEL);
   return (
     <fieldset class="field">
       <legend class={hideLabel ? "sr-only" : undefined}>{label}</legend>
-      <div class={cx("choice", stacked && "stacked")}>
+      <div class={cx("choice", stacked && "stacked", long && "list")}>
         {options.map((o) => (
           <label key={o.value} class={cx("option", o.tone && `t-${o.tone}`)}>
             <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />

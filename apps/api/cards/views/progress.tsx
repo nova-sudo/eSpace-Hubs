@@ -2,7 +2,7 @@
 
 import type { progressReport } from "../../src/modules/mcp/analysis.js";
 import {
-  Badge, Card, Header, Row, Rows, Section, Sparkline, can, mountCard, useViews, type CardProps,
+  Badge, Card, Header, Message, Row, Rows, Section, Sparkline, can, mountCard, useViews, type CardProps,
 } from "../lib/index.js";
 import { GoalView } from "../shared/goal-view.js";
 
@@ -35,9 +35,18 @@ function Trend({ data }: { data: Report }) {
   const { view, open, back } = useViews<string | null>(null);
   if (view) return <GoalView goalId={view} onBack={back} />;
   const measured = data.weeks - data.partialWeeks.length;
+  // Weeks saved before a new goal tree only hold goals that are gone now.
+  const goals = data.goals.filter((g) => g.title !== null);
   return (
     <Card>
       <Header title="Progress" sub={data.weeks === 1 ? week(data.from) : `${week(data.from)} to ${week(data.to)}, ${data.weeks} weeks`} />
+      {measured === 0 && (
+        <Message>
+          {goals.length > 0 ? "Delivery wasn't measured" : "There is nothing to compare yet. Delivery wasn't measured"} in {data.partialWeeks.map(week).join(", ")}, because the
+          dashboard wasn't opened {data.weeks === 1 ? "that week" : "in those weeks"}.
+          {goals.length === 0 && data.goals.length > 0 && " The goals saved back then have since been replaced."}
+        </Message>
+      )}
       {measured > 0 && (
         <Section title="Delivery">
           <Rows items={METRICS} render={(m) => {
@@ -61,9 +70,9 @@ function Trend({ data }: { data: Report }) {
           )}
         </Section>
       )}
-      {data.goals.length > 0 && (
+      {goals.length > 0 && (
         <Section title="Goals">
-          <Rows items={data.goals.filter((g) => g.title !== null)} render={(g) => {
+          <Rows items={goals} render={(g) => {
             const paced = g.weeksOnPace + g.weeksBehindPace;
             return (
               <Row key={g.goalId} title={g.title}

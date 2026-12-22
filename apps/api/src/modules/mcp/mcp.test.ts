@@ -140,6 +140,13 @@ test("whatsNext reports overdue goals that are not already flagged", () => {
   assert.deepEqual(out.actions.map((a) => [a.goalId, a.message]), [["g3", "Overdue by 2 days."], ["g1", "Due in 4 days."]]);
 });
 
+test("whatsNext marks automatic goals, which have nothing to log", () => {
+  const goals = [{ ...row("g1", "Ship the API", "exceeding", null), variant: "auto" }, { ...row("g3", "Docs", "behind", null), variant: "auto" }, row("g2", "Review turnaround", "behind", null)];
+  const auto = { ...health, groups: [{ ...health.groups[0]!, goals }] } as unknown as GoalHealth;
+  const out = whatsNext({ health: auto, tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
+  assert.deepEqual(out.actions.map((a) => [a.goalId, a.kind, a.automatic]), [["g3", "status", true], ["g2", "status", undefined], ["g1", "due", true]]);
+});
+
 // ─── tools through a real MCP client ────────────────────────────────
 
 const principal: McpPrincipal = {

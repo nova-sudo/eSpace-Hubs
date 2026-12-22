@@ -173,6 +173,23 @@ textarea.input { resize: vertical; }
 .stacked .option { flex-direction: column; align-items: flex-start; border-radius: 14px; }
 .option:has(:checked) .hint { color: inherit; }
 
+/* Long labels: one framed list, a radio dot before each. */
+.choice.list { flex-direction: column; flex-wrap: nowrap; gap: 0; border: 1px solid var(--field-line); border-radius: 14px; overflow: hidden; }
+.list .option {
+  justify-content: flex-start; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; font-weight: 500; text-align: start;
+}
+.list .option:first-child { border-top: 0; }
+.list .option::before {
+  content: ""; flex: none; width: 18px; height: 18px; margin-top: 1px;
+  border: 1.5px solid var(--field-line); border-radius: 50%;
+}
+.list .option:has(:checked):not([class*="t-"]) { background: var(--inset); color: var(--fg); font-weight: 600; }
+.list .option:has(:checked)::before { border: 5.5px solid var(--ink); }
+/* Two lines tell them apart; the picked one shows in full. */
+.list .option:not(:has(:checked)) span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.list .option:has(:focus-visible) { outline-offset: -3px; border-radius: 13px; }
+
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; }
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 

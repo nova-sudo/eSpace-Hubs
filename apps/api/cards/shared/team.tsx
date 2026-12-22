@@ -166,6 +166,8 @@ export function TeamPerson({ data, nav }: { data: Member; nav: Nav }) {
   const packet = s.packet;
   const merged = data.weeklyTrend.map((w) => w.merged);
   const known = merged.filter((m): m is number => m !== null);
+  // A blank, empty objective is a leftover row, not something to act on.
+  const objectives = data.objectives.filter((o) => o.title.trim() || o.goals.length > 0);
   const about = [person.department, person.level].filter(Boolean).join(", ");
   return (
     <>
@@ -182,9 +184,9 @@ export function TeamPerson({ data, nav }: { data: Member; nav: Nav }) {
           />
         )}
       </Stats>
-      {data.objectives.length === 0 && <p class="empty">{person.name} hasn't set up any goals yet.</p>}
-      {data.objectives.map((o) => (
-        <Section key={o.id} title={o.title} right={o.weightage > 0 && <span class="hint">{o.weightage}% weight</span>}>
+      {objectives.length === 0 && <p class="empty">{person.name} hasn't set up any goals yet.</p>}
+      {objectives.map((o) => (
+        <Section key={o.id} title={o.title.trim() || "Untitled objective"} right={o.weightage > 0 && <span class="hint">{o.weightage}% weight</span>}>
           <Rows
             items={o.goals}
             empty="No goals under this objective."
@@ -214,12 +216,15 @@ export function TeamPerson({ data, nav }: { data: Member; nav: Nav }) {
 const packetUrl = (appUrl: string, id: string) => `${appUrl}/manager/packets/${encodeURIComponent(id)}`;
 
 function goalLine(g: Member["objectives"][number]["goals"][number]): string {
+  const grade = g.tier && !g.tier.disputed ? `${tierName(g.tier.tier)}, ${g.tier.source === "manager" ? "graded by you" : "graded by AI"}` : null;
+  // "Graded Not achieved" as the reason only repeats the grade.
+  const reason = grade && g.reason?.startsWith("Graded ") ? null : g.reason;
   return [
     g.awaitingApproval ? "Tracker needs your approval" : null,
     g.tier?.disputed ? "Disputes your grade" : null,
     g.awaitingYourJudgement ? "Yours to judge" : null,
-    g.logged && g.logged.due > 0 ? `${g.logged.done} of ${g.logged.due} logged` : g.awaitingApproval || g.awaitingYourJudgement ? null : g.reason,
-    g.tier && !g.tier.disputed ? `${tierName(g.tier.tier)}, ${g.tier.source === "manager" ? "graded by you" : "graded by AI"}` : null,
+    g.logged && g.logged.due > 0 ? `${g.logged.done} of ${g.logged.due} logged` : g.awaitingApproval || g.awaitingYourJudgement ? null : reason,
+    grade,
   ].filter(Boolean).join(". ");
 }
 
