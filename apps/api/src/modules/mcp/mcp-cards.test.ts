@@ -30,6 +30,7 @@ async function connect(scopes: McpPrincipal["scopes"], role = "dev") {
     goalTree: async () => ({ l1s: [], assigned: [], updatedAt: null }),
     goalHealth: async () => ({ groups: [], summary: {} }) as unknown as GoalHealth,
     countUnreadNotifications: async () => 2,
+    team: {},
     myGrades: async () => ({ grades: [], history: null, current: null }),
   } as unknown as McpData;
   const server = createMcpServer(principal, data, { clientName: null, ip: null, ua: null }, {

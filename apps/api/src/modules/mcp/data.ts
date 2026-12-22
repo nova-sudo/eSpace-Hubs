@@ -4,7 +4,8 @@
  * tool layer is exercised without a database.
  *
  * Every read is scoped to the principal's (orgId, userId) — a token can
- * only ever see its own user's data.
+ * only ever see its own user's data. The one exception is `team`, a
+ * manager's own direct reports, gated by team-access.ts.
  */
 
 import { ObjectId } from "mongodb";
@@ -37,6 +38,7 @@ import {
   verdictPeriodKey,
 } from "../../lib/manager-verdicts.js";
 import type { CycleArchiveView } from "./analysis.js";
+import { mongoTeamData, type TeamData } from "./team-data.js";
 import { loadRecentWork, type RecentWork } from "./recent-work.js";
 import type { McpPrincipal } from "./tokens.js";
 
@@ -133,11 +135,15 @@ export interface McpData {
   listPastCycles(p: McpPrincipal): Promise<CycleView[]>;
   /** One archived cycle with its tree and report card; the newest when id is null. */
   pastCycle(p: McpPrincipal, id: string | null): Promise<CycleArchiveView | null>;
+  /** A manager's reads over their direct reports (manager-read-tools.ts). */
+  team?: TeamData;
 }
 
 const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
 
 export const mongoMcpData: McpData = {
+  team: mongoTeamData,
+
   async goalTree(p) {
     const tree = await getGoalsCollection().then((c) => c.findOne(scopeOf(p)));
     const root = syntheticAssignedL1(await listActiveAssignedFor(p.orgId, p.userId));

@@ -117,6 +117,15 @@ function toReportCard(u: User): ReportCard {
   };
 }
 
+/** A manager's active direct reports, by name. The roster every team view starts from. */
+export async function findDirectReports(orgId: ObjectId, managerId: ObjectId): Promise<User[]> {
+  const users = await getUsersCollection();
+  return users
+    .find({ orgId, managerId, status: { $ne: "disabled" } })
+    .sort({ displayName: 1 })
+    .toArray();
+}
+
 export async function listReportsHandler(
   req: Request,
   res: Response,
@@ -128,15 +137,7 @@ export async function listReportsHandler(
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
 
-    const users = await getUsersCollection();
-    const docs = await users
-      .find({
-        orgId: session.orgId,
-        managerId: session.userId,
-        status: { $ne: "disabled" },
-      })
-      .sort({ displayName: 1 })
-      .toArray();
+    const docs = await findDirectReports(session.orgId, session.userId);
 
     res.json({ reports: docs.map(toReportCard) });
   } catch (err) {
@@ -568,10 +569,7 @@ export async function getTeamSummaryHandler(
     if (!session) {
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
-    const users = await getUsersCollection();
-    const reports = await users
-      .find({ orgId: session.orgId, managerId: session.userId, status: { $ne: "disabled" } })
-      .toArray();
+    const reports = await findDirectReports(session.orgId, session.userId);
     const health = await Promise.all(
       reports.map((u) => computeGoalHealth(session.orgId, u, session.userId)),
     );

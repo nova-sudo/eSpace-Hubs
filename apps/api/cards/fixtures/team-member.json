@@ -1,0 +1,901 @@
+[
+  {
+    "title": "Person",
+    "result": {
+      "person": {
+        "id": "u1",
+        "name": "Mona Adel",
+        "role": "dev",
+        "department": "Engineering",
+        "level": "Senior"
+      },
+      "needsYou": [
+        "1 disputed grade",
+        "new review packet"
+      ],
+      "summary": {
+        "goals": 5,
+        "behind": 1,
+        "needsSetup": 0,
+        "noTracker": 0,
+        "byStatus": {},
+        "byTier": {},
+        "lastEntryAt": "2026-12-17T10:00:00Z",
+        "weakestGoal": {
+          "status": "behind",
+          "label": "Behind",
+          "tone": "peach",
+          "reason": "3 weeks missed",
+          "goalTitle": "Cut review turnaround"
+        },
+        "packet": {
+          "id": "p1",
+          "submittedAt": "2026-12-18T09:00:00Z",
+          "state": "new"
+        }
+      },
+      "objectives": [
+        {
+          "id": "o1",
+          "title": "Engineering excellence",
+          "weightage": 60,
+          "goals": [
+            {
+              "id": "g1",
+              "code": "",
+              "title": "Cut review turnaround below one working day",
+              "status": "behind",
+              "statusLabel": "behind",
+              "tone": "mint",
+              "reason": "3 weeks missed",
+              "logged": {
+                "done": 3,
+                "due": 6,
+                "owed": 3
+              },
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "reading": null,
+              "readingAsOf": null,
+              "tier": null,
+              "aiTier": null,
+              "awaitingApproval": false,
+              "awaitingYourJudgement": false
+            },
+            {
+              "id": "g2",
+              "code": "",
+              "title": "Automate the release checklist",
+              "status": "on-pace",
+              "statusLabel": "on-pace",
+              "tone": "mint",
+              "reason": null,
+              "logged": {
+                "done": 11,
+                "due": 11,
+                "owed": 0
+              },
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "reading": null,
+              "readingAsOf": null,
+              "tier": {
+                "tier": "achieved",
+                "source": "manager",
+                "gradedAt": "2026-12-10T00:00:00Z",
+                "disputed": true
+              },
+              "aiTier": null,
+              "awaitingApproval": false,
+              "awaitingYourJudgement": false
+            },
+            {
+              "id": "g3",
+              "code": "",
+              "title": "Raise merged PR throughput",
+              "status": "auto",
+              "statusLabel": "auto",
+              "tone": "mint",
+              "reason": null,
+              "logged": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "reading": null,
+              "readingAsOf": null,
+              "tier": {
+                "tier": "over_achieved",
+                "source": "ai",
+                "gradedAt": "2026-12-10T00:00:00Z",
+                "disputed": false
+              },
+              "aiTier": null,
+              "awaitingApproval": false,
+              "awaitingYourJudgement": false
+            }
+          ]
+        },
+        {
+          "id": "o2",
+          "title": "Growth",
+          "weightage": 40,
+          "goals": [
+            {
+              "id": "g4",
+              "code": "",
+              "title": "Mentoring plan",
+              "status": "needs-setup",
+              "statusLabel": "needs-setup",
+              "tone": "mint",
+              "reason": "Waiting for approval",
+              "logged": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "reading": null,
+              "readingAsOf": null,
+              "tier": null,
+              "aiTier": null,
+              "awaitingApproval": true,
+              "awaitingYourJudgement": false
+            },
+            {
+              "id": "g5",
+              "code": "",
+              "title": "Lead a cross-team project",
+              "status": "needs-setup",
+              "statusLabel": "needs-setup",
+              "tone": "mint",
+              "reason": "Someone else judges it",
+              "logged": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "reading": null,
+              "readingAsOf": null,
+              "tier": null,
+              "aiTier": null,
+              "awaitingApproval": false,
+              "awaitingYourJudgement": true
+            }
+          ]
+        }
+      ],
+      "weeklyTrend": [
+        {
+          "week": "W40-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 3,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W41-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 4,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W42-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": null,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W43-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 6,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W44-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 5,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W45-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 7,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W46-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 8,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W47-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 6,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W48-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 9,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W49-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 8,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W50-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 7,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        },
+        {
+          "week": "W51-2026",
+          "capturedAt": "2026-12-01T00:00:00Z",
+          "capturedBy": "visit",
+          "partial": false,
+          "merged": 10,
+          "reviews": 2,
+          "goalsTracked": 3,
+          "goalsMet": 2
+        }
+      ]
+    },
+    "calls": {
+      "answer_grade_dispute": {},
+      "set_goal_grade": {},
+      "decide_approval": {},
+      "team_member": {
+        "person": {
+          "id": "u1",
+          "name": "Mona Adel",
+          "role": "dev",
+          "department": "Engineering",
+          "level": "Senior"
+        },
+        "needsYou": [
+          "1 disputed grade",
+          "new review packet"
+        ],
+        "summary": {
+          "goals": 5,
+          "behind": 1,
+          "needsSetup": 0,
+          "noTracker": 0,
+          "byStatus": {},
+          "byTier": {},
+          "lastEntryAt": "2026-12-17T10:00:00Z",
+          "weakestGoal": {
+            "status": "behind",
+            "label": "Behind",
+            "tone": "peach",
+            "reason": "3 weeks missed",
+            "goalTitle": "Cut review turnaround"
+          },
+          "packet": {
+            "id": "p1",
+            "submittedAt": "2026-12-18T09:00:00Z",
+            "state": "new"
+          }
+        },
+        "objectives": [
+          {
+            "id": "o1",
+            "title": "Engineering excellence",
+            "weightage": 60,
+            "goals": [
+              {
+                "id": "g1",
+                "code": "",
+                "title": "Cut review turnaround below one working day",
+                "status": "behind",
+                "statusLabel": "behind",
+                "tone": "mint",
+                "reason": "3 weeks missed",
+                "logged": {
+                  "done": 3,
+                  "due": 6,
+                  "owed": 3
+                },
+                "cadence": "weekly",
+                "entries": 3,
+                "lastActivityAt": null,
+                "reading": null,
+                "readingAsOf": null,
+                "tier": null,
+                "aiTier": null,
+                "awaitingApproval": false,
+                "awaitingYourJudgement": false
+              },
+              {
+                "id": "g2",
+                "code": "",
+                "title": "Automate the release checklist",
+                "status": "on-pace",
+                "statusLabel": "on-pace",
+                "tone": "mint",
+                "reason": null,
+                "logged": {
+                  "done": 11,
+                  "due": 11,
+                  "owed": 0
+                },
+                "cadence": "weekly",
+                "entries": 3,
+                "lastActivityAt": null,
+                "reading": null,
+                "readingAsOf": null,
+                "tier": {
+                  "tier": "achieved",
+                  "source": "manager",
+                  "gradedAt": "2026-12-10T00:00:00Z",
+                  "disputed": true
+                },
+                "aiTier": null,
+                "awaitingApproval": false,
+                "awaitingYourJudgement": false
+              },
+              {
+                "id": "g3",
+                "code": "",
+                "title": "Raise merged PR throughput",
+                "status": "auto",
+                "statusLabel": "auto",
+                "tone": "mint",
+                "reason": null,
+                "logged": null,
+                "cadence": "weekly",
+                "entries": 3,
+                "lastActivityAt": null,
+                "reading": null,
+                "readingAsOf": null,
+                "tier": {
+                  "tier": "over_achieved",
+                  "source": "ai",
+                  "gradedAt": "2026-12-10T00:00:00Z",
+                  "disputed": false
+                },
+                "aiTier": null,
+                "awaitingApproval": false,
+                "awaitingYourJudgement": false
+              }
+            ]
+          },
+          {
+            "id": "o2",
+            "title": "Growth",
+            "weightage": 40,
+            "goals": [
+              {
+                "id": "g4",
+                "code": "",
+                "title": "Mentoring plan",
+                "status": "needs-setup",
+                "statusLabel": "needs-setup",
+                "tone": "mint",
+                "reason": "Waiting for approval",
+                "logged": null,
+                "cadence": "weekly",
+                "entries": 3,
+                "lastActivityAt": null,
+                "reading": null,
+                "readingAsOf": null,
+                "tier": null,
+                "aiTier": null,
+                "awaitingApproval": true,
+                "awaitingYourJudgement": false
+              },
+              {
+                "id": "g5",
+                "code": "",
+                "title": "Lead a cross-team project",
+                "status": "needs-setup",
+                "statusLabel": "needs-setup",
+                "tone": "mint",
+                "reason": "Someone else judges it",
+                "logged": null,
+                "cadence": "weekly",
+                "entries": 3,
+                "lastActivityAt": null,
+                "reading": null,
+                "readingAsOf": null,
+                "tier": null,
+                "aiTier": null,
+                "awaitingApproval": false,
+                "awaitingYourJudgement": true
+              }
+            ]
+          }
+        ],
+        "weeklyTrend": [
+          {
+            "week": "W40-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 3,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W41-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 4,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W42-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": null,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W43-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 6,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W44-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 5,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W45-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 7,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W46-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 8,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W47-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 6,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W48-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 9,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W49-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 8,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W50-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 7,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          },
+          {
+            "week": "W51-2026",
+            "capturedAt": "2026-12-01T00:00:00Z",
+            "capturedBy": "visit",
+            "partial": false,
+            "merged": 10,
+            "reviews": 2,
+            "goalsTracked": 3,
+            "goalsMet": 2
+          }
+        ]
+      },
+      "team_goal": {
+        "person": {
+          "id": "u1",
+          "name": "Mona Adel"
+        },
+        "goal": {
+          "id": "g2",
+          "code": "E-2",
+          "title": "Automate the release checklist",
+          "category": "eng"
+        },
+        "l1": {
+          "id": "o1",
+          "code": "",
+          "title": "Engineering excellence",
+          "category": "eng"
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "kindLabel": "Counter",
+          "variant": "manual",
+          "cadence": "weekly",
+          "tiers": [
+            {
+              "key": "not_achieved",
+              "criterion": "Fewer than 5 steps automated"
+            },
+            {
+              "key": "achieved",
+              "criterion": "5 to 9 steps automated"
+            },
+            {
+              "key": "over_achieved",
+              "criterion": "10 or more, used by one other team"
+            },
+            {
+              "key": "role_model",
+              "criterion": "The whole checklist runs itself and other teams adopt it"
+            }
+          ]
+        },
+        "ai": {
+          "tier": "over_achieved",
+          "reasoning": "Eleven steps are automated and the platform team has used the script since October.",
+          "confidence": "high",
+          "gradedAt": "2026-12-09T00:00:00Z"
+        },
+        "manager": {
+          "tier": "achieved",
+          "note": "Solid work. I'd like to see wider use.",
+          "gradedByName": "Test Manager",
+          "gradedAt": "2026-12-10T00:00:00Z",
+          "ack": {
+            "at": "2026-12-12T00:00:00Z",
+            "disagree": true,
+            "note": "The platform team has used it since October"
+          }
+        },
+        "entries": [],
+        "entryCount": 11,
+        "rubric": null,
+        "windows": [
+          {
+            "key": "w51",
+            "label": "W51",
+            "total": 2,
+            "entries": 1,
+            "unit": "steps"
+          },
+          {
+            "key": "w50",
+            "label": "W50",
+            "total": 1,
+            "entries": 1,
+            "unit": "steps"
+          },
+          {
+            "key": "w49",
+            "label": "W49",
+            "total": 3,
+            "entries": 1,
+            "unit": "steps"
+          },
+          {
+            "key": "w48",
+            "label": "W48",
+            "total": 1,
+            "entries": 1,
+            "unit": "steps"
+          },
+          {
+            "key": "w47",
+            "label": "W47",
+            "total": 2,
+            "entries": 1,
+            "unit": "steps"
+          },
+          {
+            "key": "w46",
+            "label": "W46",
+            "total": 2,
+            "entries": 1,
+            "unit": "steps"
+          }
+        ],
+        "evidence": [
+          {
+            "ts": "2026-12-15T00:00:00Z",
+            "from": null,
+            "text": "Release notes step now runs in CI",
+            "kind": "text"
+          },
+          {
+            "ts": "2026-12-08T00:00:00Z",
+            "from": "Link",
+            "text": "https://github.com/acme/release-tools/pull/118",
+            "kind": "link"
+          }
+        ],
+        "awaitingApproval": false,
+        "gradeId": "e2",
+        "gradePeriod": "2026",
+        "gradeHistory": [
+          {
+            "periodKey": "2026-H1",
+            "tier": "not_achieved",
+            "gradedByName": "Test Manager",
+            "gradedAt": "2026-06-28T00:00:00Z"
+          },
+          {
+            "periodKey": "2026",
+            "tier": "achieved",
+            "gradedByName": "Test Manager",
+            "gradedAt": "2026-12-10T00:00:00Z"
+          }
+        ]
+      },
+      "waiting_on_me": {
+        "total": 5,
+        "counts": {
+          "disputes": 1,
+          "approvals": 2,
+          "packets": 1,
+          "judgements": 1
+        },
+        "items": [
+          {
+            "kind": "dispute",
+            "person": {
+              "id": "u1",
+              "name": "Mona Adel"
+            },
+            "goal": {
+              "id": "g2",
+              "title": "Automate the release checklist"
+            },
+            "since": "2026-12-12T00:00:00Z",
+            "detail": "The platform team has used it since October"
+          },
+          {
+            "kind": "approval",
+            "person": {
+              "id": "u2",
+              "name": "Karim Hassan"
+            },
+            "goal": {
+              "id": "g4",
+              "title": "Mentoring plan"
+            },
+            "since": "2026-12-09T00:00:00Z",
+            "detail": "New tracker needs your approval"
+          },
+          {
+            "kind": "approval",
+            "person": {
+              "id": "u2",
+              "name": "Karim Hassan"
+            },
+            "goal": {
+              "id": "g6",
+              "title": "Learn Kubernetes operations and pass the CKA exam"
+            },
+            "since": "2026-12-19T00:00:00Z",
+            "detail": "New tracker needs your approval"
+          },
+          {
+            "kind": "packet",
+            "person": {
+              "id": "u1",
+              "name": "Mona Adel"
+            },
+            "goal": null,
+            "since": "2026-12-18T09:00:00Z",
+            "detail": "Review packet you haven't opened",
+            "packetId": "p1"
+          },
+          {
+            "kind": "judgement",
+            "person": {
+              "id": "u3",
+              "name": "Omar Abdelrahman-Fathallah"
+            },
+            "goal": {
+              "id": "g5",
+              "title": "Lead a cross-team project"
+            },
+            "since": null,
+            "detail": "This goal is yours to judge"
+          }
+        ]
+      },
+      "list_approvals": {
+        "count": 2,
+        "approvals": [
+          {
+            "user": {
+              "id": "u1",
+              "name": "Mona Adel",
+              "department": "Platform"
+            },
+            "goal": {
+              "id": "g4",
+              "title": "Mentoring plan",
+              "category": "eng"
+            },
+            "submittedAt": "2026-12-17T09:00:00Z",
+            "waitingDays": 5,
+            "cadence": "monthly",
+            "fields": [
+              {
+                "kind": "text",
+                "label": "Talk topic"
+              },
+              {
+                "kind": "link",
+                "label": "Slides"
+              },
+              {
+                "kind": "scale",
+                "label": "Audience score"
+              }
+            ],
+            "automatic": [
+              {
+                "label": "Talks page",
+                "description": "Checks docs/talks.md exists in espace/hubs (GitHub)",
+                "provider": "github"
+              }
+            ],
+            "periods": [
+              {
+                "label": "January talk",
+                "dueAt": "2027-01-28"
+              },
+              {
+                "label": "February talk",
+                "dueAt": "2027-02-28"
+              },
+              {
+                "label": "March talk",
+                "dueAt": "2027-03-28"
+              },
+              {
+                "label": "April talk",
+                "dueAt": "2027-04-28"
+              },
+              {
+                "label": "May talk",
+                "dueAt": "2027-05-28"
+              },
+              {
+                "label": "June talk",
+                "dueAt": "2027-06-28"
+              }
+            ],
+            "levels": {
+              "not_achieved": "Fewer than 2 talks",
+              "achieved": "3 talks with slides shared",
+              "over_achieved": "5 talks, one outside the team",
+              "role_model": "6 talks and coached another speaker"
+            },
+            "levelsPerPeriod": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "title": "No goals",
+    "result": {
+      "person": {
+        "id": "u1",
+        "name": "Mona Adel",
+        "role": "dev",
+        "department": "Engineering",
+        "level": "Senior"
+      },
+      "needsYou": [],
+      "summary": {
+        "goals": 0,
+        "behind": 0,
+        "needsSetup": 0,
+        "noTracker": 0,
+        "byStatus": {},
+        "byTier": {},
+        "lastEntryAt": null,
+        "weakestGoal": {
+          "status": "behind",
+          "label": "Behind",
+          "tone": "peach",
+          "reason": "3 weeks missed",
+          "goalTitle": "Cut review turnaround"
+        },
+        "packet": null
+      },
+      "objectives": [],
+      "weeklyTrend": []
+    }
+  },
+  {
+    "title": "No access",
+    "error": "Only managers can see team data."
+  }
+]
