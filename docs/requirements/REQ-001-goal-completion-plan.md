@@ -31,9 +31,9 @@ Assumptions (each is a risk until confirmed):
 
 | # | Assumption | Who confirms | By when |
 | --- | --- | --- | --- |
-| A1 | The page appears wherever the Goals page does (Dev and QA hubs) | Abdelrahman | Before REQ-001.2 starts |
-| A2 | One plan per person. A new year replaces it and nothing is archived | Abdelrahman | Before REQ-001.3 starts |
-| A3 | The plan never changes a grade | Abdelrahman | Before REQ-001.1 starts |
+| A1 | The page appears wherever the Goals page does (Dev and QA hubs) | Abdelrahman, confirmed 22 Dec 2026 | Done |
+| A2 | One plan per person. A new year replaces it and nothing is archived | Abdelrahman, confirmed 22 Dec 2026 | Done |
+| A3 | The plan never changes a grade | Abdelrahman, confirmed 22 Dec 2026 | Done |
 
 ## 2. Classify
 
@@ -105,7 +105,7 @@ Data and contracts:
 - Depends on: –
 - Design (link · version date): –
 - Estimate, including the items below: 5 points
-- Done when: [ ] tests  [ ] accessibility check (not applicable)  [ ] analytics (not applicable)  [ ] docs  [ ] reviewed
+- Done when: [x] tests  [ ] accessibility check (not applicable)  [ ] analytics (not applicable)  [x] docs  [ ] reviewed
 
 ### REQ-001.2 · Open the Plan page
 
@@ -229,4 +229,6 @@ Every clause has a task. Every task has a clause.
 
 | Date | What was added | Kind | Bottleneck (1-9) | Where it went |
 | --- | --- | --- | --- | --- |
-|  |  | missing requirement / new request / defect |  | this ticket / new ticket |
+| 22 Dec 2026 | REQ-001.1: reading the plan must also name the goals that can't be planned, and why. REQ-001.2 needs it, but the contract left it out | missing requirement | 4 | this ticket |
+| 22 Dec 2026 | REQ-001.1: ticking an action must return the plan's new version, or the next save from the same tab is refused as out of date | missing requirement | 4 | this ticket |
+| 22 Dec 2026 | REQ-001.1: a date that doesn't exist, such as 31 February, must be refused. Only the length limits were written down | missing requirement | 1 | this ticket |
