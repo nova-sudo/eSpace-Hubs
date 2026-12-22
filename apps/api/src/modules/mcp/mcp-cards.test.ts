@@ -9,7 +9,8 @@ import { ObjectId } from "mongodb";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { User } from "../../db/types.js";
-import type { GoalHealth, McpData } from "./data.js";
+import type { GoalHealth, GoalTreeView, McpData } from "./data.js";
+import { gradesView } from "./review-tools.js";
 import { createMcpServer } from "./server.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import type { McpPrincipal } from "./tokens.js";
@@ -29,6 +30,7 @@ async function connect(scopes: McpPrincipal["scopes"], role = "dev") {
     goalTree: async () => ({ l1s: [], assigned: [], updatedAt: null }),
     goalHealth: async () => ({ groups: [], summary: {} }) as unknown as GoalHealth,
     countUnreadNotifications: async () => 2,
+    myGrades: async () => ({ grades: [], history: null, current: null }),
   } as unknown as McpData;
   const server = createMcpServer(principal, data, { clientName: null, ip: null, ua: null }, {
     now: () => now,
@@ -63,6 +65,17 @@ test("every tool's card is a page the server serves, and every page is used", as
     // One script block: a stray "</script" in the bundle would cut it short.
     assert.equal(page.text.match(/<\/script/gi)?.length, 1);
   }
+});
+
+test("grades carry the goal's title, or null once the goal is gone", () => {
+  const grade = { tier: "achieved", note: "", gradedBy: null, gradedAt: "2026-12-01", periodKey: "2026", eventId: null, ack: null };
+  const tree = {
+    l1s: [{ id: "o1", title: "Delivery", l2s: [{ id: "g1", title: "Ship the API" }] }],
+    assigned: [],
+    updatedAt: null,
+  } as unknown as GoalTreeView;
+  const out = gradesView({ grades: [{ ...grade, goalId: "g1" }, { ...grade, goalId: "old" }], history: null, current: null }, tree);
+  assert.deepEqual(out.grades.map((g) => g.title), ["Ship the API", null]);
 });
 
 test("results stay JSON text, with card info only in _meta", async () => {
