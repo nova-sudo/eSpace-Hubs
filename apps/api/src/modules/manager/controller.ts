@@ -67,6 +67,7 @@ import { HttpError } from "../../middleware/error-handler.js";
 import {
   contextComplete,
   delegatedJudge,
+  displayedVerdict,
   deriveStatus,
   goalReadiness,
   specKindLabel,
@@ -408,7 +409,8 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
       goals: (l1.l2s ?? []).map((l2): GoalRow => {
         const spec = specMap.get(l2.id) ?? null;
         const answers = ctxMap.get(l2.id) ?? {};
-        const readiness = goalReadiness(spec, contextComplete(spec, answers));
+        const answered = contextComplete(spec, answers);
+        const readiness = goalReadiness(spec, answered);
         const variant = specVariant(spec);
         const act = activityMap.get(l2.id) ?? null;
         const entryCount = act?.count ?? 0;
@@ -416,6 +418,7 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
         const judge = delegatedJudge(spec);
         const mv = managerVerdictMap.get(l2.id) ?? null;
         const aiv = verdictMap.get(l2.id) ?? null;
+        const shown = displayedVerdict({ spec, contextComplete: answered, manager: mv, ai: aiv });
         const shared = sharedGoalStatus({
           spec,
           readiness,
@@ -426,7 +429,7 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
           lockedKeys: locksByGoal.get(l2.id) ?? new Set(),
           createdAt: trackerStart.get(l2.id) ?? null,
           hireDate,
-          tier: mv?.tier ?? aiv?.verdict.tier ?? null,
+          tier: shown ? (shown.source === "manager" ? shown.verdict.tier : shown.verdict.verdict.tier) : null,
           now,
         });
         const status = shared.status;
@@ -441,12 +444,12 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
               gradedByName: mv.gradedByName,
               ack: ackToJson(mv.ack),
             }
-          : aiv
+          : shown?.source === "ai"
             ? {
-                tier: aiv.verdict.tier,
-                confidence: aiv.verdict.confidence,
-                reasoning: aiv.verdict.reasoning,
-                gradedAt: aiv.gradedAt.toISOString(),
+                tier: shown.verdict.verdict.tier,
+                confidence: shown.verdict.verdict.confidence,
+                reasoning: shown.verdict.verdict.reasoning,
+                gradedAt: shown.verdict.gradedAt.toISOString(),
                 source: "ai" as const,
                 gradedByName: null,
               }
@@ -609,7 +612,13 @@ export async function getReportGoalDetailHandler(
  * drawer and the MCP `get_goal` tool (where target is the caller).
  * Throws 404 when the goal is not in the target's tree.
  */
-export async function computeGoalDetail(orgId: ObjectId, target: User, goalId: string) {
+/** `asOwner`: the person is reading their own goal, not a manager reading a report's. */
+export async function computeGoalDetail(
+  orgId: ObjectId,
+  target: User,
+  goalId: string,
+  { asOwner = false }: { asOwner?: boolean } = {},
+) {
   const scope = { orgId, userId: target._id };
 
   const [tree, specDoc, aiDoc, managerVerdictMap, inputs, totalEntryCount] =
@@ -686,11 +695,15 @@ export async function computeGoalDetail(orgId: ObjectId, target: User, goalId: s
   }
 
   const mv = managerVerdictMap.get(goalId) ?? null;
+  const spec = specDoc?.spec ?? null;
+  const answers = asOwner
+    ? await getGoalContextCollection().then((c) => c.findOne({ ...scope, goalId }))
+    : null;
 
   const detail = buildGoalDetail({
     l2,
     l1,
-    spec: specDoc?.spec ?? null,
+    spec,
     aiVerdict: aiDoc ? { verdict: aiDoc.verdict, gradedAt: aiDoc.gradedAt } : null,
     managerVerdict: mv
       ? {
@@ -705,6 +718,7 @@ export async function computeGoalDetail(orgId: ObjectId, target: User, goalId: s
     totalEntryCount,
     allEntries,
     rubric,
+    owner: asOwner ? { contextComplete: contextComplete(spec, answers?.answers ?? {}) } : undefined,
   });
 
   return detail;

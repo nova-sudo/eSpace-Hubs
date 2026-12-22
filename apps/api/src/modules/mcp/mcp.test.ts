@@ -22,7 +22,7 @@ import {
   parseBearerToken,
   type McpPrincipal,
 } from "./tokens.js";
-import { goalListView, whatsNext } from "./views.js";
+import { goalHealthView, goalListView, whatsNext } from "./views.js";
 
 // ─── tokens ──────────────────────────────────────────────────────────
 
@@ -115,6 +115,12 @@ test("goalListView flattens the tree and counts goals", () => {
   assert.equal(v.totals.objectives, 1);
   assert.equal(v.totals.goals, 3);
   assert.deepEqual(v.objectives[0]!.goals.map((g) => g.id), ["g1", "g2", "g3"]);
+});
+
+test("goalHealthView says a delegated goal is delegated, not that it needs setup", () => {
+  const goals = [{ ...row("g1", "Restore", "needs-setup", null), readiness: "delegated" }, row("g2", "Docs", "needs-setup", null)];
+  const v = goalHealthView({ ...health, groups: [{ ...health.groups[0]!, goals }] } as unknown as GoalHealth);
+  assert.deepEqual(v.objectives[0]!.goals.map((g) => [g.statusLabel, g.delegated]), [["Delegated", true], ["needs-setup", false]]);
 });
 
 test("whatsNext puts worst status first, then due dates, then notifications, without repeats", () => {

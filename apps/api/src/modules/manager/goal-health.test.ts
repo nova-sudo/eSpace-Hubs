@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { sharedGoalStatus } from "./goal-health.js";
+import { displayedVerdict, sharedGoalStatus } from "./goal-health.js";
 import { aggregateWindows } from "./goal-detail.js";
 
 const noon = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
@@ -85,4 +85,27 @@ test("grade drawer readings are summed per window, newest first", () => {
       ["W39", 2, 1, "h"],
     ],
   );
+});
+
+// ─── which grade counts ──────────────────────────────────────────────
+
+const AI = { tier: "not_achieved" };
+const MANAGER = { tier: "achieved" };
+
+test("an AI grade doesn't count on a delegated goal, the manager's does", () => {
+  const spec = { ...counter, delegated: { delegated: true } };
+  assert.equal(displayedVerdict({ spec, contextComplete: true, manager: null, ai: AI }), null);
+  assert.deepEqual(displayedVerdict({ spec, contextComplete: true, manager: MANAGER, ai: AI }), { source: "manager", verdict: MANAGER });
+});
+
+test("an AI grade doesn't count on an untrackable goal or before its setup questions are answered", () => {
+  const asks = { ...counter, context: { required: true, questions: [{ id: "q" }] } };
+  assert.equal(displayedVerdict({ spec: { ...counter, untrackable: { reason: "No data" } }, contextComplete: true, manager: null, ai: AI }), null);
+  assert.equal(displayedVerdict({ spec: asks, contextComplete: false, manager: null, ai: AI }), null);
+  assert.deepEqual(displayedVerdict({ spec: asks, contextComplete: true, manager: null, ai: AI }), { source: "ai", verdict: AI });
+});
+
+test("an AI grade counts again once a goal is taken back", () => {
+  const spec = { ...counter, delegated: { delegated: false } };
+  assert.deepEqual(displayedVerdict({ spec, contextComplete: true, manager: null, ai: AI }), { source: "ai", verdict: AI });
 });
