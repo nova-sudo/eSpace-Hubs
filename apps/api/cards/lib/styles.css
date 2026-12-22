@@ -148,6 +148,8 @@ legend { margin-bottom: 6px; }
   font-size: 16px; background: var(--inset);
   border: 1px solid var(--field-line); border-radius: 14px;
 }
+.file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.file strong { overflow-wrap: anywhere; }
 .input::placeholder { color: var(--muted); }
 .input[aria-invalid] { border-color: var(--bad-text); }
 textarea.input { resize: vertical; }

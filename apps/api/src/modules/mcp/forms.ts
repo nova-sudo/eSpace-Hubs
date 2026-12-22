@@ -17,6 +17,7 @@ import type { RawEntry } from "./data.js";
 import { checklistState, periodForm, planGrid, pickWindow, type FormField as PeriodField } from "./entries.js";
 import type { FieldControl, FieldOption, FormField, FormModel } from "./form-model.js";
 import { loggingGuide, SEVERITIES, type LoggingGuide } from "./logging.js";
+import { isDevelopmentPlan } from "./plan-goal.js";
 import type { RecentWork } from "./recent-work.js";
 
 type Obj = Record<string, unknown>;
@@ -369,14 +370,40 @@ export function goalForm(
 // ─── trackers ────────────────────────────────────────────────────────
 
 /** Choose how a goal is tracked: let the analyst pick, or describe it. */
-export function trackerSetupForm(goal: { id: string; title: string }, current: string | null): FormModel {
+export function trackerSetupForm(
+  goal: { id: string; title: string },
+  current: string | null,
+  /** The user may send a plan document to the composer. */
+  documents = true,
+): FormModel {
   const args = { goal_id: goal.id };
-  return {
-    kind: "tracker",
+  const replaces = current ? "Saving a new tracker replaces the current one. Logged entries stay." : null;
+  const plan = documents && isDevelopmentPlan(goal.title);
+  const base = {
+    kind: "tracker" as const,
     goalId: goal.id,
     title: goal.title,
     subtitle: current ? `Tracked now: ${current}` : "No tracker yet",
-    message: current ? "Saving a new tracker replaces the current one. Logged entries stay." : null,
+  };
+  if (plan) {
+    return {
+      ...base,
+      message: ["Upload your plan. The tracker is built from its periods and milestones.", replaces].filter(Boolean).join(" "),
+      fields: [{ path: ["document_text"], label: "Your development plan", control: "document", value: "" }],
+      actions: [
+        {
+          label: "Build the tracker",
+          tool: "preview_tracker",
+          args: { ...args, mode: "describe" },
+          style: "primary",
+          requires: ["document_text"],
+        },
+      ],
+    };
+  }
+  return {
+    ...base,
+    message: replaces,
     fields: [
       {
         path: ["description"],
@@ -387,7 +414,9 @@ export function trackerSetupForm(goal: { id: string; title: string }, current: s
         help: "For example: one talk each quarter, with a link to the slides.",
         more: true,
       },
-      { path: ["document_text"], label: "Plan document text, if you have one", control: "textarea", value: "", maxLength: 20_000, more: true },
+      ...(documents
+        ? [{ path: ["document_text"], label: "Plan document, if you have one", control: "document" as const, value: "", more: true }]
+        : []),
     ],
     actions: [
       { label: "Suggest a tracker", tool: "preview_tracker", args: { ...args, mode: "analyze" }, style: "primary", fields: [] },

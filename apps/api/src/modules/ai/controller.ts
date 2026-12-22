@@ -40,6 +40,7 @@ import {
   MAX_EXTRACTED_CHARS,
   type ExtractResult,
 } from "./extract/limits.js";
+import { extractDocumentLazily } from "./extract/lazy.js";
 import {
   chatSchema,
   gradePrSchema,
@@ -2613,7 +2614,7 @@ export async function composeWidgetHandler(
  * message and fall back to a generic one only for a non-ExtractError, where
  * the message really is untrusted.
  */
-function toExtractHttpError(err: unknown): HttpError {
+export function toExtractHttpError(err: unknown): HttpError {
   if (err instanceof HttpError) return err;
   const authored = err instanceof ExtractError ? err.message : "";
   const code = err instanceof ExtractError ? err.code : "extract_failed";
@@ -2701,25 +2702,10 @@ export async function extractAttachmentHandler(
 
     await assertDocumentEgressAllowed(session.userId);
 
-    // Loaded through an edge the bundler is told to ignore, so the module
-    // graph of this file never reaches run-in-worker.ts's `new Worker(...)`.
-    // A plain `await import()` is NOT enough — a dynamic import is still a
-    // static edge, and Turbopack follows it, then chokes trying to build a
-    // context module around the runtime-computed worker path.
-    //
-    // This is server-only code by nature (worker_threads + binary parsers) and
-    // could never run in the bundled Next serverless context regardless: the
-    // worker file simply isn't there. Excluding it is the correct outcome, not
-    // a workaround — the route is only ever reached in the real API process.
-    const extractModule = "./extract/index.js";
-    const { extractDocument } = await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ extractModule
-    );
-
     const startedAt = Date.now();
     let extracted: ExtractResult;
     try {
-      extracted = await extractDocument(
+      extracted = await extractDocumentLazily(
         file.buffer,
         file.originalname,
         file.mimetype,

@@ -58,7 +58,9 @@ progress_report (weekly trends) and compare_cycles (against an archived cycle). 
 grade_goal_tier and grade_pr run the app's own agents; they save nothing and are limited per hour.
 To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
 description or plan document), show the preview, then save_tracker once the user agrees. Build-your-own
-trackers wait for the manager's approval.
+trackers wait for the manager's approval. A personal development plan (PDP) goal needs the user's plan document:
+ask them to attach it and pass its text, or let them upload it in open_tracker_setup.
+If their goals are in Zoho, offer to read them there with your browser tools, in the browser where they are signed in.
 Unless a tool says otherwise, data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.

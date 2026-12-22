@@ -598,6 +598,97 @@
     }
   },
   {
+    "title": "Goals: add, with goals already there",
+    "input": {
+      "process": "goals"
+    },
+    "result": {
+      "heading": "What do you want to do?",
+      "processes": [
+        {
+          "id": "connect",
+          "title": "Connect your tools",
+          "about": "So your work is counted for you",
+          "done": 3,
+          "total": 3,
+          "now": null
+        },
+        {
+          "id": "goals",
+          "title": "Add your goals and analyze them",
+          "about": "From your document to a tracker on every goal",
+          "done": 2,
+          "total": 4,
+          "now": "Set up a tracker for each goal"
+        },
+        {
+          "id": "evidence",
+          "title": "Prepare your evidence",
+          "about": "Your best work, matched to your goals",
+          "done": 0,
+          "total": 4,
+          "now": "Log what you owe"
+        },
+        {
+          "id": "plan",
+          "title": "Goal Completion Plan",
+          "about": "What to do, and by when, to reach the tier you want",
+          "done": 0,
+          "total": 3,
+          "now": "Choose where each goal should end"
+        }
+      ],
+      "process": {
+        "id": "goals",
+        "title": "Add your goals and analyze them",
+        "about": "From your document to a tracker on every goal",
+        "done": 0,
+        "total": 4,
+        "now": "Add your goals",
+        "steps": [
+          {
+            "id": "add",
+            "title": "Add your goals",
+            "state": "now",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "review",
+            "title": "Check weights and dates",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "trackers",
+            "title": "Set up a tracker for each goal",
+            "state": "later",
+            "note": null,
+            "how": ""
+          },
+          {
+            "id": "questions",
+            "title": "Answer the trackers' questions",
+            "state": "later",
+            "note": null,
+            "how": ""
+          }
+        ],
+        "then": {
+          "id": "evidence",
+          "title": "Prepare your evidence"
+        },
+        "notes": [],
+        "goals": {
+          "objectives": 2,
+          "goals": 3,
+          "questions": []
+        }
+      }
+    }
+  },
+  {
     "title": "Goals: weights and dates",
     "input": {
       "process": "goals"

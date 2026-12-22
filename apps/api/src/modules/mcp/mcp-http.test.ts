@@ -12,9 +12,11 @@ import { ObjectId } from "mongodb";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { User } from "../../db/types.js";
+import { buildApp } from "../../app.js";
 import type { McpData } from "./data.js";
+import { MAX_CARD_DOCUMENT_BYTES } from "./form-model.js";
 import type { McpAgents } from "./agents.js";
-import { buildMcpHandler, type McpHandlerDeps } from "./routes.js";
+import { buildMcpHandler, mcpBody, type McpHandlerDeps } from "./routes.js";
 import type { McpPrincipal } from "./tokens.js";
 
 const GOOD = "esh_mcp_" + "a".repeat(43);
@@ -43,7 +45,6 @@ const data = {
 async function startServer(extra: Partial<McpHandlerDeps> = {}) {
   const clients: Array<string | null> = [];
   const app = express();
-  app.use(express.json() as unknown as express.RequestHandler);
   const handler = buildMcpHandler({
     resolvePrincipal: async (auth, clientName) => {
       clients.push(clientName);
@@ -53,7 +54,7 @@ async function startServer(extra: Partial<McpHandlerDeps> = {}) {
     audit: async () => {},
     ...extra,
   });
-  app.post("/mcp", (req, res, next) => {
+  app.post("/mcp", mcpBody, (req, res, next) => {
     void handler(req, res, next);
   });
   const server = app.listen(0);
@@ -71,7 +72,7 @@ test("a client with a valid token initializes, lists tools and calls one over HT
     }),
   );
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 14);
+  assert.equal(tools.length, 15);
   const res = (await client.callTool({ name: "whats_next", arguments: {} })) as {
     content: Array<{ text: string }>;
   };
@@ -134,7 +135,7 @@ test("a tool that outlasts the proxy's idle limit still answers through it", asy
     data: {
       ...data,
       goalTree: async () => ({
-        l1s: [{ id: "l1", title: "Growth", l2s: [{ id: "g1", title: "PDP" }] }],
+        l1s: [{ id: "l1", title: "Growth", l2s: [{ id: "g1", title: "Give talks" }] }],
         assigned: [],
         updatedAt: null,
       }),
@@ -170,4 +171,35 @@ test("a tool that outlasts the proxy's idle limit still answers through it", asy
     await proxy.close();
     await srv.close();
   }
+});
+
+test("a plan document of a few MB fits in one call, and only on this endpoint", async () => {
+  let bytes = 0;
+  const agents = {
+    readDocument: async (f: { bytes: Buffer }) => {
+      bytes = f.bytes.length;
+      return { text: "Jan: learn Rust.", truncated: false, warnings: [] };
+    },
+  } as unknown as McpAgents;
+  const srv = await startServer({ agents });
+  const client = new Client({ name: "http-test", version: "1.0" });
+  await client.connect(new StreamableHTTPClientTransport(srv.url, { requestInit: { headers: { Authorization: `Bearer ${GOOD}` } } }));
+  const file = Buffer.alloc(MAX_CARD_DOCUMENT_BYTES, 1);
+  const res = await client.callTool({ name: "read_plan_document", arguments: { filename: "plan.pdf", content_base64: file.toString("base64") } });
+  assert.ok(!res.isError);
+  assert.equal(bytes, file.length);
+  await client.close();
+  await srv.close();
+
+  const app = buildApp().listen(0);
+  await new Promise((r) => app.once("listening", r));
+  const post = (path: string) =>
+    fetch(`http://127.0.0.1:${(app.address() as AddressInfo).port}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ x: "a".repeat(2_000_000) }),
+    }).then((r) => r.status);
+  assert.equal(await post("/api/v1/mcp"), 401);
+  assert.ok((await post("/api/v1/auth/login")) >= 413);
+  await new Promise((r) => app.close(r));
 });

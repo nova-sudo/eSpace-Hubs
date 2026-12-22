@@ -63,3 +63,10 @@ test("analyze_goals calls Claude", async () => {
   assert.equal(out?.goalId, "g1");
   assert.ok(out && "error" in out && /Invalid JSON/.test(out.error));
 });
+
+test("a plan document is read into text, and a file it can't read says why", async () => {
+  const doc = await appMcpAgents.readDocument({ bytes: Buffer.from("Month,Milestone\nJanuary,Finish the Rust course\n"), filename: "plan.csv" });
+  assert.match(doc.text, /January.*Finish the Rust course/);
+  await assert.rejects(appMcpAgents.readDocument({ bytes: Buffer.from("hello"), filename: "plan.exe" }), /PDF|supported|file/i);
+  assert.equal(urls.length, 0);
+});

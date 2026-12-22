@@ -11,7 +11,7 @@
 
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { writeAudit } from "../../lib/audit.js";
 import { logger } from "../../lib/logger.js";
@@ -236,7 +236,9 @@ const mcpHandler = buildMcpHandler({
   manager: mongoMcpManagerActions,
   oauthUrls: mcpOAuthUrls,
 });
-mcpRouter.post("/", mcpIpCeiling, mcpCredentialLimiter, (req, res, next) => {
+/** A plan document of MAX_CARD_DOCUMENT_BYTES in base64, plus the rest of the call. */
+export const mcpBody = express.json({ limit: "6mb" }) as unknown as RequestHandler;
+mcpRouter.post("/", mcpIpCeiling, mcpCredentialLimiter, mcpBody, (req, res, next) => {
   void mcpHandler(req, res, next);
 });
 mcpRouter.get("/", methodNotAllowed);

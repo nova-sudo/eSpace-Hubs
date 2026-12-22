@@ -9,6 +9,7 @@ import {
 } from "../../lib/index.js";
 import { FormView, GoalForms, formKey, type FormsResult } from "../form.js";
 import { FormList } from "../form-list.js";
+import { FROM_ZOHO } from "../../../src/modules/mcp/process-model.js";
 import { Continue, type StepProps } from "./frame.js";
 
 const FROM_DOCUMENT =
@@ -19,6 +20,7 @@ export function AddGoals({ process, next }: StepProps) {
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(0);
   const ask = useAction(() => askAssistant(FROM_DOCUMENT));
+  const zoho = useAction(() => askAssistant(FROM_ZOHO));
   if (adding) {
     return (
       <>
@@ -39,6 +41,7 @@ export function AddGoals({ process, next }: StepProps) {
         <p>{`You have ${goals} ${goals === 1 ? "goal" : "goals"} under ${objectives} ${objectives === 1 ? "objective" : "objectives"}.`}</p>
         <Footer>
           <Continue next={next} />
+          {can.sendMessage() && <ActionButton kind="secondary" action={zoho} doneLabel="Asked in the chat">Check Zoho for more</ActionButton>}
           <Button kind="secondary" onClick={() => setAdding(true)}>Add another</Button>
         </Footer>
       </>
@@ -46,9 +49,14 @@ export function AddGoals({ process, next }: StepProps) {
   }
   return (
     <>
-      <p>Bring them in from the document you were given, or add them one by one.</p>
+      <p>
+        {can.sendMessage()
+          ? "The assistant can read them from Zoho in the browser where you're signed in. It asks for access first, only reads, and never needs your password."
+          : "Add them one by one, or ask the assistant to load them from Zoho or a document."}
+      </p>
       <Footer>
-        {can.sendMessage() && <ActionButton action={ask} doneLabel="Asked in the chat">Use my document</ActionButton>}
+        {can.sendMessage() && <ActionButton action={zoho} doneLabel="Asked in the chat">Get them from Zoho</ActionButton>}
+        {can.sendMessage() && <ActionButton kind="secondary" action={ask} doneLabel="Asked in the chat">Use my document</ActionButton>}
         <Button kind={can.sendMessage() ? "secondary" : "primary"} onClick={() => setAdding(true)}>Add one by one</Button>
       </Footer>
     </>
@@ -151,7 +159,7 @@ export function SetUpTrackers({ next }: StepProps) {
         ? <><p>Every goal has a tracker.</p><Footer><Continue next={next} /></Footer></>
         : (
           <>
-            <p class="sub">The analyst reads each goal and suggests how to measure it. You see it before it is saved.</p>
+            <p class="sub">The analyst suggests how to measure each goal, and a development plan is read from its document. You see every tracker before it is saved.</p>
             <FormList forms={d.forms} onSaved={() => setSaved(true)} />
             {saved && <Footer><Continue next={next} /></Footer>}
           </>

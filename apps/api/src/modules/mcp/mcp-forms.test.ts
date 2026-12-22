@@ -251,6 +251,17 @@ test("goalForm starts with an objective when there are none", () => {
   assert.ok(!f.fields.some((x) => x.path[0] === "parent_id" || x.path[0] === "due_date"));
 });
 
+test("a development plan's setup form asks for the document only", () => {
+  const goal = { id: "p", title: "Complete my Personalized Development Plan" };
+  const f = trackerSetupForm(goal, null);
+  assert.deepEqual(f.fields.map((x) => x.control), ["document"]);
+  assert.deepEqual(buildArgs(f, f.actions[0]!, {}).missing, ["document_text"]);
+  assert.deepEqual(buildArgs(f, f.actions[0]!, { document_text: "Jan: Rust" }).args, { goal_id: "p", mode: "describe", document_text: "Jan: Rust" });
+  const blocked = trackerSetupForm(goal, null, false);
+  assert.deepEqual(blocked.fields.map((x) => x.control), ["textarea"]);
+  assert.equal(blocked.actions[0]!.label, "Suggest a tracker");
+});
+
 test("open_tracker_setup lists the goals with no tracker", async () => {
   const c = await connect();
   const { body } = await c.call("open_tracker_setup");

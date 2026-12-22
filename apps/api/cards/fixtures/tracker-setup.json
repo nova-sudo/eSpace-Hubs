@@ -420,6 +420,109 @@
     }
   },
   {
+    "title": "A development plan needs its document",
+    "result": {
+      "heading": "Set up trackers",
+      "forms": [
+        {
+          "kind": "tracker",
+          "goalId": "p",
+          "title": "Complete 100% of Personalized Development Plan milestones",
+          "subtitle": "No tracker yet",
+          "message": "Upload your plan. The tracker is built from its periods and milestones.",
+          "fields": [
+            {
+              "path": [
+                "document_text"
+              ],
+              "label": "Your development plan",
+              "control": "document",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "label": "Build the tracker",
+              "tool": "preview_tracker",
+              "args": {
+                "goal_id": "p",
+                "mode": "describe"
+              },
+              "style": "primary",
+              "requires": [
+                "document_text"
+              ]
+            }
+          ]
+        }
+      ],
+      "more": 0
+    },
+    "calls": {
+      "read_plan_document": {
+        "filename": "My development plan 2027 (final version).docx",
+        "text": "January: finish the Rust course.",
+        "truncated": false,
+        "warnings": [
+          "One table was empty and was skipped."
+        ]
+      },
+      "preview_tracker": {
+        "valid": true,
+        "preview": {
+          "kind": "Counter",
+          "widget": "COUNTER",
+          "reasoning": "You run these yourself, so a simple count fits best.",
+          "howToLog": "How many mentoring sessions did you run?",
+          "cadence": "weekly",
+          "unit": "sessions",
+          "target": null,
+          "automatic": null,
+          "fields": null,
+          "tiers": [
+            {
+              "tier": "not_achieved",
+              "criterion": "Fewer than 6 sessions"
+            },
+            {
+              "tier": "achieved",
+              "criterion": "6 sessions"
+            },
+            {
+              "tier": "over_achieved",
+              "criterion": "10 sessions"
+            },
+            {
+              "tier": "role_model",
+              "criterion": "15 sessions and a guide"
+            }
+          ],
+          "perPeriodTiers": null,
+          "untrackable": null,
+          "plan": null,
+          "contextQuestions": [],
+          "needsApproval": false
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "goalId": "count",
+          "manual": {
+            "prompt": "How many mentoring sessions did you run?",
+            "unit": "sessions",
+            "cadence": "weekly"
+          },
+          "tiers": {
+            "notAchieved": "Fewer than 6 sessions",
+            "achieved": "6 sessions",
+            "overAchieved": "10 sessions",
+            "roleModel": "15 sessions and a guide"
+          }
+        },
+        "notCovered": []
+      }
+    }
+  },
+  {
     "title": "None left",
     "result": {
       "heading": "Every goal has a tracker",

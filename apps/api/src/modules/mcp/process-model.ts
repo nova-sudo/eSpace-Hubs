@@ -16,6 +16,21 @@ export const STEP_IDS = {
 } as const satisfies Record<ProcessId, readonly string[]>;
 export type StepId = (typeof STEP_IDS)[ProcessId][number];
 
+/**
+ * What the assistant is asked when the user picks "Get them from Zoho". It
+ * uses the browser the user is already signed in to; there is no Zoho
+ * integration and no password ever goes through the chat.
+ */
+export const FROM_ZOHO = [
+  "Get my goals from Zoho People into eSpace Hubs, using the browser where I'm signed in to Zoho.",
+  "1. If you can't use my browser yet, ask me for access and tell me how to turn it on in this app. If this app can't do that, ask me to attach the L1 View and L2 View exports from Zoho People, Performance.",
+  "2. In my browser, open Zoho People, Performance, and read my objectives (L1) and the goals under each (L2): code, title, description, weight, priority, start and due date. Only read: don't change anything in Zoho. If I'm signed out, I'll sign in myself. Never ask for my password.",
+  "3. Show me what you found, and say what you couldn't read. Don't guess missing weights or dates.",
+  "4. Call list_goals. If I have no goals, load them with import_goals once I agree. If I already have some, ask whether to add only the missing ones (create_goal) or replace them all (import_goals, which archives the old ones).",
+  "5. If one is my personal development plan, ask me to attach the plan document: its tracker is built from it.",
+  "Then open the goals process again.",
+].join("\n");
+
 export const TOOL_IDS = ["github", "gitlab", "jira", "jenkins"] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 

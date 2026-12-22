@@ -271,6 +271,10 @@ function stubAgents() {
       calls.push({ fn: "compose", arg: input });
       return { spec: {}, seeded: false, unrepresented: [] };
     },
+    async readDocument({ bytes, filename }) {
+      calls.push({ fn: "readDocument", arg: { bytes: bytes.toString(), filename } });
+      return { text: "Jan: learn Rust.", truncated: false, warnings: [] };
+    },
     async gradeTier(input) {
       calls.push({ fn: "gradeTier", arg: input });
       return { verdict: { tier: "over_achieved", reasoning: "Six a week.", confidence: "medium" }, model: "stub" };
