@@ -334,7 +334,7 @@ test("a log form for a past period is dated in that period, and sends the date",
   assert.equal(field.value, "2027-01-16");
   assert.notEqual(field.more, true); // in sight, so it's clear which period is being filled
   // Left alone, it still has to be sent, or the entry would land on today.
-  assert.equal((buildArgs(past, past.actions[0]!, { value: 1 }) as { date?: string }).date, "2027-01-16");
+  assert.equal(buildArgs(past, past.actions[0]!, { value: 1 }).args.date, "2027-01-16");
 
   const today = at().fields.find((f) => f.path[0] === "date")!;
   assert.deepEqual([today.value, today.more], ["2027-02-15", true]);
