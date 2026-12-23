@@ -109,3 +109,21 @@ test("an AI grade counts again once a goal is taken back", () => {
   const spec = { ...counter, delegated: { delegated: false } };
   assert.deepEqual(displayedVerdict({ spec, contextComplete: true, manager: null, ai: AI }), { source: "ai", verdict: AI });
 });
+
+test("a goal's periods come back with their states, inclusive last days, and none for automatic goals", () => {
+  const base = {
+    readiness: "ready" as const,
+    entryTs: [noon("2026-09-02"), noon("2026-09-09")],
+    lockedKeys: new Set<string>(),
+    createdAt: new Date(noon("2026-09-01")),
+    hireDate: null,
+    tier: null,
+    now: NOW,
+  };
+  const { periods } = sharedGoalStatus({ ...base, spec: counter });
+  assert.equal(periods!.filter((p) => p.state === "owed").length, 2);
+  assert.equal(periods!.find((p) => p.state === "current")!.end, "2026-10-03");
+  assert.ok(periods!.some((p) => p.state === "before"));
+  assert.equal(sharedGoalStatus({ ...base, spec: { widget: "MERGED_COUNT" } }).periods, null);
+  assert.equal(sharedGoalStatus({ ...base, spec: counter, readiness: "pending-approval" }).periods, null);
+});

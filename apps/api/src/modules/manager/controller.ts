@@ -71,7 +71,9 @@ import {
   deriveStatus,
   goalReadiness,
   specKindLabel,
+  readingSource,
   sharedGoalStatus,
+  type GoalPeriod,
   specVariant,
   type GoalStatusKey,
 } from "./goal-health.js";
@@ -191,6 +193,10 @@ interface GoalRow {
    * has to survive being overridden.
    */
   aiTier: string | null;
+  /** Only when asked for (computeGoalHealth's `periods`). */
+  periods?: GoalPeriod[] | null;
+  /** What an automatic goal's saved readings measure; same condition. */
+  source?: { widget: string; labelMode: string | null } | null;
 }
 
 interface GoalGroup {
@@ -224,7 +230,13 @@ async function resolveReport(
  * server-side for every report in one request instead of the browser
  * fanning out N goal-health calls (#238).
  */
-export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?: ObjectId) {
+/** `periods`: also return each goal's cadence windows and automatic source (the chat cards' timeline). */
+export async function computeGoalHealth(
+  orgId: ObjectId,
+  target: User,
+  viewerId?: ObjectId,
+  { periods = false }: { periods?: boolean } = {},
+) {
   {
     const scope = { orgId, userId: target._id };
 
@@ -505,6 +517,7 @@ export async function computeGoalHealth(orgId: ObjectId, target: User, viewerId?
           readingAsOf: readingMap.has(l2.id) ? readingAsOf : null,
           tier: tierOut,
           aiTier: aiv ? aiv.verdict.tier : null,
+          ...(periods ? { periods: shared.periods, source: readingSource(spec, variant) } : {}),
         };
       }),
     }));
