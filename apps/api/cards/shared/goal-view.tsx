@@ -28,6 +28,7 @@ export function GoalActions({ goal, hasTracker, size, kind, target }: {
   hasTracker: boolean;
   size?: "sm";
   kind?: "primary" | "secondary";
+  /** The period to log on, when it isn't today's. */
   target?: LogTarget;
 }) {
   const { canWrite, cover, refresh } = useCard();
