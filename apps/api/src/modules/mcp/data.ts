@@ -29,6 +29,7 @@ import {
   stripAssigned,
   syntheticAssignedL1,
 } from "../../lib/assigned-goals.js";
+import { listEvidenceFiles } from "../goal-evidence/files.js";
 import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
 import { loadCorrelation } from "../github-links/controller.js";
 import type { CorrelationGoal } from "../github-links/correlation.js";
@@ -71,6 +72,12 @@ export interface RawEntry {
   value: unknown;
   note: string | null;
   source: string;
+}
+
+/** A file attached to a goal on the website. */
+export interface GoalFile {
+  name: string;
+  periodKey: string | null;
 }
 
 export interface GoalTreeView {
@@ -138,6 +145,7 @@ export interface McpData {
   goalSpec(p: DataOwner, goalId: string): Promise<Record<string, unknown> | null>;
   /** A goal's logged entries, newest first (ts in epoch ms). */
   goalInputs(p: DataOwner, goalId: string, limit: number): Promise<RawEntry[]>;
+  goalFiles(p: DataOwner, goalId: string): Promise<GoalFile[]>;
   /** The user's answers to a goal's context questions. */
   goalContextAnswers(p: DataOwner, goalId: string): Promise<Record<string, unknown>>;
   listEvidence(p: DataOwner, limit: number): Promise<EvidenceView[]>;
@@ -203,6 +211,10 @@ export const mongoMcpData: McpData = {
       note: r.note ?? null,
       source: r.source,
     }));
+  },
+
+  goalFiles(p, goalId) {
+    return listEvidenceFiles(p.orgId, p.userId, goalId);
   },
 
   async goalContextAnswers(p, goalId) {

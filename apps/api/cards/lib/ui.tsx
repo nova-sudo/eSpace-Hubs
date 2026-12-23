@@ -65,6 +65,8 @@ export interface RowProps {
   sub?: ComponentChildren;
   badge?: ComponentChildren;
   right?: ComponentChildren;
+  /** The start of what `detail` holds, shown while it is closed. */
+  preview?: ComponentChildren;
   /** Content that opens in place under the row. */
   detail?: ComponentChildren;
   /** Go to another view in the card. Not with `detail`. */
@@ -72,7 +74,7 @@ export interface RowProps {
   defaultOpen?: boolean;
 }
 
-export function Row({ title, sub, badge, right, detail, onOpen, defaultOpen = false }: RowProps) {
+export function Row({ title, sub, badge, right, preview, detail, onOpen, defaultOpen = false }: RowProps) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const text = (
@@ -113,6 +115,7 @@ export function Row({ title, sub, badge, right, detail, onOpen, defaultOpen = fa
           {text}
           {badge}
           <Chevron turn={open ? "up" : "down"} />
+          {preview && !open && <span class="row-preview">{preview}</span>}
         </button>
         {right}
       </div>

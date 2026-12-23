@@ -61,6 +61,7 @@ const detail = (timeline: object, extra: object = {}) => ({
     periods: [period("W46", "2026-11-08", "2026-11-14"), period("W48", "2026-11-22", "2026-11-28")],
     reading: null, automatic: false, delegated: false, ...timeline,
   },
+  submissions: { list: [], earlier: 0 },
   ...extra,
 }) as unknown as Parameters<typeof goalText>[0];
 
@@ -71,6 +72,25 @@ Next, Over achieved: At least 6 a week
 Logged 8/12. Missing 2. Still to come 2.
 Missing: W46 (8 to 14 Nov), W48 (22 to 28 Nov)
 Ends 31 Dec 2026. 8 days left.`);
+});
+
+test("goalText lists the latest submissions", () => {
+  const s = (n: number, extra: object = {}) => ({
+    key: `k${n}`, label: `W${n}`, start: "2026-11-22", end: "2026-11-28", title: null, done: null, total: null, unit: null, summary: null, ...extra,
+  });
+  const list = [
+    s(50, { title: "W24 Sign-off", done: true, summary: "Signed off by\nthe lead." }), s(49, { title: "Report", done: false }),
+    s(48, { total: 5, unit: "merged PRs", summary: "Search filters" }), s(47, { label: null, end: "2026-11-22", summary: "P1" }), s(46), s(45), s(44),
+  ];
+  assert.match(goalText(detail({}, { submissions: { list, earlier: 2 } })), new RegExp(`
+Latest submissions:
+- W24 Sign-off \\(22 to 28 Nov\\): Finished. Signed off by the lead.
+- W49 Report \\(22 to 28 Nov\\): Not finished.
+- W48 \\(22 to 28 Nov\\): 5 merged PRs. Search filters
+- 22 Nov: P1
+- W46 \\(22 to 28 Nov\\)
+and 4 earlier$`));
+  assert.doesNotMatch(goalText(detail({})), /submissions/);
 });
 
 test("goalText shortens a long list and joins dates across months", () => {

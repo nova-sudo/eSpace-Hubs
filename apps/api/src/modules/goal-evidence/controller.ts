@@ -33,18 +33,10 @@ import { getDb } from "../../db/client.js";
 import { getUsersCollection } from "../../db/collections.js";
 import { networkMeta, writeAudit } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
+import { BUCKET_NAME, MAX_FILES_PER_GOAL, listEvidenceFiles, type PublicEvidenceFile } from "./files.js";
 
 /** Mirrors the extract path's ceiling — see ai/extract/limits.ts. */
 export const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
-
-/**
- * Per goal, not per period: a plan with 13 weekly windows and three artifacts
- * each still fits, while a runaway client can't turn a goal into unbounded
- * storage. Enforced on upload, counted from what's already stored.
- */
-const MAX_FILES_PER_GOAL = 60;
-
-const BUCKET_NAME = "goal_evidence";
 
 /**
  * What a user may attach. Deliberately a list of what the plans in play
@@ -136,15 +128,6 @@ interface EvidenceFileMeta {
   periodKey: string | null;
   contentType: string;
   originalName: string;
-}
-
-interface PublicEvidenceFile {
-  id: string;
-  name: string;
-  contentType: string;
-  size: number;
-  periodKey: string | null;
-  uploadedAt: string;
 }
 
 function bucket(db: Db): GridFSBucket {
@@ -334,28 +317,7 @@ export async function listEvidenceFilesHandler(
     const goalId = goalIdParam(req);
     const ownerId = await resolveOwner(req, session);
 
-    const db = await getDb();
-    const rows = await db
-      .collection(`${BUCKET_NAME}.files`)
-      .find({
-        "metadata.orgId": session.orgId,
-        "metadata.userId": ownerId,
-        "metadata.goalId": goalId,
-      })
-      .sort({ uploadDate: -1 })
-      .limit(MAX_FILES_PER_GOAL)
-      .toArray();
-
-    res.json({
-      files: rows.map((r) => ({
-        id: (r._id as ObjectId).toHexString(),
-        name: (r.metadata?.originalName as string) || (r.filename as string),
-        contentType: (r.metadata?.contentType as string) || "application/octet-stream",
-        size: r.length as number,
-        periodKey: (r.metadata?.periodKey as string | null) ?? null,
-        uploadedAt: (r.uploadDate as Date).toISOString(),
-      })) satisfies PublicEvidenceFile[],
-    });
+    res.json({ files: await listEvidenceFiles(session.orgId, ownerId, goalId) });
   } catch (err) {
     next(err);
   }

@@ -15,6 +15,7 @@ type ListView = ReturnType<typeof goalListView>;
 
 const MAX_LINES = 25;
 const MAX_PERIODS = 10;
+const MAX_SUBMISSIONS = 5;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const sentence = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(". ").concat(".");
@@ -109,6 +110,19 @@ export function goalsText({ objectives, sharedGoals }: ListView): string {
 
 const NEXT: Record<string, string> = { not_achieved: "achieved", achieved: "over_achieved", over_achieved: "role_model" };
 
+/** "- W48 Sprint trial (22 to 28 Nov): Finished. Solo trial on one feature". */
+function submissionLine(s: GoalDetailView["submissions"]["list"][number]): string {
+  const dates = range(s.start, s.end);
+  // A plan often numbers its own weeks, so a second week number would only confuse.
+  const name = [!/^W\d/.test(s.title ?? "") && s.label, s.title].filter(Boolean).join(" ");
+  const said = [
+    s.done === null ? null : s.done ? "Finished." : "Not finished.",
+    s.total !== null && `${s.total}${s.unit ? ` ${s.unit}` : ""}${s.summary ? "." : ""}`,
+    s.summary?.replace(/\s+/g, " "),
+  ].filter(Boolean).join(" ");
+  return `- ${name ? `${name} (${dates})` : dates}${said ? `: ${said}` : ""}`;
+}
+
 export function goalText(d: GoalDetailView): string {
   const t = d.timeline;
   const grade = d.manager ?? d.ai;
@@ -117,6 +131,8 @@ export function goalText(d: GoalDetailView): string {
   const takes = d.spec?.tiers?.find((x) => x.key === next)?.criterion?.trim();
   const missing = (t.periods ?? []).filter((p) => p.state === "owed").map((p) => `${p.label} (${range(p.start, p.end)})`);
   const more = missing.length - MAX_PERIODS;
+  const { list, earlier } = d.submissions;
+  const older = Math.max(0, list.length - MAX_SUBMISSIONS) + earlier;
   return [
     d.goal.title,
     grade
@@ -131,6 +147,8 @@ export function goalText(d: GoalDetailView): string {
     t.dueDate && (t.daysLeft !== null && t.daysLeft < 0
       ? `Ended ${fullDate(t.dueDate)}.`
       : `Ends ${fullDate(t.dueDate)}.${t.daysLeft === null ? "" : ` ${daysText(t.daysLeft)}.`}`),
+    list.length > 0 && ["Latest submissions:", ...list.slice(0, MAX_SUBMISSIONS).map(submissionLine)].join("\n"),
+    list.length > 0 && older > 0 && `and ${older} earlier`,
   ].filter(Boolean).join("\n");
 }
 

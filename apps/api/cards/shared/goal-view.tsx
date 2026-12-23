@@ -9,9 +9,11 @@ import { can } from "../lib/host.js";
 import { PeriodGrid, TierSteps, TimelineBar, daysLeftText } from "../lib/timeline.js";
 import { Badge, Button, Card, Footer, Header, Message, Meter, Row, Rows, Section, Stat, Stats } from "../lib/ui.js";
 import { GoalForms } from "./form.js";
+import { Submissions } from "./submissions.js";
 
-/** A chat reopened from before the timeline existed replays a result without it. */
-export type GoalData = GoalDetail & Partial<Pick<GoalDetailView, "timeline" | "howToLog">>;
+/** A chat reopened from before the timeline or the submissions existed replays a result without them. */
+export type GoalData = Omit<GoalDetail, "entries" | "evidence"> & Partial<Pick<GoalDetail, "entries">> &
+  Partial<Pick<GoalDetailView, "timeline" | "howToLog" | "submissions">>;
 type Timeline = GoalDetailView["timeline"];
 
 /** Which period to log on: a plan's own, or a day inside it for a reading. */
@@ -98,7 +100,8 @@ export function GoalBody({ detail: d, onBack }: { detail: GoalData; onBack?: () 
       <Level tiers={d.spec?.tiers ?? null} current={(grade?.tier as Tier | undefined) ?? null} />
       {d.timeline && <GoalTimeline d={d} t={d.timeline} />}
       <TargetMeter d={d} />
-      {d.windows && d.windows.length > 0 && (
+      {d.submissions && <Submissions data={d.submissions} />}
+      {!d.submissions && d.windows && d.windows.length > 0 && (
         <Section title="Logged so far">
           <Rows items={d.windows} initial={4} render={(w) => (
             <Row key={w.key} title={w.label} right={
@@ -107,7 +110,7 @@ export function GoalBody({ detail: d, onBack }: { detail: GoalData; onBack?: () 
           )} />
         </Section>
       )}
-      {!d.windows && d.entries.length > 0 && (
+      {!d.submissions && !d.windows && d.entries && d.entries.length > 0 && (
         <Section title="Latest entries">
           <Rows items={d.entries} initial={3} render={(e) => (
             <Row key={e.ts} title={e.cells.map((c) => c.value).filter(Boolean).join(", ") || e.note || "Entry"} sub={date(e.ts)} />
