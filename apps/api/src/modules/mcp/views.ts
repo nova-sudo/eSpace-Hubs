@@ -10,7 +10,7 @@ import type { GoalPeriod } from "../manager/goal-health.js";
 import type { GoalDetail, GoalHealth, GoalTreeView, SnapshotView } from "./data.js";
 import { loggingGuide } from "./logging.js";
 import {
-  dayDiff, latestReading, periodCounts, periodWord, runsOf, visiblePeriods, type PeriodCounts,
+  dayDiff, latestReading, periodCounts, periodWord, runsOf, visiblePeriods, type PeriodCounts, type Reading,
 } from "./timeline.js";
 
 export interface GoalListItem {
@@ -129,6 +129,11 @@ function statusCounts(health: GoalHealth): Record<string, number> {
   return counts;
 }
 
+/** A review packet's reading is free text; the full one is on the goal itself. */
+const MAX_READING = 60;
+const short = (r: Reading | null): Reading | null =>
+  r && r.text.length > MAX_READING ? { ...r, text: `${r.text.slice(0, MAX_READING - 1).trimEnd()}…` } : r;
+
 export function goalHealthView(health: GoalHealth, tree: GoalTreeView, snapshots: SnapshotView[], now: Date) {
   const { summary } = health;
   const dates = goalsById(tree);
@@ -152,7 +157,7 @@ export function goalHealthView(health: GoalHealth, tree: GoalTreeView, snapshots
         automatic: isAutomatic(r),
         counts: periods && periodCounts(periods),
         runs: periods && runsOf(periods),
-        reading: readingFor(r, snapshots),
+        reading: short(readingFor(r, snapshots)),
       };
     }),
   }));
@@ -196,7 +201,8 @@ function overallTimeline(goals: TimelineGoal[], now: Date) {
     today: now.toISOString().slice(0, 10),
     /** To the shared due date, else to the next one. */
     daysLeft: next ? dayDiff(next, now) : null,
-    sharedDue: due.length === 1 && goals.every((g) => g.dueDate !== null),
+    /** The due date every goal has, if they all share one. `end` can be later: it reaches the end of the last period. */
+    sharedDue: due.length === 1 && goals.every((g) => g.dueDate !== null) ? due[0]! : null,
     counts: { logged: sum("logged"), missing: sum("missing"), upcoming: sum("upcoming"), total: sum("total") },
     word: periodWord(goals.filter((g) => g.counts).map((g) => g.cadence)),
     gradedBy: { ai: gradedBy("ai"), manager: gradedBy("manager") },

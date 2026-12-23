@@ -184,7 +184,7 @@ test("goalHealthView adds up the periods and says how long is left", () => {
     { ...row("g2", "Review turnaround", "auto", null), ...auto },
   ]), tree, saved, NOW);
   assert.deepEqual(v.timeline.counts, { logged: 2, missing: 1, upcoming: 1, total: 4 });
-  assert.deepEqual([v.timeline.sharedDue, v.timeline.daysLeft, v.timeline.word], [false, 4, "week"]);
+  assert.deepEqual([v.timeline.sharedDue, v.timeline.daysLeft, v.timeline.word], [null, 4, "week"]);
   assert.deepEqual([v.timeline.start, v.timeline.end, v.timeline.today], ["2026-11-29", "2027-06-30", "2026-12-21"]);
   assert.deepEqual(v.timeline.gradedBy, { ai: 1, manager: 0 });
   const [a, b] = v.objectives[0]!.goals;
@@ -192,10 +192,26 @@ test("goalHealthView adds up the periods and says how long is left", () => {
   assert.deepEqual([b!.automatic, b!.runs, b!.counts, b!.reading], [true, null, null, { text: "92%", asOf: "W51" }]);
 });
 
+test("goalHealthView names the shared due date, not the end of the last week", () => {
+  const due = "2026-12-23"; // Wednesday, inside W52
+  const l2s = tree.l1s[0]!.l2s.filter((g) => g.id === "g1").map((g) => ({ ...g, dueDate: due }));
+  const one = { ...tree, l1s: [{ ...tree.l1s[0]!, l2s }] };
+  const filled = [{ ...weeks[3]!, state: "filled" as const }];
+  const t = goalHealthView(withGoals([{ ...row("g1", "A", "on-pace", null), periods: filled }]), one, [], NOW).timeline;
+  assert.deepEqual([t.sharedDue, t.daysLeft, t.end], [due, 2, "2026-12-26"]);
+});
+
+test("goalHealthView shortens a reading written as a sentence", () => {
+  const long = [{ week: "W51-2026", capturedAt: "2026-12-19T00:00:00.000Z", goalReadings: {} }] as never;
+  const packet = { ...row("g2", "Review turnaround", "auto", null), ...auto, reading: "word ".repeat(200), readingAsOf: "2026-12-20T00:00:00.000Z" };
+  const text = goalHealthView(withGoals([packet]), tree, long, NOW).objectives[0]!.goals[0]!.reading!.text;
+  assert.ok(text.length <= 60 && text.endsWith("…"));
+});
+
 test("goalHealthView copes with goals that have no dates", () => {
   const undated = { ...tree, l1s: [{ ...tree.l1s[0]!, l2s: tree.l1s[0]!.l2s.map((g) => ({ ...g, startDate: "", dueDate: "" })) }] };
   const none = goalHealthView(withGoals([row("g1", "Ship the API", "on-pace", null)]), undated, [], NOW).timeline;
-  assert.deepEqual([none.start, none.end, none.daysLeft, none.sharedDue], [null, null, null, false]);
+  assert.deepEqual([none.start, none.end, none.daysLeft, none.sharedDue], [null, null, null, null]);
   assert.equal(goalHealthView(withGoals([{ ...row("g1", "A", "behind", null), periods: weeks }]), undated, [], NOW).objectives[0]!.goals[0]!.runs!.length, 3);
 });
 

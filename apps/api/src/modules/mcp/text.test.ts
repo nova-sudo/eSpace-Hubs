@@ -12,7 +12,7 @@ const row = (extra: object) => ({
 const tier = (t: string, source = "ai") => ({ tier: t, source, gradedAt: "2026-12-14" });
 const health = (goals: Row[], timeline: object = {}) => ({
   timeline: {
-    daysLeft: 8, sharedDue: true, end: "2026-12-31", word: "week",
+    daysLeft: 8, sharedDue: "2026-12-31", end: "2026-12-31", word: "week",
     counts: { logged: 8, missing: 2, upcoming: 2, total: 12 }, gradedBy: { ai: 1, manager: 0 }, ...timeline,
   },
   objectives: [{ id: "o", title: "Delivery", goals }],
@@ -47,7 +47,7 @@ test("healthText puts the worst first and stays under 25 lines", () => {
 test("healthText copes with no goals, no periods and different due dates", () => {
   assert.equal(healthText(health([])), "No goals yet.");
   const none = { logged: 0, missing: 0, upcoming: 0, total: 0 };
-  const text = healthText(health([row({})], { counts: none, sharedDue: false, gradedBy: { ai: 0, manager: 0 } }));
+  const text = healthText(health([row({})], { counts: none, sharedDue: null, gradedBy: { ai: 0, manager: 0 } }));
   assert.equal(text.split("\n").slice(0, 2).join("|"), "Nothing missing. Next goal ends in 8 days.|Graded 0/1.");
 });
 

@@ -8,7 +8,7 @@
         "end": "2026-12-31",
         "today": "2026-12-23",
         "daysLeft": 8,
-        "sharedDue": true,
+        "sharedDue": "2026-12-31",
         "counts": {
           "logged": 24,
           "missing": 0,
@@ -413,7 +413,7 @@
         "end": "2026-12-31",
         "today": "2026-12-23",
         "daysLeft": 8,
-        "sharedDue": true,
+        "sharedDue": "2026-12-31",
         "counts": {
           "logged": 53,
           "missing": 3,
@@ -858,7 +858,7 @@
         "end": "2026-12-31",
         "today": "2026-12-23",
         "daysLeft": 8,
-        "sharedDue": true,
+        "sharedDue": "2026-12-31",
         "counts": {
           "logged": 0,
           "missing": 0,
@@ -1198,7 +1198,7 @@
         "end": "2027-01-15",
         "today": "2026-12-23",
         "daysLeft": 8,
-        "sharedDue": false,
+        "sharedDue": null,
         "counts": {
           "logged": 34,
           "missing": 3,
@@ -1587,7 +1587,7 @@
         "end": null,
         "today": "2026-12-23",
         "daysLeft": null,
-        "sharedDue": false,
+        "sharedDue": null,
         "counts": {
           "logged": 0,
           "missing": 0,
@@ -1884,7 +1884,7 @@
         "end": "2026-12-31",
         "today": "2026-12-23",
         "daysLeft": 8,
-        "sharedDue": false,
+        "sharedDue": null,
         "counts": {
           "logged": 53,
           "missing": 3,
@@ -2365,7 +2365,7 @@
         "end": null,
         "today": "2026-12-23",
         "daysLeft": null,
-        "sharedDue": false,
+        "sharedDue": null,
         "counts": {
           "logged": 0,
           "missing": 0,
@@ -2576,6 +2576,451 @@
           ]
         }
       ]
+    }
+  },
+  {
+    "title": "Reading written as a sentence",
+    "result": {
+      "summary": {},
+      "timeline": {
+        "start": "2026-04-21",
+        "end": "2026-12-31",
+        "today": "2026-12-23",
+        "daysLeft": 8,
+        "sharedDue": "2026-12-31",
+        "counts": {
+          "logged": 53,
+          "missing": 3,
+          "upcoming": 2,
+          "total": 58
+        },
+        "word": "week",
+        "gradedBy": {
+          "ai": 4,
+          "manager": 1
+        }
+      },
+      "objectives": [
+        {
+          "id": "o1",
+          "title": "Delivery",
+          "goals": [
+            {
+              "id": "g6",
+              "code": "",
+              "title": "Raise merged PR throughput",
+              "status": "behind",
+              "statusLabel": "Behind",
+              "tier": {
+                "tier": "achieved",
+                "source": "manager",
+                "gradedAt": "2026-12-14T09:00:00Z"
+              },
+              "reason": "3 weeks missed",
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "startDate": "2026-04-21",
+              "dueDate": "2026-12-31",
+              "automatic": false,
+              "counts": {
+                "logged": 29,
+                "missing": 3,
+                "upcoming": 2,
+                "total": 34
+              },
+              "runs": [
+                {
+                  "state": "logged",
+                  "start": "2026-05-03",
+                  "end": "2026-08-01"
+                },
+                {
+                  "state": "missing",
+                  "start": "2026-08-02",
+                  "end": "2026-08-15"
+                },
+                {
+                  "state": "logged",
+                  "start": "2026-08-16",
+                  "end": "2026-11-07"
+                },
+                {
+                  "state": "missing",
+                  "start": "2026-11-08",
+                  "end": "2026-11-14"
+                },
+                {
+                  "state": "logged",
+                  "start": "2026-11-15",
+                  "end": "2026-12-19"
+                },
+                {
+                  "state": "upcoming",
+                  "start": "2026-12-20",
+                  "end": "2027-01-02"
+                }
+              ],
+              "reading": null
+            },
+            {
+              "id": "g1",
+              "code": "",
+              "title": "Personal development plan",
+              "status": "on-pace",
+              "statusLabel": "On pace",
+              "tier": {
+                "tier": "achieved",
+                "source": "ai",
+                "gradedAt": "2026-12-14T09:00:00Z"
+              },
+              "reason": null,
+              "cadence": "weekly",
+              "entries": 3,
+              "lastActivityAt": null,
+              "startDate": "2026-04-21",
+              "dueDate": "2026-12-31",
+              "automatic": false,
+              "counts": {
+                "logged": 24,
+                "missing": 0,
+                "upcoming": 0,
+                "total": 24
+              },
+              "runs": [
+                {
+                  "state": "logged",
+                  "start": "2026-06-28",
+                  "end": "2026-12-12"
+                }
+              ],
+              "reading": null
+            },
+            {
+              "id": "g2",
+              "code": "",
+              "title": "First-pass review rate",
+              "status": "auto",
+              "statusLabel": "Automatic",
+              "tier": {
+                "tier": "over_achieved",
+                "source": "ai",
+                "gradedAt": "2026-12-14T09:00:00Z"
+              },
+              "reason": null,
+              "cadence": null,
+              "entries": 3,
+              "lastActivityAt": null,
+              "startDate": "2026-04-21",
+              "dueDate": "2026-12-31",
+              "automatic": true,
+              "counts": null,
+              "runs": null,
+              "reading": {
+                "text": "Roughly nine in ten reviews pass first time, up from last quart…",
+                "asOf": "2026-12-20"
+              }
+            },
+            {
+              "id": "g3",
+              "code": "",
+              "title": "Post-delivery defects",
+              "status": "auto",
+              "statusLabel": "Automatic",
+              "tier": {
+                "tier": "over_achieved",
+                "source": "ai",
+                "gradedAt": "2026-12-14T09:00:00Z"
+              },
+              "reason": null,
+              "cadence": null,
+              "entries": 3,
+              "lastActivityAt": null,
+              "startDate": "2026-04-21",
+              "dueDate": "2026-12-31",
+              "automatic": true,
+              "counts": null,
+              "runs": null,
+              "reading": {
+                "text": "0%",
+                "asOf": "W51"
+              }
+            },
+            {
+              "id": "g4",
+              "code": "",
+              "title": "Claude-assisted pull requests",
+              "status": "auto",
+              "statusLabel": "Automatic",
+              "tier": {
+                "tier": "over_achieved",
+                "source": "ai",
+                "gradedAt": "2026-12-14T09:00:00Z"
+              },
+              "reason": null,
+              "cadence": null,
+              "entries": 3,
+              "lastActivityAt": null,
+              "startDate": "2026-04-21",
+              "dueDate": "2026-12-31",
+              "automatic": true,
+              "counts": null,
+              "runs": null,
+              "reading": {
+                "text": "41 PRs",
+                "asOf": "W51"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "calls": {
+      "open_check_in": {
+        "heading": "Log progress",
+        "forms": [
+          {
+            "kind": "reading",
+            "title": "Raise merged PR throughput",
+            "goalId": "g1",
+            "subtitle": null,
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "value"
+                ],
+                "label": "Amount to add",
+                "control": "number",
+                "value": 1,
+                "always": true,
+                "required": true,
+                "unit": "PRs"
+              },
+              {
+                "path": [
+                  "date"
+                ],
+                "label": "For",
+                "control": "date",
+                "value": "2026-11-14",
+                "always": true,
+                "required": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Log",
+                "tool": "record_reading",
+                "style": "primary",
+                "args": {
+                  "goal_id": "g1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "record_reading": {
+        "saved": true
+      },
+      "get_goal": {
+        "goal": {
+          "id": "g1",
+          "code": "D1",
+          "title": "Raise merged PR throughput",
+          "category": ""
+        },
+        "l1": {
+          "id": "o1",
+          "code": "O1",
+          "title": "Delivery",
+          "category": ""
+        },
+        "spec": {
+          "widget": "COUNTER",
+          "kindLabel": "Counter",
+          "variant": "manual",
+          "cadence": "weekly",
+          "unit": "PRs",
+          "target": {
+            "op": ">=",
+            "value": 6,
+            "period": "week"
+          },
+          "untrackable": null,
+          "source": null,
+          "tiers": [
+            {
+              "key": "not_achieved",
+              "criterion": "Fewer than 4 merged PRs a week"
+            },
+            {
+              "key": "achieved",
+              "criterion": "At least 4 merged PRs a week"
+            },
+            {
+              "key": "over_achieved",
+              "criterion": "At least 6 merged PRs a week"
+            },
+            {
+              "key": "role_model",
+              "criterion": "8 a week, and mentors two teammates on review quality"
+            }
+          ]
+        },
+        "ai": {
+          "tier": "achieved",
+          "reasoning": "Four or more PRs merged in most weeks, but six only once.",
+          "confidence": "high",
+          "gradedAt": "2026-12-14T09:00:00Z"
+        },
+        "manager": null,
+        "entries": [],
+        "evidence": [],
+        "entryCount": 9,
+        "windows": [
+          {
+            "key": "w52",
+            "label": "W52",
+            "total": 4,
+            "entries": 1,
+            "unit": "PRs"
+          },
+          {
+            "key": "w51",
+            "label": "W51",
+            "total": 6,
+            "entries": 1,
+            "unit": "PRs"
+          },
+          {
+            "key": "w50",
+            "label": "W50",
+            "total": 5,
+            "entries": 1,
+            "unit": "PRs"
+          }
+        ],
+        "timeline": {
+          "startDate": "2026-10-11",
+          "dueDate": "2027-01-02",
+          "today": "2026-12-23",
+          "daysLeft": 10,
+          "word": "week",
+          "counts": {
+            "logged": 8,
+            "missing": 2,
+            "upcoming": 2,
+            "total": 12
+          },
+          "periods": [
+            {
+              "key": "w42",
+              "label": "W42",
+              "start": "2026-10-11",
+              "end": "2026-10-17",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w43",
+              "label": "W43",
+              "start": "2026-10-18",
+              "end": "2026-10-24",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w44",
+              "label": "W44",
+              "start": "2026-10-25",
+              "end": "2026-10-31",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w45",
+              "label": "W45",
+              "start": "2026-11-01",
+              "end": "2026-11-07",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w46",
+              "label": "W46",
+              "start": "2026-11-08",
+              "end": "2026-11-14",
+              "state": "owed",
+              "canLog": true
+            },
+            {
+              "key": "w47",
+              "label": "W47",
+              "start": "2026-11-15",
+              "end": "2026-11-21",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w48",
+              "label": "W48",
+              "start": "2026-11-22",
+              "end": "2026-11-28",
+              "state": "owed",
+              "canLog": true
+            },
+            {
+              "key": "w49",
+              "label": "W49",
+              "start": "2026-11-29",
+              "end": "2026-12-05",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w50",
+              "label": "W50",
+              "start": "2026-12-06",
+              "end": "2026-12-12",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w51",
+              "label": "W51",
+              "start": "2026-12-13",
+              "end": "2026-12-19",
+              "state": "filled",
+              "canLog": false
+            },
+            {
+              "key": "w52",
+              "label": "W52",
+              "start": "2026-12-20",
+              "end": "2026-12-26",
+              "state": "current",
+              "canLog": true
+            },
+            {
+              "key": "w53",
+              "label": "W53",
+              "start": "2026-12-27",
+              "end": "2027-01-02",
+              "state": "future",
+              "canLog": false
+            }
+          ],
+          "reading": null,
+          "automatic": false,
+          "delegated": false
+        },
+        "howToLog": {
+          "tracker": "COUNTER",
+          "logWith": "record_reading"
+        }
+      }
     }
   },
   {

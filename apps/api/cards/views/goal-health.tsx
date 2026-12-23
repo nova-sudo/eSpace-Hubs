@@ -69,7 +69,7 @@ function GoalHealth({ data }: CardProps<Data>) {
 
 function timeLeft(t: Timeline, date: (iso: string | null) => string): string {
   if (t.daysLeft === null) return "";
-  if (t.sharedDue) return `${daysLeftText(t.daysLeft)}, ${t.daysLeft < 0 ? "all goals ended" : "all goals end"} ${date(t.end)}`;
+  if (t.sharedDue) return `${daysLeftText(t.daysLeft)}, ${t.daysLeft < 0 ? "all goals ended" : "all goals end"} ${date(t.sharedDue)}`;
   if (t.daysLeft < 0) return "Every goal has ended";
   return `Next goal ends ${t.daysLeft === 0 ? "today" : `in ${plural(t.daysLeft, "day")}`}`;
 }

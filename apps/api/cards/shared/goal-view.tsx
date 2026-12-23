@@ -174,7 +174,7 @@ function GoalTimeline({ d, t }: { d: GoalData; t: Timeline }) {
   const measured = t.automatic && (
     <Row title={t.reading ? "Latest value" : "Measured automatically"}
       sub={t.reading ? `Measured automatically, ${/^\d{4}-/.test(t.reading.asOf) ? date(t.reading.asOf) : t.reading.asOf}` : "Nothing to log by hand."}
-      right={t.reading && <strong>{t.reading.text}</strong>} />
+      right={t.reading && <strong class="goal-figure">{t.reading.text}</strong>} />
   );
   if (!periods || !counts || (periods.length === 0 && !t.runs?.length)) {
     if (!end && !measured) return null;

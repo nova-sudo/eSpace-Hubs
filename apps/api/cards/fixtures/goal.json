@@ -1490,5 +1490,135 @@
         "saved": true
       }
     }
+  },
+  {
+    "title": "Automatic, reading written as a sentence",
+    "result": {
+      "goal": {
+        "id": "g1",
+        "code": "D1",
+        "title": "Raise merged PR throughput",
+        "category": ""
+      },
+      "l1": {
+        "id": "o1",
+        "code": "O1",
+        "title": "Delivery",
+        "category": ""
+      },
+      "spec": {
+        "widget": "FIRST_PASS_RATE",
+        "kindLabel": "First-pass rate",
+        "variant": "auto",
+        "cadence": null,
+        "unit": null,
+        "target": null,
+        "untrackable": null,
+        "source": {
+          "provider": "github",
+          "metric": "first_pass",
+          "window": "ytd"
+        },
+        "tiers": [
+          {
+            "key": "not_achieved",
+            "criterion": "Fewer than 4 merged PRs a week"
+          },
+          {
+            "key": "achieved",
+            "criterion": "At least 4 merged PRs a week"
+          },
+          {
+            "key": "over_achieved",
+            "criterion": "At least 6 merged PRs a week"
+          },
+          {
+            "key": "role_model",
+            "criterion": "8 a week, and mentors two teammates on review quality"
+          }
+        ]
+      },
+      "ai": {
+        "tier": "over_achieved",
+        "reasoning": "92% of pull requests passed review first time.",
+        "confidence": "high",
+        "gradedAt": "2026-12-14T09:00:00Z"
+      },
+      "manager": null,
+      "entries": [],
+      "evidence": [],
+      "entryCount": 0,
+      "windows": null,
+      "timeline": {
+        "startDate": "2026-04-21",
+        "dueDate": "2026-12-31",
+        "today": "2026-12-23",
+        "daysLeft": 8,
+        "word": "week",
+        "counts": null,
+        "periods": null,
+        "reading": {
+          "text": "Roughly nine in ten reviews pass first time, up from last quarter, with two slow weeks in October.",
+          "asOf": "2026-12-20"
+        },
+        "automatic": true,
+        "delegated": false,
+        "runs": null
+      },
+      "howToLog": {
+        "tracker": "FIRST_PASS_RATE",
+        "logWith": null
+      }
+    },
+    "calls": {
+      "open_check_in": {
+        "heading": "Log progress",
+        "forms": [
+          {
+            "kind": "reading",
+            "title": "Raise merged PR throughput",
+            "goalId": "g1",
+            "subtitle": null,
+            "message": null,
+            "fields": [
+              {
+                "path": [
+                  "value"
+                ],
+                "label": "Amount to add",
+                "control": "number",
+                "value": 1,
+                "always": true,
+                "required": true,
+                "unit": "PRs"
+              },
+              {
+                "path": [
+                  "date"
+                ],
+                "label": "For",
+                "control": "date",
+                "value": "2026-11-14",
+                "always": true,
+                "required": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Log",
+                "tool": "record_reading",
+                "style": "primary",
+                "args": {
+                  "goal_id": "g1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "record_reading": {
+        "saved": true
+      }
+    }
   }
 ]
