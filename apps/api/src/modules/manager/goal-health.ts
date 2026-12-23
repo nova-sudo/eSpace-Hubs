@@ -187,6 +187,38 @@ export function deriveStatus(
  * start). The server used to stop at "tracking", which showed a manager a
  * slipping goal as green while the dev's own Home said "Behind".
  */
+/** What an automatic goal's saved readings measure, or null for a manual one. */
+export function readingSource(
+  spec: Spec | null,
+  variant: SpecVariant | null,
+): { widget: string; labelMode: string | null } | null {
+  if (variant !== SPEC_VARIANTS.AUTO || typeof spec?.widget !== "string") return null;
+  const mode = asObj(spec.source)?.labelMode;
+  return { widget: spec.widget, labelMode: typeof mode === "string" ? mode : null };
+}
+
+export type PeriodState = "filled" | "settled" | "owed" | "current" | "future" | "before";
+
+/** One cadence window of a goal; `end` is its last day. */
+export interface GoalPeriod {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  state: PeriodState;
+}
+
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+function periodsOf(cycle: unknown): GoalPeriod[] | null {
+  const windows = (cycle as {
+    windows?: Array<{ key: string; label: string; start: number; end: number; state: PeriodState }>;
+  } | null)?.windows;
+  return windows
+    ? windows.map((w) => ({ key: w.key, label: w.label, start: isoDay(w.start), end: isoDay(w.end - 1), state: w.state }))
+    : null;
+}
+
 export interface SharedGoalStatus {
   status: GoalStatusKey;
   label: string;
@@ -194,6 +226,8 @@ export interface SharedGoalStatus {
   reason: string | null;
   quiet: number;
   logged: { done: number; due: number; owed: number } | null;
+  /** Every cadence window with its state; null when the goal has none. */
+  periods: GoalPeriod[] | null;
 }
 
 export function sharedGoalStatus(args: {
@@ -249,5 +283,6 @@ export function sharedGoalStatus(args: {
     reason: s.reason,
     quiet: s.quiet,
     logged: s.logged,
+    periods: periodsOf(cycle),
   };
 }

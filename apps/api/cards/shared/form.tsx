@@ -41,7 +41,13 @@ export interface FormViewProps {
 
 /** Same goal, same period, same kind: the same form, whatever it holds now. */
 export const formKey = (m: FormModel) =>
-  [m.kind, m.goalId, m.periods?.find((p) => p.selected)?.number].filter((x) => x !== undefined && x !== null).join(":");
+  [
+    m.kind,
+    m.goalId,
+    m.periods?.find((p) => p.selected)?.number,
+    // A reading opened for a past period: a draft for one week mustn't land in another.
+    m.fields.find((f) => f.path[0] === "date" && f.always)?.value as string | undefined,
+  ].filter((x) => x !== undefined && x !== null).join(":");
 
 /** What was entered, kept while a form is closed so folding a row loses nothing. */
 const drafts = new Map<string, Input>();
@@ -459,15 +465,18 @@ function Multi({ field: f, value, error, onChange }: Omit<ControlProps, "value" 
 // ─── a goal's forms inside another card ──────────────────────────────
 
 /** One goal's log form (with its setup questions, if any) or tracker setup, fetched and shown in place. */
-export function GoalForms({ goalId, tool = "open_check_in", only, heading = false, onSaved }: {
+export function GoalForms({ goalId, tool = "open_check_in", period, date, only, heading = false, onSaved }: {
   goalId: string;
   tool?: "open_check_in" | "open_tracker_setup";
+  /** open_check_in: the plan period, or the day a reading is for. */
+  period?: string;
+  date?: string;
   only?: "context";
   heading?: boolean;
   onSaved?: (summary: Summary) => void;
 }) {
   return (
-    <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId }}>
+    <ToolView<FormsResult> tool={tool} args={{ goal_id: goalId, ...(period ? { period } : {}), ...(date ? { date } : {}) }}>
       {(data) => data.forms
         .filter((f) => !only || f.kind === only)
         .map((f) => <FormView key={formKey(f)} model={f} heading={heading} onSaved={onSaved} />)}

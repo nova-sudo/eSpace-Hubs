@@ -163,8 +163,9 @@ export function Message({ tone = "neutral", children }: { tone?: Tone; children:
   );
 }
 
-export function Stats({ children }: { children: ComponentChildren }) {
-  return <dl class="stats">{children}</dl>;
+/** `figures` keeps exactly three on one line. */
+export function Stats({ children, figures }: { children: ComponentChildren; figures?: boolean }) {
+  return <dl class={cx("stats", figures && "figures")}>{children}</dl>;
 }
 
 export function Stat({ label, value, note }: { label: string; value: ComponentChildren; note?: ComponentChildren }) {
@@ -246,7 +247,7 @@ const Check = () => (
   </svg>
 );
 
-const Chevron = ({ turn }: { turn: "up" | "down" | "left" | "right" }) => (
+export const Chevron = ({ turn }: { turn: "up" | "down" | "left" | "right" }) => (
   <svg class={cx("icon chevron", turn)} viewBox="0 0 20 20" aria-hidden="true">
     <path d="M6 8l4 4 4-4" />
   </svg>

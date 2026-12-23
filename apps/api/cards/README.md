@@ -2,6 +2,8 @@
 
 Interactive cards that chat apps with MCP Apps support (Claude, ChatGPT, VS Code and others) show in place of a tool's text. Everything else keeps getting the same JSON text, so the text is the fallback and needs no extra work.
 
+The four goal results (`goal_health`, `list_goals`, `get_goal`, `whats_next`) also say it in words for apps without cards. Their functions are in `src/modules/mcp/text.ts`; pass one as the third argument of `run` in `server.ts` to give another tool the same. The words come first in the result's text and as `text`, the first field of `structuredContent`, because Claude Code in a terminal shows and reads only that.
+
 ## Add a card to a tool
 
 1. Write `cards/views/<name>.tsx`. It ends with `mountCard(View, { tool: "<tool_name>" })`. `views/whats-next.tsx` is the example to copy.
@@ -21,6 +23,7 @@ Import everything from `../lib/index.js`.
 - `askAssistant(text)` posts a chat message as the user, for "continue with this" buttons.
 - `ToolView` shows another read tool's result inside the card, `useViews` stacks views, and `Header onBack` returns.
 - `goals.tsx` has the tier and status badges, the tier picker and date formatting.
+- `timeline.tsx` draws a goal's periods (`PeriodGrid`), a bar on an axis of days (`TimelineBar`) and the four levels (`TierSteps`). What counts as logged, missing or still to come is decided in `src/modules/mcp/timeline.ts`, never in a card.
 
 ## Guided processes
 

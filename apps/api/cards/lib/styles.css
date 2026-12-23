@@ -25,6 +25,9 @@
   --peach-ink: #9a3412;
   --lemon: #fbf3c4;
   --lemon-ink: #713f12;
+  /* Thin bars need more contrast than a filled box. */
+  --run-logged: light-dark(#3f9d68, #7fd3a1);
+  --run-missing: light-dark(#d9622b, #fdba74);
   color-scheme: light dark;
 }
 
@@ -103,6 +106,50 @@ h2 { font-size: 13px; font-weight: 700; }
 
 .spark { flex: none; width: 96px; height: 28px; fill: none; stroke: var(--fg); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .spark circle { fill: var(--fg); stroke: none; }
+
+/* timeline: logged and missing are told apart by a mark or a label too */
+.periods { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.periods span { display: grid; place-items: center; aspect-ratio: 1; max-height: 34px; width: 100%; border: 1px solid var(--line); border-radius: 7px; font-size: 12px; font-weight: 700; line-height: 1; }
+.periods .logged { border-color: transparent; background: var(--mint); color: var(--mint-ink); }
+.periods .missing { border-color: transparent; background: var(--peach); color: var(--peach-ink); }
+.periods .now { border: 2px solid var(--ink); }
+.periods .optional { border-color: transparent; background: var(--inset); }
+.bar { display: block; position: relative; padding: 4px 0; }
+.bar-track { display: block; position: relative; height: 10px; border-radius: 999px; overflow: hidden; }
+.bar-track span { position: absolute; top: 0; bottom: 0; }
+.bar .logged { background: var(--run-logged); }
+.bar .missing { background: var(--run-missing); }
+.bar .upcoming { background: var(--track); opacity: .55; }
+.bar .optional { background: var(--inset); }
+.bar .elapsed { background: var(--muted); }
+.bar i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg); box-shadow: 0 0 0 1.5px var(--card); }
+/* Three figures side by side, however wide each is. */
+.stats.figures { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+.figures .stat > dd:not(.stat-note) { font-size: 22px; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--track); }
+.legend .logged::before { background: var(--run-logged); }
+.legend .missing::before { background: var(--run-missing); }
+.legend .elapsed::before { background: var(--muted); }
+.legend .today::before { width: 2px; background: var(--fg); }
+.axis { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+.legend + .rows { margin-top: 8px; border-top: 1px solid var(--line); }
+.goal-row { display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 44px; padding: 12px 0; text-align: start; border-radius: 10px; }
+.goal-row .bar { margin-top: 4px; }
+.goal-line { display: flex; align-items: flex-start; gap: 10px; }
+.goal-figure { flex: 0 1 auto; max-width: 55%; text-align: right; overflow-wrap: anywhere; font-weight: 700; font-variant-numeric: tabular-nums; }
+.callout { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 14px; }
+.callout .row-sub { color: inherit; }
+.tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tiers li { display: grid; place-items: center; min-height: 40px; padding: 4px 6px; border-radius: 10px; background: var(--inset); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: normal; }
+.tiers .past { color: var(--fg); }
+.tiers .on { font-weight: 700; }
+.tiers .on.t-peach { background: var(--peach); color: var(--peach-ink); }
+.tiers .on.t-mint { background: var(--mint); color: var(--mint-ink); }
+.tiers .on.t-sky { background: var(--sky); color: var(--sky-ink); }
+.tiers .on.t-lav { background: var(--lav); color: var(--lav-ink); }
+.rows + .rows, .more + .rows { border-top: 1px solid var(--line); }
 
 /* buttons */
 .btn {

@@ -22,7 +22,8 @@ import {
   parseBearerToken,
   type McpPrincipal,
 } from "./tokens.js";
-import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import type { GoalPeriod, PeriodState } from "../manager/goal-health.js";
+import { goalDetailView, goalHealthView, goalListView, whatsNext } from "./views.js";
 
 // ─── tokens ──────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ function row(id: string, title: string, status: string, statusReason: string | n
   return {
     id, code: id.toUpperCase(), title, category: "", status, statusLabel: status, statusTone: "neutral",
     statusReason, logged: null, cadence: "weekly", readiness: "ready", kindLabel: null, variant: "manual",
-    delegatedJudge: null, entryCount: 3, lastActivityAt: null, reading: null, readingAsOf: null, tier: null, aiTier: null,
+    delegatedJudge: null, entryCount: 3, lastActivityAt: null, reading: null, readingAsOf: null, tier: null, aiTier: null, periods: null, source: null,
   };
 }
 
@@ -102,7 +103,7 @@ const health = {
       goals: [
         row("g1", "Ship the API", "on-pace", null),
         row("g2", "Review turnaround", "not-logged", "Nothing logged for 2 weeks"),
-        row("g3", "Docs", "behind", "1 of 4 weeks"),
+        { ...row("g3", "Docs", "behind", "1 of 4 weeks"), logged: { done: 1, due: 4, owed: 3 } },
       ],
     },
   ],
@@ -111,7 +112,7 @@ const health = {
 // ─── views ───────────────────────────────────────────────────────────
 
 test("goalListView flattens the tree and counts goals", () => {
-  const v = goalListView(tree, true);
+  const v = goalListView(tree, true, health);
   assert.equal(v.totals.objectives, 1);
   assert.equal(v.totals.goals, 3);
   assert.deepEqual(v.objectives[0]!.goals.map((g) => g.id), ["g1", "g2", "g3"]);
@@ -122,10 +123,11 @@ const withGoals = (goals: unknown[], byStatus = {}) =>
   ({ ...health, summary: { ...health.summary, byStatus }, groups: [{ ...health.groups[0]!, goals }] }) as unknown as GoalHealth;
 
 test("goalHealthView gives a delegated goal its own status, apart from the ones that need setup", () => {
-  const v = goalHealthView(withGoals([delegated("g1", "Restore"), row("g2", "Docs", "needs-setup", null)], { "needs-setup": 2 }));
+  const view = (h: GoalHealth) => goalHealthView(h, tree, [], NOW);
+  const v = view(withGoals([delegated("g1", "Restore"), row("g2", "Docs", "needs-setup", null)], { "needs-setup": 2 }));
   assert.deepEqual(v.objectives[0]!.goals.map((g) => [g.status, g.statusLabel]), [["delegated", "Delegated"], ["needs-setup", "needs-setup"]]);
   assert.deepEqual(v.summary.byStatus, { "needs-setup": 1, delegated: 1 });
-  assert.deepEqual(goalHealthView(withGoals([delegated("g1", "Restore")], { "needs-setup": 1 })).summary.byStatus, { delegated: 1 });
+  assert.deepEqual(view(withGoals([delegated("g1", "Restore")], { "needs-setup": 1 })).summary.byStatus, { delegated: 1 });
 });
 
 test("whatsNext leaves out a delegated goal, even when it is due", () => {
@@ -137,9 +139,9 @@ test("whatsNext puts worst status first, then due dates, then notifications, wit
   const out = whatsNext({ health, tree, unreadNotifications: 2, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
   assert.deepEqual(
     out.actions.map((a) => [a.kind, a.goalId]),
-    [["status", "g3"], ["status", "g2"], ["due", "g1"], ["notifications", null]],
+    [["status", "g3"], ["due", "g1"], ["status", "g2"], ["notifications", null]],
   );
-  assert.equal(out.actions[2]!.message, "Due in 4 days.");
+  assert.equal(out.actions[1]!.message, "Due in 4 days.");
   assert.equal(out.actions[3]!.message, "2 unread notifications.");
   assert.equal(out.more, 0);
 });
@@ -160,7 +162,125 @@ test("whatsNext marks automatic goals, which have nothing to log", () => {
   const goals = [{ ...row("g1", "Ship the API", "exceeding", null), variant: "auto" }, { ...row("g3", "Docs", "behind", null), variant: "auto" }, row("g2", "Review turnaround", "behind", null)];
   const auto = { ...health, groups: [{ ...health.groups[0]!, goals }] } as unknown as GoalHealth;
   const out = whatsNext({ health: auto, tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
-  assert.deepEqual(out.actions.map((a) => [a.goalId, a.kind, a.automatic]), [["g3", "status", true], ["g2", "status", undefined], ["g1", "due", true]]);
+  assert.deepEqual(out.actions.map((a) => [a.goalId, a.kind, a.automatic]), [["g1", "due", true], ["g3", "status", true], ["g2", "status", undefined]]);
+});
+
+// ─── the timeline ────────────────────────────────────────────────────
+
+const NOW = new Date("2026-12-21T10:00:00Z");
+const period = (label: string, start: string, end: string, state: PeriodState): GoalPeriod => ({ key: `2026-${label}`, label, start, end, state });
+const weeks = [
+  period("W49", "2026-11-29", "2026-12-05", "filled"),
+  period("W50", "2026-12-06", "2026-12-12", "filled"),
+  period("W51", "2026-12-13", "2026-12-19", "owed"),
+  period("W52", "2026-12-20", "2026-12-26", "current"),
+];
+const auto = { variant: "auto", cadence: null, source: { widget: "FIRST_PASS_RATE", labelMode: null }, entryCount: 0 };
+const saved = [{ week: "W51-2026", capturedAt: "2026-12-19T00:00:00.000Z", goalReadings: { g2: { cumulative: 92 } } }] as never;
+
+test("goalHealthView adds up the periods and says how long is left", () => {
+  const v = goalHealthView(withGoals([
+    { ...row("g1", "Ship the API", "behind", null), periods: weeks, tier: { tier: "achieved", source: "ai", gradedAt: "2026-12-01" } },
+    { ...row("g2", "Review turnaround", "auto", null), ...auto },
+  ]), tree, saved, NOW);
+  assert.deepEqual(v.timeline.counts, { logged: 2, missing: 1, upcoming: 1, total: 4 });
+  assert.deepEqual([v.timeline.sharedDue, v.timeline.daysLeft, v.timeline.word], [null, 4, "week"]);
+  assert.deepEqual([v.timeline.start, v.timeline.end, v.timeline.today], ["2026-11-29", "2027-06-30", "2026-12-21"]);
+  assert.deepEqual(v.timeline.gradedBy, { ai: 1, manager: 0 });
+  const [a, b] = v.objectives[0]!.goals;
+  assert.deepEqual([a!.automatic, a!.runs!.map((x) => x.state), a!.reading], [false, ["logged", "missing", "upcoming"], null]);
+  assert.deepEqual([b!.automatic, b!.runs, b!.counts, b!.reading], [true, null, null, { text: "92%", asOf: "W51" }]);
+});
+
+test("goalHealthView names the shared due date, not the end of the last week", () => {
+  const due = "2026-12-23"; // Wednesday, inside W52
+  const l2s = tree.l1s[0]!.l2s.filter((g) => g.id === "g1").map((g) => ({ ...g, dueDate: due }));
+  const one = { ...tree, l1s: [{ ...tree.l1s[0]!, l2s }] };
+  const filled = [{ ...weeks[3]!, state: "filled" as const }];
+  const t = goalHealthView(withGoals([{ ...row("g1", "A", "on-pace", null), periods: filled }]), one, [], NOW).timeline;
+  assert.deepEqual([t.sharedDue, t.daysLeft, t.end], [due, 2, "2026-12-26"]);
+});
+
+test("goalHealthView shortens a reading written as a sentence", () => {
+  const long = [{ week: "W51-2026", capturedAt: "2026-12-19T00:00:00.000Z", goalReadings: {} }] as never;
+  const packet = { ...row("g2", "Review turnaround", "auto", null), ...auto, reading: "word ".repeat(200), readingAsOf: "2026-12-20T00:00:00.000Z" };
+  const text = goalHealthView(withGoals([packet]), tree, long, NOW).objectives[0]!.goals[0]!.reading!.text;
+  assert.ok(text.length <= 60 && text.endsWith("…"));
+});
+
+test("goalHealthView copes with goals that have no dates", () => {
+  const undated = { ...tree, l1s: [{ ...tree.l1s[0]!, l2s: tree.l1s[0]!.l2s.map((g) => ({ ...g, startDate: "", dueDate: "" })) }] };
+  const none = goalHealthView(withGoals([row("g1", "Ship the API", "on-pace", null)]), undated, [], NOW).timeline;
+  assert.deepEqual([none.start, none.end, none.daysLeft, none.sharedDue], [null, null, null, null]);
+  assert.equal(goalHealthView(withGoals([{ ...row("g1", "A", "behind", null), periods: weeks }]), undated, [], NOW).objectives[0]!.goals[0]!.runs!.length, 3);
+});
+
+test("goalListView says where each goal stands", () => {
+  const goals = goalListView(tree, true, withGoals([row("g3", "Docs", "behind", null)])).objectives[0]!.goals;
+  assert.deepEqual(goals.map((g) => [g.id, g.status]), [["g1", null], ["g2", null], ["g3", "behind"]]);
+});
+
+const nextFor = (id: string, dueDate: string, extra: object) => {
+  const l2s = [{ ...tree.l1s[0]!.l2s[0]!, id, dueDate }];
+  const out = whatsNext({
+    health: withGoals([{ ...row(id, "Goal", "on-pace", null), ...extra }]),
+    tree: { ...tree, l1s: [{ ...tree.l1s[0]!, l2s }] }, unreadNotifications: 0, now: NOW, limit: 10,
+  });
+  return out.actions[0] ?? null;
+};
+
+test("whatsNext groups each goal by what it needs", () => {
+  const owed = nextFor("a", "2027-06-30", { status: "exceeding", statusLabel: "Exceeding", logged: { done: 2, due: 5, owed: 3 } })!;
+  assert.deepEqual([owed.group, owed.missing, owed.message], ["overdue", 3, "Exceeding. 3 weeks missing"]);
+  assert.equal(nextFor("a", "2026-12-19", { status: "not-logged", entryCount: 0 })!.group, "overdue");
+  assert.equal(nextFor("a", "2026-12-19", { entryCount: 4 }), null);
+  const full = nextFor("a", "2026-12-25", { periods: weeks.slice(0, 2) })!;
+  assert.deepEqual([full.group, full.nothingLeft, full.message], ["due_soon", true, "Everything is logged. Due in 4 days."]);
+  const measured = nextFor("a", "2026-12-25", { ...auto, status: "auto" })!;
+  assert.deepEqual([measured.group, measured.automatic], ["due_soon", true]);
+  assert.equal(nextFor("a", "2027-06-30", { status: "not-logged", entryCount: 0 })!.group, "other");
+  assert.equal(nextFor("a", "2027-06-30", { status: "behind", statusReason: "Graded Not achieved" })!.group, "other");
+  assert.equal(nextFor("a", "2026-12-25", { status: "needs-setup", readiness: "delegated" }), null);
+});
+
+test("whatsNext counts its groups before the limit", () => {
+  const out = whatsNext({ health, tree, unreadNotifications: 2, now: NOW, limit: 1 });
+  assert.deepEqual([out.actions.length, out.groups], [1, { overdue: 1, due_soon: 1, other: 2 }]);
+});
+
+test("goalDetailView marks the periods that can be logged", () => {
+  const can = (widget: string, extra: object = {}) => goalDetailView({
+    detail: { goal: { id: "g1" } } as never, spec: { widget, manual: { cadence: "weekly" } },
+    health: withGoals([{ ...row("g1", "Ship the API", "behind", null), periods: weeks, ...extra }]), tree, snapshots: [], now: NOW,
+  }).timeline.periods!.filter((p) => p.canLog).map((p) => p.label);
+  assert.deepEqual(can("COUNTER"), ["W51", "W52"]);
+  assert.deepEqual(can("COMPOSED"), ["W51", "W52"]);
+  assert.deepEqual(can("DATE_LOG"), ["W52"]);
+  assert.deepEqual(can("RECURRING_MILESTONE"), ["W52"]);
+  assert.deepEqual(can("COUNTER", { readiness: "delegated" }), []);
+});
+
+test("goalDetailView sends a long timeline as runs, plus the periods that need a row", () => {
+  const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+  const today = 354; // 21 Dec
+  const days = Array.from({ length: 365 }, (_, i) =>
+    period(day(i), day(i), day(i), i === 40 ? "owed" : i < today ? "filled" : i === today ? "current" : "future"));
+  const { timeline: t } = goalDetailView({
+    detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+    health: withGoals([{ ...row("g1", "Daily", "behind", null), cadence: "daily", periods: days }]),
+  });
+  assert.deepEqual(t.periods!.map((p) => p.label), [day(40), day(354), day(355)]);
+  assert.equal(t.counts!.logged, 353);
+  assert.deepEqual(t.runs!.map((r) => r.state), ["logged", "missing", "logged", "upcoming"]);
+  const short = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+    health: withGoals([{ ...row("g1", "Weekly", "behind", null), periods: weeks }]) }).timeline;
+  assert.deepEqual([short.runs, short.periods!.length], [null, 4]);
+});
+
+test("goalDetailView gives the end date, the days left and how to log", () => {
+  const v = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, health, tree, snapshots: [], now: NOW });
+  assert.deepEqual([v.timeline.dueDate, v.timeline.daysLeft, v.timeline.periods, v.timeline.delegated], ["2026-12-25", 4, null, false]);
+  assert.equal(v.howToLog.logWith, "record_reading");
 });
 
 // ─── tools through a real MCP client ────────────────────────────────
@@ -192,9 +312,9 @@ const data: McpData = {
   async pastCycle() { return null; },
 };
 
-async function connect() {
+async function connect(override: Partial<McpData> = {}) {
   const audits: Array<{ action: string; targetId?: string | null; after?: unknown }> = [];
-  const server = createMcpServer(principal, data, { clientName: "test", ip: null, ua: null }, {
+  const server = createMcpServer(principal, { ...data, ...override }, { clientName: "test", ip: null, ua: null }, {
     now: () => new Date("2026-12-21T10:00:00Z"),
     audit: async (entry) => { audits.push(entry); },
   });
@@ -206,7 +326,7 @@ async function connect() {
 
 function parse(result: unknown): unknown {
   const r = result as { content: Array<{ type: string; text: string }> };
-  return JSON.parse(r.content[0]!.text);
+  return JSON.parse(r.content.at(-1)!.text);
 }
 
 test("without agents, lists the fifteen read-only tools", async () => {
@@ -243,6 +363,13 @@ test("tools read the principal's data and write one audit row per call", async (
     ["mcp.tool_call", "list_evidence"],
   ]);
   assert.equal((audits[0]!.after as { ok: boolean }).ok, true);
+  await close();
+});
+
+test("goal health still answers when snapshots can't be read", async () => {
+  const { client, close } = await connect({ listSnapshots: async () => { throw new Error("down"); } });
+  const out = parse(await client.callTool({ name: "goal_health", arguments: {} })) as { objectives: unknown[] };
+  assert.equal(out.objectives.length, 1);
   await close();
 });
 

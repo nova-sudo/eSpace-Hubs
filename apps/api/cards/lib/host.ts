@@ -175,11 +175,11 @@ const textOf = (r: ToolResult): string => r.content?.find((c) => c.type === "tex
 
 /** The tool's data. Our tools send it as JSON text, so the model and the card read the same thing. */
 export function readResult<T>(result: ToolResult): T {
-  const text = textOf(result);
-  if (result.isError) throw new ToolError(text || "Something went wrong. Try again.");
+  if (result.isError) throw new ToolError(textOf(result) || "Something went wrong. Try again.");
   if (result.structuredContent) return result.structuredContent as T;
   try {
-    return JSON.parse(text) as T;
+    // Some results say it in words first; the data is always the last text.
+    return JSON.parse(result.content?.filter((c) => c.type === "text").at(-1)?.text ?? "") as T;
   } catch {
     throw new ToolError("This result couldn't be shown as a card.");
   }

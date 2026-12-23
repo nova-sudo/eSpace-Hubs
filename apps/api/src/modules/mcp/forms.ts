@@ -35,10 +35,13 @@ function notice(goalId: string | null, title: string, message: string, subtitle:
 
 // ─── logging ─────────────────────────────────────────────────────────
 
-function readingFields(guide: LoggingGuide, today: string): FormField[] {
+function readingFields(guide: LoggingGuide, today: string, chosen?: string): FormField[] {
   const unit = guide.unit ? { unit: guide.unit } : {};
   const note: FormField = { path: ["note"], label: "Note", control: "textarea", value: "", maxLength: 2_000, more: true };
-  const day: FormField = { path: ["date"], label: "For", control: "date", value: today, more: true };
+  // A day picked for the user is shown, and sent even if they leave it alone.
+  const day: FormField = chosen
+    ? { path: ["date"], label: "For", control: "date", value: chosen, always: true, required: true }
+    : { path: ["date"], label: "For", control: "date", value: today, more: true };
   switch (guide.valueShape) {
     case "amount":
       return [{ path: ["value"], label: "Amount to add", control: "number", value: 1, always: true, required: true, ...unit }, day, note];
@@ -116,10 +119,12 @@ export interface LogFormInput {
   answers: Obj;
   now: number;
   period?: string | number;
+  /** For a reading: the day (YYYY-MM-DD) it is for, when it isn't today. */
+  day?: string;
 }
 
 /** The form that logs one goal, whatever its tracker, or why it can't be logged. */
-export function logForm({ goal, spec, entries, answers, now, period }: LogFormInput): FormModel {
+export function logForm({ goal, spec, entries, answers, now, period, day }: LogFormInput): FormModel {
   const guide = loggingGuide(spec);
   if (!spec || !guide.tracker) {
     return notice(goal.id, goal.title, "This goal has no tracker yet.");
@@ -202,7 +207,7 @@ export function logForm({ goal, spec, entries, answers, now, period }: LogFormIn
     title: goal.title,
     subtitle: last ? `Last logged ${isoDay(last.ts)}` : "Nothing logged yet",
     message: guide.prompt,
-    fields: readingFields(guide, isoDay(now)),
+    fields: readingFields(guide, isoDay(now), day),
     actions: [{ label: "Log", tool: "record_reading", args: { goal_id: goal.id }, style: "primary" }],
   };
 }

@@ -177,7 +177,7 @@ export const mongoMcpData: McpData = {
   },
 
   goalHealth(p) {
-    return computeGoalHealth(p.orgId, p.user, p.userId);
+    return computeGoalHealth(p.orgId, p.user, p.userId, { periods: true });
   },
 
   goalDetail(p, goalId) {
