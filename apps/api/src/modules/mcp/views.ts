@@ -5,8 +5,13 @@
  */
 
 import { GOAL_STATUS, SEVERITY } from "@espace-devhub/shared/goal-specs";
-import type { GoalL1 } from "../../db/types.js";
-import type { GoalHealth, GoalTreeView } from "./data.js";
+import type { GoalL1, GoalL2 } from "../../db/types.js";
+import type { GoalPeriod } from "../manager/goal-health.js";
+import type { GoalDetail, GoalHealth, GoalTreeView, SnapshotView } from "./data.js";
+import { loggingGuide } from "./logging.js";
+import {
+  dayDiff, latestReading, periodCounts, periodWord, runsOf, visiblePeriods, type PeriodCounts,
+} from "./timeline.js";
 
 export interface GoalListItem {
   id: string;
@@ -16,6 +21,16 @@ export interface GoalListItem {
   priority: string;
   startDate: string;
   dueDate: string;
+  /** Where the goal stands; null when its health isn't known. */
+  status: string | null;
+  statusLabel: string | null;
+  tier: TierView | null;
+}
+
+export interface TierView {
+  tier: string;
+  source: "ai" | "manager";
+  gradedAt: string;
 }
 
 export interface ObjectiveListItem {
@@ -27,7 +42,7 @@ export interface ObjectiveListItem {
   goals: GoalListItem[];
 }
 
-function objectiveView(l1: GoalL1): ObjectiveListItem {
+function objectiveView(l1: GoalL1, rows: Map<string, HealthRow>): ObjectiveListItem {
   return {
     id: l1.id,
     code: l1.code,
@@ -42,13 +57,15 @@ function objectiveView(l1: GoalL1): ObjectiveListItem {
       priority: l2.priority,
       startDate: l2.startDate,
       dueDate: l2.dueDate,
+      ...standing(rows.get(l2.id)),
     })),
   };
 }
 
-export function goalListView(tree: GoalTreeView, includeShared: boolean) {
-  const objectives = tree.l1s.map(objectiveView);
-  const shared = includeShared ? tree.assigned.flatMap((l1) => objectiveView(l1).goals) : [];
+export function goalListView(tree: GoalTreeView, includeShared: boolean, health: GoalHealth) {
+  const rows = rowsById(health);
+  const objectives = tree.l1s.map((l1) => objectiveView(l1, rows));
+  const shared = includeShared ? tree.assigned.flatMap((l1) => objectiveView(l1, rows).goals) : [];
   return {
     objectives,
     sharedGoals: shared,
@@ -62,6 +79,33 @@ export function goalListView(tree: GoalTreeView, includeShared: boolean) {
 }
 
 type HealthRow = GoalHealth["groups"][number]["goals"][number];
+
+const rowsById = (health: GoalHealth) =>
+  new Map(health.groups.flatMap((g) => g.goals).map((r) => [r.id, r]));
+
+const goalsById = (tree: GoalTreeView) =>
+  new Map([...tree.l1s, ...tree.assigned].flatMap((l1) => l1.l2s ?? []).map((l2) => [l2.id, l2]));
+
+const tierView = (r: HealthRow): TierView | null =>
+  r.tier ? { tier: r.tier.tier, source: r.tier.source, gradedAt: r.tier.gradedAt } : null;
+
+function standing(r: HealthRow): { status: string; statusLabel: string; tier: TierView | null };
+function standing(r: HealthRow | undefined): { status: string | null; statusLabel: string | null; tier: TierView | null };
+function standing(r: HealthRow | undefined) {
+  if (!r) return { status: null, statusLabel: null, tier: null };
+  return isDelegated(r)
+    ? { status: "delegated", statusLabel: "Delegated", tier: tierView(r) }
+    : { status: r.status, statusLabel: r.statusLabel, tier: tierView(r) };
+}
+
+const isAutomatic = (r: Pick<HealthRow, "variant"> | undefined): boolean => r?.variant === "auto";
+
+/** A goal's periods worth showing, or null when it has none. */
+const periodsFor = (r: HealthRow | undefined, goal: GoalL2 | undefined): GoalPeriod[] | null =>
+  r?.periods ? visiblePeriods(r.periods, goal?.dueDate ?? "") : null;
+
+const readingFor = (r: HealthRow | undefined, snapshots: SnapshotView[]) =>
+  r ? latestReading(r.id, r.source ?? null, snapshots, { reading: r.reading, asOf: r.readingAsOf }) : null;
 
 /**
  * Someone else judges this goal. The shared status model files it under
@@ -85,8 +129,33 @@ function statusCounts(health: GoalHealth): Record<string, number> {
   return counts;
 }
 
-export function goalHealthView(health: GoalHealth) {
+export function goalHealthView(health: GoalHealth, tree: GoalTreeView, snapshots: SnapshotView[], now: Date) {
   const { summary } = health;
+  const dates = goalsById(tree);
+  const objectives = health.groups.map((g) => ({
+    id: g.l1.id,
+    title: g.l1.title,
+    goals: g.goals.map((r) => {
+      const goal = dates.get(r.id);
+      const periods = periodsFor(r, goal);
+      return {
+        id: r.id,
+        code: r.code,
+        title: r.title,
+        ...standing(r),
+        reason: r.statusReason,
+        cadence: r.cadence,
+        entries: r.entryCount,
+        lastActivityAt: r.lastActivityAt,
+        startDate: goal?.startDate || null,
+        dueDate: goal?.dueDate || null,
+        automatic: isAutomatic(r),
+        counts: periods && periodCounts(periods),
+        runs: periods && runsOf(periods),
+        reading: readingFor(r, snapshots),
+      };
+    }),
+  }));
   return {
     summary: {
       total: summary.total,
@@ -97,29 +166,95 @@ export function goalHealthView(health: GoalHealth) {
       lastEntryAt: summary.lastEntryAt,
       openDisputes: summary.openDisputes,
     },
-    objectives: health.groups.map((g) => ({
-      id: g.l1.id,
-      title: g.l1.title,
-      goals: g.goals.map((r) => ({
-        id: r.id,
-        code: r.code,
-        title: r.title,
-        status: isDelegated(r) ? "delegated" : r.status,
-        statusLabel: isDelegated(r) ? "Delegated" : r.statusLabel,
-        reason: r.statusReason,
-        cadence: r.cadence,
-        entries: r.entryCount,
-        lastActivityAt: r.lastActivityAt,
-        tier: r.tier ? { tier: r.tier.tier, source: r.tier.source, gradedAt: r.tier.gradedAt } : null,
-      })),
-    })),
+    timeline: overallTimeline(objectives.flatMap((o) => o.goals), now),
+    objectives,
   };
 }
+
+type TimelineGoal = {
+  startDate: string | null;
+  dueDate: string | null;
+  cadence: string | null;
+  counts: PeriodCounts | null;
+  runs: ReturnType<typeof runsOf> | null;
+  tier: TierView | null;
+};
+
+/** Every goal on one axis: where it starts and ends, and the totals. */
+function overallTimeline(goals: TimelineGoal[], now: Date) {
+  const due = [...new Set(goals.map((g) => g.dueDate).filter((d): d is string => d !== null))].sort();
+  // Periods logged or missed outside a goal's own dates still need room.
+  const past = goals.flatMap((g) => g.runs ?? []).filter((r) => r.state === "logged" || r.state === "missing");
+  const starts = [...goals.map((g) => g.startDate), ...past.map((r) => r.start)].filter((d): d is string => d !== null).sort();
+  const ends = [...due, ...past.map((r) => r.end)].sort();
+  const next = due.find((d) => (dayDiff(d, now) ?? -1) >= 0) ?? due.at(-1);
+  const sum = (key: keyof PeriodCounts) => goals.reduce((n, g) => n + (g.counts?.[key] ?? 0), 0);
+  const gradedBy = (source: TierView["source"]) => goals.filter((g) => g.tier?.source === source).length;
+  return {
+    start: starts[0] ?? null,
+    end: ends.at(-1) ?? null,
+    today: now.toISOString().slice(0, 10),
+    /** To the shared due date, else to the next one. */
+    daysLeft: next ? dayDiff(next, now) : null,
+    sharedDue: due.length === 1 && goals.every((g) => g.dueDate !== null),
+    counts: { logged: sum("logged"), missing: sum("missing"), upcoming: sum("upcoming"), total: sum("total") },
+    word: periodWord(goals.filter((g) => g.counts).map((g) => g.cadence)),
+    gradedBy: { ai: gradedBy("ai"), manager: gradedBy("manager") },
+  };
+}
+
+/** Trackers whose tool stamps an entry with today, so a past period can't be filled. */
+const TODAY_ONLY: ReadonlySet<string> = new Set(["DATE_LOG", "MILESTONE", "RECURRING_MILESTONE"]);
+
+/** get_goal: the goal's detail, how to log it, and its timeline. */
+export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
+  detail: GoalDetail;
+  spec: Record<string, unknown> | null;
+  health: GoalHealth;
+  tree: GoalTreeView;
+  snapshots: SnapshotView[];
+  now: Date;
+}) {
+  const id = detail.goal.id;
+  const row = rowsById(health).get(id);
+  const goal = goalsById(tree).get(id);
+  const howToLog = loggingGuide(spec);
+  const delegated = row ? isDelegated(row) : false;
+  const periods = periodsFor(row, goal);
+  const canLog = (state: GoalPeriod["state"]) =>
+    howToLog.logWith !== null && !delegated &&
+    (state === "current" || (state === "owed" && !TODAY_ONLY.has(howToLog.tracker ?? "")));
+  return {
+    ...detail,
+    howToLog,
+    timeline: {
+      startDate: goal?.startDate || null,
+      dueDate: goal?.dueDate || null,
+      today: now.toISOString().slice(0, 10),
+      daysLeft: dayDiff(goal?.dueDate ?? "", now),
+      word: periodWord([row?.cadence ?? null]),
+      counts: periods && periodCounts(periods),
+      periods: periods && periods.map((p) => ({ ...p, canLog: canLog(p.state) })),
+      reading: readingFor(row, snapshots),
+      automatic: isAutomatic(row),
+      delegated,
+    },
+  };
+}
+
+export type GoalDetailView = ReturnType<typeof goalDetailView>;
+
+export type ActionGroup = "overdue" | "due_soon" | "other";
 
 export interface NextAction {
   goalId: string | null;
   goalTitle: string | null;
   kind: "status" | "due" | "notifications";
+  group: ActionGroup;
+  /** Periods that were due with nothing logged. */
+  missing?: number;
+  /** Every period is logged, so there is nothing to do before the due date. */
+  nothingLeft?: true;
   /** The goal's status key, for kind "status". */
   status?: string;
   /** Measured from connected tools, so there is nothing to log. */
@@ -136,24 +271,19 @@ const ACTIONABLE: ReadonlySet<string> = new Set<string>([
 ]);
 
 const DUE_SOON_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const GROUPS: readonly ActionGroup[] = ["overdue", "due_soon", "other"];
 
-function dayDiff(isoDate: string, now: Date): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
-  const due = Date.UTC(
-    Number(isoDate.slice(0, 4)),
-    Number(isoDate.slice(5, 7)) - 1,
-    Number(isoDate.slice(8, 10)),
-  );
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return Math.round((due - today) / DAY_MS);
-}
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const dueText = (days: number) =>
+  days < 0 ? `Overdue by ${plural(-days, "day")}.` : days === 0 ? "Due today." : `Due in ${plural(days, "day")}.`;
 
 /**
- * The short list a person should act on: goals that need attention
- * (worst status first, the same severity order the Intelligence page
- * uses), then goals due within two weeks or overdue, then unread
- * notifications. Each goal appears at most once.
+ * The short list a person should act on: what is overdue, then what is due
+ * within two weeks, then goals that need something without a date on it, then
+ * unread notifications. Inside a group the worst status comes first (the
+ * order the Intelligence page uses), then the nearest date. Each goal
+ * appears at most once, and one that asks for nothing isn't listed.
  */
 export function whatsNext(args: {
   health: GoalHealth;
@@ -161,70 +291,75 @@ export function whatsNext(args: {
   unreadNotifications: number;
   now: Date;
   limit: number;
-}): { actions: NextAction[]; more: number } {
-  const rank = (s: string) => {
+}): { actions: NextAction[]; more: number; groups: Record<ActionGroup, number> } {
+  const rank = (s: string | undefined) => {
     const i = SEVERITY.indexOf(s as (typeof SEVERITY)[number]);
     return i < 0 ? SEVERITY.length : i;
   };
-  // Nothing to do on a goal someone else judges, so it is never listed.
-  const seen = new Set<string>(args.health.groups.flatMap((g) => g.goals).filter(isDelegated).map((r) => r.id));
-  const actions: NextAction[] = [];
+  const rows = rowsById(args.health);
+  const goals = goalsById(args.tree);
+  const found: Array<{ action: NextAction; rank: number; days: number }> = [];
 
-  const automaticIds = new Set(
-    args.health.groups.flatMap((g) => g.goals).filter((r) => r.variant === "auto").map((r) => r.id),
-  );
-  const automatic = (id: string) => (automaticIds.has(id) ? { automatic: true as const } : {});
+  for (const id of new Set([...rows.keys(), ...goals.keys()])) {
+    const r = rows.get(id);
+    const goal = goals.get(id);
+    // Nothing to do on a goal someone else judges, so it is never listed.
+    if (r && isDelegated(r)) continue;
+    const days = dayDiff(goal?.dueDate ?? "", args.now);
+    const automatic = isAutomatic(r);
+    const missing = r?.logged?.owed ?? 0;
+    const flagged = r !== undefined && needsUser(r);
+    const untouched = !automatic && (r?.entryCount ?? 0) === 0;
+    const group: ActionGroup | null =
+      missing > 0 || (days !== null && days < 0 && untouched) ? "overdue"
+      : days !== null && days >= 0 && days <= DUE_SOON_DAYS ? "due_soon"
+      : flagged ? "other"
+      : null;
+    if (!group) continue;
 
-  const flagged = args.health.groups
-    .flatMap((g) => g.goals)
-    .filter(needsUser)
-    .sort((a, b) => rank(a.status) - rank(b.status));
-  for (const r of flagged) {
-    seen.add(r.id);
-    actions.push({
-      goalId: r.id,
-      goalTitle: r.title,
-      kind: "status",
-      status: r.status,
-      ...automatic(r.id),
-      message: r.statusReason ? `${r.statusLabel}. ${r.statusReason}` : r.statusLabel,
+    const periods = periodsFor(r, goal);
+    const counts = periods && periodCounts(periods);
+    const nothingLeft = !flagged && counts !== null && counts.total > 0 && counts.logged === counts.total;
+    const byStatus = r !== undefined && (flagged || missing > 0);
+    const reason = r?.statusReason ?? (missing > 0 ? `${plural(missing, periodWord([r?.cadence ?? null]))} missing` : null);
+    found.push({
+      rank: rank(r?.status),
+      days: days ?? Infinity,
+      action: {
+        goalId: id,
+        goalTitle: r?.title ?? goal?.title ?? null,
+        kind: byStatus ? "status" : "due",
+        group,
+        ...(byStatus ? { status: r.status } : {}),
+        ...(missing > 0 ? { missing } : {}),
+        ...(nothingLeft ? { nothingLeft: true as const } : {}),
+        ...(automatic ? { automatic: true as const } : {}),
+        message: byStatus
+          ? reason ? `${r.statusLabel}. ${reason}` : r.statusLabel
+          : `${nothingLeft ? "Everything is logged. " : ""}${dueText(days!)}`,
+      },
     });
   }
-
-  const due: Array<{ id: string; title: string; days: number }> = [];
-  for (const l1 of [...args.tree.l1s, ...args.tree.assigned]) {
-    for (const l2 of l1.l2s ?? []) {
-      const days = dayDiff(l2.dueDate, args.now);
-      if (days === null || days > DUE_SOON_DAYS || seen.has(l2.id)) continue;
-      due.push({ id: l2.id, title: l2.title, days });
-    }
-  }
-  due.sort((a, b) => a.days - b.days);
-  for (const d of due) {
-    seen.add(d.id);
-    actions.push({
-      goalId: d.id,
-      goalTitle: d.title,
-      kind: "due",
-      ...automatic(d.id),
-      message:
-        d.days < 0
-          ? `Overdue by ${-d.days} day${d.days === -1 ? "" : "s"}.`
-          : d.days === 0
-            ? "Due today."
-            : `Due in ${d.days} day${d.days === 1 ? "" : "s"}.`,
-    });
-  }
+  found.sort((a, b) =>
+    GROUPS.indexOf(a.action.group) - GROUPS.indexOf(b.action.group) || a.rank - b.rank ||
+    (a.days === b.days ? 0 : a.days - b.days));
+  const actions = found.map((f) => f.action);
 
   if (args.unreadNotifications > 0) {
     actions.push({
       goalId: null,
       goalTitle: null,
       kind: "notifications",
-      message: `${args.unreadNotifications} unread notification${args.unreadNotifications === 1 ? "" : "s"}.`,
+      group: "other",
+      message: `${plural(args.unreadNotifications, "unread notification")}.`,
     });
   }
 
+  const count = (g: ActionGroup) => actions.filter((a) => a.group === g).length;
   const limit = Math.max(1, args.limit);
-  return { actions: actions.slice(0, limit), more: Math.max(0, actions.length - limit) };
+  return {
+    actions: actions.slice(0, limit),
+    more: Math.max(0, actions.length - limit),
+    groups: { overdue: count("overdue"), due_soon: count("due_soon"), other: count("other") },
+  };
 }

@@ -33,7 +33,7 @@ import {
   updateGoal,
   type ImportObjective,
 } from "./tree-edit.js";
-import { goalHealthView, goalListView, whatsNext } from "./views.js";
+import { goalDetailView, goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
 import { registerProcessTools } from "./process-tools.js";
@@ -190,6 +190,13 @@ export function createMcpServer(
       }
     };
 
+  /**
+   * Saved weeks for automatic goals' values. Extra detail, so a failed read
+   * only leaves it out. Three years, because listSnapshots orders week keys
+   * as text ("W52-2025" before "W02-2026"): fewer could miss January.
+   */
+  const readings = () => data.listSnapshots(principal, 160).catch(() => []);
+
   server.registerTool(
     "list_goals",
     {
@@ -202,9 +209,10 @@ export function createMcpServer(
       annotations: READ_ONLY,
       _meta: cardMeta("goals"),
     },
-    run("list_goals", async ({ include_shared }: { include_shared: boolean }) =>
-      goalListView(await data.goalTree(principal), include_shared),
-    ),
+    run("list_goals", async ({ include_shared }: { include_shared: boolean }) => {
+      const [tree, health] = await Promise.all([data.goalTree(principal), data.goalHealth(principal)]);
+      return goalListView(tree, include_shared, health);
+    }),
   );
 
   server.registerTool(
@@ -212,12 +220,17 @@ export function createMcpServer(
     {
       title: "Goal health",
       description:
-        "Every goal's status (behind, not logged, needs setup, no tracker, on pace, automatic, exceeding) with the reason, entry count, last activity and current tier, plus a summary.",
+        "How far along every goal is: status (behind, not logged, needs setup, no tracker, on pace, automatic, exceeding, delegated) with the reason, periods logged, missing and still to come, days left, latest automatic value and current tier, plus totals.",
       inputSchema: {},
       annotations: READ_ONLY,
       _meta: cardMeta("goal-health"),
     },
-    run("goal_health", async () => goalHealthView(await data.goalHealth(principal))),
+    run("goal_health", async () => {
+      const [health, tree, snapshots] = await Promise.all([
+        data.goalHealth(principal), data.goalTree(principal), readings(),
+      ]);
+      return goalHealthView(health, tree, snapshots, now());
+    }),
   );
 
   server.registerTool(
@@ -255,11 +268,14 @@ export function createMcpServer(
       _meta: cardMeta("goal"),
     },
     run("get_goal", async ({ goal_id }: { goal_id: string }) => {
-      const [detail, spec] = await Promise.all([
+      const [detail, spec, health, tree, snapshots] = await Promise.all([
         data.goalDetail(principal, goal_id),
         data.goalSpec(principal, goal_id),
+        data.goalHealth(principal),
+        data.goalTree(principal),
+        readings(),
       ]);
-      return { ...detail, howToLog: loggingGuide(spec) };
+      return goalDetailView({ detail, spec, health, tree, snapshots, now: now() });
     }),
   );
 

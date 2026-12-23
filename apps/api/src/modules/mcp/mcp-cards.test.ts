@@ -91,8 +91,9 @@ test("results stay JSON text, with card info only in _meta", async () => {
     const content = out.content as Array<{ type: string; text: string }>;
     assert.equal(content.length, 1);
     assert.deepEqual(JSON.parse(content[0]!.text), {
-      actions: [{ goalId: null, goalTitle: null, kind: "notifications", message: "2 unread notifications." }],
+      actions: [{ goalId: null, goalTitle: null, kind: "notifications", group: "other", message: "2 unread notifications." }],
       more: 0,
+      groups: { overdue: 0, due_soon: 0, other: 1 },
     });
     const info = (out._meta as Record<string, { canWrite: boolean; canWriteTeam: boolean; at: number }>)["espace-hubs/card"]!;
     assert.equal(info.canWrite, canWrite);
