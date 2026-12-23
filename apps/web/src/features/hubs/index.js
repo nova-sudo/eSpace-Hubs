@@ -24,6 +24,7 @@
  *                              HubSwitcher).
  */
 
+export { hasAgentHome, overviewPath } from "./agent-home.js";
 export { HubsFetcher } from "./hubs-fetcher.jsx";
 export { HubProvider } from "./hub-provider.jsx";
 export { HubRedirect } from "./hub-redirect.jsx";

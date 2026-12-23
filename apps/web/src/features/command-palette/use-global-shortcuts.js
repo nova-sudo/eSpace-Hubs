@@ -9,13 +9,13 @@
  *
  *   1..N   Jump to section N within the current tab (Intelligence or Goals)
  *   j / k  Next / previous section (only on / or /goals)
- *   g p    Go to Intelligence (the home page)
+ *   g p    Go to the home page
  *   g g    Go to Goals
  *   g e    Go to Evidence
  *   g t    Go to Settings   (cog/tweak)
  *   g r    Go to Reviews log
  *   g s    Go to Snapshots
- *   g d    Legacy alias → Performance (was "go to dashboard")
+ *   g d    Go to the dashboard
  *   esc    Close any open dialog (palette handles its own; this is a
  *          fallback that blurs the active element)
  *
@@ -26,7 +26,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useHubLink } from "@/features/hubs";
+import { overviewPath, useActiveHub, useHubLink } from "@/features/hubs";
 import { leaveThen } from "@/lib/leave-guard";
 
 const CHORD_TIMEOUT_MS = 1200;
@@ -36,22 +36,21 @@ const CHORD_TIMEOUT_MS = 1200;
 // whichever one it is.
 const CHORD_NAV = {
   // Top-level tabs first (mirrors the header order).
-  p: "",          // Intelligence (home) — bare hub root
+  p: "",          // Home — bare hub root
   g: "/goals",    // Goals — `g g` (double tap) goes to Goals
   e: "/evidence",
   t: "/settings",
   // Utility / drill-down routes.
   r: "/reviews",
   s: "/snapshots",
-  // Legacy: `g d` used to mean "go to dashboard" pre-tab-split. Keep it
-  // working so muscle memory survives.
-  d: "",
 };
 
 export function useGlobalShortcuts() {
   const router = useRouter();
   const pathname = usePathname();
   const link = useHubLink();
+  // The dashboard: the hub root, or /overview where the hub opens on the agent.
+  const overview = overviewPath(useActiveHub()?.id);
   const chordRef = useRef({ key: null, expiresAt: 0 });
 
   useEffect(() => {
@@ -82,7 +81,8 @@ export function useGlobalShortcuts() {
 
       // ── Chord follow-up ──────────────────────────────────────────────
       if (inChord && chord.key === "g") {
-        const sub = CHORD_NAV[e.key.toLowerCase()];
+        const key = e.key.toLowerCase();
+        const sub = key === "d" ? overview : CHORD_NAV[key];
         clearChord();
         if (sub !== undefined) {
           const dest = link(sub);
@@ -107,7 +107,7 @@ export function useGlobalShortcuts() {
       // Section jumps + j/k only meaningful on routes that own a
       // scroll-shell — Intelligence (/) and Goals (/goals). Other routes
       // don't have data-section-id targets to jump between.
-      if (pathname === link("") || pathname?.startsWith(link("/goals"))) {
+      if (pathname === link(overview) || pathname?.startsWith(link("/goals"))) {
         if (/^[1-9]$/.test(e.key)) {
           const idx = Number(e.key) - 1;
           const sections = document.querySelectorAll("[data-section-id]");
@@ -151,5 +151,5 @@ export function useGlobalShortcuts() {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [pathname, router, link]);
+  }, [pathname, router, link, overview]);
 }

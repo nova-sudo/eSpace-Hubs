@@ -1,0 +1,261 @@
+/**
+ * The agent run, driven by a scripted model and a stub tool box (no network,
+ * no Mongo). Every event it emits is checked against AG-UI's own schemas.
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import type Anthropic from "@anthropic-ai/sdk";
+import { EventSchemas } from "@ag-ui/core/schemas";
+import { ObjectId } from "mongodb";
+import type { User } from "../../db/types.js";
+import type { McpData } from "../mcp/data.js";
+import type { McpManagerActions } from "../mcp/manager-actions.js";
+import { createMcpServer } from "../mcp/server.js";
+import { scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
+import type { McpWrites } from "../mcp/writes.js";
+import { appTools, pagesFor } from "./app-tools.js";
+import type { AgentEvent } from "./events.js";
+import { runInputSchema, toClaude, type RunInput } from "./input.js";
+import { contextNote } from "./prompt.js";
+import { runAgent, type ModelTurn } from "./run.js";
+import { describeCall, openToolBox, resultText, type AgentTool, type ToolBox } from "./tools.js";
+
+type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
+
+const tool = (name: string, over: Partial<AgentTool> = {}): AgentTool => ({
+  name,
+  title: `Title of ${name}`,
+  description: "",
+  inputSchema: { type: "object", properties: {} },
+  cardUri: null,
+  needsApproval: false,
+  destructive: false,
+  ...over,
+});
+
+const TOOLS = [
+  tool("goal_health", { cardUri: "ui://espace-hubs/goal-health.html" }),
+  tool("list_evidence"),
+  tool("record_reading", { needsApproval: true }),
+];
+
+function harness(turns: Block[][], stop?: string) {
+  const events: AgentEvent[] = [];
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const seen: Anthropic.MessageParam[][] = [];
+  const toolBox: ToolBox = {
+    tools: TOOLS,
+    call: async (name, args) => {
+      calls.push({ name, args });
+      if (args.fail) return { isError: true, content: [{ type: "text", text: "No such goal." }] };
+      return { content: [{ type: "text", text: `${name} result` }], _meta: { card: 1 } };
+    },
+    close: async () => {},
+  };
+  const model = async (turn: ModelTurn) => {
+    seen.push(structuredClone(turn.messages));
+    const content = turns[seen.length - 1] ?? [{ type: "text", text: "Done." }];
+    for (const b of content) {
+      if (b.type === "text") turn.onText(b.text);
+      else turn.onToolStart(b);
+    }
+    return { content, stop_reason: stop ?? (content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn") } as Anthropic.Message;
+  };
+  const run = async (input: Partial<RunInput>) => {
+    events.length = 0;
+    await runAgent(runInputSchema.parse({ threadId: "t", runId: "r", ...input }), {
+      model,
+      toolBox,
+      appTools: appTools("dev"),
+      system: "s",
+      note: "NOTE",
+      goalTitles: async () => new Map([["g1", "Ship the API"]]),
+      sign: (c) => JSON.stringify([c.id, c.name, c.args]),
+      emit: (e) => events.push(e),
+      signal: new AbortController().signal,
+    });
+    for (const e of events) {
+      const parsed = EventSchemas.safeParse(e);
+      assert.ok(parsed.success, `${e.type} is not a valid AG-UI event: ${parsed.error?.message}`);
+    }
+    return events;
+  };
+  return { run, calls, seen, types: () => events.map((e) => e.type) };
+}
+
+const user = (content: string) => ({ id: "u", role: "user" as const, content });
+const of = <T extends AgentEvent["type"]>(events: AgentEvent[], type: T) =>
+  events.filter((e): e is Extract<AgentEvent, { type: T }> => e.type === type);
+
+test("a plain answer streams text and finishes", async () => {
+  const h = harness([[{ type: "text", text: "Hello." }]]);
+  await h.run({ messages: [user("hi")] });
+  assert.deepEqual(h.types(), ["RUN_STARTED", "TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END", "RUN_FINISHED"]);
+});
+
+test("the agent chooses whether a tool's card is shown, and `show` never reaches the tool", async () => {
+  const h = harness([
+    [
+      { type: "tool_use", id: "a", name: "goal_health", input: { show: true, x: 1 } },
+      { type: "tool_use", id: "b", name: "goal_health", input: { show: false } },
+    ],
+  ]);
+  const events = await h.run({ messages: [user("how am I doing?")] });
+  assert.deepEqual(h.calls, [{ name: "goal_health", args: { x: 1 } }, { name: "goal_health", args: {} }]);
+  const shown = of(events, "ACTIVITY_SNAPSHOT");
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]!.activityType, "mcp-apps");
+  // Both answers go back in one message, in order.
+  const answers = h.seen[1]!.at(-1)!.content as Anthropic.ToolResultBlockParam[];
+  assert.deepEqual(answers.filter((b) => b.type === "tool_result").map((b) => b.tool_use_id), ["a", "b"]);
+});
+
+test("a failed tool shows no card", async () => {
+  const h = harness([[{ type: "tool_use", id: "a", name: "goal_health", input: { show: true, fail: true } }]]);
+  assert.equal(of(await h.run({ messages: [user("x")] }), "ACTIVITY_SNAPSHOT").length, 0);
+});
+
+const wants = { type: "tool_use" as const, id: "w", name: "record_reading", input: { goal_id: "g1", value: 3 } };
+const history = (args: unknown = wants.input) => [
+  user("log 3"),
+  { id: "m", role: "assistant" as const, toolCalls: [{ id: "w", type: "function" as const, function: { name: wants.name, arguments: JSON.stringify(args) } }] },
+];
+
+async function pause() {
+  const events = await harness([[wants]]).run({ messages: [user("log 3")] });
+  const outcome = of(events, "RUN_FINISHED")[0]!.outcome;
+  assert.ok(outcome.type === "interrupt");
+  return outcome.interrupts[0]!;
+}
+
+test("a change waits for the person, who sees it in words", async () => {
+  const h = harness([[wants]]);
+  await h.run({ messages: [user("log 3")] });
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual((await pause()).metadata.approval.facts, [
+    { label: "Goal", value: "Ship the API" },
+    { label: "Value", value: "3" },
+  ]);
+});
+
+test("yes runs the call once; no, or no answer, runs nothing", async () => {
+  const { id } = await pause();
+  const yes = harness([]);
+  await yes.run({ messages: history(), resume: [{ interruptId: id, status: "resolved", payload: { approved: true } }] });
+  assert.deepEqual(yes.calls, [{ name: "record_reading", args: wants.input }]);
+
+  for (const resume of [
+    [{ interruptId: id, status: "resolved" as const, payload: { approved: false } }],
+    [{ interruptId: id, status: "cancelled" as const }],
+    [],
+  ]) {
+    const no = harness([]);
+    await no.run({ messages: history(), resume });
+    assert.deepEqual(no.calls, []);
+    assert.match(JSON.stringify(no.seen[0]), /The user said no/);
+  }
+});
+
+test("a yes covers only the call that was shown", async () => {
+  const { id } = await pause();
+  const h = harness([]);
+  await h.run({ messages: history({ goal_id: "g1", value: 300 }), resume: [{ interruptId: id, status: "resolved", payload: { approved: true } }] });
+  assert.deepEqual(h.calls, []);
+});
+
+test("offered choices end the turn; an invalid view goes back to the model", async () => {
+  const choices = harness([[{ type: "tool_use", id: "c", name: "offer_choices", input: { options: [{ label: "Yes" }, { label: "No" }] } }]]);
+  const events = await choices.run({ messages: [user("x")] });
+  assert.equal(of(events, "ACTIVITY_SNAPSHOT")[0]!.activityType, "choices");
+  assert.equal(choices.seen.length, 1);
+
+  const bad = harness([[{ type: "tool_use", id: "v", name: "show_view", input: { title: "T", blocks: [] } }]]);
+  assert.equal(of(await bad.run({ messages: [user("x")] }), "ACTIVITY_SNAPSHOT").length, 0);
+  assert.equal(bad.seen.length, 2);
+});
+
+test("a loop stops", async () => {
+  const h = harness(Array.from({ length: 50 }, (_, i) => [{ type: "tool_use" as const, id: `t${i}`, name: "list_evidence", input: {} }]));
+  await h.run({ messages: [user("x")] });
+  assert.equal(h.seen.length, 12);
+  assert.equal(h.types().at(-1), "RUN_FINISHED");
+});
+
+test("tool calls in a cut-off reply are not run", async () => {
+  const h = harness([[{ type: "tool_use", id: "a", name: "list_evidence", input: {} }]], "max_tokens");
+  await h.run({ messages: [user("x")] });
+  assert.deepEqual(h.calls, []);
+});
+
+test("history with unanswered or stray tool results still makes valid turns", () => {
+  const { messages } = toClaude({
+    messages: [...history(), { id: "s", role: "tool", toolCallId: "stray", content: "?" }, user("never mind")],
+  });
+  assert.deepEqual(messages.map((m) => m.role), ["user", "assistant", "user"]);
+  const last = messages[2]!.content as Anthropic.ContentBlockParam[];
+  assert.deepEqual(last.map((b) => b.type), ["tool_result", "text"]);
+});
+
+test("confirmation leaves no argument out", () => {
+  const { facts } = describeCall({ title: "T", destructive: false }, { goalIds: ["g1", "zz"], entry: { items: [{ done: true, name: "A" }], empty: "" } }, new Map([["g1", "Ship"]]));
+  assert.deepEqual(facts, [
+    { label: "Goal ids", value: "Ship, zz" },
+    { label: "Entry: items 1: done", value: "Yes" },
+    { label: "Entry: items 1: name", value: "A" },
+  ]);
+});
+
+test("a long result says that it was cut", () => {
+  const text = resultText({ content: [{ type: "text", text: "x".repeat(50_000) }] });
+  assert.match(text, /10000 more characters/);
+});
+
+test("the note carries the date, voice and what was done in cards", () => {
+  const note = contextNote({ context: [{ description: "Card", value: "Logged 3" }], forwardedProps: { voice: true, timeZone: "Africa/Cairo" } }, new Date("2026-12-23T23:00:00Z"));
+  assert.match(note, /24 December 2026/);
+  assert.match(note, /read aloud/);
+  assert.match(note, /Logged 3/);
+});
+
+test("pages follow the hub", () => {
+  assert.ok(pagesFor("dev").includes("evidence"));
+  assert.ok(!pagesFor("dev").includes("approvals"));
+  assert.ok(pagesFor("manager").includes("approvals"));
+  assert.deepEqual(pagesFor("nope"), []);
+  assert.ok(!appTools("nope").some((t) => t.name === "open_page"));
+});
+
+test("with the real MCP server: every write needs approval, and people decisions are left to the person", async () => {
+  const id = new ObjectId();
+  const principal: McpPrincipal = {
+    userId: id,
+    orgId: id,
+    tokenId: id,
+    user: { _id: id, orgId: id, role: "manager", roles: ["manager"], status: "active" } as unknown as User,
+    scopes: scopesForAccess(true, true),
+  };
+  const server = createMcpServer(principal, { team: {} } as unknown as McpData, { clientName: "t", ip: null, ua: null }, {
+    audit: async () => {},
+    // These three tools exist only when their write does.
+    writes: { acknowledgeGrade() {}, markNotificationsRead() {}, publishToGithub() {} } as unknown as McpWrites,
+    manager: {} as McpManagerActions,
+  });
+  const box = await openToolBox(server);
+  const names = box.tools.map((t) => t.name);
+  for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "save_tracker", "read_plan_document"]) {
+    assert.ok(!names.includes(n), n);
+  }
+  assert.ok(names.includes("team_overview") && names.includes("open_check_in"));
+  assert.deepEqual(
+    box.tools.filter((t) => t.needsApproval).map((t) => t.name).sort(),
+    [
+      "acknowledge_grade", "answer_goal_context", "create_goal", "delete_goal", "draft_completion_plan", "fill_period", "import_goals",
+      "link_evidence", "log_evidence", "mark_notifications_read", "publish_to_github", "record_reading", "remove_tracker", "star_evidence",
+      "tick_plan_action", "update_checklist", "update_goal", "update_process",
+    ],
+  );
+  const health = box.tools.find((t) => t.name === "goal_health")!;
+  assert.deepEqual((health.inputSchema.required as string[]).at(-1), "show");
+  await box.close();
+});

@@ -42,7 +42,7 @@ import { ArrowDown, ArrowUp, Command, CornerDownLeft, Search } from "lucide-reac
 import { Badge, Label, useFocusTrap } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useSnapshotNow, useSnapshots } from "@/features/snapshots";
-import { useActiveHub, useHubLink } from "@/features/hubs";
+import { overviewPath, useActiveHub, useHubLink } from "@/features/hubs";
 import { buildCommands } from "./commands";
 
 const PALETTE_OPEN_EVENT = "command-palette:open";
@@ -67,7 +67,9 @@ export function CommandPalette() {
   const pathname = usePathname();
   const link = useHubLink();
   // Only offer routes this hub actually has (review-ui-polish m8).
-  const pages = useActiveHub()?.pages ?? null;
+  const hub = useActiveHub();
+  const pages = hub?.pages ?? null;
+  const overview = overviewPath(hub?.id);
   // Lazy: `useSnapshotNow` fetches nothing until the "Snapshot now" command
   // actually runs, and the snapshot history only loads on a hub that has a
   // snapshots page — the palette is mounted on every page of every hub, so
@@ -146,8 +148,9 @@ export function CommandPalette() {
         link,
         toast,
         pages,
+        overview,
       }),
-    [pathname, router, snapshotNow, snapshotsFetched, link, pages],
+    [pathname, router, snapshotNow, snapshotsFetched, link, pages, overview],
   );
 
   // Filtered + ranked. Ranking is deliberate-and-tiny: fuzzy by token match,

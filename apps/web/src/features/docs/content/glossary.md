@@ -86,7 +86,7 @@ every goal with that code.
 
 **Hub.** A workspace for one role. The Dev Hub is for engineers, the
 Manager Hub for people leads, and the Admin Hub for org admins. Each has
-its own top bar and home page. One person can have access to several.
+its own menu and home page. One person can have access to several.
 
 **Ladder.** The set of four tier descriptions for a goal: what
 "Not achieved", "Achieved", "Over achieved" and "Role model" mean. A goal

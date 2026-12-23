@@ -29,6 +29,13 @@ const ROUTES = [
     keywords: ["intelligence", "dashboard", "home", "main", "metrics", "performance", "team", "overview"],
   },
   {
+    label: "Overview",
+    path: "/overview",
+    slot: "dashboard",
+    agentHome: true,
+    keywords: ["intelligence", "dashboard", "metrics", "performance", "team"],
+  },
+  {
     label: "Goals",
     path: "/goals",
     slot: "goals",
@@ -121,6 +128,8 @@ export function buildCommands(ctx) {
     link,
     toast,
     pages,
+    // Path of the hub's dashboard: "" or, where the hub opens on the agent, "/overview".
+    overview = "",
   } = ctx;
   const say = toast || { success() {}, error() {} };
   const cmds = [];
@@ -133,6 +142,7 @@ export function buildCommands(ctx) {
   ROUTES.forEach((r) => {
     // `pages` is the active hub's slot map; unknown (still loading) → show all.
     if (pages && r.slot && !pages[r.slot]) return;
+    if (r.agentHome && !overview) return;
     const target = link ? link(r.path) : r.path;
     if (target === pathname) return; // skip current route
     cmds.push({
@@ -148,7 +158,7 @@ export function buildCommands(ctx) {
   //    scroll-shell and have data-section-id elements in the DOM).
   //    pathname is now hub-prefixed (e.g. /dev or /dev/goals); compare
   //    against the resolved link() targets.
-  const dashboardPath = link ? link("") : "/";
+  const dashboardPath = link ? link(overview) : "/";
   const goalsPath = link ? link("/goals") : "/goals";
   if (pathname === dashboardPath || pathname?.startsWith(goalsPath)) {
     const sections = listSections();
@@ -212,9 +222,10 @@ export function buildCommands(ctx) {
     { keys: ["⌘", "K"], desc: "Open this palette" },
     { keys: ["?"], desc: "Open this palette to shortcuts" },
     { keys: ["1", "…", "9"], desc: "Jump to section N (Intelligence / Goals)" },
-    { keys: ["j"], desc: "Next section (on / or /goals)" },
-    { keys: ["k"], desc: "Previous section (on / or /goals)" },
-    { keys: ["g", "p"], desc: "Go to Intelligence (home)" },
+    { keys: ["j"], desc: "Next section (on the dashboard or Goals)" },
+    { keys: ["k"], desc: "Previous section (on the dashboard or Goals)" },
+    { keys: ["g", "p"], desc: "Go home" },
+    { keys: ["g", "d"], desc: "Go to the dashboard" },
     { keys: ["g", "g"], desc: "Go to Goals" },
     { keys: ["g", "e"], desc: "Go to Evidence" },
     { keys: ["g", "t"], desc: "Go to Settings" },

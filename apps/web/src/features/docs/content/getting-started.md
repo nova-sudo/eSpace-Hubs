@@ -97,12 +97,16 @@ If you work on the Crealogix engagement, there is one more step: **Connect the c
 
 You land on your home hub. Which hub depends on the role your admin gave you:
 
-| Role | Where you land | First menu item |
+| Role | Where you land | What you see first |
 |---|---|---|
-| Developer | Dev hub | **Intelligence** |
-| Manager | Manager hub | **Team** |
+| Developer | Dev hub | **What do you need?** |
+| Manager | Manager hub | **What do you need?** |
 | Admin | Admin hub | **Overview** |
 | QA | QA hub | **Overview** |
+
+On the Dev and Manager hubs you type or say what you need, and the answer
+comes up on the same page. Every page is also in the menu at the top left.
+See [the developer guide](developer-guide.md#ask-for-what-you-need).
 
 Good first things to do:
 

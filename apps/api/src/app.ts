@@ -33,6 +33,7 @@ import { sessionMiddleware } from "./middleware/session.js";
 import { healthRouter } from "./modules/health/routes.js";
 import { authRouter } from "./modules/auth/routes.js";
 import { aiRouter } from "./modules/ai/routes.js";
+import { agentRouter } from "./modules/agent/routes.js";
 import { goalsRouter } from "./modules/goals/routes.js";
 import { goalSpecsRouter } from "./modules/goal-specs/routes.js";
 import { goalSpecMetaRouter } from "./modules/goal-spec-meta/routes.js";
@@ -139,10 +140,11 @@ export function buildApp(): Application {
   // through to the parsers below. See middleware/companion-proxy.ts.
   app.use(companionProxy());
 
-  // The MCP endpoint reads its own body (it may carry a plan document),
-  // after its rate limits: see modules/mcp/routes.ts.
+  // The MCP endpoint and the agent read their own bodies (they may carry a
+  // plan document), after their rate limits: see modules/mcp/routes.ts and
+  // modules/agent/routes.ts.
   const jsonBody = mw(express.json({ limit: "1mb" }));
-  app.use((req, res, next) => (/^\/api\/v1\/mcp\/?$/i.test(req.path) ? next() : jsonBody(req, res, next)));
+  app.use((req, res, next) => (/^\/api\/v1\/(mcp\/?$|agent\/)/i.test(req.path) ? next() : jsonBody(req, res, next)));
   app.use(mw(express.urlencoded({ extended: false, limit: "1mb" })));
 
   app.use(
@@ -176,6 +178,8 @@ export function buildApp(): Application {
   // /api/v1/* — versioned API surface.
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/ai", aiRouter);
+  // The agent behind the home page (AG-UI event stream, session cookie).
+  app.use("/api/v1/agent", agentRouter);
   app.use("/api/v1/goals", goalsRouter);
   app.use("/api/v1/goal-specs", goalSpecsRouter);
   app.use("/api/v1/goal-spec-meta", goalSpecMetaRouter);

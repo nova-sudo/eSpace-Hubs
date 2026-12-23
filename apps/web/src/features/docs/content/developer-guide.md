@@ -14,7 +14,7 @@ recognise a goal widget at a glance, open the
 ## Contents
 
 1. [Finding your way around](#1-finding-your-way-around)
-2. [Your home page (Intelligence)](#2-your-home-page-intelligence)
+2. [The Intelligence page](#2-the-intelligence-page)
 3. [Adding or importing goals](#3-adding-or-importing-goals)
 4. [Analyze my goals (the AI analyst)](#4-analyze-my-goals-the-ai-analyst)
 5. [Build your own tracker and manager approval](#5-build-your-own-tracker-and-manager-approval)
@@ -34,12 +34,36 @@ recognise a goal widget at a glance, open the
 
 ## 1. Finding your way around
 
-The bar at the top of every page has these tabs in the Dev Hub:
+### Ask for what you need
 
-- **Intelligence**: your home page.
+The Dev Hub opens on one question: **What do you need?** Type your answer
+and press Enter, or press the microphone and speak. The agent brings up
+what fits: your goals, a form to log your week, a chart, or a page.
+
+- **It asks before it changes anything.** You see exactly what will be
+  saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
+  a form or card save directly, because you pressed them yourself.
+- **Speaking.** The microphone shows in browsers that can turn speech into
+  text. Pause to send, or press Esc to cancel. If you speak, the answer is
+  read out loud. Some browsers send the audio to their maker (Chrome sends
+  it to Google) to turn it into text.
+- **Keys.** `/` puts the cursor in the box, Shift+Enter starts a new line,
+  Esc stops the answer.
+- **Start over** clears the conversation. It is kept only in this browser
+  tab, until you close the tab or sign out.
+
+### The pages
+
+Every page is in the menu at the top left (**Open navigation**):
+
+- **Ask**: the page above. An **Ask** button in the top bar also takes you
+  back to it from any page.
+- **Intelligence**: what needs you right now.
 - **Goals**: every goal, in one place.
 - **Plan**: what is left to do to reach the tier you want on each goal.
 - **Evidence**: build the document you send your manager.
+- **Reviews log**, **Snapshots** and **Shared with me**: also linked under
+  the title of the Intelligence page.
 - **Settings**: your goals, tokens, account and preferences.
 
 On the right of the bar you'll find:
@@ -52,16 +76,13 @@ On the right of the bar you'll find:
 - The notification bell.
 - Your name, with a sign-out menu.
 
-Under the page title on the home page there is a small row of links:
-**Overview**, **Reviews log**, **Snapshots** and **Shared with me**.
-
-On a phone, the tabs fold into a menu button (**Open navigation**).
+The search and AI analyst buttons are left out on the Ask page.
 
 ---
 
-## 2. Your home page (Intelligence)
+## 2. The Intelligence page
 
-The home page is titled **"One thing at a time."** It answers one
+The page is titled **"One thing at a time."** It answers one
 question: what needs you right now?
 
 ### If you have no goals yet
@@ -319,7 +340,7 @@ so on) are the same on every page.
 
 ### How to log
 
-1. Open the goal: from the home page button (**Fill this week**), or by
+1. Open the goal: from the Intelligence page button (**Fill this week**), or by
    clicking it on the Goals page.
 2. Under **This cycle**, the window strip shows every window. Click one
    to open it.
@@ -402,7 +423,7 @@ Below a manager grade you can:
 
 The Goals page is titled **"Every goal, in one place."**
 
-At the top is the same "Logged so far" summary as the home page, then one
+At the top is the same "Logged so far" summary as the Intelligence page, then one
 tile per objective. Click a tile to show only that objective's goals.
 Click it again (or the filter chip) to clear it.
 
@@ -613,7 +634,7 @@ using their own GitHub account.
 A snapshot freezes one week of numbers. Next week's numbers are compared
 with it to draw the up and down arrows on your goals.
 
-Open **Snapshots** from the links under the home page title. The page is
+Open **Snapshots** from the links under the Intelligence page title. The page is
 titled **"Your trend, on record."**
 
 ### How snapshots are captured
@@ -641,7 +662,7 @@ it before capturing.
 
 ## 13. Reviews log (PR reviews)
 
-Open **Reviews log** from the links under the home page title. The page
+Open **Reviews log** from the links under the Intelligence page title. The page
 is titled **"Where review time goes."**
 
 It lists every reviewed pull request of yours in the chosen date range,
@@ -669,7 +690,7 @@ A manager can share one goal with many people.
 - **Goals you fill**: they appear on your Goals page under **Assigned to
   you**. You log them like any other goal, but you can't edit them.
 - **Analytics shared with you**: open **Shared with me** from the links
-  under the home page title. The page is titled **"Shared with me."**
+  under the Intelligence page title. The page is titled **"Shared with me."**
 
 See [manager-guide.md](manager-guide.md) for how managers create them.
 
