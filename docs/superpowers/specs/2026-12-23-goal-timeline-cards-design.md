@@ -106,7 +106,8 @@ In this order:
   tracker the user can log on, so one-time, per-incident and second entries work
   as today. Delegated and automatic goals have none.
 - Daily trackers, and any goal with more than 53 periods, show the bar from card
-  1 in place of the boxes.
+  1 in place of the boxes. Their result carries runs, plus only the missing,
+  current and next periods: a daily year in full comes too close to the size limit.
 - Goals without periods (automatic, one-time, per-incident) skip step 4's boxes
   and show the reading and end date.
 - A delegated goal shows who-judges text and no Log button. This fixes the
@@ -121,6 +122,8 @@ In this order:
   - **Other:** setup, no tracker, nothing logged yet, graded Not achieved with
     nothing missing (its button opens the goal), and notifications.
   - Past the due date with everything logged: not listed.
+- A goal with missing periods opens the goal rather than a log form: a plain log
+  is for today, and the goal has a Log for each missing period.
 - Headline: "N overdue", else "N due soon", else "You're all caught up".
 - The first overdue item is the block with the main button; other buttons are
   quiet. Automatic goals have no button.
@@ -137,10 +140,11 @@ In this order:
   goal ids and logging instructions. The data also goes in `structuredContent`,
   which cards already read before text, so a card opened before the release keeps
   working.
-- **Check first:** what the Claude Code terminal shows for a result with both.
-  Anthropic's docs don't say. If it shows only the structured part, the text
-  also goes in as that data's first field. Claude may still reword it in its reply;
-  that is accepted.
+- **Checked on 2026-12-23, Claude Code 2.1.355 in a terminal:** collapsed, a call
+  shows one line ("Called demo"). Expanded, it shows only the structured part as
+  JSON, and that is also all Claude receives; both text parts are dropped. So the
+  text also goes in as that data's first field, `text` (goal health already has a
+  `summary`). Claude rewords it in its reply; that is accepted.
 - Claude Code in the desktop app shows the cards, so it needs nothing extra.
 
 ## Data to add

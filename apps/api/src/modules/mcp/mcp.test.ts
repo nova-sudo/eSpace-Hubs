@@ -244,6 +244,23 @@ test("goalDetailView marks the periods that can be logged", () => {
   assert.deepEqual(can("COUNTER", { readiness: "delegated" }), []);
 });
 
+test("goalDetailView sends a long timeline as runs, plus the periods that need a row", () => {
+  const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+  const today = 354; // 21 Dec
+  const days = Array.from({ length: 365 }, (_, i) =>
+    period(day(i), day(i), day(i), i === 40 ? "owed" : i < today ? "filled" : i === today ? "current" : "future"));
+  const { timeline: t } = goalDetailView({
+    detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+    health: withGoals([{ ...row("g1", "Daily", "behind", null), cadence: "daily", periods: days }]),
+  });
+  assert.deepEqual(t.periods!.map((p) => p.label), [day(40), day(354), day(355)]);
+  assert.equal(t.counts!.logged, 353);
+  assert.deepEqual(t.runs!.map((r) => r.state), ["logged", "missing", "logged", "upcoming"]);
+  const short = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+    health: withGoals([{ ...row("g1", "Weekly", "behind", null), periods: weeks }]) }).timeline;
+  assert.deepEqual([short.runs, short.periods!.length], [null, 4]);
+});
+
 test("goalDetailView gives the end date, the days left and how to log", () => {
   const v = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, health, tree, snapshots: [], now: NOW });
   assert.deepEqual([v.timeline.dueDate, v.timeline.daysLeft, v.timeline.periods, v.timeline.delegated], ["2026-12-25", 4, null, false]);
@@ -293,7 +310,7 @@ async function connect(override: Partial<McpData> = {}) {
 
 function parse(result: unknown): unknown {
   const r = result as { content: Array<{ type: string; text: string }> };
-  return JSON.parse(r.content[0]!.text);
+  return JSON.parse(r.content.at(-1)!.text);
 }
 
 test("without agents, lists the fifteen read-only tools", async () => {

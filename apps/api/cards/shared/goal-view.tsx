@@ -1,7 +1,6 @@
 /** One goal in depth, shown by the goal card and opened in place from every list of goals. */
 
 import type { GoalDetail } from "../../src/modules/mcp/data.js";
-import { runsOf } from "../../src/modules/mcp/timeline.js";
 import type { GoalDetailView } from "../../src/modules/mcp/views.js";
 import { useState } from "preact/hooks";
 import { ToolView, useCard } from "../lib/card.js";
@@ -165,9 +164,6 @@ function TargetMeter({ d }: { d: GoalData }) {
   );
 }
 
-/** Boxes stop being readable past a year of weeks. */
-const MAX_BOXES = 53;
-
 function GoalTimeline({ d, t }: { d: GoalData; t: Timeline }) {
   const date = useDates();
   const { canWrite } = useCard();
@@ -180,7 +176,7 @@ function GoalTimeline({ d, t }: { d: GoalData; t: Timeline }) {
       sub={t.reading ? `Measured automatically, ${/^\d{4}-/.test(t.reading.asOf) ? date(t.reading.asOf) : t.reading.asOf}` : "Nothing to log by hand."}
       right={t.reading && <strong>{t.reading.text}</strong>} />
   );
-  if (!periods || !counts || periods.length === 0) {
+  if (!periods || !counts || (periods.length === 0 && !t.runs?.length)) {
     if (!end && !measured) return null;
     const elapsed = Boolean(t.startDate && t.dueDate && t.startDate < t.dueDate);
     return (
@@ -208,8 +204,6 @@ function GoalTimeline({ d, t }: { d: GoalData; t: Timeline }) {
   const missing = periods.filter((p) => p.state === "owed");
   const current = periods.find((p) => p.state === "current");
   const next = periods.find((p) => p.state === "future");
-  const boxes = periods.length <= MAX_BOXES && d.spec?.cadence !== "daily";
-  const [first, last] = [periods[0]!, periods.at(-1)!];
   const summary = `${counts.logged} logged, ${counts.missing} missing, ${counts.upcoming} still to come`;
   return (
     <Section title="Timeline">
@@ -218,14 +212,14 @@ function GoalTimeline({ d, t }: { d: GoalData; t: Timeline }) {
         <Stat label="Missing" value={counts.missing} />
         <Stat label="Still to come" value={counts.upcoming} />
       </Stats>
-      {boxes ? (
+      {!t.runs ? (
         <>
           <PeriodGrid periods={periods} />
-          {first.state === "before" && <p class="hint">Faint boxes are from before tracking began.</p>}
+          {periods[0]!.state === "before" && <p class="hint">Faint boxes are from before tracking began.</p>}
         </>
       ) : (
         <>
-          <TimelineBar start={first.start} end={last.end} today={t.today} runs={runsOf(periods)} kind="periods" label={summary} />
+          <TimelineBar start={t.runs[0]!.start} end={t.runs.at(-1)!.end} today={t.today} runs={t.runs} kind="periods" label={summary} />
           <div class="legend" aria-hidden="true">
             <span class="logged">Logged</span>
             {counts.missing > 0 && <span class="missing">Missing</span>}

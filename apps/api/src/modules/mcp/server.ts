@@ -33,6 +33,7 @@ import {
   updateGoal,
   type ImportObjective,
 } from "./tree-edit.js";
+import { goalText, goalsText, healthText, nextText } from "./text.js";
 import { goalDetailView, goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
@@ -52,6 +53,7 @@ export const MCP_SERVER_VERSION = "0.1.0";
 const INSTRUCTIONS = `eSpace Hubs tracks a person's performance goals for the current review cycle.
 Goals are objectives (L1) that hold measurable goals (L2). Each goal has a tracker spec, logged entries,
 and a tier: not_achieved, achieved, over_achieved or role_model.
+A result's text field is a ready report of it: answer from that when no card is shown.
 Start with whats_next to see what needs attention, goal_health for every goal's status, and get_goal for one goal in depth.
 To analyze: gap_to_next_tier (what the next tier needs), check_goal_plan (weights, dates, missing trackers),
 progress_report (weekly trends) and compare_cycles (against an archived cycle). The AI tools analyze_goals,
@@ -130,6 +132,19 @@ function json(value: unknown, meta: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }], _meta: meta };
 }
 
+/**
+ * Readable text first, for apps without cards; the same data follows for the
+ * assistant and the card. Claude Code shows and reads only structuredContent,
+ * so the text leads there as well.
+ */
+function readable(value: unknown, text: string, meta: Record<string, unknown>): CallToolResult {
+  return {
+    content: [{ type: "text", text }, { type: "text", text: JSON.stringify(value) }],
+    structuredContent: { text, ...(value as Record<string, unknown>) },
+    _meta: meta,
+  };
+}
+
 function toolError(err: unknown): CallToolResult {
   const message =
     err instanceof HttpError
@@ -158,14 +173,16 @@ export function createMcpServer(
 
   const teamWrite = Boolean(options.manager) && canWriteTeam(principal);
 
-  /** Wrap a tool body with error mapping and the audit row. */
-  const run: Run =
-    <A>(tool: string, body: (args: A) => Promise<unknown>) =>
+  /** Wrap a tool body with error mapping and the audit row. `text` adds a readable version of the result. */
+  const run =
+    <A, R = unknown>(tool: string, body: (args: A) => Promise<R>, text?: (result: R) => string) =>
     async (args: A): Promise<CallToolResult> => {
       const started = Date.now();
       let ok = true;
       try {
-        return json(await body(args), resultMeta({ write: canWrite, writeTeam: teamWrite }, now()));
+        const result = await body(args);
+        const info = resultMeta({ write: canWrite, writeTeam: teamWrite }, now());
+        return text ? readable(result, text(result), info) : json(result, info);
       } catch (err) {
         ok = false;
         return toolError(err);
@@ -212,7 +229,7 @@ export function createMcpServer(
     run("list_goals", async ({ include_shared }: { include_shared: boolean }) => {
       const [tree, health] = await Promise.all([data.goalTree(principal), data.goalHealth(principal)]);
       return goalListView(tree, include_shared, health);
-    }),
+    }, goalsText),
   );
 
   server.registerTool(
@@ -230,7 +247,7 @@ export function createMcpServer(
         data.goalHealth(principal), data.goalTree(principal), readings(),
       ]);
       return goalHealthView(health, tree, snapshots, now());
-    }),
+    }, healthText),
   );
 
   server.registerTool(
@@ -252,7 +269,7 @@ export function createMcpServer(
         data.countUnreadNotifications(principal),
       ]);
       return whatsNext({ health, tree, unreadNotifications: unread, now: now(), limit });
-    }),
+    }, nextText),
   );
 
   server.registerTool(
@@ -276,7 +293,7 @@ export function createMcpServer(
         readings(),
       ]);
       return goalDetailView({ detail, spec, health, tree, snapshots, now: now() });
-    }),
+    }, goalText),
   );
 
   server.registerTool(

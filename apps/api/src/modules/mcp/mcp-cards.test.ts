@@ -79,7 +79,7 @@ test("grades carry the goal's title, or null once the goal is gone", () => {
   assert.deepEqual(out.grades.map((g) => g.title), ["Ship the API", null]);
 });
 
-test("results stay JSON text, with card info only in _meta", async () => {
+test("results carry their data as JSON text, with card info only in _meta", async () => {
   for (const [scopes, role, canWrite, canWriteTeam] of [
     [["goals:read"], "dev", false, false],
     [["goals:read", "goals:write"], "dev", true, false],
@@ -89,8 +89,17 @@ test("results stay JSON text, with card info only in _meta", async () => {
     const client = await connect([...scopes], role);
     const out = await client.callTool({ name: "whats_next", arguments: {} });
     const content = out.content as Array<{ type: string; text: string }>;
-    assert.equal(content.length, 1);
-    assert.deepEqual(JSON.parse(content[0]!.text), {
+    // Goal results say it in words first; the data follows, and cards read structuredContent.
+    assert.equal(content.length, 2);
+    assert.match(content[0]!.text, /^What's next\n/);
+    // Claude Code passes on only the structured part, so the words lead there too.
+    const { text, ...data } = out.structuredContent as { text: string };
+    assert.equal(Object.keys(out.structuredContent as object)[0], "text");
+    assert.equal(text, content[0]!.text);
+    assert.deepEqual(data, JSON.parse(content[1]!.text));
+    const other = (await client.callTool({ name: "my_grades", arguments: {} })).content as unknown[];
+    assert.equal(other.length, 1);
+    assert.deepEqual(JSON.parse(content[1]!.text), {
       actions: [{ goalId: null, goalTitle: null, kind: "notifications", group: "other", message: "2 unread notifications." }],
       more: 0,
       groups: { overdue: 0, due_soon: 0, other: 1 },

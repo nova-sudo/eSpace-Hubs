@@ -76,7 +76,7 @@ test("a client with a valid token initializes, lists tools and calls one over HT
   const res = (await client.callTool({ name: "whats_next", arguments: {} })) as {
     content: Array<{ text: string }>;
   };
-  const body = JSON.parse(res.content[0]!.text) as { actions: Array<{ message: string }> };
+  const body = JSON.parse(res.content.at(-1)!.text) as { actions: Array<{ message: string }> };
   assert.equal(body.actions[0]!.message, "3 unread notifications.");
   assert.equal(srv.clients[0], "http-test 1.0");
   await client.close();

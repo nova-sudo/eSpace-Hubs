@@ -17,7 +17,7 @@ export const TIER_ORDER: readonly GoalTier[] = [
   "role_model",
 ];
 
-const TIER_LABEL: Record<GoalTier, string> = {
+export const TIER_LABEL: Record<GoalTier, string> = {
   not_achieved: "Not achieved",
   achieved: "Achieved",
   over_achieved: "Over achieved",

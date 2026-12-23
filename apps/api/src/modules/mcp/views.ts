@@ -206,6 +206,9 @@ function overallTimeline(goals: TimelineGoal[], now: Date) {
 /** Trackers whose tool stamps an entry with today, so a past period can't be filled. */
 const TODAY_ONLY: ReadonlySet<string> = new Set(["DATE_LOG", "MILESTONE", "RECURRING_MILESTONE"]);
 
+/** Past a year of weeks, a box per period stops being readable and a result gets too big. */
+const MAX_BOXES = 53;
+
 /** get_goal: the goal's detail, how to log it, and its timeline. */
 export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
   detail: GoalDetail;
@@ -221,6 +224,9 @@ export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
   const howToLog = loggingGuide(spec);
   const delegated = row ? isDelegated(row) : false;
   const periods = periodsFor(row, goal);
+  const long = periods !== null && (periods.length > MAX_BOXES || row?.cadence === "daily");
+  const next = periods?.find((p) => p.state === "future");
+  const needsRow = (p: GoalPeriod) => p.state === "owed" || p.state === "current" || p === next;
   const canLog = (state: GoalPeriod["state"]) =>
     howToLog.logWith !== null && !delegated &&
     (state === "current" || (state === "owed" && !TODAY_ONLY.has(howToLog.tracker ?? "")));
@@ -234,7 +240,9 @@ export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
       daysLeft: dayDiff(goal?.dueDate ?? "", now),
       word: periodWord([row?.cadence ?? null]),
       counts: periods && periodCounts(periods),
-      periods: periods && periods.map((p) => ({ ...p, canLog: canLog(p.state) })),
+      /** Set when there are too many periods to draw one by one; `periods` then holds only those worth a row. */
+      runs: long ? runsOf(periods) : null,
+      periods: periods && (long ? periods.filter(needsRow) : periods).map((p) => ({ ...p, canLog: canLog(p.state) })),
       reading: readingFor(row, snapshots),
       automatic: isAutomatic(row),
       delegated,

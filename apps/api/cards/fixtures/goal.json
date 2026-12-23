@@ -28,22 +28,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -57,27 +45,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ]
     }
   },
@@ -110,22 +80,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -145,27 +103,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ]
     }
   },
@@ -222,22 +162,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ],
         "delegated": {
           "judge": null,
@@ -250,27 +178,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ]
     }
   },
@@ -303,22 +213,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -332,27 +230,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w52",
-          "label": "W52",
-          "total": 4,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w52", "label": "W52", "total": 4, "entries": 1, "unit": "PRs"},
+        {"key": "w51", "label": "W51", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-10-11",
@@ -382,7 +262,8 @@
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -469,22 +350,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -498,27 +367,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-10-11",
@@ -546,7 +397,8 @@
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -633,22 +485,10 @@
           "window": "ytd"
         },
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -675,7 +515,8 @@
           "asOf": "W51"
         },
         "automatic": true,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "FIRST_PASS_RATE",
@@ -762,22 +603,10 @@
           "window": "ytd"
         },
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": null,
@@ -796,7 +625,8 @@
         "periods": null,
         "reading": null,
         "automatic": true,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "FIRST_PASS_RATE",
@@ -879,22 +709,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ],
         "delegated": {
           "judge": "Hana",
@@ -917,7 +735,8 @@
         "periods": null,
         "reading": null,
         "automatic": false,
-        "delegated": true
+        "delegated": true,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -1007,7 +826,8 @@
         "periods": null,
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": null,
@@ -1094,22 +914,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -1123,27 +931,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-10-11",
@@ -1171,7 +961,8 @@
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -1258,22 +1049,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -1287,27 +1066,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-10-11",
@@ -1337,7 +1098,8 @@
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -1424,22 +1186,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -1453,27 +1203,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-06-15",
@@ -1488,210 +1220,43 @@
           "total": 200
         },
         "periods": [
-          {"key": "2026-06-15", "label": "15 Jun", "start": "2026-06-15", "end": "2026-06-15", "state": "filled", "canLog": false},
-          {"key": "2026-06-16", "label": "16 Jun", "start": "2026-06-16", "end": "2026-06-16", "state": "filled", "canLog": false},
-          {"key": "2026-06-17", "label": "17 Jun", "start": "2026-06-17", "end": "2026-06-17", "state": "filled", "canLog": false},
-          {"key": "2026-06-18", "label": "18 Jun", "start": "2026-06-18", "end": "2026-06-18", "state": "filled", "canLog": false},
-          {"key": "2026-06-19", "label": "19 Jun", "start": "2026-06-19", "end": "2026-06-19", "state": "filled", "canLog": false},
           {"key": "2026-06-20", "label": "20 Jun", "start": "2026-06-20", "end": "2026-06-20", "state": "owed", "canLog": false},
-          {"key": "2026-06-21", "label": "21 Jun", "start": "2026-06-21", "end": "2026-06-21", "state": "filled", "canLog": false},
-          {"key": "2026-06-22", "label": "22 Jun", "start": "2026-06-22", "end": "2026-06-22", "state": "filled", "canLog": false},
-          {"key": "2026-06-23", "label": "23 Jun", "start": "2026-06-23", "end": "2026-06-23", "state": "filled", "canLog": false},
-          {"key": "2026-06-24", "label": "24 Jun", "start": "2026-06-24", "end": "2026-06-24", "state": "filled", "canLog": false},
-          {"key": "2026-06-25", "label": "25 Jun", "start": "2026-06-25", "end": "2026-06-25", "state": "filled", "canLog": false},
-          {"key": "2026-06-26", "label": "26 Jun", "start": "2026-06-26", "end": "2026-06-26", "state": "filled", "canLog": false},
-          {"key": "2026-06-27", "label": "27 Jun", "start": "2026-06-27", "end": "2026-06-27", "state": "filled", "canLog": false},
-          {"key": "2026-06-28", "label": "28 Jun", "start": "2026-06-28", "end": "2026-06-28", "state": "filled", "canLog": false},
-          {"key": "2026-06-29", "label": "29 Jun", "start": "2026-06-29", "end": "2026-06-29", "state": "filled", "canLog": false},
-          {"key": "2026-06-30", "label": "30 Jun", "start": "2026-06-30", "end": "2026-06-30", "state": "filled", "canLog": false},
-          {"key": "2026-07-01", "label": "1 Jul", "start": "2026-07-01", "end": "2026-07-01", "state": "filled", "canLog": false},
-          {"key": "2026-07-02", "label": "2 Jul", "start": "2026-07-02", "end": "2026-07-02", "state": "filled", "canLog": false},
-          {"key": "2026-07-03", "label": "3 Jul", "start": "2026-07-03", "end": "2026-07-03", "state": "filled", "canLog": false},
-          {"key": "2026-07-04", "label": "4 Jul", "start": "2026-07-04", "end": "2026-07-04", "state": "filled", "canLog": false},
-          {"key": "2026-07-05", "label": "5 Jul", "start": "2026-07-05", "end": "2026-07-05", "state": "filled", "canLog": false},
-          {"key": "2026-07-06", "label": "6 Jul", "start": "2026-07-06", "end": "2026-07-06", "state": "filled", "canLog": false},
-          {"key": "2026-07-07", "label": "7 Jul", "start": "2026-07-07", "end": "2026-07-07", "state": "filled", "canLog": false},
-          {"key": "2026-07-08", "label": "8 Jul", "start": "2026-07-08", "end": "2026-07-08", "state": "filled", "canLog": false},
-          {"key": "2026-07-09", "label": "9 Jul", "start": "2026-07-09", "end": "2026-07-09", "state": "filled", "canLog": false},
-          {"key": "2026-07-10", "label": "10 Jul", "start": "2026-07-10", "end": "2026-07-10", "state": "filled", "canLog": false},
-          {"key": "2026-07-11", "label": "11 Jul", "start": "2026-07-11", "end": "2026-07-11", "state": "filled", "canLog": false},
-          {"key": "2026-07-12", "label": "12 Jul", "start": "2026-07-12", "end": "2026-07-12", "state": "filled", "canLog": false},
           {"key": "2026-07-13", "label": "13 Jul", "start": "2026-07-13", "end": "2026-07-13", "state": "owed", "canLog": false},
-          {"key": "2026-07-14", "label": "14 Jul", "start": "2026-07-14", "end": "2026-07-14", "state": "filled", "canLog": false},
-          {"key": "2026-07-15", "label": "15 Jul", "start": "2026-07-15", "end": "2026-07-15", "state": "filled", "canLog": false},
-          {"key": "2026-07-16", "label": "16 Jul", "start": "2026-07-16", "end": "2026-07-16", "state": "filled", "canLog": false},
-          {"key": "2026-07-17", "label": "17 Jul", "start": "2026-07-17", "end": "2026-07-17", "state": "filled", "canLog": false},
-          {"key": "2026-07-18", "label": "18 Jul", "start": "2026-07-18", "end": "2026-07-18", "state": "filled", "canLog": false},
-          {"key": "2026-07-19", "label": "19 Jul", "start": "2026-07-19", "end": "2026-07-19", "state": "filled", "canLog": false},
-          {"key": "2026-07-20", "label": "20 Jul", "start": "2026-07-20", "end": "2026-07-20", "state": "filled", "canLog": false},
-          {"key": "2026-07-21", "label": "21 Jul", "start": "2026-07-21", "end": "2026-07-21", "state": "filled", "canLog": false},
-          {"key": "2026-07-22", "label": "22 Jul", "start": "2026-07-22", "end": "2026-07-22", "state": "filled", "canLog": false},
-          {"key": "2026-07-23", "label": "23 Jul", "start": "2026-07-23", "end": "2026-07-23", "state": "filled", "canLog": false},
-          {"key": "2026-07-24", "label": "24 Jul", "start": "2026-07-24", "end": "2026-07-24", "state": "filled", "canLog": false},
-          {"key": "2026-07-25", "label": "25 Jul", "start": "2026-07-25", "end": "2026-07-25", "state": "filled", "canLog": false},
-          {"key": "2026-07-26", "label": "26 Jul", "start": "2026-07-26", "end": "2026-07-26", "state": "filled", "canLog": false},
-          {"key": "2026-07-27", "label": "27 Jul", "start": "2026-07-27", "end": "2026-07-27", "state": "filled", "canLog": false},
-          {"key": "2026-07-28", "label": "28 Jul", "start": "2026-07-28", "end": "2026-07-28", "state": "filled", "canLog": false},
-          {"key": "2026-07-29", "label": "29 Jul", "start": "2026-07-29", "end": "2026-07-29", "state": "filled", "canLog": false},
-          {"key": "2026-07-30", "label": "30 Jul", "start": "2026-07-30", "end": "2026-07-30", "state": "filled", "canLog": false},
-          {"key": "2026-07-31", "label": "31 Jul", "start": "2026-07-31", "end": "2026-07-31", "state": "filled", "canLog": false},
-          {"key": "2026-08-01", "label": "1 Aug", "start": "2026-08-01", "end": "2026-08-01", "state": "filled", "canLog": false},
-          {"key": "2026-08-02", "label": "2 Aug", "start": "2026-08-02", "end": "2026-08-02", "state": "filled", "canLog": false},
-          {"key": "2026-08-03", "label": "3 Aug", "start": "2026-08-03", "end": "2026-08-03", "state": "filled", "canLog": false},
-          {"key": "2026-08-04", "label": "4 Aug", "start": "2026-08-04", "end": "2026-08-04", "state": "filled", "canLog": false},
           {"key": "2026-08-05", "label": "5 Aug", "start": "2026-08-05", "end": "2026-08-05", "state": "owed", "canLog": false},
-          {"key": "2026-08-06", "label": "6 Aug", "start": "2026-08-06", "end": "2026-08-06", "state": "filled", "canLog": false},
-          {"key": "2026-08-07", "label": "7 Aug", "start": "2026-08-07", "end": "2026-08-07", "state": "filled", "canLog": false},
-          {"key": "2026-08-08", "label": "8 Aug", "start": "2026-08-08", "end": "2026-08-08", "state": "filled", "canLog": false},
-          {"key": "2026-08-09", "label": "9 Aug", "start": "2026-08-09", "end": "2026-08-09", "state": "filled", "canLog": false},
-          {"key": "2026-08-10", "label": "10 Aug", "start": "2026-08-10", "end": "2026-08-10", "state": "filled", "canLog": false},
-          {"key": "2026-08-11", "label": "11 Aug", "start": "2026-08-11", "end": "2026-08-11", "state": "filled", "canLog": false},
-          {"key": "2026-08-12", "label": "12 Aug", "start": "2026-08-12", "end": "2026-08-12", "state": "filled", "canLog": false},
-          {"key": "2026-08-13", "label": "13 Aug", "start": "2026-08-13", "end": "2026-08-13", "state": "filled", "canLog": false},
-          {"key": "2026-08-14", "label": "14 Aug", "start": "2026-08-14", "end": "2026-08-14", "state": "filled", "canLog": false},
-          {"key": "2026-08-15", "label": "15 Aug", "start": "2026-08-15", "end": "2026-08-15", "state": "filled", "canLog": false},
-          {"key": "2026-08-16", "label": "16 Aug", "start": "2026-08-16", "end": "2026-08-16", "state": "filled", "canLog": false},
-          {"key": "2026-08-17", "label": "17 Aug", "start": "2026-08-17", "end": "2026-08-17", "state": "filled", "canLog": false},
-          {"key": "2026-08-18", "label": "18 Aug", "start": "2026-08-18", "end": "2026-08-18", "state": "filled", "canLog": false},
-          {"key": "2026-08-19", "label": "19 Aug", "start": "2026-08-19", "end": "2026-08-19", "state": "filled", "canLog": false},
-          {"key": "2026-08-20", "label": "20 Aug", "start": "2026-08-20", "end": "2026-08-20", "state": "filled", "canLog": false},
-          {"key": "2026-08-21", "label": "21 Aug", "start": "2026-08-21", "end": "2026-08-21", "state": "filled", "canLog": false},
-          {"key": "2026-08-22", "label": "22 Aug", "start": "2026-08-22", "end": "2026-08-22", "state": "filled", "canLog": false},
-          {"key": "2026-08-23", "label": "23 Aug", "start": "2026-08-23", "end": "2026-08-23", "state": "filled", "canLog": false},
-          {"key": "2026-08-24", "label": "24 Aug", "start": "2026-08-24", "end": "2026-08-24", "state": "filled", "canLog": false},
-          {"key": "2026-08-25", "label": "25 Aug", "start": "2026-08-25", "end": "2026-08-25", "state": "filled", "canLog": false},
-          {"key": "2026-08-26", "label": "26 Aug", "start": "2026-08-26", "end": "2026-08-26", "state": "filled", "canLog": false},
-          {"key": "2026-08-27", "label": "27 Aug", "start": "2026-08-27", "end": "2026-08-27", "state": "filled", "canLog": false},
           {"key": "2026-08-28", "label": "28 Aug", "start": "2026-08-28", "end": "2026-08-28", "state": "owed", "canLog": false},
-          {"key": "2026-08-29", "label": "29 Aug", "start": "2026-08-29", "end": "2026-08-29", "state": "filled", "canLog": false},
-          {"key": "2026-08-30", "label": "30 Aug", "start": "2026-08-30", "end": "2026-08-30", "state": "filled", "canLog": false},
-          {"key": "2026-08-31", "label": "31 Aug", "start": "2026-08-31", "end": "2026-08-31", "state": "filled", "canLog": false},
-          {"key": "2026-09-01", "label": "1 Sep", "start": "2026-09-01", "end": "2026-09-01", "state": "filled", "canLog": false},
-          {"key": "2026-09-02", "label": "2 Sep", "start": "2026-09-02", "end": "2026-09-02", "state": "filled", "canLog": false},
-          {"key": "2026-09-03", "label": "3 Sep", "start": "2026-09-03", "end": "2026-09-03", "state": "filled", "canLog": false},
-          {"key": "2026-09-04", "label": "4 Sep", "start": "2026-09-04", "end": "2026-09-04", "state": "filled", "canLog": false},
-          {"key": "2026-09-05", "label": "5 Sep", "start": "2026-09-05", "end": "2026-09-05", "state": "filled", "canLog": false},
-          {"key": "2026-09-06", "label": "6 Sep", "start": "2026-09-06", "end": "2026-09-06", "state": "filled", "canLog": false},
-          {"key": "2026-09-07", "label": "7 Sep", "start": "2026-09-07", "end": "2026-09-07", "state": "filled", "canLog": false},
-          {"key": "2026-09-08", "label": "8 Sep", "start": "2026-09-08", "end": "2026-09-08", "state": "filled", "canLog": false},
-          {"key": "2026-09-09", "label": "9 Sep", "start": "2026-09-09", "end": "2026-09-09", "state": "filled", "canLog": false},
-          {"key": "2026-09-10", "label": "10 Sep", "start": "2026-09-10", "end": "2026-09-10", "state": "filled", "canLog": false},
-          {"key": "2026-09-11", "label": "11 Sep", "start": "2026-09-11", "end": "2026-09-11", "state": "filled", "canLog": false},
-          {"key": "2026-09-12", "label": "12 Sep", "start": "2026-09-12", "end": "2026-09-12", "state": "filled", "canLog": false},
-          {"key": "2026-09-13", "label": "13 Sep", "start": "2026-09-13", "end": "2026-09-13", "state": "filled", "canLog": false},
-          {"key": "2026-09-14", "label": "14 Sep", "start": "2026-09-14", "end": "2026-09-14", "state": "filled", "canLog": false},
-          {"key": "2026-09-15", "label": "15 Sep", "start": "2026-09-15", "end": "2026-09-15", "state": "filled", "canLog": false},
-          {"key": "2026-09-16", "label": "16 Sep", "start": "2026-09-16", "end": "2026-09-16", "state": "filled", "canLog": false},
-          {"key": "2026-09-17", "label": "17 Sep", "start": "2026-09-17", "end": "2026-09-17", "state": "filled", "canLog": false},
-          {"key": "2026-09-18", "label": "18 Sep", "start": "2026-09-18", "end": "2026-09-18", "state": "filled", "canLog": false},
-          {"key": "2026-09-19", "label": "19 Sep", "start": "2026-09-19", "end": "2026-09-19", "state": "filled", "canLog": false},
           {"key": "2026-09-20", "label": "20 Sep", "start": "2026-09-20", "end": "2026-09-20", "state": "owed", "canLog": false},
-          {"key": "2026-09-21", "label": "21 Sep", "start": "2026-09-21", "end": "2026-09-21", "state": "filled", "canLog": false},
-          {"key": "2026-09-22", "label": "22 Sep", "start": "2026-09-22", "end": "2026-09-22", "state": "filled", "canLog": false},
-          {"key": "2026-09-23", "label": "23 Sep", "start": "2026-09-23", "end": "2026-09-23", "state": "filled", "canLog": false},
-          {"key": "2026-09-24", "label": "24 Sep", "start": "2026-09-24", "end": "2026-09-24", "state": "filled", "canLog": false},
-          {"key": "2026-09-25", "label": "25 Sep", "start": "2026-09-25", "end": "2026-09-25", "state": "filled", "canLog": false},
-          {"key": "2026-09-26", "label": "26 Sep", "start": "2026-09-26", "end": "2026-09-26", "state": "filled", "canLog": false},
-          {"key": "2026-09-27", "label": "27 Sep", "start": "2026-09-27", "end": "2026-09-27", "state": "filled", "canLog": false},
-          {"key": "2026-09-28", "label": "28 Sep", "start": "2026-09-28", "end": "2026-09-28", "state": "filled", "canLog": false},
-          {"key": "2026-09-29", "label": "29 Sep", "start": "2026-09-29", "end": "2026-09-29", "state": "filled", "canLog": false},
-          {"key": "2026-09-30", "label": "30 Sep", "start": "2026-09-30", "end": "2026-09-30", "state": "filled", "canLog": false},
-          {"key": "2026-10-01", "label": "1 Oct", "start": "2026-10-01", "end": "2026-10-01", "state": "filled", "canLog": false},
-          {"key": "2026-10-02", "label": "2 Oct", "start": "2026-10-02", "end": "2026-10-02", "state": "filled", "canLog": false},
-          {"key": "2026-10-03", "label": "3 Oct", "start": "2026-10-03", "end": "2026-10-03", "state": "filled", "canLog": false},
-          {"key": "2026-10-04", "label": "4 Oct", "start": "2026-10-04", "end": "2026-10-04", "state": "filled", "canLog": false},
-          {"key": "2026-10-05", "label": "5 Oct", "start": "2026-10-05", "end": "2026-10-05", "state": "filled", "canLog": false},
-          {"key": "2026-10-06", "label": "6 Oct", "start": "2026-10-06", "end": "2026-10-06", "state": "filled", "canLog": false},
-          {"key": "2026-10-07", "label": "7 Oct", "start": "2026-10-07", "end": "2026-10-07", "state": "filled", "canLog": false},
-          {"key": "2026-10-08", "label": "8 Oct", "start": "2026-10-08", "end": "2026-10-08", "state": "filled", "canLog": false},
-          {"key": "2026-10-09", "label": "9 Oct", "start": "2026-10-09", "end": "2026-10-09", "state": "filled", "canLog": false},
-          {"key": "2026-10-10", "label": "10 Oct", "start": "2026-10-10", "end": "2026-10-10", "state": "filled", "canLog": false},
-          {"key": "2026-10-11", "label": "11 Oct", "start": "2026-10-11", "end": "2026-10-11", "state": "filled", "canLog": false},
-          {"key": "2026-10-12", "label": "12 Oct", "start": "2026-10-12", "end": "2026-10-12", "state": "filled", "canLog": false},
           {"key": "2026-10-13", "label": "13 Oct", "start": "2026-10-13", "end": "2026-10-13", "state": "owed", "canLog": false},
-          {"key": "2026-10-14", "label": "14 Oct", "start": "2026-10-14", "end": "2026-10-14", "state": "filled", "canLog": false},
-          {"key": "2026-10-15", "label": "15 Oct", "start": "2026-10-15", "end": "2026-10-15", "state": "filled", "canLog": false},
-          {"key": "2026-10-16", "label": "16 Oct", "start": "2026-10-16", "end": "2026-10-16", "state": "filled", "canLog": false},
-          {"key": "2026-10-17", "label": "17 Oct", "start": "2026-10-17", "end": "2026-10-17", "state": "filled", "canLog": false},
-          {"key": "2026-10-18", "label": "18 Oct", "start": "2026-10-18", "end": "2026-10-18", "state": "filled", "canLog": false},
-          {"key": "2026-10-19", "label": "19 Oct", "start": "2026-10-19", "end": "2026-10-19", "state": "filled", "canLog": false},
-          {"key": "2026-10-20", "label": "20 Oct", "start": "2026-10-20", "end": "2026-10-20", "state": "filled", "canLog": false},
-          {"key": "2026-10-21", "label": "21 Oct", "start": "2026-10-21", "end": "2026-10-21", "state": "filled", "canLog": false},
-          {"key": "2026-10-22", "label": "22 Oct", "start": "2026-10-22", "end": "2026-10-22", "state": "filled", "canLog": false},
-          {"key": "2026-10-23", "label": "23 Oct", "start": "2026-10-23", "end": "2026-10-23", "state": "filled", "canLog": false},
-          {"key": "2026-10-24", "label": "24 Oct", "start": "2026-10-24", "end": "2026-10-24", "state": "filled", "canLog": false},
-          {"key": "2026-10-25", "label": "25 Oct", "start": "2026-10-25", "end": "2026-10-25", "state": "filled", "canLog": false},
-          {"key": "2026-10-26", "label": "26 Oct", "start": "2026-10-26", "end": "2026-10-26", "state": "filled", "canLog": false},
-          {"key": "2026-10-27", "label": "27 Oct", "start": "2026-10-27", "end": "2026-10-27", "state": "filled", "canLog": false},
-          {"key": "2026-10-28", "label": "28 Oct", "start": "2026-10-28", "end": "2026-10-28", "state": "filled", "canLog": false},
-          {"key": "2026-10-29", "label": "29 Oct", "start": "2026-10-29", "end": "2026-10-29", "state": "filled", "canLog": false},
-          {"key": "2026-10-30", "label": "30 Oct", "start": "2026-10-30", "end": "2026-10-30", "state": "filled", "canLog": false},
-          {"key": "2026-10-31", "label": "31 Oct", "start": "2026-10-31", "end": "2026-10-31", "state": "filled", "canLog": false},
-          {"key": "2026-11-01", "label": "1 Nov", "start": "2026-11-01", "end": "2026-11-01", "state": "filled", "canLog": false},
-          {"key": "2026-11-02", "label": "2 Nov", "start": "2026-11-02", "end": "2026-11-02", "state": "filled", "canLog": false},
-          {"key": "2026-11-03", "label": "3 Nov", "start": "2026-11-03", "end": "2026-11-03", "state": "filled", "canLog": false},
-          {"key": "2026-11-04", "label": "4 Nov", "start": "2026-11-04", "end": "2026-11-04", "state": "filled", "canLog": false},
           {"key": "2026-11-05", "label": "5 Nov", "start": "2026-11-05", "end": "2026-11-05", "state": "owed", "canLog": false},
-          {"key": "2026-11-06", "label": "6 Nov", "start": "2026-11-06", "end": "2026-11-06", "state": "filled", "canLog": false},
-          {"key": "2026-11-07", "label": "7 Nov", "start": "2026-11-07", "end": "2026-11-07", "state": "filled", "canLog": false},
-          {"key": "2026-11-08", "label": "8 Nov", "start": "2026-11-08", "end": "2026-11-08", "state": "filled", "canLog": false},
-          {"key": "2026-11-09", "label": "9 Nov", "start": "2026-11-09", "end": "2026-11-09", "state": "filled", "canLog": false},
-          {"key": "2026-11-10", "label": "10 Nov", "start": "2026-11-10", "end": "2026-11-10", "state": "filled", "canLog": false},
-          {"key": "2026-11-11", "label": "11 Nov", "start": "2026-11-11", "end": "2026-11-11", "state": "filled", "canLog": false},
-          {"key": "2026-11-12", "label": "12 Nov", "start": "2026-11-12", "end": "2026-11-12", "state": "filled", "canLog": false},
-          {"key": "2026-11-13", "label": "13 Nov", "start": "2026-11-13", "end": "2026-11-13", "state": "filled", "canLog": false},
-          {"key": "2026-11-14", "label": "14 Nov", "start": "2026-11-14", "end": "2026-11-14", "state": "filled", "canLog": false},
-          {"key": "2026-11-15", "label": "15 Nov", "start": "2026-11-15", "end": "2026-11-15", "state": "filled", "canLog": false},
-          {"key": "2026-11-16", "label": "16 Nov", "start": "2026-11-16", "end": "2026-11-16", "state": "filled", "canLog": false},
-          {"key": "2026-11-17", "label": "17 Nov", "start": "2026-11-17", "end": "2026-11-17", "state": "filled", "canLog": false},
-          {"key": "2026-11-18", "label": "18 Nov", "start": "2026-11-18", "end": "2026-11-18", "state": "filled", "canLog": false},
-          {"key": "2026-11-19", "label": "19 Nov", "start": "2026-11-19", "end": "2026-11-19", "state": "filled", "canLog": false},
-          {"key": "2026-11-20", "label": "20 Nov", "start": "2026-11-20", "end": "2026-11-20", "state": "filled", "canLog": false},
-          {"key": "2026-11-21", "label": "21 Nov", "start": "2026-11-21", "end": "2026-11-21", "state": "filled", "canLog": false},
-          {"key": "2026-11-22", "label": "22 Nov", "start": "2026-11-22", "end": "2026-11-22", "state": "filled", "canLog": false},
-          {"key": "2026-11-23", "label": "23 Nov", "start": "2026-11-23", "end": "2026-11-23", "state": "filled", "canLog": false},
-          {"key": "2026-11-24", "label": "24 Nov", "start": "2026-11-24", "end": "2026-11-24", "state": "filled", "canLog": false},
-          {"key": "2026-11-25", "label": "25 Nov", "start": "2026-11-25", "end": "2026-11-25", "state": "filled", "canLog": false},
-          {"key": "2026-11-26", "label": "26 Nov", "start": "2026-11-26", "end": "2026-11-26", "state": "filled", "canLog": false},
-          {"key": "2026-11-27", "label": "27 Nov", "start": "2026-11-27", "end": "2026-11-27", "state": "filled", "canLog": false},
           {"key": "2026-11-28", "label": "28 Nov", "start": "2026-11-28", "end": "2026-11-28", "state": "owed", "canLog": false},
-          {"key": "2026-11-29", "label": "29 Nov", "start": "2026-11-29", "end": "2026-11-29", "state": "filled", "canLog": false},
-          {"key": "2026-11-30", "label": "30 Nov", "start": "2026-11-30", "end": "2026-11-30", "state": "filled", "canLog": false},
-          {"key": "2026-12-01", "label": "1 Dec", "start": "2026-12-01", "end": "2026-12-01", "state": "filled", "canLog": false},
-          {"key": "2026-12-02", "label": "2 Dec", "start": "2026-12-02", "end": "2026-12-02", "state": "filled", "canLog": false},
-          {"key": "2026-12-03", "label": "3 Dec", "start": "2026-12-03", "end": "2026-12-03", "state": "filled", "canLog": false},
-          {"key": "2026-12-04", "label": "4 Dec", "start": "2026-12-04", "end": "2026-12-04", "state": "filled", "canLog": false},
-          {"key": "2026-12-05", "label": "5 Dec", "start": "2026-12-05", "end": "2026-12-05", "state": "filled", "canLog": false},
-          {"key": "2026-12-06", "label": "6 Dec", "start": "2026-12-06", "end": "2026-12-06", "state": "filled", "canLog": false},
-          {"key": "2026-12-07", "label": "7 Dec", "start": "2026-12-07", "end": "2026-12-07", "state": "filled", "canLog": false},
-          {"key": "2026-12-08", "label": "8 Dec", "start": "2026-12-08", "end": "2026-12-08", "state": "filled", "canLog": false},
-          {"key": "2026-12-09", "label": "9 Dec", "start": "2026-12-09", "end": "2026-12-09", "state": "filled", "canLog": false},
-          {"key": "2026-12-10", "label": "10 Dec", "start": "2026-12-10", "end": "2026-12-10", "state": "filled", "canLog": false},
-          {"key": "2026-12-11", "label": "11 Dec", "start": "2026-12-11", "end": "2026-12-11", "state": "filled", "canLog": false},
-          {"key": "2026-12-12", "label": "12 Dec", "start": "2026-12-12", "end": "2026-12-12", "state": "filled", "canLog": false},
-          {"key": "2026-12-13", "label": "13 Dec", "start": "2026-12-13", "end": "2026-12-13", "state": "filled", "canLog": false},
-          {"key": "2026-12-14", "label": "14 Dec", "start": "2026-12-14", "end": "2026-12-14", "state": "filled", "canLog": false},
-          {"key": "2026-12-15", "label": "15 Dec", "start": "2026-12-15", "end": "2026-12-15", "state": "filled", "canLog": false},
-          {"key": "2026-12-16", "label": "16 Dec", "start": "2026-12-16", "end": "2026-12-16", "state": "filled", "canLog": false},
-          {"key": "2026-12-17", "label": "17 Dec", "start": "2026-12-17", "end": "2026-12-17", "state": "filled", "canLog": false},
-          {"key": "2026-12-18", "label": "18 Dec", "start": "2026-12-18", "end": "2026-12-18", "state": "filled", "canLog": false},
-          {"key": "2026-12-19", "label": "19 Dec", "start": "2026-12-19", "end": "2026-12-19", "state": "filled", "canLog": false},
-          {"key": "2026-12-20", "label": "20 Dec", "start": "2026-12-20", "end": "2026-12-20", "state": "filled", "canLog": false},
           {"key": "2026-12-21", "label": "21 Dec", "start": "2026-12-21", "end": "2026-12-21", "state": "owed", "canLog": false},
-          {"key": "2026-12-22", "label": "22 Dec", "start": "2026-12-22", "end": "2026-12-22", "state": "filled", "canLog": false},
           {"key": "2026-12-23", "label": "23 Dec", "start": "2026-12-23", "end": "2026-12-23", "state": "current", "canLog": false},
-          {"key": "2026-12-24", "label": "24 Dec", "start": "2026-12-24", "end": "2026-12-24", "state": "future", "canLog": false},
-          {"key": "2026-12-25", "label": "25 Dec", "start": "2026-12-25", "end": "2026-12-25", "state": "future", "canLog": false},
-          {"key": "2026-12-26", "label": "26 Dec", "start": "2026-12-26", "end": "2026-12-26", "state": "future", "canLog": false},
-          {"key": "2026-12-27", "label": "27 Dec", "start": "2026-12-27", "end": "2026-12-27", "state": "future", "canLog": false},
-          {"key": "2026-12-28", "label": "28 Dec", "start": "2026-12-28", "end": "2026-12-28", "state": "future", "canLog": false},
-          {"key": "2026-12-29", "label": "29 Dec", "start": "2026-12-29", "end": "2026-12-29", "state": "future", "canLog": false},
-          {"key": "2026-12-30", "label": "30 Dec", "start": "2026-12-30", "end": "2026-12-30", "state": "future", "canLog": false},
-          {"key": "2026-12-31", "label": "31 Dec", "start": "2026-12-31", "end": "2026-12-31", "state": "future", "canLog": false}
+          {"key": "2026-12-24", "label": "24 Dec", "start": "2026-12-24", "end": "2026-12-24", "state": "future", "canLog": false}
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": [
+          {"state": "logged", "start": "2026-06-15", "end": "2026-06-19"},
+          {"state": "missing", "start": "2026-06-20", "end": "2026-06-20"},
+          {"state": "logged", "start": "2026-06-21", "end": "2026-07-12"},
+          {"state": "missing", "start": "2026-07-13", "end": "2026-07-13"},
+          {"state": "logged", "start": "2026-07-14", "end": "2026-08-04"},
+          {"state": "missing", "start": "2026-08-05", "end": "2026-08-05"},
+          {"state": "logged", "start": "2026-08-06", "end": "2026-08-27"},
+          {"state": "missing", "start": "2026-08-28", "end": "2026-08-28"},
+          {"state": "logged", "start": "2026-08-29", "end": "2026-09-19"},
+          {"state": "missing", "start": "2026-09-20", "end": "2026-09-20"},
+          {"state": "logged", "start": "2026-09-21", "end": "2026-10-12"},
+          {"state": "missing", "start": "2026-10-13", "end": "2026-10-13"},
+          {"state": "logged", "start": "2026-10-14", "end": "2026-11-04"},
+          {"state": "missing", "start": "2026-11-05", "end": "2026-11-05"},
+          {"state": "logged", "start": "2026-11-06", "end": "2026-11-27"},
+          {"state": "missing", "start": "2026-11-28", "end": "2026-11-28"},
+          {"state": "logged", "start": "2026-11-29", "end": "2026-12-20"},
+          {"state": "missing", "start": "2026-12-21", "end": "2026-12-21"},
+          {"state": "logged", "start": "2026-12-22", "end": "2026-12-22"},
+          {"state": "upcoming", "start": "2026-12-23", "end": "2026-12-31"}
+        ]
       },
       "howToLog": {
         "tracker": "COUNTER",
@@ -1778,22 +1343,10 @@
         "untrackable": null,
         "source": null,
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
       "ai": {
@@ -1807,27 +1360,9 @@
       "evidence": [],
       "entryCount": 9,
       "windows": [
-        {
-          "key": "w51",
-          "label": "W51",
-          "total": 4,
-          "entries": 2,
-          "unit": "PRs"
-        },
-        {
-          "key": "w50",
-          "label": "W50",
-          "total": 6,
-          "entries": 1,
-          "unit": "PRs"
-        },
-        {
-          "key": "w49",
-          "label": "W49",
-          "total": 5,
-          "entries": 1,
-          "unit": "PRs"
-        }
+        {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
+        {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
+        {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
       ],
       "timeline": {
         "startDate": "2026-04-21",
@@ -1897,7 +1432,8 @@
         ],
         "reading": null,
         "automatic": false,
-        "delegated": false
+        "delegated": false,
+        "runs": null
       },
       "howToLog": {
         "tracker": "COUNTER",
