@@ -122,6 +122,9 @@ export interface McpServerOptions {
 const defaultAgentBudget = new AgentBudget();
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+
+/** Entries read to list everything submitted for one goal, the same cap the website uses. */
+const GOAL_ENTRIES = 2000;
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 const CHANGES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 
@@ -277,7 +280,7 @@ export function createMcpServer(
     {
       title: "Get goal",
       description:
-        "One goal in depth: its definition and rubric, tracker spec, tier criteria, recent entries grouped by period, the AI and manager verdicts, and howToLog (what a reading looks like and the goal's context questions). Use an id from list_goals or goal_health.",
+        "One goal in depth: its definition and rubric, tracker spec, tier criteria, what was submitted in each period (submissions: values, evidence, notes and files, newest first), the AI and manager verdicts, and howToLog (what a reading looks like and the goal's context questions). Use an id from list_goals or goal_health.",
       inputSchema: {
         goal_id: z.string().min(1).max(200).describe("The goal's id."),
       },
@@ -285,14 +288,16 @@ export function createMcpServer(
       _meta: cardMeta("goal"),
     },
     run("get_goal", async ({ goal_id }: { goal_id: string }) => {
-      const [detail, spec, health, tree, snapshots] = await Promise.all([
+      const [detail, spec, entries, files, health, tree, snapshots] = await Promise.all([
         data.goalDetail(principal, goal_id),
         data.goalSpec(principal, goal_id),
+        data.goalInputs(principal, goal_id, GOAL_ENTRIES),
+        data.goalFiles(principal, goal_id),
         data.goalHealth(principal),
         data.goalTree(principal),
         readings(),
       ]);
-      return goalDetailView({ detail, spec, health, tree, snapshots, now: now() });
+      return goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now: now() });
     }, goalText),
   );
 

@@ -7,8 +7,9 @@
 import { GOAL_STATUS, SEVERITY } from "@espace-devhub/shared/goal-specs";
 import type { GoalL1, GoalL2 } from "../../db/types.js";
 import type { GoalPeriod } from "../manager/goal-health.js";
-import type { GoalDetail, GoalHealth, GoalTreeView, SnapshotView } from "./data.js";
+import type { GoalDetail, GoalFile, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
 import { loggingGuide } from "./logging.js";
+import { submissionsOf } from "./submissions.js";
 import {
   dayDiff, latestReading, periodCounts, periodWord, runsOf, visiblePeriods, type PeriodCounts, type Reading,
 } from "./timeline.js";
@@ -216,14 +217,19 @@ const TODAY_ONLY: ReadonlySet<string> = new Set(["DATE_LOG", "MILESTONE", "RECUR
 const MAX_BOXES = 53;
 
 /** get_goal: the goal's detail, how to log it, and its timeline. */
-export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
+export function goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now }: {
   detail: GoalDetail;
   spec: Record<string, unknown> | null;
+  /** Every saved entry, newest save first. */
+  entries: RawEntry[];
+  files: GoalFile[];
   health: GoalHealth;
   tree: GoalTreeView;
   snapshots: SnapshotView[];
   now: Date;
 }) {
+  // `submissions` says what these two hold, without the overwritten saves.
+  const { entries: _entries, evidence: _evidence, ...rest } = detail;
   const id = detail.goal.id;
   const row = rowsById(health).get(id);
   const goal = goalsById(tree).get(id);
@@ -237,7 +243,8 @@ export function goalDetailView({ detail, spec, health, tree, snapshots, now }: {
     howToLog.logWith !== null && !delegated &&
     (state === "current" || (state === "owed" && !TODAY_ONLY.has(howToLog.tracker ?? "")));
   return {
-    ...detail,
+    ...rest,
+    submissions: submissionsOf(spec, entries, now.getTime(), files),
     howToLog,
     timeline: {
       startDate: goal?.startDate || null,

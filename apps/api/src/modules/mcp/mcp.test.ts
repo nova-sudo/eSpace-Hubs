@@ -251,7 +251,7 @@ test("whatsNext counts its groups before the limit", () => {
 test("goalDetailView marks the periods that can be logged", () => {
   const can = (widget: string, extra: object = {}) => goalDetailView({
     detail: { goal: { id: "g1" } } as never, spec: { widget, manual: { cadence: "weekly" } },
-    health: withGoals([{ ...row("g1", "Ship the API", "behind", null), periods: weeks, ...extra }]), tree, snapshots: [], now: NOW,
+    health: withGoals([{ ...row("g1", "Ship the API", "behind", null), periods: weeks, ...extra }]), tree, snapshots: [], entries: [], files: [], now: NOW,
   }).timeline.periods!.filter((p) => p.canLog).map((p) => p.label);
   assert.deepEqual(can("COUNTER"), ["W51", "W52"]);
   assert.deepEqual(can("COMPOSED"), ["W51", "W52"]);
@@ -266,21 +266,32 @@ test("goalDetailView sends a long timeline as runs, plus the periods that need a
   const days = Array.from({ length: 365 }, (_, i) =>
     period(day(i), day(i), day(i), i === 40 ? "owed" : i < today ? "filled" : i === today ? "current" : "future"));
   const { timeline: t } = goalDetailView({
-    detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+    detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], entries: [], files: [], now: NOW,
     health: withGoals([{ ...row("g1", "Daily", "behind", null), cadence: "daily", periods: days }]),
   });
   assert.deepEqual(t.periods!.map((p) => p.label), [day(40), day(354), day(355)]);
   assert.equal(t.counts!.logged, 353);
   assert.deepEqual(t.runs!.map((r) => r.state), ["logged", "missing", "logged", "upcoming"]);
-  const short = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], now: NOW,
+  const short = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, tree, snapshots: [], entries: [], files: [], now: NOW,
     health: withGoals([{ ...row("g1", "Weekly", "behind", null), periods: weeks }]) }).timeline;
   assert.deepEqual([short.runs, short.periods!.length], [null, 4]);
 });
 
 test("goalDetailView gives the end date, the days left and how to log", () => {
-  const v = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, health, tree, snapshots: [], now: NOW });
+  const v = goalDetailView({ detail: { goal: { id: "g1" } } as never, spec: { widget: "COUNTER" }, health, tree, snapshots: [], entries: [], files: [], now: NOW });
   assert.deepEqual([v.timeline.dueDate, v.timeline.daysLeft, v.timeline.periods, v.timeline.delegated], ["2026-12-25", 4, null, false]);
   assert.equal(v.howToLog.logWith, "record_reading");
+});
+
+test("goalDetailView replaces the raw entries with what was submitted", () => {
+  const v = goalDetailView({
+    detail: { goal: { id: "g1" }, entries: [{ note: "raw" }], evidence: [{ text: "raw" }], entryCount: 1 } as never,
+    spec: { widget: "FREE_TEXT", manual: { cadence: "weekly" } }, health, tree, snapshots: [], files: [], now: NOW,
+    entries: [{ id: "e", ts: Date.parse("2026-12-20T09:00:00Z"), value: "Paired on the API", note: null, source: "widget" }],
+  });
+  assert.equal(v.submissions.list[0]!.items[0]!.text, "Paired on the API");
+  assert.equal("entries" in v || "evidence" in v, false);
+  assert.equal(v.entryCount, 1);
 });
 
 // ─── tools through a real MCP client ────────────────────────────────
@@ -298,6 +309,7 @@ const data: McpData = {
   async goalTree(p) { seen.push({ fn: "goalTree", userId: p.userId.toHexString() }); return tree; },
   async goalHealth() { return health; },
   async goalInputs() { return []; },
+  async goalFiles() { return []; },
   async goalContextAnswers() { return {}; },
   async goalDetail(_p, goalId) {
     if (goalId !== "g1") throw new HttpError(404, "not_found", "No such goal for this report.");

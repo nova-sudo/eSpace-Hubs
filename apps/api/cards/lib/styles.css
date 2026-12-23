@@ -79,6 +79,8 @@ h2 { font-size: 13px; font-weight: 700; }
 .row-title, .row-sub { display: block; }
 .row-title { font-weight: 600; line-height: 1.35; }
 .row-sub { margin-top: 1px; font-size: 13px; color: var(--muted); }
+.row-toggle:has(> .row-preview) { flex-wrap: wrap; row-gap: 4px; }
+.row-preview { display: -webkit-box; flex-basis: 100%; font-size: 13px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .row-detail { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 14px; }
 .more { align-self: flex-start; min-height: 36px; padding: 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -187,6 +189,10 @@ h2 { font-size: 13px; font-weight: 700; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label, legend { padding: 0; font-size: 13px; font-weight: 600; }
 legend { margin-bottom: 6px; }
+.submitted { display: flex; flex-direction: column; gap: 12px; }
+.said { white-space: pre-line; }
+.said a, .row-title a, .row-sub a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.proof { display: block; }
 .hint { font-size: 12.5px; color: var(--muted); }
 .field-error { font-size: 12.5px; font-weight: 600; color: var(--bad-text); }
 /* 16px stops iOS from zooming the chat when a field gets focus. */

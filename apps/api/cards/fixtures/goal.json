@@ -2,29 +2,15 @@
   {
     "title": "Graded by AI",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -41,42 +27,89 @@
         "gradedAt": "2026-12-14T09:00:00Z"
       },
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
         {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
         {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
-      ]
+      ],
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
+      }
     }
   },
   {
     "title": "Graded by the manager",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -99,66 +132,102 @@
         "gradedAt": "2026-12-18T09:00:00Z",
         "ack": null
       },
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
         {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
         {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
-      ]
+      ],
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
+      }
     }
   },
   {
     "title": "No tracker",
     "result": {
-      "goal": {
-        "id": "g2",
-        "code": "D1",
-        "title": "Personal development plan",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g2", "code": "D1", "title": "Personal development plan", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": null,
       "ai": null,
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
-      "windows": null
+      "windows": null,
+      "submissions": {"list": [], "earlier": 0}
     }
   },
   {
     "title": "Delegated, no grade yet",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -167,49 +236,93 @@
           {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
           {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ],
-        "delegated": {
-          "judge": null,
-          "note": null
-        }
+        "delegated": {"judge": null, "note": null}
       },
       "ai": null,
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
         {"key": "w50", "label": "W50", "total": 6, "entries": 1, "unit": "PRs"},
         {"key": "w49", "label": "W49", "total": 5, "entries": 1, "unit": "PRs"}
-      ]
+      ],
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
+      }
     }
   },
   {
     "title": "Two weeks missing",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -226,8 +339,6 @@
         "gradedAt": "2026-12-14T09:00:00Z"
       },
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w52", "label": "W52", "total": 4, "entries": 1, "unit": "PRs"},
@@ -240,12 +351,7 @@
         "today": "2026-12-23",
         "daysLeft": 10,
         "word": "week",
-        "counts": {
-          "logged": 8,
-          "missing": 2,
-          "upcoming": 2,
-          "total": 12
-        },
+        "counts": {"logged": 8, "missing": 2, "upcoming": 2, "total": 12},
         "periods": [
           {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
           {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
@@ -265,9 +371,68 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-22", "text": "4", "note": "Payment retries and the audit log", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w52",
+            "label": "W52",
+            "start": "2026-12-20",
+            "end": "2026-12-26"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -282,9 +447,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -293,9 +456,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -308,45 +469,27 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "All logged",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -356,15 +499,8 @@
           {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
-      "ai": {
-        "tier": "over_achieved",
-        "reasoning": "At least six PRs merged in every week.",
-        "confidence": "high",
-        "gradedAt": "2026-12-14T09:00:00Z"
-      },
+      "ai": {"tier": "over_achieved", "reasoning": "At least six PRs merged in every week.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
@@ -377,12 +513,7 @@
         "today": "2026-12-23",
         "daysLeft": 8,
         "word": "week",
-        "counts": {
-          "logged": 10,
-          "missing": 0,
-          "upcoming": 0,
-          "total": 10
-        },
+        "counts": {"logged": 10, "missing": 0, "upcoming": 0, "total": 10},
         "periods": [
           {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
           {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
@@ -400,9 +531,69 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -417,9 +608,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -428,9 +617,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -443,34 +630,20 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Automatic with a reading",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "FIRST_PASS_RATE",
         "kindLabel": "First-pass rate",
@@ -479,11 +652,7 @@
         "unit": null,
         "target": null,
         "untrackable": null,
-        "source": {
-          "provider": "github",
-          "metric": "first_pass",
-          "window": "ytd"
-        },
+        "source": {"provider": "github", "metric": "first_pass", "window": "ytd"},
         "tiers": [
           {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
           {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
@@ -491,15 +660,8 @@
           {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
-      "ai": {
-        "tier": "over_achieved",
-        "reasoning": "92% of pull requests passed review first time.",
-        "confidence": "high",
-        "gradedAt": "2026-12-14T09:00:00Z"
-      },
+      "ai": {"tier": "over_achieved", "reasoning": "92% of pull requests passed review first time.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
       "windows": null,
       "timeline": {
@@ -510,18 +672,13 @@
         "word": "week",
         "counts": null,
         "periods": null,
-        "reading": {
-          "text": "92%",
-          "asOf": "W51"
-        },
+        "reading": {"text": "92%", "asOf": "W51"},
         "automatic": true,
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "FIRST_PASS_RATE",
-        "logWith": null
-      }
+      "howToLog": {"tracker": "FIRST_PASS_RATE", "logWith": null},
+      "submissions": {"list": [], "earlier": 0}
     },
     "calls": {
       "open_check_in": {
@@ -535,9 +692,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -546,9 +701,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -561,34 +714,20 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Automatic, nothing saved yet",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "FIRST_PASS_RATE",
         "kindLabel": "First-pass rate",
@@ -597,11 +736,7 @@
         "unit": null,
         "target": null,
         "untrackable": null,
-        "source": {
-          "provider": "github",
-          "metric": "first_pass",
-          "window": "ytd"
-        },
+        "source": {"provider": "github", "metric": "first_pass", "window": "ytd"},
         "tiers": [
           {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
           {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
@@ -611,8 +746,6 @@
       },
       "ai": null,
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
       "windows": null,
       "timeline": {
@@ -628,10 +761,8 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "FIRST_PASS_RATE",
-        "logWith": null
-      }
+      "howToLog": {"tracker": "FIRST_PASS_RATE", "logWith": null},
+      "submissions": {"list": [], "earlier": 0}
     },
     "calls": {
       "open_check_in": {
@@ -645,9 +776,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -656,9 +785,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -671,34 +798,20 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Delegated with dates",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
@@ -714,15 +827,10 @@
           {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
           {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ],
-        "delegated": {
-          "judge": "Hana",
-          "note": null
-        }
+        "delegated": {"judge": "Hana", "note": null}
       },
       "ai": null,
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
       "windows": null,
       "timeline": {
@@ -738,10 +846,8 @@
         "delegated": true,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
-      }
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {"list": [], "earlier": 0}
     },
     "calls": {
       "open_check_in": {
@@ -755,9 +861,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -766,9 +870,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -781,39 +883,23 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "No tracker, with dates",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": null,
       "ai": null,
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
       "windows": null,
       "timeline": {
@@ -829,10 +915,8 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": null,
-        "logWith": null
-      }
+      "howToLog": {"tracker": null, "logWith": null},
+      "submissions": {"list": [], "earlier": 0}
     },
     "calls": {
       "open_check_in": {
@@ -846,9 +930,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -857,9 +939,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -872,45 +952,27 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Ended",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -927,8 +989,6 @@
         "gradedAt": "2026-12-14T09:00:00Z"
       },
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
@@ -941,12 +1001,7 @@
         "today": "2026-12-23",
         "daysLeft": -3,
         "word": "week",
-        "counts": {
-          "logged": 9,
-          "missing": 1,
-          "upcoming": 0,
-          "total": 10
-        },
+        "counts": {"logged": 9, "missing": 1, "upcoming": 0, "total": 10},
         "periods": [
           {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
           {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
@@ -964,9 +1019,69 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -981,9 +1096,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -992,9 +1105,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -1007,45 +1118,27 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Role model",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -1055,15 +1148,8 @@
           {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
-      "ai": {
-        "tier": "role_model",
-        "reasoning": "Eight a week, and mentoring two teammates.",
-        "confidence": "high",
-        "gradedAt": "2026-12-14T09:00:00Z"
-      },
+      "ai": {"tier": "role_model", "reasoning": "Eight a week, and mentoring two teammates.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
@@ -1076,12 +1162,7 @@
         "today": "2026-12-23",
         "daysLeft": 10,
         "word": "week",
-        "counts": {
-          "logged": 10,
-          "missing": 0,
-          "upcoming": 2,
-          "total": 12
-        },
+        "counts": {"logged": 10, "missing": 0, "upcoming": 2, "total": 12},
         "periods": [
           {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
           {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
@@ -1101,9 +1182,69 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -1118,9 +1259,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -1129,9 +1268,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -1144,45 +1281,27 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Daily, 200 periods",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "daily",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -1199,8 +1318,6 @@
         "gradedAt": "2026-12-14T09:00:00Z"
       },
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
@@ -1213,12 +1330,7 @@
         "today": "2026-12-23",
         "daysLeft": 8,
         "word": "check-in",
-        "counts": {
-          "logged": 182,
-          "missing": 9,
-          "upcoming": 9,
-          "total": 200
-        },
+        "counts": {"logged": 182, "missing": 9, "upcoming": 9, "total": 200},
         "periods": [
           {"key": "2026-06-20", "label": "20 Jun", "start": "2026-06-20", "end": "2026-06-20", "state": "owed", "canLog": false},
           {"key": "2026-07-13", "label": "13 Jul", "start": "2026-07-13", "end": "2026-07-13", "state": "owed", "canLog": false},
@@ -1258,9 +1370,69 @@
           {"state": "upcoming", "start": "2026-12-23", "end": "2026-12-31"}
         ]
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -1275,9 +1447,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -1286,9 +1456,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -1301,17 +1469,13 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
@@ -1323,23 +1487,14 @@
         "title": "Cut incident recovery time below thirty minutes on every production service, including the ones owned by partner teams",
         "category": ""
       },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "COUNTER",
         "kindLabel": "Counter",
         "variant": "manual",
         "cadence": "weekly",
         "unit": "PRs",
-        "target": {
-          "op": ">=",
-          "value": 6,
-          "period": "week"
-        },
+        "target": {"op": ">=", "value": 6, "period": "week"},
         "untrackable": null,
         "source": null,
         "tiers": [
@@ -1356,8 +1511,6 @@
         "gradedAt": "2026-12-14T09:00:00Z"
       },
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 9,
       "windows": [
         {"key": "w51", "label": "W51", "total": 4, "entries": 2, "unit": "PRs"},
@@ -1370,12 +1523,7 @@
         "today": "2026-12-23",
         "daysLeft": 8,
         "word": "week",
-        "counts": {
-          "logged": 26,
-          "missing": 9,
-          "upcoming": 2,
-          "total": 37
-        },
+        "counts": {"logged": 26, "missing": 9, "upcoming": 2, "total": 37},
         "periods": [
           {"key": "w02", "label": "W02", "start": "2026-01-04", "end": "2026-01-10", "state": "before", "canLog": false},
           {"key": "w03", "label": "W03", "start": "2026-01-11", "end": "2026-01-17", "state": "before", "canLog": false},
@@ -1435,9 +1583,69 @@
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "COUNTER",
-        "logWith": "record_reading"
+      "howToLog": {"tracker": "COUNTER", "logWith": "record_reading"},
+      "submissions": {
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 4,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-15", "text": "3", "note": "Payment retries and the audit log", "done": null},
+              {"date": "2026-12-13", "text": "1", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Payment retries and the audit log",
+            "key": "w51",
+            "label": "W51",
+            "start": "2026-12-13",
+            "end": "2026-12-19"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 6,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-08", "text": "6", "note": "Search filters", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Search filters",
+            "key": "w50",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": 5,
+            "unit": "PRs",
+            "fields": [],
+            "items": [
+              {"date": "2026-12-01", "text": "5", "note": "Export to CSV", "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Export to CSV",
+            "key": "w49",
+            "label": "W49",
+            "start": "2026-11-29",
+            "end": "2026-12-05"
+          }
+        ],
+        "earlier": 0
       }
     },
     "calls": {
@@ -1452,9 +1660,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -1463,9 +1669,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -1478,34 +1682,20 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
-      }
+      "record_reading": {"saved": true}
     }
   },
   {
     "title": "Automatic, reading written as a sentence",
     "result": {
-      "goal": {
-        "id": "g1",
-        "code": "D1",
-        "title": "Raise merged PR throughput",
-        "category": ""
-      },
-      "l1": {
-        "id": "o1",
-        "code": "O1",
-        "title": "Delivery",
-        "category": ""
-      },
+      "goal": {"id": "g1", "code": "D1", "title": "Raise merged PR throughput", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
       "spec": {
         "widget": "FIRST_PASS_RATE",
         "kindLabel": "First-pass rate",
@@ -1514,39 +1704,16 @@
         "unit": null,
         "target": null,
         "untrackable": null,
-        "source": {
-          "provider": "github",
-          "metric": "first_pass",
-          "window": "ytd"
-        },
+        "source": {"provider": "github", "metric": "first_pass", "window": "ytd"},
         "tiers": [
-          {
-            "key": "not_achieved",
-            "criterion": "Fewer than 4 merged PRs a week"
-          },
-          {
-            "key": "achieved",
-            "criterion": "At least 4 merged PRs a week"
-          },
-          {
-            "key": "over_achieved",
-            "criterion": "At least 6 merged PRs a week"
-          },
-          {
-            "key": "role_model",
-            "criterion": "8 a week, and mentors two teammates on review quality"
-          }
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
         ]
       },
-      "ai": {
-        "tier": "over_achieved",
-        "reasoning": "92% of pull requests passed review first time.",
-        "confidence": "high",
-        "gradedAt": "2026-12-14T09:00:00Z"
-      },
+      "ai": {"tier": "over_achieved", "reasoning": "92% of pull requests passed review first time.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
       "manager": null,
-      "entries": [],
-      "evidence": [],
       "entryCount": 0,
       "windows": null,
       "timeline": {
@@ -1557,17 +1724,197 @@
         "word": "week",
         "counts": null,
         "periods": null,
-        "reading": {
-          "text": "Roughly nine in ten reviews pass first time, up from last quarter, with two slow weeks in October.",
-          "asOf": "2026-12-20"
-        },
+        "reading": {"text": "Roughly nine in ten reviews pass first time, up from last quarter, with two slow weeks in October.", "asOf": "2026-12-20"},
         "automatic": true,
         "delegated": false,
         "runs": null
       },
-      "howToLog": {
-        "tracker": "FIRST_PASS_RATE",
-        "logWith": null
+      "howToLog": {"tracker": "FIRST_PASS_RATE", "logWith": null},
+      "submissions": {"list": [], "earlier": 0}
+    },
+    "calls": {
+      "open_check_in": {
+        "heading": "Log progress",
+        "forms": [
+          {
+            "kind": "reading",
+            "title": "Raise merged PR throughput",
+            "goalId": "g1",
+            "subtitle": null,
+            "message": null,
+            "fields": [
+              {
+                "path": ["value"],
+                "label": "Amount to add",
+                "control": "number",
+                "value": 1,
+                "always": true,
+                "required": true,
+                "unit": "PRs"
+              },
+              {
+                "path": ["date"],
+                "label": "For",
+                "control": "date",
+                "value": "2026-11-14",
+                "always": true,
+                "required": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Log",
+                "tool": "record_reading",
+                "style": "primary",
+                "args": {"goal_id": "g1"}
+              }
+            ]
+          }
+        ]
+      },
+      "record_reading": {"saved": true}
+    }
+  },
+  {
+    "title": "Plan with evidence each week",
+    "result": {
+      "goal": {"id": "g1", "code": "D1", "title": "Finish the development plan", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
+      "spec": {
+        "widget": "COMPOSED",
+        "kindLabel": "Counter",
+        "variant": "manual",
+        "cadence": "weekly",
+        "unit": "PRs",
+        "target": null,
+        "untrackable": null,
+        "source": null,
+        "tiers": [
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
+        ]
+      },
+      "ai": {"tier": "over_achieved", "reasoning": "At least six PRs merged in every week.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
+      "manager": null,
+      "entryCount": 9,
+      "windows": null,
+      "timeline": {
+        "startDate": "2026-10-11",
+        "dueDate": "2026-12-31",
+        "today": "2026-12-23",
+        "daysLeft": 8,
+        "word": "week",
+        "counts": {"logged": 10, "missing": 0, "upcoming": 0, "total": 10},
+        "periods": [
+          {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
+          {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
+          {"key": "w44", "label": "W44", "start": "2026-10-25", "end": "2026-10-31", "state": "filled", "canLog": false},
+          {"key": "w45", "label": "W45", "start": "2026-11-01", "end": "2026-11-07", "state": "filled", "canLog": false},
+          {"key": "w46", "label": "W46", "start": "2026-11-08", "end": "2026-11-14", "state": "filled", "canLog": false},
+          {"key": "w47", "label": "W47", "start": "2026-11-15", "end": "2026-11-21", "state": "filled", "canLog": false},
+          {"key": "w48", "label": "W48", "start": "2026-11-22", "end": "2026-11-28", "state": "filled", "canLog": false},
+          {"key": "w49", "label": "W49", "start": "2026-11-29", "end": "2026-12-05", "state": "filled", "canLog": false},
+          {"key": "w50", "label": "W50", "start": "2026-12-06", "end": "2026-12-12", "state": "filled", "canLog": false},
+          {"key": "w51", "label": "W51", "start": "2026-12-13", "end": "2026-12-19", "state": "filled", "canLog": false}
+        ],
+        "reading": null,
+        "automatic": false,
+        "delegated": false,
+        "runs": null
+      },
+      "howToLog": {"tracker": "COMPOSED", "logWith": "record_reading"},
+      "submissions": {
+        "earlier": 3,
+        "list": [
+          {
+            "title": "W24 Final evaluation and sign-off",
+            "due": "Final evaluation",
+            "done": false,
+            "total": null,
+            "unit": null,
+            "fields": [
+              {"label": "Evidence", "kind": "text", "value": "Final evaluation.pdf: six months against the five success metrics.", "evidence": null}
+            ],
+            "items": [],
+            "note": "Still to add: the lead's signature.",
+            "files": [],
+            "updates": 2,
+            "summary": "Final evaluation.pdf: six months against the five success metrics.",
+            "key": "24",
+            "label": "W50",
+            "start": "2026-12-06",
+            "end": "2026-12-12"
+          },
+          {
+            "title": "W22 Sprint planning trial",
+            "due": "Trial sprint logs",
+            "done": true,
+            "total": null,
+            "unit": null,
+            "fields": [
+              {
+                "label": "This week's deliverable is finished",
+                "kind": "checkbox",
+                "value": null,
+                "evidence": "https://example.com/pull/302; Trial log and metrics.xlsx"
+              },
+              {"label": "Reviewed with the lead", "kind": "checkbox", "value": "Yes", "evidence": null},
+              {
+                "label": "Evidence",
+                "kind": "text",
+                "value": "One-feature solo trial, not the planned two-team sprint trial. Feature: the plan page, https://example.com/pull/302 (merged 23 December 2026). The filled-in template came before the first code. Trial log: 13 missing requirements logged while building.\n\nOne feature is too small to show a reduction in scope creep.",
+                "evidence": null
+              }
+            ],
+            "items": [],
+            "note": null,
+            "files": ["Trial log and metrics.xlsx", "A very long file name that has no spaces_in_its_second_half_at_all_and_keeps_going_2026.pdf"],
+            "updates": 3,
+            "summary": "One-feature solo trial, not the planned two-team sprint trial. Feature: the plan page, https://example.com/pull/302 (merged 23 December 2026). The filled-in te…",
+            "key": "22",
+            "label": "W48",
+            "start": "2026-11-22",
+            "end": "2026-11-28"
+          },
+          {
+            "title": "Publishing guide",
+            "due": null,
+            "done": true,
+            "total": null,
+            "unit": null,
+            "fields": [],
+            "items": [],
+            "note": null,
+            "files": ["Guide.pdf"],
+            "updates": 1,
+            "summary": "Guide.pdf",
+            "key": "21",
+            "label": "W47",
+            "start": "2026-11-15",
+            "end": "2026-11-21"
+          },
+          {
+            "title": null,
+            "due": null,
+            "done": null,
+            "total": null,
+            "unit": null,
+            "fields": [],
+            "items": [
+              {"date": "2026-11-11", "text": "Coached two people on the template", "note": null, "done": null}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 0,
+            "summary": "Coached two people on the template",
+            "key": "20",
+            "label": "W46",
+            "start": "2026-11-08",
+            "end": "2026-11-14"
+          }
+        ]
       }
     },
     "calls": {
@@ -1582,9 +1929,7 @@
             "message": null,
             "fields": [
               {
-                "path": [
-                  "value"
-                ],
+                "path": ["value"],
                 "label": "Amount to add",
                 "control": "number",
                 "value": 1,
@@ -1593,9 +1938,7 @@
                 "unit": "PRs"
               },
               {
-                "path": [
-                  "date"
-                ],
+                "path": ["date"],
                 "label": "For",
                 "control": "date",
                 "value": "2026-11-14",
@@ -1608,17 +1951,132 @@
                 "label": "Log",
                 "tool": "record_reading",
                 "style": "primary",
-                "args": {
-                  "goal_id": "g1"
-                }
+                "args": {"goal_id": "g1"}
               }
             ]
           }
         ]
       },
-      "record_reading": {
-        "saved": true
+      "record_reading": {"saved": true}
+    }
+  },
+  {
+    "title": "Checklist",
+    "result": {
+      "goal": {"id": "g1", "code": "D1", "title": "Get certified", "category": ""},
+      "l1": {"id": "o1", "code": "O1", "title": "Delivery", "category": ""},
+      "spec": {
+        "widget": "COMPOSED",
+        "kindLabel": "Counter",
+        "variant": "manual",
+        "cadence": "weekly",
+        "unit": "PRs",
+        "target": null,
+        "untrackable": null,
+        "source": null,
+        "tiers": [
+          {"key": "not_achieved", "criterion": "Fewer than 4 merged PRs a week"},
+          {"key": "achieved", "criterion": "At least 4 merged PRs a week"},
+          {"key": "over_achieved", "criterion": "At least 6 merged PRs a week"},
+          {"key": "role_model", "criterion": "8 a week, and mentors two teammates on review quality"}
+        ]
+      },
+      "ai": {"tier": "over_achieved", "reasoning": "At least six PRs merged in every week.", "confidence": "high", "gradedAt": "2026-12-14T09:00:00Z"},
+      "manager": null,
+      "entryCount": 9,
+      "windows": null,
+      "timeline": {
+        "startDate": "2026-10-11",
+        "dueDate": "2026-12-31",
+        "today": "2026-12-23",
+        "daysLeft": 8,
+        "word": "week",
+        "counts": {"logged": 10, "missing": 0, "upcoming": 0, "total": 10},
+        "periods": [
+          {"key": "w42", "label": "W42", "start": "2026-10-11", "end": "2026-10-17", "state": "filled", "canLog": false},
+          {"key": "w43", "label": "W43", "start": "2026-10-18", "end": "2026-10-24", "state": "filled", "canLog": false},
+          {"key": "w44", "label": "W44", "start": "2026-10-25", "end": "2026-10-31", "state": "filled", "canLog": false},
+          {"key": "w45", "label": "W45", "start": "2026-11-01", "end": "2026-11-07", "state": "filled", "canLog": false},
+          {"key": "w46", "label": "W46", "start": "2026-11-08", "end": "2026-11-14", "state": "filled", "canLog": false},
+          {"key": "w47", "label": "W47", "start": "2026-11-15", "end": "2026-11-21", "state": "filled", "canLog": false},
+          {"key": "w48", "label": "W48", "start": "2026-11-22", "end": "2026-11-28", "state": "filled", "canLog": false},
+          {"key": "w49", "label": "W49", "start": "2026-11-29", "end": "2026-12-05", "state": "filled", "canLog": false},
+          {"key": "w50", "label": "W50", "start": "2026-12-06", "end": "2026-12-12", "state": "filled", "canLog": false},
+          {"key": "w51", "label": "W51", "start": "2026-12-13", "end": "2026-12-19", "state": "filled", "canLog": false}
+        ],
+        "reading": null,
+        "automatic": false,
+        "delegated": false,
+        "runs": null
+      },
+      "howToLog": {"tracker": "MILESTONE", "logWith": "record_reading"},
+      "submissions": {
+        "earlier": 0,
+        "list": [
+          {
+            "title": null,
+            "due": null,
+            "done": false,
+            "total": null,
+            "unit": null,
+            "fields": [],
+            "items": [
+              {"date": null, "text": "Pass the exam", "note": "https://example.com/cert", "done": true},
+              {"date": null, "text": "Share it with the team", "note": null, "done": false}
+            ],
+            "note": null,
+            "files": [],
+            "updates": 1,
+            "summary": "1 of 2 done",
+            "key": "e",
+            "label": null,
+            "start": "2026-12-10",
+            "end": "2026-12-10"
+          }
+        ]
       }
+    },
+    "calls": {
+      "open_check_in": {
+        "heading": "Log progress",
+        "forms": [
+          {
+            "kind": "reading",
+            "title": "Raise merged PR throughput",
+            "goalId": "g1",
+            "subtitle": null,
+            "message": null,
+            "fields": [
+              {
+                "path": ["value"],
+                "label": "Amount to add",
+                "control": "number",
+                "value": 1,
+                "always": true,
+                "required": true,
+                "unit": "PRs"
+              },
+              {
+                "path": ["date"],
+                "label": "For",
+                "control": "date",
+                "value": "2026-11-14",
+                "always": true,
+                "required": true
+              }
+            ],
+            "actions": [
+              {
+                "label": "Log",
+                "tool": "record_reading",
+                "style": "primary",
+                "args": {"goal_id": "g1"}
+              }
+            ]
+          }
+        ]
+      },
+      "record_reading": {"saved": true}
     }
   }
 ]
