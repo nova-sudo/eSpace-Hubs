@@ -1,10 +1,9 @@
 /** get_goal: one goal in depth. */
 
-import type { GoalDetail } from "../../src/modules/mcp/data.js";
 import { Card, mountCard, type CardProps } from "../lib/index.js";
-import { GoalBody } from "../shared/goal-view.js";
+import { GoalBody, type GoalData } from "../shared/goal-view.js";
 
-function Goal({ data }: CardProps<GoalDetail>) {
+function Goal({ data }: CardProps<GoalData>) {
   return (
     <Card>
       <GoalBody detail={data} />
@@ -12,4 +11,4 @@ function Goal({ data }: CardProps<GoalDetail>) {
   );
 }
 
-mountCard<GoalDetail>(Goal, { tool: "get_goal" });
+mountCard<GoalData>(Goal, { tool: "get_goal" });

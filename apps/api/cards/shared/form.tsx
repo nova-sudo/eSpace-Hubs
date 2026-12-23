@@ -41,7 +41,13 @@ export interface FormViewProps {
 
 /** Same goal, same period, same kind: the same form, whatever it holds now. */
 export const formKey = (m: FormModel) =>
-  [m.kind, m.goalId, m.periods?.find((p) => p.selected)?.number].filter((x) => x !== undefined && x !== null).join(":");
+  [
+    m.kind,
+    m.goalId,
+    m.periods?.find((p) => p.selected)?.number,
+    // A reading opened for a past period: a draft for one week mustn't land in another.
+    m.fields.find((f) => f.path[0] === "date" && f.always)?.value as string | undefined,
+  ].filter((x) => x !== undefined && x !== null).join(":");
 
 /** What was entered, kept while a form is closed so folding a row loses nothing. */
 const drafts = new Map<string, Input>();
