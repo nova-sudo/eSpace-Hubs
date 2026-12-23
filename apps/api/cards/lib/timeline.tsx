@@ -41,6 +41,7 @@ const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
  * A goal on an axis of days, with a line for today. "periods" draws runs of
  * logged, missing and upcoming time; "elapsed" only shows time passed between
  * `from` and `to`, for goals with no periods. Nothing when the axis is empty.
+ * Spans throughout, so it can sit inside a button.
  */
 export function TimelineBar({ start, end, today, runs, kind, label, from = start, to = end }: {
   start: string;
@@ -60,8 +61,8 @@ export function TimelineBar({ start, end, today, runs, kind, label, from = start
   const now = day(today);
   const known = day(from) <= day(to);
   return (
-    <div class="bar" role="img" aria-label={label}>
-      <div class="bar-track">
+    <span class="bar" role="img" aria-label={label}>
+      <span class="bar-track">
         {kind === "periods"
           ? (runs ?? []).map((r) => <span key={`${r.state}${r.start}`} class={r.state} style={place(day(r.start), day(r.end))} />)
           : known && (
@@ -70,9 +71,9 @@ export function TimelineBar({ start, end, today, runs, kind, label, from = start
               {now > day(from) && <span class="elapsed" style={place(day(from), Math.min(now - 1, day(to)))} />}
             </>
           )}
-      </div>
+      </span>
       {now >= day(start) && now <= day(end) && <i style={{ left: `${at(now)}%` }} />}
-    </div>
+    </span>
   );
 }
 

@@ -247,7 +247,7 @@ const Check = () => (
   </svg>
 );
 
-const Chevron = ({ turn }: { turn: "up" | "down" | "left" | "right" }) => (
+export const Chevron = ({ turn }: { turn: "up" | "down" | "left" | "right" }) => (
   <svg class={cx("icon chevron", turn)} viewBox="0 0 20 20" aria-hidden="true">
     <path d="M6 8l4 4 4-4" />
   </svg>

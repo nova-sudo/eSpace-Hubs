@@ -114,8 +114,8 @@ h2 { font-size: 13px; font-weight: 700; }
 .periods .missing { border-color: transparent; background: var(--peach); color: var(--peach-ink); }
 .periods .now { border: 2px solid var(--ink); }
 .periods .optional { border-color: transparent; background: var(--inset); }
-.bar { position: relative; padding: 4px 0; }
-.bar-track { position: relative; height: 10px; border-radius: 999px; overflow: hidden; }
+.bar { display: block; position: relative; padding: 4px 0; }
+.bar-track { display: block; position: relative; height: 10px; border-radius: 999px; overflow: hidden; }
 .bar-track span { position: absolute; top: 0; bottom: 0; }
 .bar .logged { background: var(--run-logged); }
 .bar .missing { background: var(--run-missing); }
@@ -133,6 +133,14 @@ h2 { font-size: 13px; font-weight: 700; }
 .legend .missing::before { background: var(--run-missing); }
 .legend .elapsed::before { background: var(--muted); }
 .legend .today::before { width: 2px; background: var(--fg); }
+.axis { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+.legend + .rows { margin-top: 8px; border-top: 1px solid var(--line); }
+.goal-row { display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 44px; padding: 12px 0; text-align: start; border-radius: 10px; }
+.goal-row .bar { margin-top: 4px; }
+.goal-line { display: flex; align-items: flex-start; gap: 10px; }
+.goal-figure { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.callout { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 14px; }
+.callout .row-sub { color: inherit; }
 .tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .tiers li { display: grid; place-items: center; min-height: 40px; padding: 4px 6px; border-radius: 10px; background: var(--inset); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: normal; }
 .tiers .past { color: var(--fg); }
