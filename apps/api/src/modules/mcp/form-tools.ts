@@ -57,7 +57,7 @@ export function registerFormTools(
   /** Everything one goal still needs from the user, as forms. */
   async function formsFor(
     goal: { id: string; title: string },
-    opts: { period?: string | number; owed: boolean },
+    opts: { period?: string | number; day?: string; owed: boolean },
   ): Promise<FormModel[]> {
     const [spec, entries, answers] = await Promise.all([
       data.goalSpec(principal, goal.id),
@@ -71,7 +71,7 @@ export function registerFormTools(
       const form = contextForm(goal, spec, answers, picks ? await work(LABEL_WINDOW_DAYS) : NO_WORK);
       if (form) forms.push(form);
     }
-    const log = (period?: string | number) => logForm({ goal, spec, entries, answers, now: at, period });
+    const log = (period?: string | number) => logForm({ goal, spec, entries, answers, now: at, period, day: opts.day });
     const owed = opts.owed && opts.period === undefined ? owedPeriods(spec, entries, at).slice(0, MAX_OWED_PER_GOAL) : [];
     if (owed.length > 0) forms.push(...owed.map((n) => log(n)));
     else forms.push(log(opts.period));
@@ -89,6 +89,11 @@ export function registerFormTools(
           .union([z.string().trim().min(1).max(64), z.number().int().min(1).max(400)])
           .optional()
           .describe("With goal_id, for a plan: the period number, key or label. Defaults to the current one."),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
+          .optional()
+          .describe("With goal_id, for a reading: the day it is for. Defaults to today."),
         include_on_pace: z.boolean().default(false).describe("Also include goals that are on pace."),
         limit: z.number().int().min(1).max(20).default(8).describe("Most goals to include."),
       },
@@ -97,12 +102,15 @@ export function registerFormTools(
     },
     run(
       "open_check_in",
-      async (args: { goal_id?: string; period?: string | number; include_on_pace: boolean; limit: number }) => {
+      async (args: { goal_id?: string; period?: string | number; date?: string; include_on_pace: boolean; limit: number }) => {
         if (args.goal_id) {
+          if (args.date && args.date > now().toISOString().slice(0, 10)) {
+            throw new HttpError(400, "validation_error", "A reading can't be for a future date.");
+          }
           const tree = await data.goalTree(principal);
           const goal = findGoal([...tree.l1s, ...tree.assigned], args.goal_id);
           if (!goal) throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
-          return { heading: goal.title, forms: await formsFor(goal, { period: args.period, owed: false }), cantLog: [], noTracker: [], more: 0 };
+          return { heading: goal.title, forms: await formsFor(goal, { period: args.period, day: args.date, owed: false }), cantLog: [], noTracker: [], more: 0 };
         }
         const rank = (s: string) => {
           const i = SEVERITY.indexOf(s as (typeof SEVERITY)[number]);

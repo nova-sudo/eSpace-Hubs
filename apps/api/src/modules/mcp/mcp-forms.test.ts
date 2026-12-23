@@ -326,3 +326,27 @@ test("a new goal's weight counts the whole plan when that is how goals are weigh
   const each = [{ ...o, id: "o1", l2s: [l2("a", "A", 60)] }, { ...o, id: "o2", l2s: [l2("b", "B", 100)] }];
   assert.deepEqual([weight(each, "o1").value, weight(each, "o1").help], [40, "The others here add up to 60%."]);
 });
+
+test("a log form for a past period is dated in that period, and sends the date", () => {
+  const at = (day?: string) => logForm({ goal: G, spec: SPECS.count!, entries: [], answers: {}, now: NOW.getTime(), day });
+  const past = at("2027-01-16");
+  const field = past.fields.find((f) => f.path[0] === "date")!;
+  assert.equal(field.value, "2027-01-16");
+  assert.notEqual(field.more, true); // in sight, so it's clear which period is being filled
+  // Left alone, it still has to be sent, or the entry would land on today.
+  assert.equal((buildArgs(past, past.actions[0]!, { value: 1 }) as { date?: string }).date, "2027-01-16");
+
+  const today = at().fields.find((f) => f.path[0] === "date")!;
+  assert.deepEqual([today.value, today.more], ["2027-02-15", true]);
+});
+
+test("open_check_in takes the day a reading is for, but never a future one", async () => {
+  const c = await connect();
+  const open = (date: string) => c.call("open_check_in", { goal_id: "count", date });
+  const { body } = await open("2027-01-16");
+  assert.equal(formOf(body, "count").fields.find((f) => f.path[0] === "date")!.value, "2027-01-16");
+  const future = await open("2027-03-01");
+  assert.equal(future.isError, true);
+  assert.equal(future.body, "A reading can't be for a future date.");
+  await c.close();
+});
