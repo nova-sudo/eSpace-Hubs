@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { HUBS } from "@espace-devhub/shared/hubs";
+import { arrangeSchema } from "./arrange.js";
 import type { ActivityType } from "./events.js";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -94,6 +95,8 @@ export interface AppTool {
   activity: ActivityType;
   /** The turn is over once this is shown: the next move is the person's. */
   endsTurn?: boolean;
+  /** Checked against the person's own data before it is shown (run.ts). */
+  check?: "arrange";
 }
 
 export function appTools(hub: string | undefined): AppTool[] {
@@ -119,6 +122,21 @@ export function appTools(hub: string | undefined): AppTool[] {
       endsTurn: true,
     },
   ];
+  if (hub === "dev") {
+    tools.push({
+      name: "arrange_page",
+      title: "Rearranging the page",
+      description:
+        "Rearrange the page around the user's own goals: bring up to 2 goals forward and up to 3 pieces beside them. " +
+        "plan_action shows one action of their completion plan (ids from open_process, process plan); add move_to to suggest another date, " +
+        "which the user keeps or undoes. weekly_trend shows a goal's saved weeks; mark_week points at one. " +
+        "Each call describes everything that should be on the page: what you leave out goes away. " +
+        "Set keep_cards when a card from an earlier answer should stay.",
+      schema: arrangeSchema,
+      activity: "arrange",
+      check: "arrange",
+    });
+  }
   if (pages.length > 0) {
     tools.push({
       name: "open_page",

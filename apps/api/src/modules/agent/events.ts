@@ -52,7 +52,8 @@ export type AgentEvent =
  *   view      a small view the agent described (app-tools.ts `show_view`)
  *   choices   replies to pick from
  *   page      a full page of the website
+ *   arrange   the page rearranged around the person's goals (arrange.ts); ids only
  */
-export type ActivityType = "mcp-apps" | "view" | "choices" | "page";
+export type ActivityType = "mcp-apps" | "view" | "choices" | "page" | "arrange";
 
 export type Emit = (event: AgentEvent) => void;

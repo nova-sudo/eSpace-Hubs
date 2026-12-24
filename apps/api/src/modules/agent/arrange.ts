@@ -1,0 +1,98 @@
+/**
+ * `arrange_page`: the agent asks for the page to be rearranged around the
+ * person's own goals. It names things by id and shows nothing itself: the
+ * website draws them from its own data. Everything named is checked here
+ * first, so a wrong id or date goes back to the agent and the page stays
+ * still. Pure; agent.test.ts.
+ */
+
+import { z } from "zod";
+import { allGoals, livePlan } from "../completion-plan/plan.js";
+import { day } from "../completion-plan/schemas.js";
+import type { GoalTreeView, GuidedView, SnapshotView } from "../mcp/data.js";
+
+const id = z.string().min(1).max(200);
+
+const piece = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("plan_action"),
+    action_id: id.describe("An action of the user's completion plan, from open_process (process plan)."),
+    move_to: day.optional().describe("Suggest this date instead (YYYY-MM-DD). The user keeps or undoes it; at most one piece may have it."),
+  }),
+  z.object({
+    kind: z.literal("weekly_trend"),
+    goal_id: id,
+    mark_week: z.string().regex(/^W\d{2}-\d{4}$/, "Use W45-2026.").optional().describe("Point at this saved week, for example W45-2026."),
+  }),
+]);
+
+export const arrangeSchema = z.object({
+  focus: z.array(id).max(2).default([]).describe("Goals to bring forward, by id."),
+  pieces: z.array(piece).max(3).default([]),
+  keep_cards: z.boolean().default(false).describe("Keep the cards earlier answers put on the page."),
+});
+
+export type Arrangement = z.infer<typeof arrangeSchema>;
+
+/** What the person has, as far as an arrangement can name it. */
+export interface ArrangeFacts {
+  goalIds: ReadonlySet<string>;
+  plan: { status: "draft" | "active"; actions: ReadonlyMap<string, { done: boolean }> } | null;
+  /** Goal id → the saved weeks that hold a number for it. */
+  weeks: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+export function arrangeFacts(tree: GoalTreeView, guided: GuidedView, snapshots: readonly SnapshotView[]): ArrangeFacts {
+  const plan = livePlan(guided, tree);
+  const weeks = new Map<string, Set<string>>();
+  for (const s of snapshots) {
+    for (const [goalId, reading] of Object.entries(s.goalReadings ?? {})) {
+      const value = (reading as { cumulative?: unknown } | null)?.cumulative;
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      weeks.set(goalId, (weeks.get(goalId) ?? new Set()).add(s.week));
+    }
+  }
+  return {
+    goalIds: new Set(allGoals(tree).map((g) => g.id)),
+    plan: plan && {
+      status: plan.status,
+      actions: new Map(plan.goals.flatMap((g) => g.actions.map((a) => [a.id, { done: a.doneAt !== null }] as const))),
+    },
+    weeks,
+  };
+}
+
+/** What is wrong with it, in words the agent can act on, or null. */
+export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: string): string | null {
+  if (a.focus.length === 0 && a.pieces.length === 0) return "Name at least one goal in focus or one entry in pieces.";
+  const goals = [...a.focus, ...a.pieces.flatMap((p) => (p.kind === "weekly_trend" ? [p.goal_id] : []))];
+  const unknown = goals.find((g) => !facts.goalIds.has(g));
+  if (unknown) return `The user has no goal with the id "${unknown}". Look it up with list_goals.`;
+  if (a.pieces.filter((p) => p.kind === "plan_action" && p.move_to).length > 1) return "Only one action can have move_to at a time.";
+
+  for (const p of a.pieces) {
+    if (p.kind === "weekly_trend") {
+      if (p.mark_week && !facts.weeks.get(p.goal_id)?.has(p.mark_week)) {
+        return `No reading is saved for that goal in week ${p.mark_week}. Leave mark_week out, or pick a saved week.`;
+      }
+      continue;
+    }
+    if (!facts.plan) return "The user has no saved completion plan. Say so and offer to open the Plan page.";
+    if (facts.plan.status === "draft") return "Their completion plan is still a draft. Say so and offer to open the Plan page to save it.";
+    const action = facts.plan.actions.get(p.action_id);
+    if (!action) return `There is no action with the id "${p.action_id}" in their plan. Read the plan with open_process.`;
+    if (action.done) return "That action is already done.";
+    if (p.move_to && p.move_to < today) return `move_to can't be before today (${today}).`;
+  }
+  return null;
+}
+
+/** The person's own day, as YYYY-MM-DD. */
+export function dayIn(now: Date, timeZone?: string): string {
+  try {
+    // en-CA writes dates as YYYY-MM-DD.
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}

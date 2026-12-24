@@ -15,6 +15,7 @@ import { createMcpServer } from "../mcp/server.js";
 import { scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
 import type { McpWrites } from "../mcp/writes.js";
 import { appTools, pagesFor } from "./app-tools.js";
+import { arrangeFacts, arrangeSchema, checkArrangement, dayIn, type ArrangeFacts } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema, toClaude, type RunInput } from "./input.js";
 import { contextNote } from "./prompt.js";
@@ -40,7 +41,7 @@ const TOOLS = [
   tool("record_reading", { needsApproval: true }),
 ];
 
-function harness(turns: Block[][], stop?: string) {
+function harness(turns: Block[][], stop?: string, refuse: string | null = null) {
   const events: AgentEvent[] = [];
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const seen: Anthropic.MessageParam[][] = [];
@@ -71,6 +72,7 @@ function harness(turns: Block[][], stop?: string) {
       system: "s",
       note: "NOTE",
       goalTitles: async () => new Map([["g1", "Ship the API"]]),
+      checkArrangement: async () => refuse,
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
       emit: (e) => events.push(e),
       signal: new AbortController().signal,
@@ -269,4 +271,82 @@ test("with the real MCP server: every write needs approval, and people decisions
   const health = box.tools.find((t) => t.name === "goal_health")!;
   assert.deepEqual((health.inputSchema.required as string[]).at(-1), "show");
   await box.close();
+});
+
+const FACTS: ArrangeFacts = {
+  goalIds: new Set(["g1", "g2"]),
+  plan: { status: "active", actions: new Map([["a1", { done: false }], ["a2", { done: true }]]) },
+  weeks: new Map([["g1", new Set(["W45-2026"])]]),
+};
+const problem = (a: object, facts = FACTS) => checkArrangement(arrangeSchema.parse(a), facts, "2026-11-24");
+
+test("an arrangement names only what is there", () => {
+  assert.equal(problem({ focus: ["g1"], pieces: [{ kind: "plan_action", action_id: "a1", move_to: "2026-12-03" }] }), null);
+  assert.equal(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g1", mark_week: "W45-2026" }] }), null);
+  assert.match(problem({ focus: ["nope"] })!, /goal/i);
+  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "nope" }] })!, /goal/i);
+  assert.match(problem({ pieces: [{ kind: "plan_action", action_id: "nope" }] })!, /action/i);
+  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g1", mark_week: "W12-2026" }] })!, /week/i);
+  assert.match(problem({})!, /focus|pieces/);
+});
+
+test("a move needs an active plan, an open action and a day from today on", () => {
+  const move = (action_id: string, move_to: string) => ({ pieces: [{ kind: "plan_action", action_id, move_to }] });
+  assert.equal(problem(move("a1", "2026-11-24")), null);
+  assert.match(problem(move("a1", "2026-11-23"))!, /today/i);
+  assert.match(problem(move("a2", "2026-12-03"))!, /done/i);
+  assert.match(problem(move("a1", "2026-12-03"), { ...FACTS, plan: { ...FACTS.plan!, status: "draft" } })!, /draft/i);
+  assert.match(problem(move("a1", "2026-12-03"), { ...FACTS, plan: null })!, /plan/i);
+  assert.equal(arrangeSchema.safeParse(move("a1", "2026-02-31")).success, false);
+  const two = { pieces: [...move("a1", "2026-12-03").pieces, ...move("a1", "2026-12-04").pieces] };
+  assert.match(problem(two)!, /one/i);
+});
+
+test("the facts come from the person's goals, live plan and saved numbers", () => {
+  const goal = (id: string) => ({ id, title: id });
+  const tree = { l1s: [{ l2s: [goal("g1")] }], assigned: [{ l2s: [goal("asg_1")] }] } as never;
+  const guided = {
+    plan: { status: "active", goals: [
+      { goalId: "g1", tier: "achieved", actions: [{ id: "a1", title: "x", due: null, doneAt: null }, { id: "a2", title: "y", due: null, doneAt: new Date() }] },
+      { goalId: "deleted", tier: "achieved", actions: [{ id: "a9", title: "z", due: null, doneAt: null }] },
+    ] },
+  } as never;
+  const snapshots = [
+    { week: "W45-2026", goalReadings: { g1: { cumulative: 3 } } },
+    { week: "W44-2026", goalReadings: { g1: { cumulative: null } } },
+  ] as never;
+  const f = arrangeFacts(tree, guided, snapshots);
+  assert.deepEqual([...f.goalIds], ["g1", "asg_1"]);
+  assert.deepEqual([...f.plan!.actions], [["a1", { done: false }], ["a2", { done: true }]]);
+  assert.deepEqual([...f.weeks.get("g1")!], ["W45-2026"]);
+});
+
+test("today is the person's own day", () => {
+  const now = new Date("2026-11-24T22:30:00Z");
+  assert.equal(dayIn(now, "Africa/Cairo"), "2026-11-25");
+  assert.equal(dayIn(now, "Not/AZone"), "2026-11-24");
+  assert.equal(dayIn(now), "2026-11-24");
+});
+
+const arranges = (input: object) => ({ type: "tool_use" as const, id: "p", name: "arrange_page", input });
+
+test("a refused arrangement moves nothing and goes back to the model", async () => {
+  const h = harness([[arranges({ focus: ["x"] })]], undefined, "There is no such goal.");
+  const events = await h.run({ messages: [user("show x")] });
+  assert.equal(of(events, "ACTIVITY_SNAPSHOT").length, 0);
+  assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /There is no such goal\./);
+  const back = (h.seen[1]!.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]!;
+  assert.equal(back.is_error, true);
+});
+
+test("an accepted arrangement is streamed with its ids and never writes", async () => {
+  const h = harness([[arranges({ focus: ["g1"] })]]);
+  const shown = of(await h.run({ messages: [user("show g1")] }), "ACTIVITY_SNAPSHOT");
+  assert.deepEqual(shown.map((e) => [e.activityType, e.content]), [["arrange", { focus: ["g1"], pieces: [], keep_cards: false }]]);
+  assert.deepEqual(h.calls, []);
+});
+
+test("only the dev hub can be arranged", () => {
+  assert.ok(appTools("dev").some((t) => t.name === "arrange_page"));
+  assert.ok(!appTools("manager").some((t) => t.name === "arrange_page"));
 });
