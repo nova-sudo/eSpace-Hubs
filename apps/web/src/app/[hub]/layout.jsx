@@ -7,6 +7,9 @@
  *                        hub's theme via CSS variable overrides; sets
  *                        HubContext so descendants can read the
  *                        active hub.
+ *   3. AgentPresence   — the agent's logo and dock, on hubs that have the
+ *                        agent. Here and not in AppShell, which every page
+ *                        mounts anew: the logo has to outlive the page.
  *
  * Pages still wrap themselves in <AppShell /> — kept that decision
  * page-local so per-page chrome (footer toggle, etc.) doesn't get
@@ -18,6 +21,7 @@
  * boundary, no flash of the wrong content.
  */
 
+import { AgentPresence } from "@/components/shell/agent-presence";
 import { AuthGuard } from "@/features/auth";
 import { HubProvider } from "@/features/hubs";
 
@@ -29,7 +33,10 @@ export default async function HubLayout({ children, params }) {
   const { hub } = await params;
   return (
     <AuthGuard>
-      <HubProvider hubSlug={hub}>{children}</HubProvider>
+      <HubProvider hubSlug={hub}>
+        {children}
+        <AgentPresence />
+      </HubProvider>
     </AuthGuard>
   );
 }

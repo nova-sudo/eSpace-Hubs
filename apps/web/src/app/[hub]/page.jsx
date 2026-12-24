@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * Hub home. Hubs that open on the agent (features/hubs/agent-home.js) show
- * nothing but a way to talk to it; the others show their dashboard, picked
+ * Hub home. Hubs that open on the agent (features/hubs/agent-home.js) have a
+ * home of their own under its logo; the others show their dashboard, picked
  * from hubs/dashboard-registry.jsx:
  *
- *   /dev, /manager → AgentHome (their dashboards are at /[hub]/overview)
+ *   /dev           → GoalsMapHome (the goals around the logo)
+ *   /manager       → AgentHome (the conversation as a page)
+ *                    both have their dashboard at /[hub]/overview
  *   /admin         → AdminDashboard (Overview)
  *   /qa            → QaDashboard
  *   /<new>         → DefaultDashboardPlaceholder until the registry maps it
@@ -19,12 +21,16 @@ import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { AgentHome } from "@/features/agent";
+import { GoalsMapHome } from "@/features/goals-flow";
 import { hasAgentHome, overviewPath, useActiveHubStrict } from "@/features/hubs";
 import { getDashboardComponent } from "@/hubs/dashboard-registry";
 
 // The dashboards read the query string via useSearchParams, so Next.js must
 // not attempt to statically prerender this route.
 export const dynamic = "force-dynamic";
+
+/** An agent hub without an entry opens on the conversation. */
+const AGENT_HOMES = { dev: GoalsMapHome, manager: AgentHome };
 
 export default function HubHomeRoute() {
   const hub = useActiveHubStrict();
@@ -38,10 +44,10 @@ export default function HubHomeRoute() {
   }, [moved, router]);
   if (moved) return null;
 
-  const Dashboard = agent ? AgentHome : getDashboardComponent(hub.id);
+  const Home = agent ? (AGENT_HOMES[hub.id] ?? AgentHome) : getDashboardComponent(hub.id);
   return (
     <AppShell hideFooter quiet={agent}>
-      <Dashboard />
+      <Home />
     </AppShell>
   );
 }

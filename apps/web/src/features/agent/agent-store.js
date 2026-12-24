@@ -114,11 +114,14 @@ async function run(hub, resume) {
 
 export const isRunning = () => running !== null;
 
-/** Say something to the agent. Returns false while it is still answering. */
-export function send(text, { hub, voice = false }) {
+/**
+ * Say something to the agent. Returns false while it is still answering.
+ * `intent` tells it how the message was meant (agent-modes.js).
+ */
+export function send(text, { hub, voice = false, intent = null }) {
   const said = text.trim();
   if (!said || running) return false;
-  set(startTurn(get(), { id: newId(), text: said, voice }));
+  set(startTurn(get(), { id: newId(), text: said, voice, intent }));
   void run(hub);
   return true;
 }

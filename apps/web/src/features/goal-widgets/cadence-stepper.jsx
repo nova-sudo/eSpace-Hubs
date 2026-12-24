@@ -389,7 +389,7 @@ function NestedStepperLevel({
         <span className="text-[13px] font-bold text-fg">
           Logging {selectedPeriod?.authored && selectedPeriod.label ? selectedPeriod.label : selected.label}
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant="ghost"
@@ -497,6 +497,7 @@ function WindowTierPanel({ goalId, spec, periodKey, windowStart, windowEnd }) {
           {tiers && cadenceFallback ? (
             <Badge
               tone="neutral"
+              className="!whitespace-normal"
               title="This goal has no per-window levels, so each window is graded on its share of the whole-goal levels."
             >
               Same ladder as the whole goal — add per-window levels under Edit levels
@@ -562,7 +563,16 @@ function PeriodLinkedPrs({ goalId, periodIndex }) {
   );
 }
 
-export function CadenceStepper({ spec, onEditingWindowChange }) {
+/**
+ * One past window's form on its own: the stepper's editor panel without the
+ * cells above it, for a page that shows several windows at once (the goal
+ * page). `onDone` runs after a save, and when the form is closed.
+ */
+export function PeriodForm({ spec, periodKey, onDone }) {
+  return <CadenceStepper spec={spec} pinnedKey={periodKey} onDone={onDone} />;
+}
+
+export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, onDone }) {
   const goalId = spec?.goalId;
   const { entries } = useGoalInputs(goalId);
   // Single-record kinds (MILESTONE / BEFORE_AFTER) render as one completion pip
@@ -580,7 +590,10 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
   const goal = useMemo(() => ({ id: goalId, title: spec?.title }), [goalId, spec?.title]);
   // Which window the user opened to fill/backfill (null = none; current period
   // is filled via the widget body above, as before).
-  const [selectedKey, setSelectedKey] = useState(null);
+  const [pickedKey, setSelectedKey] = useState(null);
+  const pinned = pinnedKey != null;
+  const selectedKey = pinned ? pinnedKey : pickedKey;
+  const leaveWindow = () => (pinned ? onDone?.() : setSelectedKey(null));
   // Subscribe to lock changes so "nothing to report" settles re-render the cells.
   useGoalLocks();
 
@@ -606,7 +619,7 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
     }
     captureBefore();
     settleAfter();
-    setSelectedKey(null);
+    leaveWindow();
   }
   function closePanel() {
     if (
@@ -616,7 +629,7 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
     ) {
       return;
     }
-    setSelectedKey(null);
+    leaveWindow();
   }
 
   const data = useMemo(
@@ -693,7 +706,7 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
   const selectedLocked = selectedLockKeys.some((k) => isLocked(goalId, k));
 
   const editorPanel = selected ? (
-    <div className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3">
+    <div className={pinned ? "flex flex-col gap-2.5" : "mt-3 flex flex-col gap-2.5 border-t border-line pt-3"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[13px] font-bold text-fg">
           Logging {selectedPeriod?.authored && selectedPeriod.label
@@ -718,7 +731,7 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
             {selectedLocked ? "Reopen" : "Nothing to report"}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={closePanel}>
-            {currentWindow ? `Back to ${currentWindow.label}` : "Close"}
+            {currentWindow && !pinned ? `Back to ${currentWindow.label}` : "Close"}
           </Button>
           {/* Primary action — commit + re-grade. The one ink button in this
               panel, so it reads as the affirmative step after filling the
@@ -794,6 +807,8 @@ export function CadenceStepper({ spec, onEditingWindowChange }) {
       />
     </div>
   ) : null;
+
+  if (pinned) return <DraftFlushProvider registry={drafts}>{editorPanel}</DraftFlushProvider>;
 
   // Which window the body above is filling right now. Without this line a
   // user had to infer it from which cell was dashed.

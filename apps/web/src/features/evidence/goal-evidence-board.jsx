@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Goal evidence board — the primary Evidence surface.
+ * Goal evidence board — the goals under their objectives.
  *
- * The Evidence page is goal-oriented: it shows your goals grouped by L1, each
+ * The Objectives view of the Evidence page: it shows your goals grouped by L1, each
  * with its achievement verdict and the concrete evidence you've logged
  * against it (check-in notes, per-item / per-field proof, links) over the
  * period. This is the "proof for my review" view; the compile view turns it
@@ -70,7 +70,7 @@ export function GoalEvidenceBoard({ groups, untracked = [], loading, goalsHref, 
  */
 function UntrackedCard({ goals, goalsHref, hrefFor }) {
   return (
-    <Card className="flex flex-col gap-0">
+    <Card data-fly className="flex flex-col gap-0">
       <div className="flex items-center justify-between gap-3 pb-3">
         <h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-fg">
           Not yet tracked ({goals.length})
@@ -110,7 +110,7 @@ function L1Card({ group, goalsHref, hrefFor }) {
   );
 
   return (
-    <Card className="flex flex-col gap-0">
+    <Card data-fly className="flex flex-col gap-0">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
           <h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-fg">

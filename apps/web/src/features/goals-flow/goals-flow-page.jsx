@@ -15,6 +15,10 @@
  * laid across it) or Board (four status columns). The choice persists per
  * device in localStorage and is broadcast, so a second tab follows along.
  *
+ * `mapView` ("timeline" | "board") is how hubs with the goals map mount this
+ * page: the view comes from the URL, "Map" replaces Focus and goes home, and
+ * picking a goal opens its own page.
+ *
  * All three views are projections of ONE derived list (`goal-status.js`), so
  * a goal can't read "behind" in one and "on pace" in another. The page owns
  * filtering, selection, keyboard navigation and announcements; it never owns
@@ -27,38 +31,32 @@
  * and a polite live region announces selection, filtering and view changes.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sparkles, X } from "lucide-react";
-import { Badge, Button, Card, PageContainer, PageHeader, SegmentedControl } from "@/components/ui";
-import { useHubLink } from "@/features/hubs";
-import { useGoalWidgetItems } from "@/features/goal-widgets";
-import { useAllGoalInputs } from "@/features/goal-inputs";
-import { useGoalLocks } from "@/features/goal-locks";
-import { useSnapshots } from "@/features/snapshots";
+// First on purpose: goal-widgets and analyst import each other, and loading
+// analyst first leaves goal-widgets reading a constant that isn't set yet.
+import "@/features/goal-widgets";
 import {
-  getGoalLiveReadingsServerSnapshot,
-  getGoalLiveReadingsSnapshot,
-  getGoalTiersSnapshot,
-  getGoalTiersServerSnapshot,
-  getManagerVerdictsServerSnapshot,
-  getManagerVerdictsSnapshot,
-  latestSnapshotReading,
-  subscribeGoalLiveReadings,
-  subscribeGoalTiers,
-  subscribeManagerVerdicts,
-} from "@/features/goal-tiers";
+  Badge,
+  Button,
+  Card,
+  PageContainer,
+  PageHeader,
+  PageLoading,
+  SegmentedControl,
+  useFlyIn,
+  usePageStatus,
+} from "@/components/ui";
+import { useHubLink } from "@/features/hubs";
 import { useAnalystOptional, ANALYST_MODES } from "@/features/analyst";
-import { ASSIGNED_GROUP_LABEL } from "@/features/assigned-goals";
-import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
 import { EvidenceDrawer } from "./evidence-drawer";
 import { GoalsSummary, ObjectiveTiles } from "./goals-overview";
 import { FocusView } from "./focus-view";
 import { TimelineView } from "./timeline-view";
 import { BoardView } from "./board-view";
-import { goalStatusFor, objectiveRollup, statusCounts, weightedProgress } from "./goal-status";
-import { loggedTotals, unmeasuredLine } from "@/features/goal-inputs";
+import { goalPath, useGoalRows } from "./use-goal-rows";
 import { useGoalsView } from "./use-goals-view";
 
 const DENSITY_OPTIONS = [
@@ -72,14 +70,22 @@ const VIEW_OPTIONS = [
   { value: "board", label: "Board" },
 ];
 
+/** Beside the map (hubs with the agent home), the focus view is the goal's own page. */
+const MAP_VIEW_OPTIONS = [
+  { value: "map", label: "Map" },
+  { value: "timeline", label: "Timeline" },
+  { value: "board", label: "Board" },
+];
+
 /** A link to one goal lands on that goal, not on the summary above it. */
 function showDetail() {
   document.getElementById("goal-detail")?.scrollIntoView({ block: "start" });
 }
 
-export function GoalsFlowPage() {
-  const { groupedItems, unclassifiedGoals, hasGoals, ready, loadError, retryLoad } =
-    useGoalWidgetItems();
+export function GoalsFlowPage({ mapView = null }) {
+  const { rows, summary, owedCount, totalGoals, ghostCount, hasGoals, hasL2s, ready, loadError, retryLoad } =
+    useGoalRows();
+  const { weighted, logged, unmeasured, counts } = summary;
   const link = useHubLink();
   // `/goals?goal=<id>` deep-links one goal: it opens in the Focus view and
   // scrolls into place once the rows exist. Read once, on mount.
@@ -91,7 +97,8 @@ export function GoalsFlowPage() {
   const fromCheckin = searchParams?.get("from") === "checkin";
   const router = useRouter();
   const pathname = usePathname();
-  const [view, setView] = useGoalsView();
+  const [storedView, setView] = useGoalsView();
+  const view = mapView ?? storedView;
   const [owedOnly, setOwedOnly] = useState(false);
   const [density, setDensity] = useState("comfortable");
   const [collapsedL1Ids, setCollapsedL1Ids] = useState(() => new Set());
@@ -103,100 +110,9 @@ export function GoalsFlowPage() {
   const rowRefs = useRef(new Map());
   const analyst = useAnalystOptional();
 
-  // Ticks from the stores the derived status reads synchronously — entries,
-  // locks and tier verdicts. They're memo deps, not just re-render triggers:
-  // without them a logged window re-rendered the page but left every status
-  // memo holding its old value.
-  const inputsTick = useAllGoalInputs();
-  const locksTick = useGoalLocks();
-  const tiersTick = useSyncExternalStore(
-    subscribeGoalTiers,
-    getGoalTiersSnapshot,
-    getGoalTiersServerSnapshot,
-  );
-  const managerTick = useSyncExternalStore(
-    subscribeManagerVerdicts,
-    getManagerVerdictsSnapshot,
-    getManagerVerdictsServerSnapshot,
-  );
-  const liveTick = useSyncExternalStore(
-    subscribeGoalLiveReadings,
-    getGoalLiveReadingsSnapshot,
-    getGoalLiveReadingsServerSnapshot,
-  );
-  const { snapshots } = useSnapshots();
-
-  // Merge in unclassified ("ghost") L2s next to their classified siblings —
-  // `useGoalWidgetItems().groupedItems` only includes goals that already
-  // have a spec, so an L1 whose goals are ALL unclassified would otherwise
-  // never appear on the page at all. `spec: null` is what the views read to
-  // mark a goal as needing classification.
-  const mergedGroups = useMemo(() => {
-    const byL1 = new Map(groupedItems.map((g) => [g.l1.id, { l1: g.l1, items: [...g.items] }]));
-    for (const g of unclassifiedGoals) {
-      const l1Id = g.parentL1Id;
-      if (!l1Id) continue;
-      if (!byL1.has(l1Id)) {
-        byL1.set(l1Id, {
-          l1: { id: l1Id, title: g.parentL1Title, category: null, weightage: null },
-          items: [],
-        });
-      }
-      byL1.get(l1Id).items.push({
-        goal: { ...g, kind: "L2" },
-        spec: null,
-        invalidSpec: g.invalidSpec === true,
-      });
-    }
-    return [...byL1.values()];
-  }, [groupedItems, unclassifiedGoals]);
-
-  /** One row per objective: its L2s with their derived status, plus the
-   *  rollup the tile's ring and badge render. */
-  const rows = useMemo(
-    () =>
-      mergedGroups.map((g) => {
-        // Goals a manager assigned you arrive under a synthetic objective
-        // the server titles "Shared goals"; on this page they read as
-        // "Assigned to you" ("Shared with me" is the viewer page).
-        const assignedRoot = g.l1.id === ASSIGNED_ROOT_ID;
-        const l2s = g.items
-          .filter((it) => it.goal?.kind === "L2")
-          .map((it) => ({
-            ...it,
-            // parentL1Rubric: the ladder falls back to the objective's written
-            // rubric when the goal has none (same rule as the manager drawer).
-            goal: {
-              ...it.goal,
-              parentL1Rubric: g.l1?.rubric || null,
-              ...(assignedRoot ? { parentL1Title: ASSIGNED_GROUP_LABEL } : {}),
-            },
-            status: goalStatusFor(it.goal.id, it.spec, latestSnapshotReading(snapshots, it.goal.id)),
-          }));
-        const l1 = assignedRoot ? { ...g.l1, title: ASSIGNED_GROUP_LABEL } : g.l1;
-        return { l1, l2s, rollup: objectiveRollup(l2s.map((x) => x.status)) };
-      }),
-    // The status reads live stores; the ticks are what make this honest.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mergedGroups, inputsTick, locksTick, tiersTick, managerTick, liveTick, snapshots],
-  );
-
-  const allStatuses = useMemo(() => rows.flatMap((r) => r.l2s.map((x) => x.status)), [rows]);
-  // The summary is the CYCLE's number, so it is deliberately computed before
-  // any filter — "owed only" changes what you're looking at, not where the
-  // year stands.
-  const counts = useMemo(() => statusCounts(allStatuses), [allStatuses]);
-  const weighted = useMemo(
-    () => weightedProgress(rows.map((r) => ({ pct: r.rollup.pct, weight: r.l1.weightage }))),
-    [rows],
-  );
-  // "N of M check-ins" under the headline, and the goals that aren't in it.
-  const logged = useMemo(() => loggedTotals(allStatuses), [allStatuses]);
-  const unmeasured = useMemo(() => unmeasuredLine(allStatuses), [allStatuses]);
-  const owedCount = useMemo(() => allStatuses.filter((s) => s.owed).length, [allStatuses]);
-  const totalGoals = allStatuses.length;
   const objectiveCount = rows.length;
-  const ghostCount = unclassifiedGoals.length;
+  usePageStatus(ready ? "rest" : loadError ? "error" : "loading");
+  const flyRef = useFlyIn(ready);
 
   // "Owed only" HIDES (not dims) and drops objectives that empty out — a dim
   // filter isn't a filter once a tree has 30+ goals. An unclassified goal has
@@ -238,9 +154,6 @@ export function GoalsFlowPage() {
 
   const allL1Ids = useMemo(() => rows.map((r) => r.l1.id), [rows]);
   const allCollapsed = allL1Ids.length > 0 && allL1Ids.every((id) => collapsedL1Ids.has(id));
-  // L1s exist but none of them has an L2 — a different dead end from "no
-  // goals at all", and it needs a different sentence.
-  const hasL2s = rows.some((r) => r.l2s.length > 0);
   const showControls = ready && hasGoals && rows.length > 0 && hasL2s;
 
   const registerRow = useCallback((id, el) => {
@@ -253,7 +166,7 @@ export function GoalsFlowPage() {
   // (no filter is on yet), so a goal that isn't in it simply isn't ours.
   const deepLinkApplied = useRef(false);
   useEffect(() => {
-    if (deepLinkApplied.current || !ready) return;
+    if (mapView || deepLinkApplied.current || !ready) return;
     // No link on arrival: done. Later `?goal=` writes come from our own
     // selection (selectGoal), which must not re-trigger the scroll.
     if (!deepLinkedId) {
@@ -270,11 +183,11 @@ export function GoalsFlowPage() {
       showDetail();
       el?.focus?.({ preventScroll: true });
     });
-  }, [deepLinkedId, ready, rowIds, setView]);
+  }, [deepLinkedId, mapView, ready, rowIds, setView]);
 
   const checkinApplied = useRef(false);
   useEffect(() => {
-    if (checkinApplied.current || !fromCheckin || !ready) return;
+    if (mapView || checkinApplied.current || !fromCheckin || !ready) return;
     checkinApplied.current = true;
     const target = visibleGoals.find((x) => x.status.owed) || visibleGoals[0] || null;
     if (target) {
@@ -288,7 +201,7 @@ export function GoalsFlowPage() {
     params.delete("from");
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [fromCheckin, ready, visibleGoals, searchParams, pathname, router, setView]);
+  }, [fromCheckin, mapView, ready, visibleGoals, searchParams, pathname, router, setView]);
 
   function goalTitleOf(id) {
     const hit = visibleGoals.find((x) => x.goal.id === id);
@@ -306,6 +219,10 @@ export function GoalsFlowPage() {
   }
 
   function selectGoal(goalId) {
+    if (mapView) {
+      router.push(link(goalPath(goalId)));
+      return;
+    }
     setSelectedId(goalId);
     setFocusedId(goalId);
     writeGoalParam(goalId);
@@ -318,6 +235,11 @@ export function GoalsFlowPage() {
   }
 
   function changeView(next) {
+    if (mapView) {
+      if (next === "map") router.push(link(""));
+      else router.replace(`${pathname}?view=${next}`, { scroll: false });
+      return;
+    }
     setView(next);
     setAnnouncement(
       `${VIEW_OPTIONS.find((o) => o.value === next)?.label || next} view`,
@@ -398,8 +320,17 @@ export function GoalsFlowPage() {
     analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS);
   }
 
+  if (!ready && !loadError) {
+    return (
+      <PageContainer>
+        <PageLoading title="Goals" label="Loading goals" />
+      </PageContainer>
+    );
+  }
+
   return (
-    <PageContainer>
+    // The agent's logo keeps the bottom-left corner on hubs that have one.
+    <PageContainer className={mapView ? "pb-[130px]" : undefined}>
       <span aria-live="polite" className="sr-only">
         {announcement}
       </span>
@@ -468,7 +399,7 @@ export function GoalsFlowPage() {
           }
         />
 
-      <div onKeyDown={handleTreeKeyDown}>
+      <div ref={flyRef} onKeyDown={handleTreeKeyDown}>
         {loadError && !ready ? (
           <Card padding={24} className="flex flex-col items-start gap-3">
             <span className="text-[13px] text-fg">
@@ -478,8 +409,6 @@ export function GoalsFlowPage() {
               Retry
             </Button>
           </Card>
-        ) : !ready ? (
-          <div className="p-6 text-[13px] text-muted-fg">Loading goals&hellip;</div>
         ) : !hasGoals || rows.length === 0 || !hasL2s ? (
           <Card padding={24} className="flex flex-col items-center gap-3 text-center">
             <span className="text-[15px] font-bold text-fg">
@@ -496,7 +425,9 @@ export function GoalsFlowPage() {
           </Card>
         ) : (
           <div className="flex flex-col gap-4">
-            <GoalsSummary weighted={weighted} logged={logged} unmeasured={unmeasured} counts={counts} />
+            <div data-fly>
+              <GoalsSummary weighted={weighted} logged={logged} unmeasured={unmeasured} counts={counts} />
+            </div>
 
             {tileRows.length === 0 ? (
               <Card padding={24} className="text-center text-[13px] text-muted-fg">
@@ -512,7 +443,7 @@ export function GoalsFlowPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <SegmentedControl ariaLabel="Goals view"
-                    options={VIEW_OPTIONS}
+                    options={mapView ? MAP_VIEW_OPTIONS : VIEW_OPTIONS}
                     value={view}
                     onChange={changeView}
                     size="sm"
@@ -537,7 +468,7 @@ export function GoalsFlowPage() {
                 {view === "timeline" ? (
                   <TimelineView
                     rows={viewRows}
-                    selectedId={selected?.goal.id || null}
+                    selectedId={mapView ? null : selected?.goal.id || null}
                     onSelect={selectGoal}
                     collapsedIds={collapsedL1Ids}
                     onToggleGroup={toggleL1}
@@ -548,7 +479,7 @@ export function GoalsFlowPage() {
                 ) : view === "board" ? (
                   <BoardView
                     items={visibleGoals}
-                    selectedId={selected?.goal.id || null}
+                    selectedId={mapView ? null : selected?.goal.id || null}
                     onSelect={selectGoal}
                     focusedId={activeRowId}
                     registerRow={registerRow}

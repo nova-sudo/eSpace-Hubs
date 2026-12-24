@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, MessageCircle, X, Search } from "lucide-react";
+import { Menu, X, Search } from "lucide-react";
 import { LogoMark } from "./logo-mark";
 import { ThemeToggle } from "./theme-toggle";
-import { Button, IconButton, PageWidth } from "@/components/ui";
+import { IconButton, PageWidth } from "@/components/ui";
 import { AnalystActivator } from "@/features/analyst";
 import { UserChip } from "@/features/auth";
 import { NotificationBell } from "@/features/notifications";
@@ -14,6 +14,7 @@ import { CompanionIndicator } from "@/features/companion";
 import { hasAgentHome, useActiveHub, HubSwitcher } from "@/features/hubs";
 import { openCommandPalette } from "@/features/command-palette";
 import { cn } from "@/lib/cn";
+import { AgentHeader } from "./agent-header";
 import { navItemsFor } from "./nav-items";
 
 function NavPill({ href, label, active, className }) {
@@ -34,7 +35,13 @@ function NavPill({ href, label, active, className }) {
 
 const MOBILE_NAV_ID = "mobile-nav-panel";
 
+/** Hubs that open on the agent have the icon bar; the others have this row of tabs. */
 export function Header() {
+  const hub = useActiveHub();
+  return hasAgentHome(hub?.id) ? <AgentHeader hub={hub} /> : <TabsHeader />;
+}
+
+function TabsHeader() {
   const pathname = usePathname();
   const hub = useActiveHub();
   // F10 — mobile nav. When the row would not fit, the nav collapses behind a hamburger;
@@ -62,21 +69,7 @@ export function Header() {
     return () => document.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  // Clicking elsewhere closes the agent hubs' menu, which floats over the page.
-  const menuRef = useRef(null);
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onDown = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [menuOpen]);
-
   const hubPrefix = hub ? `/${hub.id}` : "";
-  // Hubs that open on the agent keep their pages in the menu at every width.
-  const agent = hasAgentHome(hub?.id);
-  const onAgentHome = agent && pathname === hubPrefix;
 
   // Resolved once — the desktop row and the menu render the same list, so
   // slot visibility can never drift between the two.
@@ -94,40 +87,17 @@ export function Header() {
           edges line up with every page's content edges. */}
       <PageWidth className="h-full" innerClassName="flex h-full items-center justify-between">
         <div className="flex min-w-0 items-center gap-3 lg:gap-5">
-          {/* Hamburger — on small screens, and at every width on agent hubs. */}
-          <div ref={agent ? menuRef : undefined} className="relative">
-            <IconButton
-              ref={menuButtonRef}
-              label={menuOpen ? "Close navigation" : "Open navigation"}
-              aria-expanded={menuOpen}
-              aria-controls={MOBILE_NAV_ID}
-              onClick={() => setMenuOpen((o) => !o)}
-              className={agent ? undefined : wide ? "xl:hidden" : "lg:hidden"}
-            >
-              {menuOpen ? <X size={18} /> : <Menu size={18} />}
-            </IconButton>
-            {agent && menuOpen ? (
-              <nav
-                id={MOBILE_NAV_ID}
-                aria-label="Main navigation"
-                className="absolute left-0 top-[calc(100%+10px)] flex max-h-[calc(100dvh-90px)] w-[260px] flex-col gap-0.5 overflow-y-auto rounded-[var(--radius-xl)] border border-line bg-card p-2"
-                style={{ boxShadow: "var(--shadow-card)" }}
-              >
-                <div className="pb-1 md:hidden">
-                  <HubSwitcher />
-                </div>
-                {navItems.map((item) => (
-                  <NavPill
-                    key={item.slot}
-                    href={item.href}
-                    label={item.label}
-                    active={item.active}
-                    className={cn("text-left", !item.active && "hover:bg-card-alt")}
-                  />
-                ))}
-              </nav>
-            ) : null}
-          </div>
+          {/* Hamburger — only below the width where the row fits. */}
+          <IconButton
+            ref={menuButtonRef}
+            label={menuOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={menuOpen}
+            aria-controls={MOBILE_NAV_ID}
+            onClick={() => setMenuOpen((o) => !o)}
+            className={wide ? "xl:hidden" : "lg:hidden"}
+          >
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
+          </IconButton>
           <Link
             href={hubPrefix || "/"}
             aria-label="eSpace Hubs home"
@@ -141,7 +111,7 @@ export function Header() {
                 "hidden shrink-0 whitespace-nowrap text-[17px] font-extrabold tracking-[-0.02em] text-fg sm:inline",
                 // The mark stands alone at the widths where the full row
                 // only just fits, instead of running under the switcher.
-                !agent && (navItems.length > 6 ? "xl:hidden min-[1400px]:inline" : !wide && "lg:hidden xl:inline"),
+                navItems.length > 6 ? "xl:hidden min-[1400px]:inline" : !wide && "lg:hidden xl:inline",
               )}
             >
               eSpace <span className="font-semibold text-muted-fg">Hubs</span>
@@ -152,34 +122,22 @@ export function Header() {
           <div className="hidden md:block">
             <HubSwitcher />
           </div>
-          {agent ? (
-            onAgentHome ? null : (
-              <Button as={Link} href={hubPrefix}>
-                <MessageCircle size={15} aria-hidden="true" />
-                Ask
-              </Button>
-            )
-          ) : (
-            <nav className={cn("hidden", wide ? "gap-0.5 xl:flex" : five ? "gap-0.5 lg:flex" : "gap-1 lg:flex")}>
-              {navItems.map((item) => (
-                <NavPill
-                  key={item.slot}
-                  href={item.href}
-                  label={item.label}
-                  active={item.active}
-                  className={five || navItems.length > 6 ? "px-3" : undefined}
-                />
-              ))}
-            </nav>
-          )}
+          <nav className={cn("hidden", wide ? "gap-0.5 xl:flex" : five ? "gap-0.5 lg:flex" : "gap-1 lg:flex")}>
+            {navItems.map((item) => (
+              <NavPill
+                key={item.slot}
+                href={item.href}
+                label={item.label}
+                active={item.active}
+                className={five || navItems.length > 6 ? "px-3" : undefined}
+              />
+            ))}
+          </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* The agent's own home is quiet: asking replaces searching. ⌘K still works. */}
-          {onAgentHome ? null : (
-            <IconButton label="Open command palette" onClick={() => openCommandPalette()}>
-              <Search size={16} />
-            </IconButton>
-          )}
+          <IconButton label="Open command palette" onClick={() => openCommandPalette()}>
+            <Search size={16} />
+          </IconButton>
           {/* Light/dark switch — persists to localStorage('espace-theme'),
               which the no-flash script in layout.jsx reads on first paint. */}
           <ThemeToggle />
@@ -187,7 +145,7 @@ export function Header() {
               feature, so gate it on the hub actually exposing the analyst
               surface (dev only). Hidden on phones — analysis is a desk
               journey; the header space isn't. */}
-          {hub?.pages?.analyst && !onAgentHome ? (
+          {hub?.pages?.analyst ? (
             <div className="hidden sm:block">
               <AnalystActivator />
             </div>
@@ -205,7 +163,7 @@ export function Header() {
       {/* Mobile nav panel — a plain vertical list under the bar. In-flow
           (not absolutely positioned) so it can never overlap content it
           doesn't push down; route changes close it via the effect above. */}
-      {menuOpen && !agent ? (
+      {menuOpen ? (
         <nav
           id={MOBILE_NAV_ID}
           aria-label="Main navigation"

@@ -7,21 +7,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, Card, Loading, PageContainer, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
-import { PlanChecklist } from "./plan-checklist-view";
 import { PlanEditor } from "./plan-editor-view";
-import { needsLevels, planCounts, planView } from "./plan-view";
+import { dayOf } from "./plan-editor";
+import { timelineSummary } from "./plan-timeline";
+import { DONE_TOGGLE, PlanTimeline } from "./plan-timeline-view";
+import { needsLevels, planView } from "./plan-view";
 import { useCompletionPlan } from "./use-completion-plan";
 import { usePlanTicks } from "./use-plan-ticks";
+
+const TITLE = "Your plan to close the cycle";
 
 export function CompletionPlanPage() {
   const { data, error, refreshing, reload, show, ticked } = useCompletionPlan();
   // What unsaved edits started from, so a change made elsewhere can't replace them.
   const [held, setHeld] = useState(null);
   const [changing, setChanging] = useState(false);
+  const [hideDone, setHideDone] = useState(false);
   const page = held ?? data;
   const view = planView({ data: page, error });
   const editing = view === "targets" || view === "draft" || (view === "checklist" && changing);
@@ -42,68 +47,110 @@ export function CompletionPlanPage() {
     changeRef.current?.focus();
   }, [editing]);
   const ticks = usePlanTicks({ goals: page?.goals ?? [], onTicked: ticked, reload });
-  const { done, total } = planCounts(ticks.goals);
+  const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
+  if (view === "loading") {
+    return (
+      <PageContainer>
+        <PageLoading title={TITLE} label="Loading your plan" />
+      </PageContainer>
+    );
+  }
+  const working = view === "checklist" && !editing;
+  const left = timelineSummary(ticks.goals, dayOf());
   return (
-    <PageContainer>
-      <PageHeader
-        crumb="Goals"
-        title="Completion plan."
-        subtitle="What is left to do, and by when, to reach the tier you want on each goal. Only you can see it."
-        right={view === "checklist" && !editing ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[14.5px] font-bold tabular-nums text-fg">{done} of {total} done</span>
-            <Button ref={changeRef} variant="soft" size="sm" disabled={ticks.saving} onClick={() => setChanging(true)}>Change plan</Button>
+    // The agent's logo sits in the bottom-left corner: nothing may end under it.
+    <PageContainer className="pb-[130px]">
+      <div ref={flyRef}>
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div data-fly="" className="min-w-0">
+            <h1 className="text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em]">{TITLE}</h1>
+            <p className="mt-1 max-w-[70ch] text-[13.5px] leading-[1.5] text-muted-fg">
+              What is left to do, and by when, to reach the tier you want on each goal. Only you can see it.
+            </p>
           </div>
+          {working ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Counters left={left} />
+              {left.done > 0 ? (
+                <Button id={DONE_TOGGLE} variant="ghost" size="lg" onClick={() => setHideDone((v) => !v)}>
+                  {hideDone ? `Show done (${left.done})` : "Hide done"}
+                </Button>
+              ) : null}
+              <Button ref={changeRef} size="lg" disabled={ticks.saving} onClick={() => setChanging(true)}>Change plan</Button>
+            </div>
+          ) : null}
+        </header>
+        {data && error ? (
+          <Notice role="status" className="mb-4">
+            <span>Couldn&apos;t check for changes, so this may be out of date.</span>
+            <Button variant="soft" size="sm" disabled={refreshing} onClick={reload}>Try again</Button>
+          </Notice>
         ) : null}
-      />
-      {data && error ? (
-        <Notice role="status" className="mb-4">
-          <span>Couldn&apos;t check for changes, so this may be out of date.</span>
-          <Button variant="soft" size="sm" disabled={refreshing} onClick={reload}>Try again</Button>
-        </Notice>
-      ) : null}
-      <div className="flex flex-col gap-4">
-        {view === "draft" ? <Notice role="status">This is a draft from the chat. Save it to make it your plan.</Notice> : null}
-        {editing ? (
-          <PlanEditor
-            key={page.version ?? "none"}
-            page={page}
-            onDirty={onDirty}
-            onSaved={(saved) => {
-              show(saved);
-              stop();
-            }}
-            onLatest={async () => {
-              await reload();
-              setHeld(null);
-            }}
-            onCancel={view === "checklist" ? stop : null}
-          />
-        ) : view === "checklist" ? (
-          <PlanChecklist goals={ticks.goals} onTick={ticks.tick} />
-        ) : (
-          <PlanBody view={view} error={error} refreshing={refreshing} reload={reload} />
-        )}
-        {data ? <NeedsLevels goals={needsLevels(data)} /> : null}
+        <div className="flex flex-col gap-4">
+          {view === "draft" ? <Notice role="status">This is a draft from the chat. Save it to make it your plan.</Notice> : null}
+          {editing ? (
+            <PlanEditor
+              key={page.version ?? "none"}
+              page={page}
+              onDirty={onDirty}
+              onSaved={(saved) => {
+                show(saved);
+                stop();
+              }}
+              onLatest={async () => {
+                await reload();
+                setHeld(null);
+              }}
+              onCancel={view === "checklist" ? stop : null}
+            />
+          ) : view === "checklist" ? (
+            <PlanTimeline goals={ticks.goals} hideDone={hideDone} onTick={ticks.tick} />
+          ) : view === "error" ? (
+            <PlanError error={error} refreshing={refreshing} reload={reload} />
+          ) : (
+            <PlanBody view={view} />
+          )}
+          {data ? <NeedsLevels goals={needsLevels(data)} /> : null}
+        </div>
       </div>
     </PageContainer>
   );
 }
 
-function PlanBody({ view, error, refreshing, reload }) {
+/** What is left, by when. */
+function Counters({ left }) {
+  const shown = [
+    ["late", "late", "peach"],
+    ["week", "this week", "lemon"],
+    ["later", "later", "sky"],
+    ["none", "with no date", "neutral"],
+  ].filter(([key]) => left[key] > 0);
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label="Left to do" className="mr-1 flex flex-wrap gap-1.5">
+      {shown.map(([key, label, tone]) => (
+        <li key={key}><Badge tone={tone} className={tone === "neutral" ? "bg-card tabular-nums" : "tabular-nums"}>{left[key]} {label}</Badge></li>
+      ))}
+    </ul>
+  );
+}
+
+/** Its own component, so the agent's logo shows the failure only while this is on screen. */
+function PlanError({ error, refreshing, reload }) {
+  usePageStatus("error");
+  return (
+    <Empty role="alert" title="Couldn't load your plan" action={<Button variant="soft" size="lg" disabled={refreshing} onClick={reload}>{refreshing ? "Trying…" : "Try again"}</Button>}>
+      {error?.message || "Something went wrong."}
+    </Empty>
+  );
+}
+
+function PlanBody({ view }) {
   const link = useHubLink();
   switch (view) {
-    case "loading":
-      return <Card><Loading label="Loading your plan" /></Card>;
-    case "error":
-      return (
-        <Empty role="alert" title="Couldn't load your plan" action={<Button variant="soft" size="sm" disabled={refreshing} onClick={reload}>{refreshing ? "Trying…" : "Try again"}</Button>}>
-          {error?.message || "Something went wrong."}
-        </Empty>
-      );
     case "no-goals":
       return (
-        <Empty title="No goals yet" action={<Button as={Link} href={link("/settings?tab=goals")} variant="ink" size="sm">Add or import goals</Button>}>
+        <Empty title="No goals yet" action={<Button as={Link} href={link("/settings?tab=goals")} variant="ink" size="lg">Add or import goals</Button>}>
           A plan is made from your goals. Add them first, then come back.
         </Empty>
       );
@@ -122,12 +169,15 @@ function PlanBody({ view, error, refreshing, reload }) {
   }
 }
 
+/** The page has nothing to work on: one card in the middle of it. */
 function Empty({ title, children, action, role }) {
   return (
-    <Card padding={24} role={role} className="flex flex-col items-center gap-3 text-center">
-      <h2 className="text-[15px] font-bold text-fg">{title}</h2>
-      <p className="max-w-[420px] text-[13px] leading-[1.5] text-muted-fg">{children}</p>
-      {action}
-    </Card>
+    <div className="grid min-h-[min(52vh,520px)] place-items-center">
+      <Card data-fly="" padding={28} role={role} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+        <h2 className={role === "alert" ? "text-[18px] font-bold tracking-[-0.01em] text-peach-text" : "text-[18px] font-bold tracking-[-0.01em]"}>{title}</h2>
+        <p className="max-w-[440px] break-words text-[13.5px] leading-[1.55] text-muted-fg">{children}</p>
+        {action ? <div className="mt-2">{action}</div> : null}
+      </Card>
+    </div>
   );
 }

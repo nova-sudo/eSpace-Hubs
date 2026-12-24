@@ -41,7 +41,7 @@ export function DocumentPreview({
     (showStarred ? 1 : 0);
 
   return (
-    <Card padding={0}>
+    <Card data-fly padding={0}>
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <Label>Document preview · {filename}</Label>
         <Label>

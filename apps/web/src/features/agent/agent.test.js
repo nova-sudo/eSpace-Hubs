@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { modesFor } from "./agent-modes.js";
 import { answerCard, linkTarget } from "./card-host.js";
 import { readEventStream } from "./event-stream.js";
 
@@ -96,4 +97,16 @@ test("a card's request it has no right to is refused", async () => {
   await answerCard({ jsonrpc: "2.0", id: 7, method: "session/steal" }, { post: (m) => sent.push(m) });
   assert.equal(sent[0].id, 7);
   assert.ok(sent[0].error);
+});
+
+test("the chosen mode reaches the agent as a note, not in the person's words", () => {
+  const [ask, log] = modesFor("dev");
+  const input = (mode) => runInput(startTurn(emptyConversation("t1"), { id: "u1", text: "Merged the refund flow", intent: mode.intent }), { runId: "r", hub: "dev", timeZone: "UTC" });
+  assert.deepEqual(input(ask).context, []);
+  assert.equal(input(log).context[0].value, log.intent);
+  assert.equal(input(log).messages[0].content, "Merged the refund flow");
+});
+
+test("every hub gets the same three modes", () => {
+  for (const hub of ["dev", "manager", "other"]) assert.deepEqual(modesFor(hub).map((m) => m.label), ["Ask", "Log work", "Get ready"]);
 });

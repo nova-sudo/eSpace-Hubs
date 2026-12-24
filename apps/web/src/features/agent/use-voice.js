@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { setListeningFlag } from "./presence-flags";
 
 const ERRORS = {
   "not-allowed": "The microphone is blocked. Allow it in your browser's site settings, or type instead.",
@@ -23,11 +24,16 @@ const recognizer = () =>
 export function useVoice({ onWords, onDone }) {
   // Decided after mount, so the server and the first render agree.
   const [supported, setSupported] = useState(false);
-  const [listening, setListening] = useState(false);
+  const [listening, setHearing] = useState(false);
   const [error, setError] = useState(null);
   const session = useRef(null);
   const handlers = useRef(null);
   handlers.current = { onWords, onDone };
+  // The logo shows it too, wherever it is mounted.
+  const setListening = useCallback((on) => {
+    setHearing(on);
+    setListeningFlag(on);
+  }, []);
 
   useEffect(() => {
     setSupported(Boolean(recognizer()));
@@ -65,7 +71,7 @@ export function useVoice({ onWords, onDone }) {
       session.current = null;
       setError(ERRORS.network);
     }
-  }, []);
+  }, [setListening]);
 
   /** Stop listening and use what was heard. */
   const finish = useCallback(() => session.current?.stop(), []);

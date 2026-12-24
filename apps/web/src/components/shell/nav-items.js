@@ -74,7 +74,10 @@ const labelFor = (slot, hubId) => HUB_SLOT_LABEL_OVERRIDES[hubId]?.[slot] ?? DEF
 
 const within = (pathname, href) => pathname === href || Boolean(pathname?.startsWith(`${href}/`));
 
-/** The header's list for this hub: `{ slot, label, href, active }[]`. */
+/**
+ * Every page of this hub that navigation may name: `{ slot, label, href, active }[]`.
+ * The header of an agent hub picks from it (agent-nav.js); elsewhere it is the header's list.
+ */
 export function navItemsFor(hub, pathname) {
   // Without an active hub (brief loading window) fall back to root — the
   // redirect at `/` routes the user back to their primary hub.
@@ -103,7 +106,7 @@ export function navItemsFor(hub, pathname) {
     .map((d) => ({ ...d, active: within(pathname, d.href) }));
   const settings = items.filter((i) => i.slot === "settings");
   return [
-    { slot: "ask", label: "Ask", href: prefix, active: pathname === prefix },
+    { slot: "home", label: "Home", href: prefix, active: pathname === prefix },
     ...items.filter((i) => i.slot !== "settings"),
     ...extra,
     ...settings,

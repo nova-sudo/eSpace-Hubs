@@ -52,6 +52,17 @@
   --shadow-card: 0 10px 30px rgba(24, 24, 27, 0.06);
   --shadow-float: 0 16px 48px rgba(24, 24, 27, 0.16);
 
+  /* Sparks — the four bright tiles of the living logo (the agent), also used
+     for its glow, the loading aurora and the boxes that fly out of it.
+     Decoration only, never text. Identical in dark. */
+  --spark-peach: #fdba74;
+  --spark-mint: #86efac;
+  --spark-lav: #c4b5fd;
+  --spark-sky: #93c5fd;
+  --spark-lemon: #fde68a;
+  --spark-rose: #f9a8d4;
+  --spark-alert: #ea580c;
+
   /* Tints — surface + ink pairs. Identical in dark. The *-ink colour is
      ONLY for text/icons ON its own tint surface. */
   --mint: #dcf5e6;
@@ -434,3 +445,73 @@ em.accent {
 .docs-prose table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0 0 16px; font-size: 14px; max-width: 100%; }
 .docs-prose th, .docs-prose td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .docs-prose th { font-size: 12.5px; font-weight: 700; color: var(--muted-fg); white-space: nowrap; }
+
+
+/* ── The living logo (the agent) and what grows out of it ─────────────── */
+.living-logo { position: relative; display: grid; place-items: center; border-radius: 32%; background: var(--ink); transition: transform 420ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+.living-logo > .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12%; width: 52%; height: 52%; }
+.living-logo > .tiles > i { border-radius: 28%; animation: logo-breathe 4.8s ease-in-out infinite; }
+.living-logo > .tiles > i:nth-child(1) { background: var(--spark-peach); }
+.living-logo > .tiles > i:nth-child(2) { background: var(--spark-mint); animation-delay: 0.6s; }
+.living-logo > .tiles > i:nth-child(3) { background: var(--spark-lav); animation-delay: 1.2s; }
+.living-logo > .tiles > i:nth-child(4) { background: var(--spark-sky); animation-delay: 1.8s; }
+.living-logo[data-state="work"] { animation: logo-spin 2.4s cubic-bezier(0.6, 0, 0.4, 1) infinite; }
+.living-logo[data-state="hear"] > .tiles > i { animation: logo-hear 0.7s ease-in-out infinite alternate; }
+.living-logo[data-state="error"] > .tiles > i { background: var(--spark-peach); animation: logo-beat 1.8s ease-in-out infinite; }
+.living-logo[data-state="error"] > .tiles > i:nth-child(1),
+.living-logo[data-state="error"] > .tiles > i:nth-child(4) { background: var(--spark-alert); }
+.spark-conic { background: conic-gradient(from 20deg, var(--spark-mint), var(--spark-sky), var(--spark-lav), var(--spark-rose), var(--spark-peach), var(--spark-lemon), var(--spark-mint)); }
+.logo-glow { position: absolute; inset: -32%; border-radius: 50%; filter: blur(18px); opacity: 0.7; pointer-events: none; animation: logo-glow 2.6s linear infinite; }
+.aurora { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; animation: ui-fade 700ms ease-out both; }
+.aurora > i { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; filter: blur(90px); opacity: 0.34; animation: aurora-drift 7s ease-in-out infinite alternate; }
+.aurora > i:nth-child(1) { left: -12%; top: -40%; }
+.aurora > i:nth-child(2) { right: -14%; bottom: -50%; animation-duration: 9s; animation-direction: alternate-reverse; }
+.aurora > i:nth-child(3) { left: 22%; top: 8%; width: 56%; opacity: 0.26; filter: blur(100px); animation-duration: 11s; animation-direction: alternate-reverse; }
+.block-loader { display: inline-flex; gap: 8px; }
+.block-loader > i { width: 18px; height: 18px; border-radius: 5px; animation: block-bounce 1.2s ease-in-out infinite; }
+.block-loader > i:nth-child(1) { background: var(--spark-peach); }
+.block-loader > i:nth-child(2) { background: var(--spark-mint); animation-delay: 0.15s; }
+.block-loader > i:nth-child(3) { background: var(--spark-lav); animation-delay: 0.3s; }
+.block-loader > i:nth-child(4) { background: var(--spark-sky); animation-delay: 0.45s; }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes logo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.86); } }
+@keyframes logo-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes logo-hear { from { transform: scale(0.7); } to { transform: scale(1.12); } }
+@keyframes logo-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.8); } }
+@keyframes logo-glow { from { transform: rotate(0deg) scale(0.8); } 50% { transform: rotate(180deg) scale(1.05); } to { transform: rotate(360deg) scale(0.8); } }
+@keyframes aurora-drift { from { transform: rotate(0deg) translate(0, 0) scale(1); } to { transform: rotate(150deg) translate(10%, 8%) scale(1.25); } }
+@keyframes block-bounce { 0%, 60%, 100% { transform: translateY(0) scale(1); opacity: 0.8; } 30% { transform: translateY(-9px) scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .living-logo, .living-logo > .tiles > i, .logo-glow, .aurora, .aurora > i, .block-loader > i { animation: none !important; }
+}
+
+/* shell */
+/* The agent's logo (components/shell/agent-presence.jsx): the middle of the
+   window on Home, the bottom left corner elsewhere. One 96px button that is
+   moved and scaled, so the trip between the two is a plain transition. */
+.agent-logo { position: fixed; z-index: 31; left: 50%; top: calc(50% + 30px); width: 96px; height: 96px; border-radius: 32%; translate: -50% -50%; scale: 1; cursor: pointer; transition: left 700ms cubic-bezier(0.16, 1, 0.3, 1), top 700ms cubic-bezier(0.16, 1, 0.3, 1), scale 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+.agent-logo[data-place="corner"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
+.agent-logo > span { transition: scale 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+.agent-logo:hover > span { scale: 1.07; }
+.agent-logo:active > span { scale: 0.96; }
+/* Beside "Start over", under the input of a conversation page too narrow to leave the corner free. */
+@media (max-width: 959px) {
+  .agent-logo[data-place="corner"][data-on-page="true"] { left: 40px; top: calc(100% - 30px); scale: 0.46; }
+}
+/* The dock that opens out of it. `transform-origin` is set to the logo's place as it opens and closes. */
+.agent-dock { position: fixed; z-index: 30; inset-inline: 12px; bottom: 24px; margin-inline: auto; max-width: 720px; box-shadow: var(--shadow-float); transform: scale(0.06); opacity: 0; visibility: hidden; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out, border-color 200ms, visibility 0s 420ms; }
+.agent-dock[data-open="true"] { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+/* Its conversation: as tall as what was said, up to the room there is. From the
+   second exchange on the height is fixed, so the newest one can start at the top. */
+.agent-turns { --most: clamp(150px, calc(100dvh - 380px), 600px); max-height: var(--most); }
+.agent-turns.is-long { height: var(--most); }
+.agent-turns .is-latest { min-height: var(--most); }
+.agent-scrim { position: fixed; z-index: 29; inset: var(--header-height) 0 0; backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }
+.agent-scrim[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+/* No room for the dock beside the corner logo: stand above it. */
+@media (max-width: 959px) { .agent-dock[data-place="corner"] { bottom: 96px; } }
+/* No room for the dock under the centred logo: the logo steps into the corner while it is open. */
+@media (max-height: 699px) {
+  .agent-logo[data-place="center"][data-open="true"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
+  .agent-dock[data-place="center"] { bottom: 96px; }
+}

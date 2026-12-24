@@ -77,6 +77,8 @@ export function WidgetShell({
     assigned,
     // Host already shows the title + a card (see GoalWidget `bare`).
     bare = false,
+    // The host draws the cycle and opens the windows itself (the goal page).
+    hideStepper = false,
   } = useWidgetControls();
   // Readiness gate for the cadence stepper. The state shells (ContextCollector
   // / Delegated / Untrackable) also render through WidgetShell, so gating the
@@ -159,6 +161,7 @@ export function WidgetShell({
           subscription) AND on readiness (so it never appears in the "define
           before tracking" / delegated / untrackable state shells). */}
       {spec &&
+      !hideStepper &&
       SPEC_KIND_META[spec.widget]?.variant === SPEC_VARIANTS.MANUAL &&
       isGoalReady(spec, contextComplete) ? (
         <CadenceStepper spec={spec} onEditingWindowChange={setEditingWindow} />

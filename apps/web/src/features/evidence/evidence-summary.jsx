@@ -17,7 +17,7 @@ export function EvidenceSummary({ rangeLabel, summary, onCompile, loading, lastP
   const unmeasured = loading ? null : (summary?.unmeasured ?? null);
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card data-fly className="flex flex-col gap-4">
       <h2 className="m-0 text-[15px] font-bold text-fg">Review packet</h2>
 
       <Stat

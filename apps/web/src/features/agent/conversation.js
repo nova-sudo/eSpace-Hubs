@@ -33,7 +33,7 @@ const changeCall = (c, toolCallId, change) => ({
 const toolMessage = (id, toolCallId, content) => ({ id, role: "tool", toolCallId, content });
 
 /** The person said something. An approval still waiting is answered with "no". */
-export function startTurn(c, { id, text, voice = false }) {
+export function startTurn(c, { id, text, voice = false, intent = null }) {
   const turn = lastTurn(c);
   const skipped = (turn?.status === "waiting" ? turn.interrupts : []).map((i) =>
     toolMessage(`skip:${i.toolCallId}`, i.toolCallId, "Not run: the user moved on without confirming."),
@@ -41,7 +41,7 @@ export function startTurn(c, { id, text, voice = false }) {
   const base = skipped.length ? updateTurn(c, { status: "done", interrupts: [] }) : c;
   return {
     ...base,
-    turns: [...base.turns, { id, text, voice, status: "running", parts: [], interrupts: [], error: null }],
+    turns: [...base.turns, { id, text, voice, intent, status: "running", parts: [], interrupts: [], error: null }],
     messages: [...base.messages, ...skipped, { id, role: "user", content: text }],
   };
 }
@@ -111,6 +111,8 @@ const GIST_CHARS = 1500;
 /** The AG-UI `RunAgentInput` for the next run. */
 export function runInput(c, { runId, hub, timeZone, resume }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
+  const intent = lastTurn(c)?.intent;
+  const notes = Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value }));
   let whole = false;
   const messages = c.messages.map((m) => {
     if (m.role === "user" && recent.has(m.id)) whole = true;
@@ -123,7 +125,7 @@ export function runInput(c, { runId, hub, timeZone, resume }) {
     messages,
     tools: [],
     state: {},
-    context: Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value })),
+    context: intent ? [...notes, { description: "How the user's last message was meant", value: intent }] : notes,
     forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false },
     ...(resume ? { resume } : {}),
   };

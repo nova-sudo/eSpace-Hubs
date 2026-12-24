@@ -4,21 +4,35 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Badge, Button, Card, PageContainer, PageHeader, SegmentedControl } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  PageContainer,
+  PageLoading,
+  SegmentedControl,
+  useFlyIn,
+  usePageStatus,
+} from "@/components/ui";
 import { useIntegrations } from "@/features/integrations";
 import { useSession } from "@/features/auth";
 import { useActiveHub, useHubLink } from "@/features/hubs";
-import { PacketView, TemplatePicker, buildPacketPayload, usePacketTemplate } from "@/features/review-packet";
+import { buildPacketPayload, usePacketTemplate } from "@/features/review-packet";
+import { useGoals } from "@/features/goals";
 import { useGoalWidgetItems } from "@/features/goal-widgets";
 import { readInputsTruncated } from "@/features/goal-inputs";
 import { ConfigPanel } from "./config-panel";
 import { DocumentPreview } from "./document-preview";
-import { EvidenceDialog } from "./evidence-dialog";
+import { PLACEHOLDER_READING, PacketDialogs } from "./packet-dialogs";
 import { ReviewPrepChecklist } from "./review-prep-checklist";
 import { StarredEvidenceCard } from "./starred-evidence-card";
 import { LinkedOnGithubCard } from "./linked-on-github-card";
 import { GithubCorrelationSection } from "./github-correlation-section";
-import { useStarredEvidence } from "./use-evidence";
+import { SubmissionsView } from "./submissions-view";
+import { SubmitPacketCard } from "./submit-packet-card";
+import { nextToFill } from "./submissions-model";
+import { toggleEvidence, useStarredEvidence } from "./use-evidence";
+import { useSubmissions } from "./use-submissions";
 import { useGoalReadings } from "./goal-readings";
 import { buildGoalEvidenceGroups } from "./goal-evidence";
 import { GoalEvidenceBoard } from "./goal-evidence-board";
@@ -34,12 +48,11 @@ import { windowsForGoal } from "./packet-windows";
 const PACKET_BODY_SOFT_LIMIT = 900_000;
 
 const NARRATIVE_DRAFT_KEY = "espace-devhub:evidence-narrative";
-/** Readings the export prints when a live-only widget hasn't published on
- *  this device — a packet containing them isn't the record you want frozen. */
-const PLACEHOLDER_READING = "No reading on this device";
 
 const VIEW_OPTIONS = [
-  { value: "board", label: "Board" },
+  { value: "submissions", label: "Submissions" },
+  { value: "objectives", label: "Objectives" },
+  { value: "proof", label: "Proof" },
   { value: "compile", label: "Document" },
 ];
 
@@ -67,17 +80,15 @@ export function EvidencePage() {
   const docName = user?.displayName?.trim() || me?.name || null;
   const docTeam = user?.department?.trim() || me?.team || null;
   const searchParams = useSearchParams();
-  // "board" = the goal evidence board (primary); "compile" = the document builder.
-  const [view, setView] = useState("board");
+  const [view, setView] = useState("submissions");
   const link = useHubLink();
   const hub = useActiveHub();
   const [template, setTemplate] = usePacketTemplate();
 
-  // Deep-link (`?view=compile` / legacy `?print=1`) opens the builder directly.
+  // Deep-links: `?view=<one of the views>`, plus the legacy `?print=1`.
   useEffect(() => {
-    if (searchParams?.get("print") === "1" || searchParams?.get("view") === "compile") {
-      setView("compile");
-    }
+    const asked = searchParams?.get("print") === "1" ? "compile" : searchParams?.get("view");
+    if (VIEW_OPTIONS.some((o) => o.value === asked)) setView(asked);
   }, [searchParams]);
 
   // The reviewee's career level ("Senior engineer"). Empty by default — an
@@ -117,7 +128,8 @@ export function EvidencePage() {
   // logged against each goal. Windowed to year-to-date (the L2s are annual
   // goals). useAllGoalInputs subscribes the inputs store so the memo re-reads
   // readInputs() on hydration/change.
-  const { ready, goalsError, retryGoals, unclassifiedGoals } = useGoalWidgetItems();
+  const { ready: goalsReady, loadError, retryLoad, unclassifiedGoals } = useGoalWidgetItems();
+  const { allGoals } = useGoals();
   // Goals with no tracker — listed on the board and in the packet (never
   // scored) so a 13-goal year doesn't read as a clean 3-goal one.
   const untracked = useMemo(
@@ -139,10 +151,14 @@ export function EvidencePage() {
   );
 
   const rangeLabel = yearToDateLabel();
-  // Real hydration signal (goals + specs loaded), NOT emptiness — otherwise a
-  // user with zero classified goals sees a permanent spinner and never the
-  // "set up your goals" empty state.
-  const loading = !ready;
+  // What was sent for each period, and when — the main view's data.
+  const submissions = useSubmissions(goalReadings);
+  const { model } = submissions;
+  // Real hydration signals (goals, specs and entries loaded), NOT emptiness —
+  // otherwise an account with nothing in it would load forever.
+  const ready = goalsReady && submissions.ready;
+  const failure = ready ? null : (goalsReady ? null : loadError) || submissions.error;
+  const pageRef = useFlyIn(ready, view);
 
   // F1 — submission status. The "Review packet" sidebar shows when this
   // document was last submitted; submitting freezes it server-side as a
@@ -326,271 +342,247 @@ export function EvidencePage() {
     }
   }
 
-  function SubmitCard() {
+  if (failure) {
     return (
-      <Card tone="sky" className="flex flex-col gap-3">
-        <div className="text-[14px] font-bold">Submit for review</div>
-        <p className="text-[13px] leading-[1.5] opacity-85">
-          Freezes the document as it stands into a review packet{" "}
-          {managerName ? `${managerName} reads` : "your manager reads"}. Resubmitting creates a
-          newer version.
-        </p>
-        {manager === null && !lastPacket?.hasManager ? (
-          <p className="text-[12.5px] leading-[1.5] opacity-85">
-            You don&apos;t have a manager assigned yet — ask your admin. The packet is kept
-            until one is.
-          </p>
-        ) : null}
-        <TemplatePicker value={template} onChange={setTemplate} payload={packetPayload} />
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-            disabled={submitting || loading}
-          >
-            {submitting ? "Submitting…" : "Submit packet"}
-          </Button>
-          {lastPacket?.submittedAt ? (
-            <Button
-              size="sm"
-              variant="soft"
-              onClick={() => void openPacketViewer()}
-            >
-              View last submitted packet
-            </Button>
-          ) : null}
-        </div>
-        {lastPacket?.submittedAt ? (
-          <div className="text-[12px] opacity-75">
-            Last submitted{" "}
-            {new Date(lastPacket.submittedAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-            })}
-            {lastPacket.hasManager
-              ? ` · ${lastPacket.managerName || managerName || "your manager"} can see it`
-              : " · no manager assigned yet"}
-          </div>
-        ) : null}
-      </Card>
+      <PageContainer>
+        <LoadError
+          title={goalsReady ? "Couldn\u2019t load your submissions" : "Couldn\u2019t load your goals"}
+          message={failure.message}
+          onRetry={() => {
+            if (!goalsReady) retryLoad();
+            if (!submissions.ready) void submissions.retry();
+          }}
+        />
+      </PageContainer>
+    );
+  }
+  if (!ready) {
+    return (
+      <PageContainer>
+        <PageLoading title="Evidence" label="Loading evidence" />
+      </PageContainer>
     );
   }
 
-  const managerLine = managerName
-    ? `It goes to ${managerName}.`
-    : manager === null
-      ? "You don't have a manager assigned yet — ask your admin. The packet is stored and appears to a manager once one is."
-      : "It goes to your manager.";
-  // Goals that won't carry a verdict in the packet (no tracker at all).
-  const totalGoalCount = goalReadings.filter((r) => r.level === "L2").length + untracked.length;
-
-  const dialogs = (
-    <>
-      <EvidenceDialog
-        open={confirmOpen}
-        title="Submit this packet?"
-        onClose={() => (submitting ? null : setConfirmOpen(false))}
-      >
-        <p className="mt-2 text-[13px] leading-[1.6] text-muted-fg">
-          This freezes the document exactly as the preview shows it. {managerLine}{" "}
-          Resubmitting later creates a newer version — nothing is overwritten.
-        </p>
-        {untracked.length > 0 ? (
-          <div className="mt-3 rounded-[var(--radius-lg)] bg-lemon px-3.5 py-3 text-[13px] leading-[1.5] text-lemon-ink">
-            {untracked.length} of your {totalGoalCount} goals aren&apos;t in this packet&apos;s
-            verdicts because they have no tracker — they&apos;re listed under &ldquo;Not yet
-            tracked&rdquo;. Submit anyway?
-          </div>
-        ) : null}
-        {placeholderCount > 0 ? (
-          <div className="mt-3 rounded-[var(--radius-lg)] bg-lemon px-3.5 py-3 text-[13px] leading-[1.5] text-lemon-ink">
-            {placeholderCount} goal{placeholderCount === 1 ? "" : "s"} read{" "}
-            &ldquo;{PLACEHOLDER_READING}&rdquo;. Open the Goals page once on this device so
-            those widgets publish a number, then submit — or submit anyway and the packet
-            carries the placeholder.
-          </div>
-        ) : null}
-        <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="soft" onClick={() => setConfirmOpen(false)} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button onClick={() => void handleSubmitForReview()} disabled={submitting}>
-            {submitting
-              ? "Submitting…"
-              : placeholderCount > 0 || untracked.length > 0
-                ? "Submit anyway"
-                : "Submit packet"}
-          </Button>
-        </div>
-      </EvidenceDialog>
-
-      <EvidenceDialog
-        open={viewerOpen}
-        title="Last submitted packet"
-        onClose={() => setViewerOpen(false)}
-        wide
-      >
-        <p className="mt-1 text-[12.5px] text-muted-fg">
-          {lastPacket?.submittedAt
-            ? `Frozen ${new Date(lastPacket.submittedAt).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}`
-            : ""}
-          {lastPacket?.hasManager
-            ? ` · visible to ${lastPacket.managerName || "your manager"}`
-            : " · no manager assigned yet"}
-        </p>
-        {packetView.status === "ready" && packetView.packet ? (
-          <>
-            <div className="mt-3 min-h-0 flex-1 overflow-auto">
-              <PacketView packet={packetView.packet} mode="page" />
-            </div>
-            <div className="mt-4 flex justify-end gap-2.5">
-              {packetView.packet.markdown ? (
-                <Button
-                  variant="soft"
-                  onClick={() =>
-                    downloadMarkdown(
-                      `${exportStem(docName)}-submitted.md`,
-                      packetView.packet.markdown,
-                    )
-                  }
-                >
-                  Download .md
-                </Button>
-              ) : null}
-              {hub ? (
-                <Button variant="soft" as={Link} href={`/${hub.id}/packets/${packetView.packet.id}`}>
-                  Open full page
-                </Button>
-              ) : null}
-              <Button onClick={() => setViewerOpen(false)}>Close</Button>
-            </div>
-          </>
-        ) : packetView.status === "error" ? (
-          <div className="mt-3 flex flex-col gap-3">
-            <p className="text-[13px] leading-[1.6] text-muted-fg">
-              Couldn&apos;t load the packet — {packetView.error}
-            </p>
-            <div className="flex justify-end gap-2.5">
-              <Button variant="soft" onClick={() => void openPacketViewer()}>
-                Retry
-              </Button>
-              <Button onClick={() => setViewerOpen(false)}>Close</Button>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-[13px] leading-[1.6] text-muted-fg">
-            {lastPacket?.id ? "Loading the frozen document…" : "Nothing submitted yet."}
-          </p>
-        )}
-      </EvidenceDialog>
-    </>
+  const goalHref = (goalId) => link(`/goals/${encodeURIComponent(goalId)}`);
+  const objectives = (allGoals?.l1s || []).filter((l1) => l1.id).map((l1) => ({ id: l1.id, title: l1.title }));
+  const toFill = nextToFill(model.goals);
+  const hasTracked = model.goals.length > 0;
+  const nothingYet =
+    hasTracked &&
+    model.counts.sent === 0 &&
+    !model.goals.some((g) => g.auto || g.looseFiles.length > 0 || g.periods.some((p) => p.files.length > 0));
+  const submitCard = (
+    <SubmitPacketCard
+      manager={manager}
+      managerName={managerName}
+      lastPacket={lastPacket}
+      template={template}
+      setTemplate={setTemplate}
+      payload={packetPayload}
+      submitting={submitting}
+      onSubmit={() => setConfirmOpen(true)}
+      onView={() => void openPacketViewer()}
+    />
   );
 
   return (
-    <PageContainer>
-      <PageHeader
-        crumb={`Evidence · ${rangeLabel}`}
-        title="Make the case."
-        subtitle="Compile your goals — what each was set up to achieve, where it landed, and the evidence you logged — into one document your manager can review."
-        right={
-          <div className="flex flex-wrap items-center gap-2 no-print">
-            <SegmentedControl ariaLabel="Evidence view" options={VIEW_OPTIONS} value={view} onChange={setView} />
-            <Button variant="soft" onClick={handleDownloadMarkdown}>
+    // The bottom padding keeps the last row clear of the agent's logo.
+    <PageContainer className="pb-36">
+      <div ref={pageRef} className="flex flex-col gap-4">
+        <div data-fly className="flex flex-wrap items-center gap-x-4 gap-y-2.5 no-print">
+          <div className="flex min-w-[180px] flex-1 flex-wrap items-baseline gap-x-3">
+            <h1 className="m-0 text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em] text-fg">Evidence</h1>
+            <span className="text-[13px] text-muted-fg">{rangeLabel}</span>
+          </div>
+          <SegmentedControl ariaLabel="Evidence view" options={VIEW_OPTIONS} value={view} onChange={setView} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="soft" size="lg" className="bg-card" onClick={handleDownloadMarkdown}>
               Download .md
             </Button>
-            {/* Soft: "Submit packet" is the page's one ink button. */}
-            <Button variant="soft" onClick={() => void handleExportPdf()} disabled={generatingPdf}>
+            <Button
+              variant="soft"
+              size="lg"
+              className="bg-card"
+              onClick={() => void handleExportPdf()}
+              disabled={generatingPdf}
+            >
               {generatingPdf ? "Generating…" : "Export PDF"}
             </Button>
+            {/* One ink button per view: here it fills, elsewhere it submits. */}
+            {view === "submissions" && toFill && !nothingYet ? (
+              <Button as={Link} size="lg" href={goalHref(toFill.goalId)}>
+                {toFill.state === "missing" ? "Fill a missing period" : "Fill a period"}
+              </Button>
+            ) : null}
           </div>
-        }
-      />
-
-      {readInputsTruncated() ? (
-        <div className="mb-5 no-print">
-          <Badge
-            tone="lemon"
-            title="Your check-in history hit the server's row cap — the oldest entries aren't loaded, so totals and compliance counts read as at-least, not exact."
-          >
-            History capped
-          </Badge>
         </div>
-      ) : null}
 
-      {view === "board" ? (
-        goalsError && !ready ? (
-          <Card className="flex flex-col items-start gap-3">
-            <div className="text-[15px] font-bold text-peach-text">Couldn&apos;t load your goals</div>
-            <p className="text-[13px] leading-[1.5] text-muted-fg">
-              {goalsError.message || "The server didn't respond. Check your connection and try again."}
-            </p>
-            <Button onClick={() => void retryGoals()}>Retry</Button>
-          </Card>
-        ) : (
+        {readingsPending || submissions.filesError || readInputsTruncated() ? (
+          <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-muted-fg no-print">
+            {readingsPending ? (
+              <span role="status" className="inline-flex items-center gap-2.5 rounded-[var(--radius-pill)] bg-card px-4 py-2">
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--spark-sky)] motion-reduce:animate-none" aria-hidden="true" />
+                Some readings are still loading from your code host
+              </span>
+            ) : null}
+            {submissions.filesError ? (
+              <span role="alert" className="inline-flex items-center gap-2.5 rounded-[var(--radius-pill)] bg-card px-4 py-2">
+                Couldn&apos;t load your attached files
+                <button type="button" onClick={submissions.retryFiles} className="link-target font-bold text-fg underline">
+                  Retry
+                </button>
+              </span>
+            ) : null}
+            {readInputsTruncated() ? (
+              <Badge
+                tone="lemon"
+                title="Your check-in history hit the server's row cap — the oldest entries aren't loaded, so totals and compliance counts read as at-least, not exact."
+              >
+                History capped
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
+
+        {view === "submissions" ? (
+          nothingYet ? (
+            <NothingYet href={toFill ? goalHref(toFill.goalId) : link("/goals")} missing={model.counts.missing} />
+          ) : hasTracked ? (
+            <SubmissionsView
+              model={model}
+              readings={goalReadings}
+              objectives={objectives}
+              goalHref={goalHref}
+              starredIds={new Set(starred.map((s) => s.id))}
+              onStar={toggleEvidence}
+            />
+          ) : (
+            <GoalEvidenceBoard groups={[]} untracked={untracked} goalsHref={link("/goals")} goalHref={goalHref} />
+          )
+        ) : null}
+
+        {view === "objectives" ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
             <GoalEvidenceBoard
               groups={evidence.groups}
               untracked={untracked}
-              loading={loading}
               goalsHref={link("/goals")}
-              goalHref={(goalId) => link(`/goals?goal=${encodeURIComponent(goalId)}`)}
+              goalHref={goalHref}
             />
             <div className="flex flex-col gap-4 no-print">
-              <Card>
+              <Card data-fly>
                 <ReviewPrepChecklist />
               </Card>
               <EvidenceSummary
                 rangeLabel={rangeLabel}
                 summary={evidence.summary}
                 onCompile={() => setView("compile")}
-                loading={loading}
                 lastPacket={lastPacket}
               />
-              {SubmitCard()}
+              {submitCard}
+            </div>
+          </div>
+        ) : null}
+
+        {view === "proof" ? (
+          <>
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               <StarredEvidenceCard />
               <LinkedOnGithubCard />
             </div>
-          </div>
-        )
-      ) : null}
+            <GithubCorrelationSection />
+          </>
+        ) : null}
 
-      {view === "board" && !(goalsError && !ready) ? <GithubCorrelationSection /> : null}
-
-      {view === "board" ? null : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="flex flex-col gap-4 no-print">
-            <ConfigPanel
-              level={level}
-              setLevel={setLevel}
-              include={include}
-              setInclude={setInclude}
-              rangeLabel={rangeLabel}
-            />
-            {SubmitCard()}
+        {view === "compile" ? (
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="flex flex-col gap-4 no-print">
+              <ConfigPanel
+                level={level}
+                setLevel={setLevel}
+                include={include}
+                setInclude={setInclude}
+                rangeLabel={rangeLabel}
+              />
+              {submitCard}
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <DocumentPreview
+                name={docName}
+                team={docTeam}
+                untracked={untracked}
+                filename={`${exportStem(docName)}.md / .pdf`}
+                level={level}
+                narrative={narrative}
+                setNarrative={setNarrative}
+                include={include}
+                goalReadings={goalReadings}
+                starred={starred}
+                rangeLabel={rangeLabel}
+              />
+            </div>
           </div>
+        ) : null}
+      </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <DocumentPreview
-              name={docName}
-              team={docTeam}
-              untracked={untracked}
-              filename={`${exportStem(docName)}.md / .pdf`}
-              level={level}
-              narrative={narrative}
-              setNarrative={setNarrative}
-              include={include}
-              goalReadings={goalReadings}
-              starred={starred}
-              rangeLabel={rangeLabel}
-            />
-          </div>
-        </div>
-      )}
-      {dialogs}
+      <PacketDialogs
+        confirmOpen={confirmOpen}
+        onCloseConfirm={() => setConfirmOpen(false)}
+        viewerOpen={viewerOpen}
+        onCloseViewer={() => setViewerOpen(false)}
+        onSubmit={() => void handleSubmitForReview()}
+        onRetry={() => void openPacketViewer()}
+        submitting={submitting}
+        manager={manager}
+        managerName={managerName}
+        trackedCount={goalReadings.filter((r) => r.level === "L2").length}
+        untracked={untracked}
+        placeholderCount={placeholderCount}
+        lastPacket={lastPacket}
+        packetView={packetView}
+        submittedFilename={`${exportStem(docName)}-submitted.md`}
+        hub={hub}
+      />
     </PageContainer>
+  );
+}
+
+const CENTRED = "flex min-h-[calc(100dvh-var(--header-height)-240px)] flex-col items-center justify-center";
+
+/** The page failed: a centred card with the retry, and the agent's logo turns orange. */
+function LoadError({ title, message, onRetry }) {
+  usePageStatus("error");
+  return (
+    <div className={CENTRED}>
+      <h1 className="sr-only">Evidence</h1>
+      <Card role="alert" padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+        <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-peach-text">{title}</h2>
+        <p className="m-0 text-[13.5px] leading-[1.5] text-muted-fg">
+          {message || "The server didn't respond. Check your connection and try again."}
+        </p>
+        <Button size="lg" className="mt-2" onClick={onRetry}>
+          Retry
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
+/** A new account: trackers exist, but no period has been submitted. */
+function NothingYet({ href, missing }) {
+  return (
+    <div className={CENTRED}>
+      <Card data-fly padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+        <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-fg">Nothing submitted yet.</h2>
+        <p className="m-0 text-[13.5px] leading-[1.5] text-muted-fg">
+          Evidence builds itself from what you submit for each period. Fill your first period and it appears here.
+          {missing ? ` ${missing} ${missing === 1 ? "period is" : "periods are"} already past due.` : ""}
+        </p>
+        <Button as={Link} href={href} size="lg" className="mt-2">
+          Fill a period
+        </Button>
+      </Card>
+    </div>
   );
 }
