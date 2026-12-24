@@ -49,7 +49,8 @@ export function arrange(state, { turnId, content }) {
     suggestion: moving
       ? { actionId: moving.action_id, to: moving.move_to, from: sameAction ? old.from : undefined, status: "waiting" }
       : null,
-    notice: old && !sameAction ? { dropped: old.to } : null,
+    // One being saved may well be saved, so nothing is said about it here.
+    notice: old && !sameAction && old.status !== "saving" ? { dropped: old.to } : null,
   };
 }
 
@@ -132,7 +133,7 @@ export function arriveOnPage() {
   const keep = carried && suggestion;
   clearArrangement();
   if (keep) applyArrangement(() => ({ ...EMPTY, suggestion }));
-  return keep ? null : suggestion;
+  return keep || suggestion?.status === "saving" ? null : suggestion;
 }
 
 if (typeof window !== "undefined") {

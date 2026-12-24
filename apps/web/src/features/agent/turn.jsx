@@ -1,6 +1,6 @@
 "use client";
 
-/** One exchange: what the person said, and what the agent brought back. */
+/** One exchange as part of a conversation page: what the person said, and what the agent brought back. */
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { AgentText } from "./agent-text";
 import { AgentView } from "./agent-view";
 import { Approval } from "./approval";
 import { CardFrame } from "./card-frame";
-import { currentStep, isCard, shownParts } from "./conversation";
+import { currentStep, shownParts } from "./conversation";
 
 const CHOICE =
   "min-h-11 rounded-[var(--radius-pill)] bg-card px-5 py-2.5 text-left text-[14px] font-semibold text-fg transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
@@ -77,33 +77,13 @@ export function Part({ part, latest, running, onSay }) {
   }
 }
 
-/**
- * `aside`: the cards are shown beside the conversation and not in it. Then
- * `staged` says this exchange's cards are the ones showing, and `onStage`
- * brings them back.
- */
-export function Turn({ turn, latest, onSay, onAnswer, onRetry, aside = false, staged = false, onStage }) {
+/** Where the answer stands: the step the agent is on, stopped, or failed. */
+export function TurnStatus({ turn, latest, onRetry }) {
   const running = turn.status === "running";
   const step = currentStep(turn);
   const writing = turn.parts.at(-1)?.kind === "text";
   return (
-    <article className="flex flex-col gap-5">
-      <h2 className="self-end whitespace-pre-wrap rounded-[var(--radius-xl)] bg-ink px-5 py-3 text-[15px] font-semibold leading-[1.5] text-ink-on [overflow-wrap:anywhere] sm:max-w-[80%]">
-        <span className="sr-only">You said: </span>
-        {turn.text}
-      </h2>
-      {shownParts(turn.parts)
-        .filter((p) => !aside || !isCard(p))
-        .map((p) => (
-          <Part key={p.id} part={p} latest={latest} running={running} onSay={onSay} />
-        ))}
-      {aside && turn.parts.some(isCard) ? (
-        <Button variant={staged ? "tint" : "soft"} tone="sky" size="sm" className="self-start" aria-pressed={staged} onClick={onStage}>
-          {staged ? "Showing beside" : "Show this again"}
-          <ArrowRight size={13} aria-hidden="true" />
-        </Button>
-      ) : null}
-      {turn.status === "waiting" ? <Approval interrupts={turn.interrupts} onAnswer={onAnswer} /> : null}
+    <>
       <div role="status" className="empty:hidden">
         {running && !writing ? (
           <span className="flex items-center gap-2.5 text-[14px] text-muted-fg">
@@ -123,6 +103,22 @@ export function Turn({ turn, latest, onSay, onAnswer, onRetry, aside = false, st
           ) : null}
         </div>
       ) : null}
+    </>
+  );
+}
+
+export function Turn({ turn, latest, onSay, onAnswer, onRetry }) {
+  return (
+    <article className="flex flex-col gap-5">
+      <h2 className="self-end whitespace-pre-wrap rounded-[var(--radius-xl)] bg-ink px-5 py-3 text-[15px] font-semibold leading-[1.5] text-ink-on [overflow-wrap:anywhere] sm:max-w-[80%]">
+        <span className="sr-only">You said: </span>
+        {turn.text}
+      </h2>
+      {shownParts(turn.parts).map((p) => (
+        <Part key={p.id} part={p} latest={latest} running={turn.status === "running"} onSay={onSay} />
+      ))}
+      {turn.status === "waiting" ? <Approval interrupts={turn.interrupts} onAnswer={onAnswer} /> : null}
+      <TurnStatus turn={turn} latest={latest} onRetry={onRetry} />
     </article>
   );
 }

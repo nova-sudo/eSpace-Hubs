@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, currentStep, emptyConversation, replayTurn, runInput, shownExchange, shownParts, spokenText, stageTurn, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, currentStep, emptyConversation, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
@@ -123,19 +123,6 @@ test("the open page and goal are read from the address and sent with the run", (
   const c = startTurn(emptyConversation("t1"), { id: "u1", text: "Fill this in" });
   assert.deepEqual(runInput(c, { runId: "r", hub: "dev", ...pageContext("/dev/goals/g_12") }).forwardedProps, { hub: "dev", timeZone: undefined, voice: false, page: "goal", goalId: "g_12" });
   assert.equal("page" in runInput(c, { runId: "r", hub: "dev" }).forwardedProps, false);
-});
-
-test("the page splits only for an exchange that shows a card, or one picked again", () => {
-  const turn = (id, kinds) => ({ id, parts: kinds.map((kind, i) => ({ id: `${id}${i}`, kind })) });
-  const a = turn("a", ["text", "view"]);
-  const b = turn("b", ["mcp-apps"]);
-  const c = turn("c", ["text", "choices"]);
-  assert.equal(stageTurn([a, b]).id, "b");
-  assert.equal(stageTurn([a, b], "a").id, "a");
-  assert.equal(stageTurn([a, b, c]), null);
-  assert.equal(stageTurn([a, b, c], "a").id, "a");
-  assert.equal(stageTurn([a, b, c], "c"), null);
-  assert.equal(stageTurn([]), null);
 });
 
 const shown = (activityType, content, id = "ui1") => ({ type: "ACTIVITY_SNAPSHOT", messageId: id, activityType, content });

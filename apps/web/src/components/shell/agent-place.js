@@ -4,9 +4,29 @@
  * "center" of the window on the hub's home, "corner" (bottom left) elsewhere.
  * On the home it also steps aside for something to read: a page scrolled away
  * from under it, or a conversation, in the dock or on the page itself.
+ * While the agent has something on the page it stands in its dock ("dock"),
+ * so it is never over what it shows.
  */
-export function logoPlace({ onHome, scrolled = false, talking = false, reading = false }) {
+export function logoPlace({ onHome, scrolled = false, talking = false, reading = false, showing = false }) {
+  if (showing) return "dock";
   return onHome && !scrolled && !(talking && reading) ? "center" : "corner";
+}
+
+/**
+ * Where the agent's goals and pieces go: the "page" when it rearranges itself,
+ * else a "layer" over it, else (on a phone) the "dock". A page that is the
+ * conversation shows them in it.
+ */
+export function piecesPlace({ pieces, onPage, canRearrange, wide }) {
+  if (!pieces || onPage) return null;
+  if (canRearrange) return "page";
+  return wide ? "layer" : "dock";
+}
+
+/** What Esc does next: give the page back, then close the dock. */
+export function escapeStep({ open, showing }) {
+  if (showing) return "restore";
+  return open ? "close" : null;
 }
 
 /** The microphone wins over the work behind it, and work over a failed page. */

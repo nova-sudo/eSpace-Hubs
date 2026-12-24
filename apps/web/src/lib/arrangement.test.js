@@ -80,3 +80,12 @@ test("where a move came from is noted once, and a failed save keeps the move", (
   setSuggestion(null);
   assert.deepEqual([getArrangement().suggestion, getArrangement().pieces.length], [null, 1]);
 });
+
+test("a move that is being saved is not reported as dropped", () => {
+  const s = arrange(EMPTY, { turnId: "t", content: arr({ pieces: [move("a1", "2026-12-03")] }) });
+  const saving = { ...s, suggestion: { ...s.suggestion, status: "saving" } };
+  assert.equal(arrange(saving, { turnId: "t2", content: arr({ focus: ["g1"] }) }).notice, null);
+  clearArrangement();
+  applyArrangement(() => saving);
+  assert.equal(arriveOnPage(), null);
+});

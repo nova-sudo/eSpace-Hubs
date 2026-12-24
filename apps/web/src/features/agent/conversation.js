@@ -186,19 +186,6 @@ export function shownExchange(turns, id) {
 }
 
 /**
- * The exchange whose cards take the page beside the chat, or null when there
- * is nothing to show and the chat stays a box over the page: the one the
- * person picked, else the newest exchange if it brought a card. A plain
- * answer therefore gives the page back.
- */
-export function stageTurn(turns, pickedId = null) {
-  const hasCards = (t) => Boolean(t) && t.parts.some(isCard);
-  const picked = turns.find((t) => t.id === pickedId);
-  if (hasCards(picked)) return picked;
-  return hasCards(turns.at(-1)) ? turns.at(-1) : null;
-}
-
-/**
  * The parts in the order they are shown. The agent can only comment on a card
  * after it has read the data behind it, but a tall card would push that
  * comment off the screen, so the words go above the cards they follow.

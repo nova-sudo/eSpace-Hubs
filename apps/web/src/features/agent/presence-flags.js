@@ -4,7 +4,7 @@
  * What the shell's logo has to know about the agent but can't see from where
  * it is mounted: that the microphone is on, and that the page itself already
  * shows the conversation (so the logo leads to it instead of opening the dock).
- * Also which exchange's cards the person asked to see again beside the chat.
+ * Also which one exchange the dock shows.
  */
 
 import { useSyncExternalStore } from "react";
@@ -43,7 +43,3 @@ export const useShownExchangeId = exchange.use;
 
 /** Going to another page puts the dock's answer away, unless it is still coming or needs the person. */
 export const exchangeAfterLeaving = (turn) => (turn?.status === "running" || turn?.status === "waiting" ? turn.id : null);
-
-const staged = flag(null);
-export const pickStagedTurn = staged.set;
-export const useStagedTurnId = staged.use;
