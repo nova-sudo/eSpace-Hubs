@@ -109,7 +109,7 @@ const WHOLE_TURNS = 3;
 const GIST_CHARS = 1500;
 
 /** The AG-UI `RunAgentInput` for the next run. */
-export function runInput(c, { runId, hub, timeZone, resume }) {
+export function runInput(c, { runId, hub, timeZone, resume, page, goalId }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
   const intent = lastTurn(c)?.intent;
   const notes = Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value }));
@@ -126,7 +126,7 @@ export function runInput(c, { runId, hub, timeZone, resume }) {
     tools: [],
     state: {},
     context: intent ? [...notes, { description: "How the user's last message was meant", value: intent }] : notes,
-    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false },
+    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false, ...(page ? { page } : {}), ...(goalId ? { goalId } : {}) },
     ...(resume ? { resume } : {}),
   };
 }

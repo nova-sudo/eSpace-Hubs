@@ -99,13 +99,14 @@ You land on your home hub. Which hub depends on the role your admin gave you:
 
 | Role | Where you land | What you see first |
 |---|---|---|
-| Developer | Dev hub | **What do you need?** |
-| Manager | Manager hub | **What do you need?** |
+| Developer | Dev hub | **Home**, the map of your goals |
+| Manager | Manager hub | The agent, asking **What do you need?** |
 | Admin | Admin hub | **Overview** |
 | QA | QA hub | **Overview** |
 
-On the Dev and Manager hubs you type or say what you need, and the answer
-comes up on the same page. Every page is also in the menu at the top left.
+On both hubs the eSpace Hubs logo is the agent: click it, then type or
+say what you need. The main pages are the round icons at the top, and the
+rest is in the menu beside your name.
 See [the developer guide](developer-guide.md#ask-for-what-you-need).
 
 Good first things to do:

@@ -17,6 +17,7 @@ import {
   startTurn,
   stopTurn,
 } from "./conversation";
+import { pageContext } from "./page-context";
 import { readEventStream } from "./event-stream";
 
 const KEY = "espace-devhub:agent";
@@ -88,7 +89,7 @@ async function run(hub, resume) {
   const mine = () => running === controller;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {
-    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume }), {
+    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume, ...pageContext(window.location.pathname, window.location.search) }), {
       signal: controller.signal,
       headers: { Accept: "text/event-stream" },
       stream: true,

@@ -15,11 +15,11 @@ New here? Start with [getting-started.md](getting-started.md). Words in this gui
 
 The Manager Hub opens on one question: **What do you need?** Type or say it, for example "Who on my team needs me?", and the agent brings up what fits. It never approves, grades or assigns for you: it opens the form, and you press the button. The [developer guide](developer-guide.md#ask-for-what-you-need) explains how asking works.
 
-Every page is in the menu at the top left (**Open navigation**):
+The round icons at the top are the main pages, and the **Open menu** button beside your name holds the rest:
 
-| Menu item | What it is |
+| Page | What it is |
 |---|---|
-| **Ask** | The page you land on. |
+| **Home** | The page you land on, where you ask. |
 | **Team** | Everyone who reports to you, and what they need from you. |
 | **Delegated** | Goals your reports handed to you to judge. |
 | **Approvals** | Trackers your reports built themselves, waiting for your yes or no. |
@@ -27,7 +27,7 @@ Every page is in the menu at the top left (**Open navigation**):
 | **Shared with me** | Shared goals someone else lets you watch. |
 | **Settings** | Your account, notifications and GitHub connection. |
 
-There is no separate "Employees" item in the menu. The Team page is the roster. Opening one person takes you to their board.
+There is no separate "Employees" page in the navigation. The Team page is the roster. Opening one person takes you to their board.
 
 ## Team page
 

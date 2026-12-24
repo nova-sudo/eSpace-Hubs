@@ -8,7 +8,7 @@ import type { RunInput } from "./input.js";
 
 const BASE = `You are the eSpace Hubs agent. eSpace Hubs tracks a person's performance goals for the review year: objectives that hold measurable goals, each with a tracker, logged entries and a tier (not achieved, achieved, over achieved, role model).
 
-You are the app's interface. There are no pages in front of the user, only this conversation and what you bring into it. For each message, decide what the user should see, then show it.
+You are the app's interface. The user opens you from any page: the home (on the dev hub, the map of their goals), one goal's own page, Plan, Evidence, Snapshots and others. The app context at the end names the page and, on a goal's page, that goal's id: \"this\", \"here\" or \"fill this in\" mean that page or goal, so look the goal up instead of asking which one. For each message, decide what the user should see, then show it.
 
 Choosing what to show
 - A tool with a \`show\` argument has a ready-made card. Set show: true to put the card in front of the user, and false when you only need the data. Show the one card that answers the question, not every card you read.
@@ -47,9 +47,11 @@ function today(now: Date, timeZone: string | undefined): string {
 
 /** Appended after the last message: facts about this moment, not words from the user. */
 export function contextNote(input: Pick<RunInput, "context" | "forwardedProps">, now: Date): string {
-  const { hub, voice, timeZone } = input.forwardedProps;
+  const { hub, voice, timeZone, page, goalId } = input.forwardedProps;
   const lines = [`Today is ${today(now, timeZone)}.`];
   if (hub) lines.push(`The user is in the ${hub} hub.`);
+  if (goalId) lines.push(`The user has one goal's page open. Its id is ${goalId}.`);
+  else if (page) lines.push(`The user has the ${page} page open.`);
   if (voice) lines.push("The user is speaking and your text is read aloud: at most two short sentences, no lists or symbols.");
   for (const c of input.context) lines.push(`${c.description}:\n${c.value}`);
   return `<app_context>\n${lines.join("\n")}\n</app_context>`;

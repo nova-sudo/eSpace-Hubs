@@ -39,6 +39,9 @@ export const runInputSchema = z.object({
       /** The person spoke, and the reply will be read aloud. */
       voice: z.boolean().optional(),
       timeZone: z.string().max(80).optional(),
+      /** The page the person has open, and the goal on it. Read by the model, so both are kept to plain names. */
+      page: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+      goalId: z.string().regex(/^[\w:.-]{1,200}$/).optional(),
     })
     .default({}),
   resume: z
