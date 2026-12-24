@@ -28,11 +28,11 @@ export function WeeklyTrendPiece({ goalId, markWeek }) {
   const link = useHubLink();
   const { snapshots, fetched, error, retry } = useSnapshots();
   const { allGoals, fetched: goalsReady } = useGoals();
-  const { specs } = useGoalSpecs();
+  const { getSpec, loading: specsLoading, fetched: specsReady } = useGoalSpecs();
   const goal = (allGoals?.l1s ?? []).flatMap((l1) => l1.l2s ?? []).find((g) => g.id === goalId);
-  const spec = specs instanceof Map ? specs.get(goalId) : specs?.[goalId];
+  const spec = getSpec(goalId);
 
-  if (!fetched || !goalsReady) {
+  if (!fetched || !goalsReady || (specsLoading && !specsReady)) {
     return (
       <PieceCard source={SOURCE}>
         {error ? (

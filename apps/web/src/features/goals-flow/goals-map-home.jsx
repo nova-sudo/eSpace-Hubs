@@ -10,6 +10,9 @@
  * doesn't fit scrolls behind the still logo, and its connectors stay attached
  * to it. On a narrow screen the same cards become a list under the logo.
  *
+ * When the agent has something to show, the same goals are rearranged around
+ * it (arranged-home.jsx) and the map comes back as it was left.
+ *
  * Every card opens something: an objective narrows the map to itself, a goal
  * opens its own page (`/goals/<id>`). Timeline and Board are still at
  * `/goals?view=…`, without a switch here.
@@ -18,22 +21,25 @@
  * goals, → opens it and ← goes to its objective.
  */
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import "@/features/goal-widgets";
-import { Badge, Button, Card, PageLoading, useFlyIn, useLogoRaised, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useOffersArrangement, usePageStatus } from "@/components/ui";
 import { LOGO_RAISE } from "@/lib/agent-presence";
+import { hasPieces } from "@/lib/arrangement";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useHubLink } from "@/features/hubs";
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
+import { ArrangedHome } from "./arranged-home";
 import { GoalCard, ObjectiveCard } from "./map-cards";
 import { elbow, layoutGoalsMap, rootStart } from "./map-layout";
 import { MapToolbar } from "./map-toolbar";
 import { goalPath, useGoalRows } from "./use-goal-rows";
 import { useStage } from "./use-stage";
+import { useTravel } from "./use-travel";
 
 const ADD_GOALS = "/settings?tab=goals";
 /** The toolbar's row above the map. */
@@ -155,6 +161,10 @@ function GoalsMap({ data }) {
   const [scrollTop, setScrollTop] = useState(0);
   const [objectiveId, setObjectiveId] = useState(null);
   const [announcement, setAnnouncement] = useState("");
+  const arrangement = useArrangement();
+  // Shared by the map and the arrangement: where each goal's card last stood.
+  const memory = useRef(null);
+  const pageScroll = useRef(0);
 
   const active = treeRows.find((r) => r.l1.id === objectiveId && r.l2s.length > 0) || null;
   const rows = useMemo(() => (active ? [active] : treeRows), [active, treeRows]);
@@ -173,6 +183,8 @@ function GoalsMap({ data }) {
     [rows, stage, hasL2s],
   );
   const flyRef = useFlyIn(Boolean(map));
+  useOffersArrangement(Boolean(map) && hasL2s);
+  const arranged = Boolean(map) && hasL2s && hasPieces(arrangement);
 
   const year = new Date().getFullYear();
 
@@ -238,27 +250,25 @@ function GoalsMap({ data }) {
       </span>
       <Stage
         stageRef={stageRef}
-        className={map?.mode === "map" ? "h-[calc(100dvh-var(--header-height))] overflow-hidden" : ""}
+        className={arranged || map?.mode === "map" ? "h-[calc(100dvh-var(--header-height))] overflow-hidden" : ""}
         onKeyDown={onKeyDown}
       >
         <div ref={flyRef}>
-          {map?.mode === "map" ? (
+          {arranged ? (
+            <ArrangedHome treeRows={treeRows} arrangement={arrangement} stage={stage} link={link} memory={memory} />
+          ) : map?.mode === "map" ? (
             <>
               <div className="absolute inset-x-0 top-0 z-[3] px-4 pt-3 sm:px-6">{toolbar}</div>
-              <div
-                className="absolute inset-x-0 bottom-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]"
-                style={{ top: BAR }}
-                onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-              >
-                <MapCanvas {...body} centre={{ x: stage.cx, y: stage.cy - BAR + scrollTop }} />
-              </div>
+              <MapScroller top={scrollTop} onScroll={setScrollTop}>
+                <MapCanvas {...body} memory={memory} centre={{ x: stage.cx, y: stage.cy - BAR + scrollTop }} />
+              </MapScroller>
               {note ? <div className="absolute bottom-6 left-6 z-[3] max-w-[calc(100%-48px)]">{note}</div> : null}
             </>
           ) : map ? (
-            <MapList {...body} toolbar={toolbar} note={note} />
+            <MapList {...body} memory={memory} pageScroll={pageScroll} toolbar={toolbar} note={note} />
           ) : null}
         </div>
-        <Caption
+        {arranged ? null : <Caption
           stage={stage}
           title={hasL2s ? `Your ${year} goals` : `Your ${year} objectives`}
           line={
@@ -266,9 +276,28 @@ function GoalsMap({ data }) {
               ? "One tile per objective. Tap me to ask."
               : `${treeRows.length} objective${treeRows.length === 1 ? "" : "s"}, no goals under them.`
           }
-        />
+        />}
       </Stage>
     </>
+  );
+}
+
+/** The map scrolls behind the still logo, and comes back scrolled as it was left. */
+function MapScroller({ top, onScroll, children }) {
+  const ref = useRef(null);
+  const start = useRef(top);
+  useLayoutEffect(() => {
+    ref.current.scrollTop = start.current;
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="absolute inset-x-0 bottom-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]"
+      style={{ top: BAR }}
+      onScroll={(e) => onScroll(e.currentTarget.scrollTop)}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -281,7 +310,8 @@ function Note({ children }) {
   );
 }
 
-function MapCanvas({ rows, map, active, link, onToggle, fly, centre }) {
+function MapCanvas({ rows, map, active, link, onToggle, fly, centre, memory }) {
+  const travel = useTravel(memory, "map");
   const behind = useMemo(() => {
     const out = new Set();
     for (const r of rows) {
@@ -299,7 +329,7 @@ function MapCanvas({ rows, map, active, link, onToggle, fly, centre }) {
     return { left: c.x, top: c.y, width: c.w, height: c.h };
   };
   return (
-    <div className="relative" style={{ height: map.height }}>
+    <div ref={travel} className="relative" style={{ height: map.height }}>
       <svg
         aria-hidden="true"
         width={map.width}
@@ -349,9 +379,19 @@ function MapCanvas({ rows, map, active, link, onToggle, fly, centre }) {
  * The map on a narrow screen: the controls above the logo, the same cards in a
  * list under it. The page scrolls, and the logo steps into the corner then.
  */
-function MapList({ rows, active, link, onToggle, fly, stage, toolbar, note }) {
+function MapList({ rows, active, link, onToggle, fly, stage, toolbar, note, memory, pageScroll }) {
+  // Before the travel is measured: the page goes back to where it was read.
+  useLayoutEffect(() => {
+    if (pageScroll.current) window.scrollTo(0, pageScroll.current);
+    const keep = () => {
+      pageScroll.current = window.scrollY;
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [pageScroll]);
+  const travel = useTravel(memory, "list");
   return (
-    <div className="px-4 pb-[130px] pt-4 sm:px-6">
+    <div ref={travel} className="px-4 pb-[130px] pt-4 sm:px-6">
       <div style={{ minHeight: stage.cy + AFTER_CAPTION - 16 }}>{toolbar}</div>
       <div className="flex flex-col gap-6">
         {note}
