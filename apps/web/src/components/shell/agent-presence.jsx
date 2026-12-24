@@ -30,7 +30,7 @@ import {
   useSpokenAnswers,
 } from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
-import { arriveOnPage, clearArrangement, getArrangement, hasPieces, isShowing, setSuggestion } from "@/lib/arrangement";
+import { arriveOnPage, clearArrangement, getArrangement, hasPieces, isShowing, setSuggestion, subscribeReveal } from "@/lib/arrangement";
 import { shortDate } from "@/lib/date";
 import { AgentLayer } from "./agent-layer";
 import { PieceList } from "./agent-pieces";
@@ -77,6 +77,12 @@ function useWide() {
 }
 
 const droppedLine = (day) => `The move to ${shortDate(`${day}T00:00:00`)} wasn't saved.`;
+
+function sayDropped(move, how) {
+  if (!move) return;
+  toast(droppedLine(move.to));
+  noteFromPage(`${how} without keeping the move of action ${move.actionId} to ${move.to}. It was not saved.`);
+}
 
 /** What the page now shows, for someone who can't see it move. */
 function showingLine({ focus, pieces }) {
@@ -148,15 +154,23 @@ function Presence({ home }) {
   const last = useRef(latest);
   last.current = latest;
   useLayoutEffect(() => {
-    const dropped = arriveOnPage();
-    if (dropped) {
-      toast(droppedLine(dropped.to));
-      noteFromPage(`The user left the page without keeping the move of action ${dropped.actionId} to ${dropped.to}. It was not saved.`);
-    }
+    sayDropped(arriveOnPage(pathname), "The user left the page");
     showExchange(exchangeAfterLeaving(last.current));
     setLine(null);
     setOpen(false);
   }, [pathname]);
+
+  // The person asked for what is underneath, so nothing stays in front of it.
+  useEffect(
+    () =>
+      subscribeReveal((dropped) => {
+        sayDropped(dropped, "The user went back to the page");
+        showExchange(exchangeAfterLeaving(last.current));
+        setLine(null);
+        setOpen(false);
+      }),
+    [],
+  );
 
   const onHome = (going.moving ? going.href : pathname) === home;
   const place = logoPlace({
@@ -198,7 +212,8 @@ function Presence({ home }) {
   const putBack = useCallback(() => {
     undo();
     clearArrangement();
-    showExchange(null);
+    // An answer still coming, or a question for the person, stays.
+    showExchange(exchangeAfterLeaving(last.current));
     setLine(null);
     setOpen(true);
     logo.current?.focus({ preventScroll: true });

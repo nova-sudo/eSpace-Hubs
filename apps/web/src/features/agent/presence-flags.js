@@ -40,6 +40,7 @@ export const conversationOnPage = onPage.get;
 const exchange = flag(null);
 export const showExchange = exchange.set;
 export const useShownExchangeId = exchange.use;
+export const shownExchangeId = exchange.get;
 
 /** Going to another page puts the dock's answer away, unless it is still coming or needs the person. */
 export const exchangeAfterLeaving = (turn) => (turn?.status === "running" || turn?.status === "waiting" ? turn.id : null);

@@ -57,10 +57,9 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
     <>
       {listing ? (
         <HistoryList turns={turns} shownId={shown?.id} disabled={busy} onPick={pick} onStartOver={startOver} onClose={closeList} />
-      ) : shown ? (
-        <Exchange key={shown.id} turn={shown} latest={shown === latest} inDock={inDock} onSay={ask} onAnswer={answer} onRetry={again} />
-      ) : inDock ? (
-        <div className="agent-exchange overflow-y-auto rounded-[var(--radius-lg)] bg-bg p-3">{inDock}</div>
+      ) : null}
+      {shown || inDock ? (
+        <Exchange turn={shown} latest={shown === latest} hidden={listing} inDock={inDock} onSay={ask} onAnswer={answer} onRetry={again} />
       ) : null}
       {turns.length || onPutBack ? (
         <div className="mt-2 flex min-h-11 flex-wrap items-center gap-1.5 sm:gap-2">
@@ -69,7 +68,7 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
           {suggestion ? (
             <>
               {/* Two short lines on a phone, so the row stays one row. */}
-              <span className="text-[13.5px] font-bold leading-[1.25] max-sm:w-[58px]">Not saved yet</span>
+              <span className="text-[13.5px] font-bold leading-[1.25] max-sm:w-[68px]">Not saved yet</span>
               <Button variant="soft" size="lg" disabled={suggestion.saving} onClick={suggestion.onUndo}>
                 Undo
               </Button>

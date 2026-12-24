@@ -6,11 +6,11 @@
  */
 
 import Link from "next/link";
-import { Card, Loader } from "@/components/ui";
+import { Card, Loader, usePieceLink } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
 import { cn } from "@/lib/cn";
 import { chartTarget } from "./chart-points";
-import { goalTitle, unitOf, weightLine } from "./goal-copy";
+import { dueLine, goalTitle, unitOf, weightLine } from "./goal-copy";
 import { GoalTags, standsFor, toneColor } from "./map-cards";
 import { goalPath, useGoalRows } from "./use-goal-rows";
 
@@ -27,9 +27,10 @@ function targetLine(spec) {
 export function GoalFocusCard({ item, href, style, className, compact = false }) {
   const { goal, spec, status, invalidSpec } = item;
   const target = targetLine(spec);
-  const weight = weightLine(goal);
+  const when = compact ? dueLine(goal) : weightLine(goal);
+  const open = usePieceLink(href);
   return (
-    <Link href={href} data-goal-row={goal.id} style={style} className={cn(SURFACE, compact && "p-5", "transition-colors hover:bg-card-alt", className)}>
+    <Link href={href} onClick={open} data-goal-row={goal.id} style={style} className={cn(SURFACE, compact && "p-5", "transition-colors hover:bg-card-alt", className)}>
       <span className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden="true"
@@ -44,7 +45,7 @@ export function GoalFocusCard({ item, href, style, className, compact = false })
       <span className={cn("text-[14px] leading-[1.5] text-fg", compact ? "mt-3 line-clamp-2" : "mt-4 line-clamp-4")}>{standsFor(item)}</span>
       <span className="mt-auto flex flex-col gap-0.5 pt-3 text-[13px] text-muted-fg">
         {target ? <span>Target: {target}</span> : null}
-        {weight && !compact ? <span>{weight}</span> : null}
+        {when ? <span>{when}</span> : null}
       </span>
     </Link>
   );

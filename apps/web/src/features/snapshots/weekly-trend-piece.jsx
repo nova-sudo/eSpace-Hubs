@@ -7,13 +7,13 @@
  */
 
 import Link from "next/link";
-import { Button, Loader, PieceCard, PieceNote } from "@/components/ui";
+import { Button, Loader, PieceCard, PieceNote, usePieceLink } from "@/components/ui";
 import { useGoalSpecs } from "@/features/goal-specs";
 import { useGoals } from "@/features/goals";
 import { useHubLink } from "@/features/hubs";
 import { plural } from "@/lib/fmt";
 import { readingText, weekName } from "./compare-weeks";
-import { trendPoints } from "./trend-points";
+import { trendPoints, trendState } from "./trend-points";
 import { useSnapshots } from "./use-snapshots";
 
 const SOURCE = "From your snapshots";
@@ -25,17 +25,19 @@ const TOP = 34;
 const BOTTOM = 150;
 
 export function WeeklyTrendPiece({ goalId, markWeek }) {
-  const link = useHubLink();
+  const href = useHubLink()("/snapshots");
+  const openSnapshots = usePieceLink(href);
   const { snapshots, fetched, error, retry } = useSnapshots();
   const { allGoals, fetched: goalsReady } = useGoals();
   const { getSpec, loading: specsLoading, fetched: specsReady } = useGoalSpecs();
   const goal = (allGoals?.l1s ?? []).flatMap((l1) => l1.l2s ?? []).find((g) => g.id === goalId);
   const spec = getSpec(goalId);
 
-  if (!fetched || !goalsReady || (specsLoading && !specsReady)) {
+  const state = trendState({ fetched, othersReady: goalsReady && (specsReady || !specsLoading), error, saved: snapshots?.length ?? 0 });
+  if (state !== "ready") {
     return (
       <PieceCard source={SOURCE}>
-        {error ? (
+        {state === "failed" ? (
           <PieceNote action={<Button variant="soft" size="sm" onClick={() => void retry()}>Try again</Button>}>
             <span role="alert">Couldn&apos;t load your snapshots.</span>
           </PieceNote>
@@ -60,7 +62,7 @@ export function WeeklyTrendPiece({ goalId, markWeek }) {
       tone="mint"
       title={`${goal.title}, week by week`}
       action={
-        <Button as={Link} href={link("/snapshots")} variant="soft" size="sm">
+        <Button as={Link} href={href} variant="soft" size="sm" onClick={openSnapshots}>
           Open in Snapshots
         </Button>
       }

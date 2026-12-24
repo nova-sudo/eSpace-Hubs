@@ -8,10 +8,10 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { Badge, Button, Loader, PieceCard, PieceNote, useArrangement } from "@/components/ui";
+import { Badge, Button, Loader, PieceCard, PieceNote, useArrangement, usePieceLink } from "@/components/ui";
 import { useGoals } from "@/features/goals";
 import { useHubLink } from "@/features/hubs";
-import { carrySuggestion, setMovedFrom } from "@/lib/arrangement";
+import { setMovedFrom } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { findAction, movedLine, pieceDates } from "./move-action";
 import { dayOf } from "./plan-editor";
@@ -28,7 +28,8 @@ function useGoalDue(goalId) {
 }
 
 export function PlanActionPiece({ actionId, onGoal }) {
-  const link = useHubLink();
+  const planHref = useHubLink()("/plan");
+  const openPlan = usePieceLink(planHref, { carry: true });
   const { data, error, refreshing, reload } = useCompletionPlan();
   const { suggestion } = useArrangement();
   const found = findAction(data?.goals, actionId);
@@ -81,10 +82,7 @@ export function PlanActionPiece({ actionId, onGoal }) {
         </>
       }
       action={
-        <Button as={Link} href={link("/plan")} variant="soft" size="sm" onClick={(e) => {
-            // A new tab leaves this page, and its suggestion, where they are.
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey) carrySuggestion();
-          }}>
+        <Button as={Link} href={planHref} variant="soft" size="sm" onClick={openPlan}>
           Open in Plan
         </Button>
       }

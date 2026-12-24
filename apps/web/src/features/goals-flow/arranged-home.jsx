@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { clearArrangement, getPieceRenderer } from "@/lib/arrangement";
+import { getPieceRenderer, revealPage } from "@/lib/arrangement";
 import { flyParts } from "@/lib/fly-out";
 import { arrangedGoals, layoutArrangement } from "./arrange-layout";
 import { GoalFocusCard, GoneGoal } from "./focus-card";
@@ -75,7 +75,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, link, memory }) {
           {layout.more ? (
             <button
               type="button"
-              onClick={clearArrangement}
+              onClick={() => revealPage()}
               style={at(layout.more.rect)}
               className="absolute rounded-[16px] bg-card-alt px-3.5 text-left text-[13.5px] font-bold text-fg transition-opacity hover:opacity-80"
             >

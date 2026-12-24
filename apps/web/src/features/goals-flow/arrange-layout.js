@@ -12,7 +12,7 @@ import { MAP_MIN_WIDTH } from "./map-layout";
 
 export const FOCUS_H = 316;
 /** In one column, so the pieces under it still show above the dock. */
-export const FOCUS_LIST_H = 212;
+export const FOCUS_LIST_H = 226;
 export const MINI_H = 62;
 /** A piece's height until it has been measured. */
 const PIECE_H = 280;

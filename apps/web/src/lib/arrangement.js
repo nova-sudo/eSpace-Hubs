@@ -87,7 +87,7 @@ export function describeShowing(state) {
 }
 
 let state = EMPTY;
-let carried = false;
+let carried = null;
 const listeners = new Set();
 
 export const getArrangement = () => state;
@@ -118,22 +118,41 @@ export const setSuggestion = (patch) =>
 export const clearNotice = () => applyArrangement((s) => (s.notice ? { ...s, notice: null } : s));
 
 export function clearArrangement() {
-  carried = false;
+  carried = null;
   applyArrangement(() => EMPTY);
 }
 
-/** The next change of page takes the waiting move along ("Open in Plan"). */
-export function carrySuggestion() {
-  carried = Boolean(state.suggestion);
+/** The waiting move goes along to `path` ("Open in Plan"), and nowhere else. */
+export function carrySuggestion(path) {
+  carried = state.suggestion ? path : null;
 }
 
-/** The page changed. Returns the move that was dropped by it, or null. */
-export function arriveOnPage() {
+const toldAsDropped = (suggestion) => (suggestion?.status === "saving" ? null : suggestion);
+
+/** The page is now `path`. Returns the move that was dropped by it, or null. */
+export function arriveOnPage(path) {
   const { suggestion } = state;
-  const keep = carried && suggestion;
+  const keep = suggestion && carried === path;
   clearArrangement();
   if (keep) applyArrangement(() => ({ ...EMPTY, suggestion }));
-  return keep || suggestion?.status === "saving" ? null : suggestion;
+  return keep ? null : toldAsDropped(suggestion);
+}
+
+const revealListeners = new Set();
+
+/** The shell closes the dock and says what was dropped: `listener(move | null)`. */
+export function subscribeReveal(listener) {
+  revealListeners.add(listener);
+  return () => revealListeners.delete(listener);
+}
+
+/** The person asked for the page underneath: all goals, or a link to the page they are already on. */
+export function revealPage({ keepMove = false } = {}) {
+  const { suggestion } = state;
+  clearArrangement();
+  if (keepMove && suggestion) applyArrangement(() => ({ ...EMPTY, suggestion }));
+  const dropped = keepMove ? null : toldAsDropped(suggestion);
+  revealListeners.forEach((l) => l(dropped));
 }
 
 if (typeof window !== "undefined") {

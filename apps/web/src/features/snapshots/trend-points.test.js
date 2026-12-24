@@ -38,3 +38,13 @@ test("the target is the newest one saved, and numbers carry the goal's unit", ()
   const r = trendPoints({ snapshots: [snap("W45-2026", 81), at("W44-2026", 88, 85), at("W43-2026", 86, 80)], goalId: "g", spec });
   assert.deepEqual([r.target, r.points[2].text], [{ op: ">=", value: 85 }, "81%"]);
 });
+
+test("a failed load is not an empty history", async () => {
+  const { trendState } = await import("./trend-points.js");
+  const ready = { fetched: true, othersReady: true, error: null, saved: 0 };
+  assert.equal(trendState(ready), "ready");
+  assert.equal(trendState({ ...ready, error: new Error("x") }), "failed");
+  assert.equal(trendState({ ...ready, error: new Error("x"), saved: 3 }), "ready");
+  assert.equal(trendState({ ...ready, fetched: false }), "loading");
+  assert.equal(trendState({ ...ready, othersReady: false }), "loading");
+});

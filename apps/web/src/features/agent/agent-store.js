@@ -151,6 +151,7 @@ export function stop() {
 export function answerApproval(approved, { hub }) {
   const turn = get().turns.at(-1);
   if (running || turn?.status !== "waiting") return;
+  showExchange(turn.id);
   const resume = turn.interrupts.map((i) => ({ interruptId: i.id, status: "resolved", payload: { approved } }));
   set(continueTurn(get()));
   void run(hub, resume);
@@ -166,6 +167,7 @@ export function retry({ hub }) {
   const last = c.messages.at(-1);
   const next = last?.role === "assistant" ? { ...c, messages: [...c.messages, { id: newId(), role: "user", content: "Please go on." }] } : c;
   set(continueTurn(next));
+  showExchange(c.turns.at(-1).id);
   void run(hub);
 }
 

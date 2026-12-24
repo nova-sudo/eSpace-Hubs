@@ -11,6 +11,12 @@ import { readSide, restartsBetween, weeksBetween } from "./compare-weeks";
 
 const WEEKS = 8;
 
+/** The store counts a failed load as fetched, so an error with nothing saved comes first. */
+export function trendState({ fetched, othersReady, error, saved }) {
+  if (error && saved === 0) return "failed";
+  return fetched && othersReady ? "ready" : "loading";
+}
+
 /** The newest eight saved weeks, or the eight around an older marked one. Newest first, like the store. */
 function windowOf(snapshots, markWeek) {
   const at = snapshots.findIndex((s) => s.week === markWeek);

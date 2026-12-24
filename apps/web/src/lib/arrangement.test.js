@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   EMPTY, addCard, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
+  revealPage, subscribeReveal,
   setMovedFrom, setSuggestion,
 } from "./arrangement.js";
 
@@ -56,8 +57,8 @@ test("only a carried move survives a change of page", () => {
   start();
   assert.equal(arriveOnPage().to, "2026-12-03");
   assert.equal(isShowing(getArrangement()), false);
-  start(); carrySuggestion();
-  assert.equal(arriveOnPage(), null);
+  start(); carrySuggestion("/dev/plan");
+  assert.equal(arriveOnPage("/dev/plan"), null);
   assert.deepEqual([getArrangement().focus, getArrangement().pieces, getArrangement().suggestion.to], [[], [], "2026-12-03"]);
   assert.equal(arriveOnPage().to, "2026-12-03"); // carried once
 });
@@ -88,4 +89,25 @@ test("a move that is being saved is not reported as dropped", () => {
   clearArrangement();
   applyArrangement(() => saving);
   assert.equal(arriveOnPage(), null);
+});
+
+test("a move carried to Plan is dropped, and said so, when the person ends up elsewhere", () => {
+  clearArrangement();
+  applyArrangement((s) => arrange(s, { turnId: "t", content: arr({ pieces: [move("a1", "2026-12-03")] }) }));
+  carrySuggestion("/dev/plan");
+  assert.equal(arriveOnPage("/dev/evidence").to, "2026-12-03");
+  assert.equal(isShowing(getArrangement()), false);
+});
+
+test("showing the page underneath keeps a waiting move only when asked to, and tells the shell what was dropped", () => {
+  const told = [];
+  const off = subscribeReveal((dropped) => told.push(dropped?.to ?? null));
+  const start = () => { clearArrangement(); applyArrangement((s) => arrange(s, { turnId: "t", content: arr({ focus: ["g1"], pieces: [move("a1", "2026-12-03")] }) })); };
+  start(); revealPage({ keepMove: true });
+  assert.deepEqual([getArrangement().focus, getArrangement().pieces, getArrangement().suggestion.to], [[], [], "2026-12-03"]);
+  start(); revealPage();
+  assert.equal(isShowing(getArrangement()), false);
+  start(); setSuggestion({ status: "saving" }); revealPage();
+  assert.deepEqual(told, [null, "2026-12-03", null]);
+  off();
 });
