@@ -53,6 +53,9 @@ export function LeadTimeWidget({
     !needsScope && !isLoading && !error && medianMin != null
       ? {
           value: `${formatMin(medianMin)} median · n=${n}`,
+          // The median in minutes, for snapshots (the text above has no one
+          // unit). Not `score`: the tier grader reads that as a percentage.
+          minutes: medianMin,
           statusTone: hit === true ? "ok" : hit === false ? "warn" : "accent",
           statusLabel: hit === true ? "on target" : hit === false ? "above target" : "tracked",
           provenance,

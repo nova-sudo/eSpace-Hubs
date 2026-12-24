@@ -437,7 +437,7 @@ export async function captureWeeklySnapshots(now: Date): Promise<void> {
           return Number.isFinite(n) ? s + n : s;
         }, 0);
         const weekContribution =
-          spec.widget === "counter" ? numericSum : entries.length;
+          spec.widget === "COUNTER" ? numericSum : entries.length;
         const target =
           manual?.target &&
           typeof manual.target.op === "string" &&

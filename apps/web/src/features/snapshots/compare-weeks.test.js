@@ -187,6 +187,15 @@ test("a side without a number says why", () => {
   assert.equal(change(reading(5), reading(3), { widget: "LEAD_TIME" }).text, "Cannot compare, the unit was not saved");
 });
 
+test("lead time saved in minutes is compared, and a week without the unit is not", () => {
+  const min = (n) => reading(n, { unit: "min" });
+  const lead = { widget: "LEAD_TIME" };
+  const row = change(min(125), min(95), lead);
+  assert.equal(row.text, "−30 min");
+  assert.equal(row.comparable, true);
+  assert.equal(change(reading(2), min(95), lead).text, "Cannot compare, the unit was not saved");
+});
+
 test("the server job's entry counts are never mistaken for readings", () => {
   const logged = (n) => reading(null, { weekContribution: n });
   assert.equal(change(logged(2), reading(4), { widget: "SCALE" }).text, "Cannot compare, week 1 only counted entries");

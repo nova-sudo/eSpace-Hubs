@@ -29,6 +29,8 @@ const goalReadingSchema = z.object({
   target: targetSchema.nullable(),
   windowMet: z.boolean().nullable(),
   onPace: z.boolean().nullable(),
+  // Unit of `cumulative` where the kind alone doesn't say it (lead time: "min").
+  unit: z.string().min(1).max(16).optional(),
 });
 
 export const upsertSnapshotSchema = z.object({

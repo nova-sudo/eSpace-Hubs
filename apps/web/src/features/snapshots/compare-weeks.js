@@ -188,7 +188,8 @@ const KIND = {
   [K.DEFECT_RATE]: { ...PERCENT, better: "lower" },
   [K.RESTORE_TIME]: { unit: " min", better: "lower" },
   [K.DEPLOY_FREQUENCY]: { noun: "deploy", better: "higher" },
-  // Frozen from a sentence like "2h 5m": the leading number has lost its unit.
+  // Older captures froze a sentence like "2h 5m": the leading number lost its
+  // unit. Captures that carry `unit: "min"` hold the median in minutes.
   [K.LEAD_TIME]: { better: "lower", unitLost: true },
   [K.BUILD_PASS_RATE]: { ...PERCENT, better: "higher" },
   [K.CODE_RUBRIC]: { noun: "merged PR" },
@@ -265,6 +266,9 @@ function deltaText(delta, spec) {
  *   empty    the goal was on record that week, with no number yet
  *   missing  the week holds nothing for this goal
  */
+/** A reading of a kind whose old captures lost their unit, saved with minutes. */
+const hasMinutes = (reading, spec) => Boolean(formatFor(spec).unitLost) && reading?.unit === "min";
+
 export function readSide(snapshot, goalId, spec) {
   const reading = snapshot?.goalReadings?.[goalId];
   if (!reading) return { state: "missing", value: null, text: "Not captured", tone: "neutral", reading: null };
@@ -273,7 +277,7 @@ export function readSide(snapshot, goalId, spec) {
     return {
       state: "value",
       value: reading.cumulative,
-      text: readingText(reading.cumulative, spec),
+      text: hasMinutes(reading, spec) ? `${round1(reading.cumulative)} min` : readingText(reading.cumulative, spec),
       tone: met === true ? "mint" : reading.onPace === true ? "sky" : met === false ? "peach" : "neutral",
       standing: met === true ? "On target" : reading.onPace === true ? "On pace" : met === false ? "Below target" : null,
       reading,
@@ -325,7 +329,8 @@ export function goalChange({ a, b, older, newer, spec, better, names }) {
   if (a.value == null) return none(`Cannot compare, ${whyNot(a, older, spec, names.older)}`);
   if (b.value == null) return none(`Cannot compare, ${whyNot(b, newer, spec, names.newer)}`);
   const f = formatFor(spec);
-  if (f.unitLost) return none("Cannot compare, the unit was not saved");
+  const minutes = hasMinutes(a.reading, spec) && hasMinutes(b.reading, spec);
+  if (f.unitLost && !minutes) return none("Cannot compare, the unit was not saved");
 
   // A running total starts over with its window: 30 PRs last quarter against
   // 2 in this one is not a fall. Without the tracker's kind, assume the same.
@@ -346,7 +351,7 @@ export function goalChange({ a, b, older, newer, spec, better, names }) {
     delta,
     dir: changeDirection(delta, better),
     share: Math.min(1, Math.max(0.12, Math.abs(delta) / scale)),
-    text: `${deltaText(delta, spec)}${flip}`,
+    text: `${minutes ? `${delta > 0 ? "+" : "−"}${Math.abs(delta)} min` : deltaText(delta, spec)}${flip}`,
   };
 }
 

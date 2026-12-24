@@ -10,6 +10,7 @@ export {
   updateL1,
   updateL2,
   readGoals,
+  getGoalsState,
   replaceGoals,
   clearGoals,
   loadTestGoals,
