@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  EMPTY, addCard, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
+  setMovedFrom, setSuggestion,
+} from "./arrangement.js";
+
+const arr = (over) => ({ focus: [], pieces: [], keep_cards: false, ...over });
+const move = (id, to) => ({ kind: "plan_action", action_id: id, move_to: to });
+const card = (id) => ({ id, kind: "view", content: {} });
+const keys = (s) => s.pieces.map((p) => p.key);
+
+test("an arrangement replaces goals and app pieces, and earlier cards unless kept", () => {
+  let s = addCard(arrange(EMPTY, { turnId: "t1", content: arr({ focus: ["g1"] }) }), { turnId: "t1", part: card("c1") });
+  assert.deepEqual(keys(s), ["card:c1"]);
+  const next = arr({ focus: ["g2"], pieces: [{ kind: "weekly_trend", goal_id: "g2" }] });
+  assert.deepEqual(keys(arrange(s, { turnId: "t2", content: next })), ["trend:g2"]);
+  assert.deepEqual(keys(arrange(s, { turnId: "t2", content: { ...next, keep_cards: true } })), ["trend:g2", "card:c1"]);
+  assert.deepEqual(arrange(s, { turnId: "t2", content: next }).focus, ["g2"]);
+});
+
+test("a card of the same answer stays, whichever came first", () => {
+  const s = addCard(EMPTY, { turnId: "t1", part: card("c1") });
+  assert.deepEqual(keys(arrange(s, { turnId: "t1", content: arr({ pieces: [move("a1")] }) })), ["plan:a1", "card:c1"]);
+});
+
+test("a fourth piece sends the oldest away, but not a used card or a waiting move", () => {
+  const add = (s, id) => addCard(s, { turnId: id, part: card(id) });
+  let s = ["c1", "c2", "c3", "c4"].reduce(add, EMPTY);
+  assert.deepEqual(keys(s), ["card:c2", "card:c3", "card:c4"]);
+  s = add({ ...s, used: ["card:c2"] }, "c5");
+  assert.deepEqual(keys(s), ["card:c2", "card:c4", "card:c5"]);
+  const m = arrange(EMPTY, { turnId: "t", content: arr({ pieces: [move("a1", "2026-12-03")] }) });
+  assert.deepEqual(keys(["c1", "c2", "c3"].reduce(add, m)), ["plan:a1", "card:c2", "card:c3"]);
+  const all = { ...["c1", "c2", "c3"].reduce(add, EMPTY), used: ["card:c1", "card:c2", "card:c3"] };
+  assert.equal(add(all, "c4").pieces.length, 4);
+});
+
+test("a used card outlives a new arrangement", () => {
+  const s = { ...addCard(EMPTY, { turnId: "t1", part: card("c1") }), used: ["card:c1"] };
+  assert.deepEqual(keys(arrange(s, { turnId: "t2", content: arr({ focus: ["g1"] }) })), ["card:c1"]);
+});
+
+test("a move is replaced by another date, dropped by another arrangement, kept by a card", () => {
+  const s = arrange(EMPTY, { turnId: "t1", content: arr({ pieces: [move("a1", "2026-12-03")] }) });
+  assert.deepEqual(s.suggestion, { actionId: "a1", to: "2026-12-03", from: undefined, status: "waiting" });
+  const again = arrange({ ...s, suggestion: { ...s.suggestion, from: "2026-11-26" } }, { turnId: "t2", content: arr({ pieces: [move("a1", "2026-12-10")] }) });
+  assert.deepEqual([again.suggestion.to, again.suggestion.from, again.notice], ["2026-12-10", "2026-11-26", null]);
+  const other = arrange(s, { turnId: "t2", content: arr({ focus: ["g1"] }) });
+  assert.deepEqual([other.suggestion, other.notice], [null, { dropped: "2026-12-03" }]);
+  assert.equal(addCard(s, { turnId: "t2", part: card("c1") }).suggestion.to, "2026-12-03");
+});
+
+test("only a carried move survives a change of page", () => {
+  const start = () => { clearArrangement(); applyArrangement((s) => arrange(s, { turnId: "t", content: arr({ focus: ["g1"], pieces: [move("a1", "2026-12-03")] }) })); };
+  start();
+  assert.equal(arriveOnPage().to, "2026-12-03");
+  assert.equal(isShowing(getArrangement()), false);
+  start(); carrySuggestion();
+  assert.equal(arriveOnPage(), null);
+  assert.deepEqual([getArrangement().focus, getArrangement().pieces, getArrangement().suggestion.to], [[], [], "2026-12-03"]);
+  assert.equal(arriveOnPage().to, "2026-12-03"); // carried once
+});
+
+test("the agent is told what is showing, and that a move isn't saved", () => {
+  assert.equal(describeShowing(EMPTY), null);
+  const s = arrange(EMPTY, { turnId: "t", content: arr({ focus: ["g1"], pieces: [move("a1", "2026-12-03")] }) });
+  const text = describeShowing(s);
+  for (const part of ["g1", "a1", "2026-12-03", "not saved"]) assert.ok(text.includes(part), part);
+});
+
+test("where a move came from is noted once, and a failed save keeps the move", () => {
+  clearArrangement();
+  applyArrangement((s) => arrange(s, { turnId: "t", content: arr({ pieces: [move("a1", "2026-12-03")] }) }));
+  setMovedFrom("2026-11-26");
+  setMovedFrom("2026-12-01");
+  assert.equal(getArrangement().suggestion.from, "2026-11-26");
+  setSuggestion({ status: "failed" });
+  assert.deepEqual(getArrangement().suggestion, { actionId: "a1", to: "2026-12-03", from: "2026-11-26", status: "failed" });
+  setSuggestion(null);
+  assert.deepEqual([getArrangement().suggestion, getArrangement().pieces.length], [null, 1]);
+});
