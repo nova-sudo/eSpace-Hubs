@@ -48,10 +48,10 @@ to close the box. On every other page the logo sits at the bottom left
 and works the same way, and the agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
 
-On a wide screen, once you have asked something the chat becomes the left
-third of the page, and what the agent shows takes the other two thirds, in
-place of the page. Click the logo to get the page back; **Show this again**
-under an earlier answer brings its card back. On a phone the answer and its
+A plain answer stays in the box. On a wide screen, when the agent has
+something to show (a chart, a goal, a form to fill), the chat becomes the
+left third of the page and what it shows takes the other two thirds, in
+place of the page. Click the logo to get the page back. On a phone the answer and its
 cards stay together in the box.
 
 - **It asks before it changes anything.** You see exactly what will be

@@ -77,8 +77,7 @@ function AppShellInner({ children, hideFooter, quiet }) {
             (dev) so it never surfaces in admin/qa/manager. */}
         {tracksSnapshots && !quiet ? <BackfillBannerGate /> : null}
         <Header />
-        {/* `agent-page`: moves aside for the agent's chat column (globals.css). */}
-        <div className="agent-page">{children}</div>
+        <div>{children}</div>
         {hideFooter ? null : (
           <PageWidth>
             <Footer />

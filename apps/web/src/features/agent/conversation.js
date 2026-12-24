@@ -152,12 +152,16 @@ export function currentStep(turn) {
 export const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
 
 /**
- * Where the conversation stands beside what it shows, this is the exchange
- * whose cards are shown: the one that was picked, else the newest that has any.
+ * The exchange whose cards take the page beside the chat, or null when there
+ * is nothing to show and the chat stays a box over the page: the one the
+ * person picked, else the newest exchange if it brought a card. A plain
+ * answer therefore gives the page back.
  */
 export function stageTurn(turns, pickedId = null) {
-  const withCards = turns.filter((t) => t.parts.some(isCard));
-  return withCards.find((t) => t.id === pickedId) ?? withCards.at(-1) ?? null;
+  const hasCards = (t) => Boolean(t) && t.parts.some(isCard);
+  const picked = turns.find((t) => t.id === pickedId);
+  if (hasCards(picked)) return picked;
+  return hasCards(turns.at(-1)) ? turns.at(-1) : null;
 }
 
 /**

@@ -7,10 +7,10 @@
  * logo survives a change of page and can travel, a spoken answer is heard to
  * its end, and a half-typed message is still there on the next page.
  *
- * The logo toggles the dock. On a wide screen an open conversation is not a
- * panel over the page but part of it: the chat takes the left third, the page
- * moves into the other two thirds, and what the agent shows lies over the
- * page there (features/agent AgentStage). Where the page itself is the conversation
+ * The logo toggles the dock. On a wide screen, when the agent has something
+ * to show (a card, a chart, a form), the conversation takes the page: the
+ * chat is the left third and what is shown the other two thirds
+ * (features/agent AgentStage). A plain answer stays in the dock. Where the page itself is the conversation
  * (features/agent AgentHome) there is no dock, and the logo leads to its input.
  */
 
@@ -85,9 +85,9 @@ function Presence({ home }) {
   const dock = useRef(null);
   const open = wanted && !onPage;
   const wide = useWide();
-  const split = open && wide && turns.length > 0;
+  // Only something to show splits the page; a plain answer stays in the dock.
   const stagedId = useStagedTurnId();
-  const staging = split && Boolean(stageTurn(turns, stagedId));
+  const split = open && wide && Boolean(stageTurn(turns, stagedId));
 
   useSpokenAnswers();
   useArrival();
@@ -101,14 +101,6 @@ function Presence({ home }) {
     reading: open || onPage,
   });
 
-  // The page makes room for the chat column (globals.css, `.agent-page`).
-  useEffect(() => {
-    if (!split) return undefined;
-    document.documentElement.dataset.agentSplit = "true";
-    return () => {
-      delete document.documentElement.dataset.agentSplit;
-    };
-  }, [split]);
   const state = logoState({ page, listening, running: turns.at(-1)?.status === "running" });
 
   // The dock grows out of, and folds back into, wherever the logo is now.
@@ -139,7 +131,7 @@ function Presence({ home }) {
       if (!layer || layer === dock.current) close();
     };
     const onDown = (e) => {
-      // Beside the page the chat stays while the person works in the page.
+      // Split, the chat and what it shows are the page: there is no outside to press.
       if (split) return;
       if (!dock.current?.contains(e.target) && !logo.current?.contains(e.target)) toggle(false);
     };
@@ -167,7 +159,7 @@ function Presence({ home }) {
   return (
     <div className="no-print">
       <div className="agent-scrim" data-open={open && !split} aria-hidden="true" />
-      <section className="agent-stage" data-open={staging} inert={!staging || undefined} aria-label="What the agent is showing">
+      <section className="agent-stage" data-open={split} inert={!split || undefined} aria-label="What the agent is showing">
         {used && split ? <AgentStage /> : null}
       </section>
       <div

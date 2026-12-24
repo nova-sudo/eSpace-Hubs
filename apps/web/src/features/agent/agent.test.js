@@ -123,11 +123,15 @@ test("the open page and goal are read from the address and sent with the run", (
   assert.equal("page" in runInput(c, { runId: "r", hub: "dev" }).forwardedProps, false);
 });
 
-test("beside the chat, the newest exchange with a card is shown, or the one picked", () => {
+test("the page splits only for an exchange that shows a card, or one picked again", () => {
   const turn = (id, kinds) => ({ id, parts: kinds.map((kind, i) => ({ id: `${id}${i}`, kind })) });
-  const turns = [turn("a", ["text", "view"]), turn("b", ["mcp-apps"]), turn("c", ["text", "choices"])];
-  assert.equal(stageTurn(turns).id, "b");
-  assert.equal(stageTurn(turns, "a").id, "a");
-  assert.equal(stageTurn(turns, "c").id, "b");
-  assert.equal(stageTurn([turn("c", ["text"])]), null);
+  const a = turn("a", ["text", "view"]);
+  const b = turn("b", ["mcp-apps"]);
+  const c = turn("c", ["text", "choices"]);
+  assert.equal(stageTurn([a, b]).id, "b");
+  assert.equal(stageTurn([a, b], "a").id, "a");
+  assert.equal(stageTurn([a, b, c]), null);
+  assert.equal(stageTurn([a, b, c], "a").id, "a");
+  assert.equal(stageTurn([a, b, c], "c"), null);
+  assert.equal(stageTurn([]), null);
 });
