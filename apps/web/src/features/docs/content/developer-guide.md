@@ -48,6 +48,12 @@ to close the box. On every other page the logo sits at the bottom left
 and works the same way, and the agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
 
+On a wide screen, once you have asked something the chat becomes the left
+third of the page, and what the agent shows takes the other two thirds, in
+place of the page. Click the logo to get the page back; **Show this again**
+under an earlier answer brings its card back. On a phone the answer and its
+cards stay together in the box.
+
 - **It asks before it changes anything.** You see exactly what will be
   saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
   a form or card save directly, because you pressed them yourself.

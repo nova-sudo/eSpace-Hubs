@@ -148,7 +148,17 @@ export function currentStep(turn) {
   return last?.kind === "step" ? last.title : null;
 }
 
-const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
+/** What the agent brings forward to look at, as opposed to what it says. */
+export const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
+
+/**
+ * Where the conversation stands beside what it shows, this is the exchange
+ * whose cards are shown: the one that was picked, else the newest that has any.
+ */
+export function stageTurn(turns, pickedId = null) {
+  const withCards = turns.filter((t) => t.parts.some(isCard));
+  return withCards.find((t) => t.id === pickedId) ?? withCards.at(-1) ?? null;
+}
 
 /**
  * The parts in the order they are shown. The agent can only comment on a card

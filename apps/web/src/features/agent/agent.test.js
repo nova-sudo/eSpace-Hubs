@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, stageTurn, startTurn, stopTurn } from "./conversation.js";
 import { modesFor } from "./agent-modes.js";
 import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
@@ -121,4 +121,13 @@ test("the open page and goal are read from the address and sent with the run", (
   const c = startTurn(emptyConversation("t1"), { id: "u1", text: "Fill this in" });
   assert.deepEqual(runInput(c, { runId: "r", hub: "dev", ...pageContext("/dev/goals/g_12") }).forwardedProps, { hub: "dev", timeZone: undefined, voice: false, page: "goal", goalId: "g_12" });
   assert.equal("page" in runInput(c, { runId: "r", hub: "dev" }).forwardedProps, false);
+});
+
+test("beside the chat, the newest exchange with a card is shown, or the one picked", () => {
+  const turn = (id, kinds) => ({ id, parts: kinds.map((kind, i) => ({ id: `${id}${i}`, kind })) });
+  const turns = [turn("a", ["text", "view"]), turn("b", ["mcp-apps"]), turn("c", ["text", "choices"])];
+  assert.equal(stageTurn(turns).id, "b");
+  assert.equal(stageTurn(turns, "a").id, "a");
+  assert.equal(stageTurn(turns, "c").id, "b");
+  assert.equal(stageTurn([turn("c", ["text"])]), null);
 });
