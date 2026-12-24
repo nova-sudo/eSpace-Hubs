@@ -1,6 +1,6 @@
 "use client";
 
-/** The two cards on the goals map: an objective, and a goal under it. */
+/** The cards on the goals map: an objective, a goal under it, and a goal stepped back. */
 
 import Link from "next/link";
 import { Badge } from "@/components/ui";
@@ -80,14 +80,54 @@ export function ObjectiveCard({ row, pressed, onToggle, addHref, style, classNam
   );
 }
 
+function readinessOf({ spec, status }) {
+  return status.status === GOAL_STATUS.NEEDS_SETUP ? goalReadiness(spec, isContextComplete(spec)) : null;
+}
+
+/** Where a goal stands, in the words every goal card uses. */
+export function standsFor(item) {
+  const readiness = readinessOf(item);
+  return standsLine(item, { hint: readiness ? readinessHint(readiness) : "", reading: item.reading });
+}
+
+/** A goal's status, and its tier once it has one. */
+export function GoalTags({ item }) {
+  const { status, invalidSpec } = item;
+  const readiness = readinessOf(item);
+  return (
+    <>
+      <Tag tone={invalidSpec ? "peach" : status.tone} title={status.description}>
+        {invalidSpec ? "Tracker data invalid" : (readiness && readinessShortLabel(readiness)) || status.label}
+      </Tag>
+      {status.tier ? <Tag tone={tierTone(status.tier)}>{TIER_LABELS[status.tier]}</Tag> : null}
+    </>
+  );
+}
+
+/** A goal the agent's answer isn't about: its title and status in one small row. */
+export function MiniGoalCard({ item, href, style }) {
+  const title = goalTitle(item);
+  return (
+    <Link href={href} data-goal-row={item.goal.id} title={title} style={style} className={cn(CARD, "px-3.5 py-2", REST)}>
+      <span className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ background: item.invalidSpec ? "var(--peach-text)" : toneColor(item.status.tone) }}
+        />
+        <span className="truncate text-[13px] font-bold text-fg">{title}</span>
+      </span>
+      <span className="truncate pl-4 text-[12px] text-muted-fg">{item.invalidSpec ? "Tracker data invalid" : item.status.label}</span>
+    </Link>
+  );
+}
+
 /** A goal: where it stands in two lines, and its tags. Opens the goal's page. */
 export function GoalCard({ item, href, compact = false, style, className, fly = true }) {
-  const { goal, spec, status, invalidSpec, reading } = item;
+  const { goal, status, invalidSpec } = item;
   const title = goalTitle(item);
   const behind = status.status === GOAL_STATUS.BEHIND;
-  const setup = status.status === GOAL_STATUS.NEEDS_SETUP;
-  const readiness = setup ? goalReadiness(spec, isContextComplete(spec)) : null;
-  const stands = standsLine(item, { hint: readiness ? readinessHint(readiness) : "", reading });
+  const stands = standsFor(item);
   return (
     <Link
       href={href}
@@ -120,10 +160,7 @@ export function GoalCard({ item, href, compact = false, style, className, fly = 
         {stands}
       </span>
       <span className="mt-2 flex min-w-0 gap-1">
-        <Tag tone={invalidSpec ? "peach" : status.tone} title={status.description}>
-          {invalidSpec ? "Tracker data invalid" : (readiness && readinessShortLabel(readiness)) || status.label}
-        </Tag>
-        {status.tier ? <Tag tone={tierTone(status.tier)}>{TIER_LABELS[status.tier]}</Tag> : null}
+        <GoalTags item={item} />
       </span>
     </Link>
   );

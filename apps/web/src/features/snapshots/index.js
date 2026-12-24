@@ -36,3 +36,4 @@ export { useBackfill } from "./use-backfill";
 export { synthesiseWeek } from "./synthesise-week";
 export { BackfillBanner } from "./backfill-banner";
 export { hasSnapshotThisWeek } from "./this-week";
+export { WeeklyTrendPiece } from "./weekly-trend-piece";

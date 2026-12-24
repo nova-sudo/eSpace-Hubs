@@ -48,12 +48,21 @@ to close the box. On every other page the logo sits at the bottom left
 and works the same way, and the agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
 
-A plain answer stays in the box. On a wide screen, when the agent has
-something to show (a chart, a goal, a form to fill), the chat becomes the
-left third of the page and what it shows takes the other two thirds, in
-place of the page. Click the logo to get the page back. On a phone the answer and its
-cards stay together in the box.
+A plain answer stays in the box. When the agent has something to show, the
+page itself makes room for it. On Home the goals it is about come forward,
+the others step back into one row, and what it brings (an action from your
+plan, a goal's weeks, a form to fill) flies out of the logo and joins its
+goal. On other pages it covers the page, and on a phone it stays in the box.
+Press **Put it back**, or Esc, to get the page back as you left it. A second
+Esc closes the box.
 
+- **Moving an action in your plan.** Ask for another date and the action
+  shows on it, marked with where it came from and "Not saved yet". Press
+  **Keep** to save it to your plan or **Undo** to drop it. Nothing is saved
+  until you press Keep, and typing "keep it" doesn't count. **Open in Plan**
+  takes the suggestion along; leaving the page any other way drops it.
+- **Earlier questions.** The box shows one question and its answer.
+  **Earlier** lists the others from this tab; pick one to see it again.
 - **It asks before it changes anything.** You see exactly what will be
   saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
   a form or card save directly, because you pressed them yourself.
@@ -63,7 +72,7 @@ cards stay together in the box.
   it to Google) to turn it into text.
 - **Keys.** `/` opens the box from any page, Shift+Enter starts a new line,
   Esc stops the answer.
-- **Start over** clears the conversation. It is kept only in this browser
+- **Start over**, under **Earlier**, clears the conversation. It is kept only in this browser
   tab, until you close the tab or sign out.
 
 ### The pages

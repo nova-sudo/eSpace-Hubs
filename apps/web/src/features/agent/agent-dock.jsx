@@ -1,85 +1,98 @@
 "use client";
 
 /**
- * What is inside the dock that opens out of the logo: the conversation so far,
- * scrolling in place, and the input under it. The panel itself (where it sits,
- * how it opens and closes) belongs to the shell's agent-presence.jsx.
+ * What is inside the dock that opens out of the logo: the current exchange,
+ * what can be done with the thing the agent put on the page, and the input.
+ * It isn't a chat log: earlier questions are behind the history button.
  *
- * `split`: the panel is the left third of the page and the cards are shown
- * beside it (agent-stage.jsx), so here they are left out of the exchanges.
+ * The panel itself (where it sits, how it opens and closes) and everything on
+ * the page belong to the shell's agent-presence.jsx, which hands over
+ *   suggestion  a move waiting: `{ ready, saving, onUndo, onKeep }`, or null
+ *   onPutBack   gives the page back, or null when nothing is showing
+ *   notice      a line about what just happened to a suggestion
+ *   inDock      the pieces, where the page has no room for them
  */
 
-import { useEffect, useRef } from "react";
-import { Plus } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { History } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { stageTurn } from "./conversation";
-import { pickStagedTurn, useStagedTurnId } from "./presence-flags";
+import { applyArrangement, getArrangement } from "@/lib/arrangement";
+import { replayTurn, shownExchange } from "./conversation";
+import { Exchange } from "./exchange";
+import { HistoryList } from "./history-list";
+import { showExchange, useShownExchangeId } from "./presence-flags";
 import { PromptBar } from "./prompt-bar";
-import { Turn } from "./turn";
 import { useAgent } from "./use-agent";
 
-export function AgentDock({ open, split = false }) {
-  const { hub, turns, latest, busy, asked, say, answer, again, stop, reset } = useAgent();
-  const list = useRef(null);
-  const latestRef = useRef(null);
-  const staged = stageTurn(turns, useStagedTurnId());
+export function AgentDock({ open, suggestion = null, onPutBack = null, notice = null, inDock = null }) {
+  const { hub, turns, latest, busy, say, answer, again, stop, reset } = useAgent();
+  const [listing, setListing] = useState(false);
+  const shown = shownExchange(turns, useShownExchangeId());
+  const opener = useRef(null);
+  // The picked row goes with the list, so the focus goes back to what opened it.
+  const closeList = useCallback(() => {
+    setListing(false);
+    opener.current?.focus({ preventScroll: true });
+  }, []);
 
-  // Each exchange starts at the top of the panel; earlier ones are a scroll up.
-  useEffect(() => {
-    if (!latest?.id || !latestRef.current) return;
-    list.current?.scrollTo({
-      top: latestRef.current.offsetTop,
-      behavior: asked.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
-    });
-  }, [latest?.id, asked, split]);
-
-  const startOver = (
-    <div className={cn("flex justify-end", split ? "min-h-[76px] items-center" : "mt-1")}>
-      <Button variant="ghost" size="sm" onClick={reset}>
-        <Plus size={14} aria-hidden="true" />
-        Start over
-      </Button>
-    </div>
-  );
+  const pick = (turn) => {
+    closeList();
+    if (turn.id === shown?.id) return;
+    const waiting = getArrangement().suggestion;
+    showExchange(turn.id);
+    applyArrangement(() => ({ ...replayTurn(turn), notice: waiting?.status === "waiting" ? { dropped: waiting.to } : null }));
+  };
+  const startOver = () => {
+    closeList();
+    reset();
+  };
+  const ask = (...args) => {
+    const sent = say(...args);
+    if (sent) setListing(false);
+    return sent;
+  };
 
   return (
     <>
-      {turns.length ? (
-        <>
-          {/* Cards in the conversation are white on the page; here the well behind them is the page's grey. */}
-          <div
-            ref={list}
-            tabIndex={0}
-            role="group"
-            aria-label="Conversation with the agent"
-            className={cn(
-              "relative overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-bg px-3 sm:px-4",
-              split ? "min-h-0 flex-1" : "agent-turns",
-              !split && turns.length > 1 && "is-long",
-            )}
-          >
-            {turns.map((t) => (
-              <div key={t.id} ref={t === latest ? latestRef : undefined} className={cn("py-4", !split && t === latest && turns.length > 1 && "is-latest")}>
-                <Turn
-                  turn={t}
-                  latest={t === latest}
-                  onSay={say}
-                  onAnswer={answer}
-                  onRetry={again}
-                  aside={split}
-                  staged={t === staged}
-                  onStage={() => pickStagedTurn(t.id)}
-                />
-              </div>
-            ))}
-          </div>
-          {split ? null : startOver}
-        </>
+      {listing ? (
+        <HistoryList turns={turns} shownId={shown?.id} disabled={busy} onPick={pick} onStartOver={startOver} onClose={closeList} />
       ) : null}
-      <PromptBar hub={hub} onSend={say} onStop={stop} busy={busy} active={open} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
-      {/* The logo stands at the left end of this row. */}
-      {split ? startOver : null}
+      {shown || inDock ? (
+        <Exchange turn={shown} latest={shown === latest} hidden={listing} inDock={inDock} onSay={ask} onAnswer={answer} onRetry={again} />
+      ) : null}
+      {turns.length || onPutBack ? (
+        <div className="mt-2 flex min-h-11 flex-wrap items-center gap-1.5 sm:gap-2">
+          {/* The logo stands here while something is on the page (agent-presence.jsx). */}
+          {onPutBack ? <span data-logo-slot="" aria-hidden="true" className="h-[52px] w-[52px] shrink-0" /> : null}
+          {suggestion ? (
+            <>
+              {/* Two short lines on a phone, so the row stays one row. */}
+              <span className="text-[13.5px] font-bold leading-[1.25] max-sm:w-[68px]">Not saved yet</span>
+              <Button variant="soft" size="lg" disabled={suggestion.saving} onClick={suggestion.onUndo}>
+                Undo
+              </Button>
+              <Button size="lg" disabled={!suggestion.ready || suggestion.saving} onClick={suggestion.onKeep}>
+                {suggestion.saving ? "Saving…" : "Keep"}
+              </Button>
+            </>
+          ) : onPutBack ? (
+            <Button variant="soft" size="lg" onClick={onPutBack}>
+              Put it back
+            </Button>
+          ) : null}
+          <p role="status" className={cn("min-w-0 flex-1 text-[13px] text-muted-fg", notice && "max-sm:order-last max-sm:basis-full")}>
+            {notice}
+          </p>
+          {turns.length ? (
+            <Button ref={opener} variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
+              <History size={16} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Earlier</span>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <PromptBar hub={hub} onSend={ask} onStop={stop} busy={busy} active={open} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
     </>
   );
 }

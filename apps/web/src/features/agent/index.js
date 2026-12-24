@@ -1,14 +1,15 @@
 /**
  * The agent. One conversation per tab, shown in the shell's dock
- * (components/shell/agent-presence.jsx) or as a whole page (AgentHome). On a
- * wide screen, when the agent has something to show, the chat takes the left
- * third of the page and what is shown (AgentStage) the rest.
+ * (components/shell/agent-presence.jsx), one exchange at a time, or as a whole
+ * page (AgentHome). What it shows goes on the page itself: this feature turns
+ * a run's events into the page's arrangement (lib/arrangement.js), and the
+ * shell and the pages draw it.
  * Which hubs have it is decided in features/hubs (agent-home.js).
  */
 export { AgentHome } from "./agent-home";
 export { AgentDock } from "./agent-dock";
-export { AgentStage } from "./agent-stage";
-export { stageTurn } from "./conversation";
-export { useConversation } from "./agent-store";
-export { useAgentListening, useConversationOnPage, useStagedTurnId } from "./presence-flags";
+export { CardPiece } from "./card-piece";
+export { shownExchange } from "./conversation";
+export { noteFromPage, useConversation } from "./agent-store";
+export { exchangeAfterLeaving, showExchange, useAgentListening, useConversationOnPage, useShownExchangeId } from "./presence-flags";
 export { useSpokenAnswers } from "./use-spoken-answers";

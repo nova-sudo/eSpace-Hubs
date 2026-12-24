@@ -315,6 +315,17 @@ function whyNot(side, snapshot, spec, name) {
 
 const RESTART_CADENCE = { monthly: "month", quarterly: "quarter", yearly: "year" };
 
+/**
+ * The period whose running total started over between two readings ("month",
+ * "quarter", "year"), or null: 30 PRs last quarter against 2 in this one is
+ * not a fall. Without the tracker's kind, assume the same.
+ */
+export function restartsBetween(a, b, spec) {
+  const period = RESTART_CADENCE[b.reading?.cadence];
+  if (!period || a.reading?.cadenceWindow === b.reading.cadenceWindow) return null;
+  return formatFor(spec).restarts || !KIND[spec?.widget] ? period : null;
+}
+
 /** The change between two sides of one goal. `share` (0 to 1) sizes the bar. */
 export function goalChange({ a, b, older, newer, spec, better, names }) {
   const none = (text) => ({ comparable: false, delta: null, dir: 0, share: 0, text });
@@ -332,13 +343,8 @@ export function goalChange({ a, b, older, newer, spec, better, names }) {
   const minutes = hasMinutes(a.reading, spec) && hasMinutes(b.reading, spec);
   if (f.unitLost && !minutes) return none("Cannot compare, the unit was not saved");
 
-  // A running total starts over with its window: 30 PRs last quarter against
-  // 2 in this one is not a fall. Without the tracker's kind, assume the same.
-  const period = RESTART_CADENCE[b.reading.cadence];
-  const known = Boolean(KIND[spec?.widget]);
-  if (period && (f.restarts || !known) && a.reading.cadenceWindow !== b.reading.cadenceWindow) {
-    return none(`New ${period}, the count started over`);
-  }
+  const period = restartsBetween(a, b, spec);
+  if (period) return none(`New ${period}, the count started over`);
 
   const delta = round1(b.value - a.value);
   const was = a.reading.windowMet;

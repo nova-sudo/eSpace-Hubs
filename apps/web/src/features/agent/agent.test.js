@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, stageTurn, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, currentStep, emptyConversation, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { EMPTY } from "../../lib/arrangement.js";
+import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
 import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
@@ -123,15 +125,38 @@ test("the open page and goal are read from the address and sent with the run", (
   assert.equal("page" in runInput(c, { runId: "r", hub: "dev" }).forwardedProps, false);
 });
 
-test("the page splits only for an exchange that shows a card, or one picked again", () => {
-  const turn = (id, kinds) => ({ id, parts: kinds.map((kind, i) => ({ id: `${id}${i}`, kind })) });
-  const a = turn("a", ["text", "view"]);
-  const b = turn("b", ["mcp-apps"]);
-  const c = turn("c", ["text", "choices"]);
-  assert.equal(stageTurn([a, b]).id, "b");
-  assert.equal(stageTurn([a, b], "a").id, "a");
-  assert.equal(stageTurn([a, b, c]), null);
-  assert.equal(stageTurn([a, b, c], "a").id, "a");
-  assert.equal(stageTurn([a, b, c], "c"), null);
-  assert.equal(stageTurn([]), null);
+const shown = (activityType, content, id = "ui1") => ({ type: "ACTIVITY_SNAPSHOT", messageId: id, activityType, content });
+const ARR = { focus: ["g1"], pieces: [{ kind: "plan_action", action_id: "a1", move_to: "2026-12-03" }], keep_cards: false };
+
+test("what the agent shows lands on the page; choices, links and text don't", () => {
+  const s = arrangeFromEvent(EMPTY, "u1", shown("arrange", ARR));
+  assert.deepEqual([s.focus, s.suggestion.to], [["g1"], "2026-12-03"]);
+  assert.equal(arrangeFromEvent(s, "u1", shown("view", { title: "x", blocks: [] }, "v1")).pieces.length, 2);
+  for (const e of [shown("choices", {}), shown("page", {}), { type: "RUN_ERROR", message: "x" }, { type: "RUN_FINISHED" }])
+    assert.equal(arrangeFromEvent(s, "u1", e), s);
+});
+
+test("an earlier answer comes back without offering its move again", () => {
+  const turn = lastTurn(play(asked(), [shown("arrange", ARR), shown("view", { title: "x", blocks: [] }, "v1")]));
+  const s = replayTurn(turn);
+  assert.deepEqual([s.focus, s.pieces.map((p) => p.key), s.suggestion], [["g1"], ["plan:a1", "card:v1"], null]);
+});
+
+test("the next run says what is showing", () => {
+  const input = runInput(asked(), { runId: "r", hub: "dev", showing: "In focus: g1" });
+  assert.deepEqual(input.context.at(-1), { description: "What the page is showing now", value: "In focus: g1" });
+  assert.deepEqual(runInput(asked(), { runId: "r", hub: "dev", showing: null }).context, []);
+});
+
+test("leaving a page keeps an answer that is still coming or waiting", () => {
+  const t = (status) => ({ id: "u1", status });
+  assert.deepEqual(["running", "waiting", "done", "error"].map((s) => exchangeAfterLeaving(t(s))), ["u1", "u1", null, null]);
+});
+
+test("the dock shows the exchange asked for, or one that isn't finished", () => {
+  const t = (id, status) => ({ id, status });
+  assert.equal(shownExchange([t("a", "done"), t("b", "done")], "a").id, "a");
+  assert.equal(shownExchange([t("a", "done"), t("b", "done")], null), null);
+  assert.equal(shownExchange([t("a", "done"), t("b", "waiting")], null).id, "b");
+  assert.equal(shownExchange([], null), null);
 });

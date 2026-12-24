@@ -7,8 +7,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, PageContainer, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useFlyIn, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
+import { setMovedFrom } from "@/lib/arrangement";
+import { findAction, withMove } from "./move-action";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
 import { PlanEditor } from "./plan-editor-view";
@@ -47,6 +49,14 @@ export function CompletionPlanPage() {
     changeRef.current?.focus();
   }, [editing]);
   const ticks = usePlanTicks({ goals: page?.goals ?? [], onTicked: ticked, reload });
+  // A move the agent suggested, brought along by "Open in Plan".
+  const { suggestion } = useArrangement();
+  const moving = findAction(ticks.goals, suggestion?.actionId)?.action;
+  const move = moving && !moving.done ? suggestion : null;
+  const movingFrom = moving ? (moving.due ?? null) : undefined;
+  useEffect(() => {
+    if (move && move.from === undefined) setMovedFrom(movingFrom);
+  }, [move, movingFrom]);
   const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
   if (view === "loading") {
     return (
@@ -104,7 +114,7 @@ export function CompletionPlanPage() {
               onCancel={view === "checklist" ? stop : null}
             />
           ) : view === "checklist" ? (
-            <PlanTimeline goals={ticks.goals} hideDone={hideDone} onTick={ticks.tick} />
+            <PlanTimeline goals={withMove(ticks.goals, move)} move={move} hideDone={hideDone} onTick={ticks.tick} />
           ) : view === "error" ? (
             <PlanError error={error} refreshing={refreshing} reload={reload} />
           ) : (

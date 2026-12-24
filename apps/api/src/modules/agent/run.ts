@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { AppTool } from "./app-tools.js";
+import type { Arrangement } from "./arrange.js";
 import type { Emit, Interrupt } from "./events.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
 import { describeCall, resultText, splitShow, type AgentTool, type ToolBox } from "./tools.js";
@@ -36,6 +37,8 @@ export interface RunDeps {
   /** Appended after the last message on every model call. */
   note: string;
   goalTitles(): Promise<Map<string, string>>;
+  /** What is wrong with an arrangement of the page, or null (arrange.ts). */
+  checkArrangement(a: Arrangement): Promise<string | null>;
   /**
    * A server-only signature of a call. It is part of the approval's id, so
    * what runs after "yes" is exactly the call the person was shown.
@@ -45,6 +48,7 @@ export interface RunDeps {
   signal: AbortSignal;
 }
 
+const BROKEN = "This didn't work. Try again, or tell the user it is unavailable.";
 const DECLINED = "The user said no. Nothing was changed.";
 
 export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
@@ -79,9 +83,13 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     return { type: "tool_result", tool_use_id: call.id, content, ...(isError ? { is_error: true } : {}) };
   };
 
-  const runAppTool = (tool: AppTool, call: PendingCall): Anthropic.ToolResultBlockParam => {
+  const runAppTool = async (tool: AppTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {
     const parsed = tool.schema.safeParse(call.args);
     if (!parsed.success) return answer(call, `Not shown. ${z.prettifyError(parsed.error)}`, true);
+    if (tool.check) {
+      const problem = await deps.checkArrangement(parsed.data as Arrangement).catch(() => BROKEN);
+      if (problem) return answer(call, `Not shown. ${problem}`, true);
+    }
     emit({
       type: "ACTIVITY_SNAPSHOT",
       messageId: randomUUID(),
@@ -108,7 +116,7 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       }
       return answer(call, (shown ? "[The user sees this as a card.]\n" : "") + resultText(result), result.isError === true);
     } catch {
-      return answer(call, "This didn't work. Try again, or tell the user it is unavailable.", true);
+      return answer(call, BROKEN, true);
     }
   };
 

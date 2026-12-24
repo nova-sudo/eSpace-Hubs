@@ -27,6 +27,7 @@ import { managesTeam } from "../mcp/team-access.js";
 import { isUserAllowed, scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
 import { mongoMcpWrites } from "../mcp/writes.js";
 import { appTools } from "./app-tools.js";
+import { arrangeFacts, checkArrangement, dayIn, type Arrangement } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
 import { contextNote, systemPrompt } from "./prompt.js";
@@ -68,6 +69,18 @@ async function goalTitles(principal: McpPrincipal): Promise<Map<string, string>>
     for (const l2 of l1.l2s ?? []) titles.set(l2.id, l2.title);
   }
   return titles;
+}
+
+/** Every saved week a person can have on the page: years of them. */
+const MAX_WEEKS = 200;
+
+async function arrangementProblem(principal: McpPrincipal, a: Arrangement, timeZone: string | undefined): Promise<string | null> {
+  const [tree, guided, snapshots] = await Promise.all([
+    mongoMcpData.goalTree(principal),
+    mongoMcpData.guided!(principal),
+    mongoMcpData.listSnapshots(principal, MAX_WEEKS),
+  ]);
+  return checkArrangement(a, arrangeFacts(tree, guided, snapshots), dayIn(new Date(), timeZone));
 }
 
 /** What the person reads when a run fails. The detail goes to the log. */
@@ -114,6 +127,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
             .digest("base64url"),
         goalTitles: () => goalTitles(principal),
+        checkArrangement: (a) => arrangementProblem(principal, a, input.forwardedProps.timeZone),
         emit,
         signal: abort.signal,
       });

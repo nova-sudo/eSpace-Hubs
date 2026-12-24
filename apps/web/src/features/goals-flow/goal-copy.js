@@ -84,6 +84,11 @@ export function measuredLine(spec, cadence) {
 }
 
 /** "Goal weight 20% · due 31 Dec 2026", or null when neither is set. */
+export function dueLine(goal) {
+  const due = dayLabel(goal?.dueDate);
+  return due ? `Due ${due}` : null;
+}
+
 export function weightLine(goal) {
   const due = dayLabel(goal?.dueDate);
   const parts = [goal?.weightage ? `Goal weight ${goal.weightage}%` : null, due ? `due ${due}` : null].filter(Boolean);

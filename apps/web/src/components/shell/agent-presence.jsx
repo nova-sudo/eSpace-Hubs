@@ -7,28 +7,34 @@
  * logo survives a change of page and can travel, a spoken answer is heard to
  * its end, and a half-typed message is still there on the next page.
  *
- * The logo toggles the dock. On a wide screen, when the agent has something
- * to show (a card, a chart, a form), the conversation takes the page: the
- * chat is the left third and what is shown the other two thirds
- * (features/agent AgentStage). A plain answer stays in the dock. Where the page itself is the conversation
- * (features/agent AgentHome) there is no dock, and the logo leads to its input.
+ * The logo toggles the dock. What the agent shows goes on the page
+ * (lib/arrangement.js): Home rearranges its map, other pages get a layer over
+ * them, a phone gets it in the dock. While something is showing the dock stays
+ * open with the way back, and the logo stands in it. Where the page itself is
+ * the conversation (features/agent AgentHome) there is no dock, and the logo
+ * leads to its input.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { LivingLogo, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
+import { toast } from "sonner";
+import { LivingLogo, useArrangement, useCanRearrange, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
-  AgentStage,
-  stageTurn,
+  exchangeAfterLeaving,
+  noteFromPage,
+  showExchange,
   useAgentListening,
   useConversation,
   useConversationOnPage,
   useSpokenAnswers,
-  useStagedTurnId,
 } from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
-import { logoPlace, logoState } from "./agent-place";
+import { arriveOnPage, clearArrangement, getArrangement, hasPieces, isShowing, setSuggestion, subscribeReveal } from "@/lib/arrangement";
+import { shortDate } from "@/lib/date";
+import { AgentLayer } from "./agent-layer";
+import { PieceList } from "./agent-pieces";
+import { escapeStep, logoPlace, logoState, piecesPlace } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
 
 const DOCK_ID = "agent-dock";
@@ -57,7 +63,7 @@ function useScrolledAway(watch) {
   return watch && away;
 }
 
-/** Room for a chat column beside the page. Matches the 960px rules in globals.css. */
+/** Under this, a page that can't be rearranged shows the pieces in the dock. Matches the 960px rules in globals.css. */
 function useWide() {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -70,6 +76,48 @@ function useWide() {
   return wide;
 }
 
+const droppedLine = (day) => `The move to ${shortDate(`${day}T00:00:00`)} wasn't saved.`;
+
+function sayDropped(move, how) {
+  if (!move) return;
+  toast(droppedLine(move.to));
+  noteFromPage(`${how} without keeping the move of action ${move.actionId} to ${move.to}. It was not saved.`);
+}
+
+/** What the page now shows, for someone who can't see it move. */
+function showingLine({ focus, pieces }) {
+  const count = (n, one) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : null);
+  const what = [count(focus.length, "goal"), count(pieces.length, "piece")].filter(Boolean).join(" and ");
+  return what ? `Now on the page: ${what}.` : "";
+}
+
+/**
+ * The logo's place in the dock, and how much of the window the dock covers.
+ * Read from layout and not from the screen, because the dock scales as it opens.
+ */
+function useDockSpace(dock, logo, { open, showing }) {
+  useEffect(() => {
+    const el = dock.current;
+    if (!open || !el) return undefined;
+    const look = () => {
+      document.documentElement.style.setProperty("--dock-space", `${el.offsetHeight + 40}px`);
+      const slot = el.querySelector("[data-logo-slot]");
+      if (!slot || !logo.current) return;
+      logo.current.style.setProperty("--logo-x", `${el.offsetLeft + slot.offsetLeft + slot.offsetWidth / 2}px`);
+      logo.current.style.setProperty("--logo-y", `${el.offsetTop + slot.offsetTop + slot.offsetHeight / 2}px`);
+    };
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    window.addEventListener("resize", look);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", look);
+      document.documentElement.style.removeProperty("--dock-space");
+    };
+  }, [dock, logo, open, showing]);
+}
+
 function Presence({ home }) {
   const pathname = usePathname();
   const going = useGoing();
@@ -78,20 +126,51 @@ function Presence({ home }) {
   const listening = useAgentListening();
   const onPage = useConversationOnPage();
   const { turns } = useConversation();
+  const latest = turns.at(-1);
+  const arrangement = useArrangement();
+  const canRearrange = useCanRearrange();
   const [wanted, setOpen] = useState(false);
   // The conversation (and the cards in it) is only built once it is asked for.
   const [used, setUsed] = useState(false);
+  // What came of a suggestion, until the next question.
+  const [line, setLine] = useState(null);
   const logo = useRef(null);
   const dock = useRef(null);
-  const open = wanted && !onPage;
   const wide = useWide();
-  // Only something to show splits the page; a plain answer stays in the dock.
-  const stagedId = useStagedTurnId();
-  const split = open && wide && Boolean(stageTurn(turns, stagedId));
+  const showing = isShowing(arrangement) && !onPage;
+  const open = (wanted || showing) && !onPage;
+  const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, wide });
+  const { suggestion, notice } = arrangement;
 
   useSpokenAnswers();
   useArrival();
-  useEffect(() => setOpen(false), [pathname]);
+  useDockSpace(dock, logo, { open, showing });
+  useEffect(() => {
+    if (open) setUsed(true);
+  }, [open]);
+  useEffect(() => setLine(null), [latest?.id]);
+
+  // Before the new page is painted, so it never shows the last one's pieces.
+  const last = useRef(latest);
+  last.current = latest;
+  useLayoutEffect(() => {
+    sayDropped(arriveOnPage(pathname), "The user left the page");
+    showExchange(exchangeAfterLeaving(last.current));
+    setLine(null);
+    setOpen(false);
+  }, [pathname]);
+
+  // The person asked for what is underneath, so nothing stays in front of it.
+  useEffect(
+    () =>
+      subscribeReveal((dropped) => {
+        sayDropped(dropped, "The user went back to the page");
+        showExchange(exchangeAfterLeaving(last.current));
+        setLine(null);
+        setOpen(false);
+      }),
+    [],
+  );
 
   const onHome = (going.moving ? going.href : pathname) === home;
   const place = logoPlace({
@@ -99,9 +178,10 @@ function Presence({ home }) {
     scrolled: useScrolledAway(onHome),
     talking: turns.length > 0,
     reading: open || onPage,
+    showing,
   });
 
-  const state = logoState({ page, listening, running: turns.at(-1)?.status === "running" });
+  const state = logoState({ page, listening, running: latest?.status === "running" });
 
   // The dock grows out of, and folds back into, wherever the logo is now.
   const toggle = useCallback((next) => {
@@ -110,7 +190,6 @@ function Presence({ home }) {
     if (el && at) {
       el.style.transformOrigin = `${at.left + at.width / 2 - el.offsetLeft}px ${at.top + at.height / 2 - el.offsetTop}px`;
     }
-    if (next) setUsed(true);
     setOpen(next);
   }, []);
   const close = useCallback(() => {
@@ -118,9 +197,52 @@ function Presence({ home }) {
     logo.current?.focus({ preventScroll: true });
   }, [toggle]);
 
+  /** Nothing was stored, so dropping a suggestion is all there is to undo. */
+  const undo = useCallback(() => {
+    const move = getArrangement().suggestion;
+    if (move?.status === "saving") return;
+    if (move) noteFromPage(`The user undid the suggested move of action ${move.actionId} to ${move.to}. Nothing was saved.`);
+    setLine(null);
+    setSuggestion(null);
+    // The buttons it was pressed with are gone.
+    if (move) focusInput(dock.current, dock.current);
+  }, []);
+
+  /** The page as it was. The dock stays, empty. */
+  const putBack = useCallback(() => {
+    undo();
+    clearArrangement();
+    // An answer still coming, or a question for the person, stays.
+    showExchange(exchangeAfterLeaving(last.current));
+    setLine(null);
+    setOpen(true);
+    logo.current?.focus({ preventScroll: true });
+  }, [undo]);
+
+  const keep = useCallback(async () => {
+    const move = getArrangement().suggestion;
+    if (!move || move.status === "saving" || move.from === undefined) return;
+    setLine(null);
+    setSuggestion({ status: "saving" });
+    const r = await import("@/features/completion-plan")
+      .then((m) => m.keepPlanMove(move))
+      .catch(() => ({ status: "failed", line: "It wasn't saved. Try again." }));
+    const said = r.status === "kept" ? "Kept. Your plan is saved." : r.line;
+    const now = getArrangement();
+    const still = now.suggestion?.status === "saving" && now.suggestion.actionId === move.actionId && now.suggestion.to === move.to;
+    if (still) setSuggestion(r.status === "failed" ? { status: "failed" } : null);
+    if (still && r.status !== "failed" && isShowing(getArrangement())) focusInput(dock.current, dock.current);
+    // The dock says it, unless the page has moved on or the dock goes with the suggestion.
+    if (isShowing(getArrangement()) && still) setLine(said);
+    else toast(said);
+    if (r.status === "kept") noteFromPage(`The user kept the move of action ${move.actionId} to ${move.to}. It is saved.`);
+    if (r.status === "changed") noteFromPage(`The move of action ${move.actionId} to ${move.to} was not saved: ${r.line}`);
+  }, []);
+
+  // Opened by the person, and not by an answer arriving while they type elsewhere.
   useEffect(() => {
-    if (open) focusInput(dock.current, dock.current);
-  }, [open]);
+    if (wanted) focusInput(dock.current, dock.current);
+  }, [wanted]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -128,11 +250,13 @@ function Presence({ home }) {
       // The input keeps Escape while it listens or the agent works; other layers keep their own.
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const layer = e.target.closest?.("[role=dialog], [role=menu]");
-      if (!layer || layer === dock.current) close();
+      if (layer && layer !== dock.current) return;
+      if (escapeStep({ open, showing }) === "restore") putBack();
+      else close();
     };
     const onDown = (e) => {
-      // Split, the chat and what it shows are the page: there is no outside to press.
-      if (split) return;
+      // While something is showing, the page is what the person works on.
+      if (showing) return;
       if (!dock.current?.contains(e.target) && !logo.current?.contains(e.target)) toggle(false);
     };
     document.addEventListener("keydown", onKey);
@@ -141,7 +265,7 @@ function Presence({ home }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, split, close, toggle]);
+  }, [open, showing, close, putBack, toggle]);
 
   // "/" talks to the agent from anywhere.
   useEffect(() => {
@@ -150,18 +274,20 @@ function Presence({ home }) {
       if (e.key !== "/" || taken || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       if (onPage) focusInput(document);
+      else if (open) focusInput(dock.current);
       else toggle(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onPage, toggle]);
+  }, [onPage, open, toggle]);
 
   return (
     <div className="no-print">
-      <div className="agent-scrim" data-open={open && !split} aria-hidden="true" />
-      <section className="agent-stage" data-open={split} inert={!split || undefined} aria-label="What the agent is showing">
-        {used && split ? <AgentStage /> : null}
-      </section>
+      <div className="agent-scrim" data-open={open && !showing} aria-hidden="true" />
+      <AgentLayer open={where === "layer"} arrangement={arrangement} />
+      <p aria-live="polite" className="sr-only">
+        {where ? showingLine(arrangement) : ""}
+      </p>
       <div
         ref={dock}
         id={DOCK_ID}
@@ -171,10 +297,19 @@ function Presence({ home }) {
         inert={!open || undefined}
         data-open={open}
         data-place={place}
-        data-split={split}
         className="agent-dock rounded-[24px] border border-field-line bg-card p-3 text-fg outline-none focus-within:border-ink sm:p-4"
       >
-        {used ? <AgentDock open={open} split={split} /> : null}
+        {used || open ? (
+          <AgentDock
+            open={open}
+            suggestion={
+              suggestion && { ready: suggestion.from !== undefined, saving: suggestion.status === "saving", onUndo: undo, onKeep: keep }
+            }
+            onPutBack={showing ? putBack : null}
+            notice={line ?? (notice ? droppedLine(notice.dropped) : null)}
+            inDock={where === "dock" ? <PieceList arrangement={arrangement} /> : null}
+          />
+        ) : null}
       </div>
       <button
         ref={logo}
@@ -187,7 +322,7 @@ function Presence({ home }) {
         aria-label="Ask the agent"
         aria-expanded={onPage ? undefined : open}
         aria-controls={onPage ? undefined : DOCK_ID}
-        onClick={() => (onPage ? focusInput(document) : open ? close() : toggle(true))}
+        onClick={() => (onPage ? focusInput(document) : showing ? focusInput(dock.current) : open ? close() : toggle(true))}
         className="agent-logo"
       >
         <LivingLogo size={96} state={state} glow={page === "loading"} />

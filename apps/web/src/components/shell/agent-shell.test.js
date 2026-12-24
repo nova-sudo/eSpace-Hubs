@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { logoPlace, logoState } from "./agent-place.js";
+import { escapeStep, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -44,4 +44,25 @@ test("the logo shows one thing at a time", () => {
   assert.equal(logoState({ page: "error" }), "error");
   assert.equal(logoState({ page: "error", running: true }), "work");
   assert.equal(logoState({ page: "rest", running: true, listening: true }), "hear");
+});
+
+test("pieces go on a page that can be rearranged, else over it, else in the dock", () => {
+  const at = (over) => piecesPlace({ pieces: true, onPage: false, canRearrange: false, wide: true, ...over });
+  assert.equal(at({ canRearrange: true }), "page");
+  assert.equal(at({ canRearrange: true, wide: false }), "page");
+  assert.equal(at({}), "layer");
+  assert.equal(at({ wide: false }), "dock");
+  assert.equal(at({ pieces: false }), null); // a move carried to Plan leaves the page uncovered
+  assert.equal(at({ onPage: true }), null);
+});
+
+test("Esc restores the page first and closes the dock second", () => {
+  assert.equal(escapeStep({ open: true, showing: true }), "restore");
+  assert.equal(escapeStep({ open: true, showing: false }), "close");
+  assert.equal(escapeStep({ open: false, showing: false }), null);
+});
+
+test("the logo stands in the dock while something is showing", () => {
+  assert.equal(logoPlace({ onHome: true, showing: true }), "dock");
+  assert.equal(logoPlace({ onHome: false, showing: true }), "dock");
 });
