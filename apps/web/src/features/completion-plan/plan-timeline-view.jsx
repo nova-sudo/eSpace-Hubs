@@ -5,6 +5,7 @@ import { Badge, Card, Checkbox, LivingLogo } from "@/components/ui";
 import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
 import { cn } from "@/lib/cn";
 import { focusAfterTick } from "./plan-checklist";
+import { movedLine } from "./move-action";
 import { dayOf } from "./plan-editor";
 import { buildTimeline, dayLabel, nextLine, progressBlocks, timelineSummary } from "./plan-timeline";
 import { planCounts } from "./plan-view";
@@ -14,8 +15,11 @@ export const DONE_TOGGLE = "plan-done-toggle";
 /** Rows that fly in; the rest of a long plan is off screen anyway. */
 const FLYING = 20;
 
-/** The saved plan, to work through: a line from the past, through today, to the end of the cycle. */
-export function PlanTimeline({ goals, hideDone, onTick }) {
+/**
+ * The saved plan, to work through: a line from the past, through today, to the
+ * end of the cycle. `move` is a date the agent suggests; `goals` already has it.
+ */
+export function PlanTimeline({ goals, move = null, hideDone, onTick }) {
   const [said, setSaid] = useState("");
   const focusNext = useRef(null);
   const today = dayOf();
@@ -50,7 +54,7 @@ export function PlanTimeline({ goals, hideDone, onTick }) {
               {r.actions.length > 0 ? (
                 <ul className="flex flex-wrap gap-2.5">
                   {r.actions.map((a) => (
-                    <ActionCard key={a.id} action={a} today={today} next={summary.next?.id === a.id} onTick={() => tick(a)} />
+                    <ActionCard key={a.id} action={a} today={today} next={summary.next?.id === a.id} move={move?.actionId === a.id ? move : null} onTick={() => tick(a)} />
                   ))}
                 </ul>
               ) : r.kind === "end" ? (
@@ -113,15 +117,21 @@ function TodayCard({ summary, total, today }) {
 }
 
 /** One action. The box is small, so the whole card ticks it. */
-function ActionCard({ action: a, today, next, onTick }) {
+function ActionCard({ action: a, today, next, move, onTick }) {
   const late = a.group === "late";
+  const card = useRef(null);
+  const to = move?.to;
+  useEffect(() => {
+    if (to) card.current?.scrollIntoView({ block: "center" });
+  }, [to]);
   return (
     <li
+      ref={card}
       onClick={(e) => {
         if (!e.target.closest("[role=checkbox]")) onTick(); // the box ticks itself
       }}
       className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
-      style={{ boxShadow: next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
+      style={{ boxShadow: move ? "0 0 0 3px var(--spark-sky)" : next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
     >
       <Checkbox id={rowId(a.id)} checked={a.done} onChange={onTick} label={`${a.title}, ${a.goal}`} />
       <div className="min-w-0 flex-1">
@@ -130,6 +140,7 @@ function ActionCard({ action: a, today, next, onTick }) {
           <Badge tone={tierTone(a.tier)} className="max-w-full whitespace-normal rounded-[12px]">
             <span className="min-w-0 break-words">{a.goal}</span>
           </Badge>
+          {move && move.from !== undefined ? <Badge tone="sky">{movedLine(move.from, today)}</Badge> : null}
           {next ? <Badge tone="lemon">Do next</Badge> : null}
           {late ? <Badge tone="peach">Late</Badge> : null}
           <span className={cn("tabular-nums", late && "font-semibold text-peach-text")}>
