@@ -18,7 +18,7 @@ import { appTools, pagesFor } from "./app-tools.js";
 import { arrangeFacts, arrangeSchema, checkArrangement, dayIn, type ArrangeFacts } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema, toClaude, type RunInput } from "./input.js";
-import { contextNote } from "./prompt.js";
+import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent, type ModelTurn } from "./run.js";
 import { describeCall, openToolBox, resultText, type AgentTool, type ToolBox } from "./tools.js";
 
@@ -349,4 +349,11 @@ test("an accepted arrangement is streamed with its ids and never writes", async 
 test("only the dev hub can be arranged", () => {
   assert.ok(appTools("dev").some((t) => t.name === "arrange_page"));
   assert.ok(!appTools("manager").some((t) => t.name === "arrange_page"));
+});
+
+test("the instructions put the page first and never call a suggestion saved", () => {
+  const p = systemPrompt(false);
+  assert.match(p, /arrange_page/);
+  assert.match(p, /not saved until they press Keep/);
+  assert.doesNotMatch(p, /beside the conversation/);
 });
