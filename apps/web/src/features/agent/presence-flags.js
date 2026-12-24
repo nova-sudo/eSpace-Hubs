@@ -22,6 +22,7 @@ function flag(start = false) {
       on = next;
       listeners.forEach((l) => l());
     },
+    get: () => on,
     use: () => useSyncExternalStore(subscribe, () => on, () => start),
   };
 }
@@ -33,6 +34,15 @@ export const setListeningFlag = listening.set;
 export const useAgentListening = listening.use;
 export const setConversationOnPage = onPage.set;
 export const useConversationOnPage = onPage.use;
+export const conversationOnPage = onPage.get;
+
+/** The one exchange the dock shows, by turn id. */
+const exchange = flag(null);
+export const showExchange = exchange.set;
+export const useShownExchangeId = exchange.use;
+
+/** Going to another page puts the dock's answer away, unless it is still coming or needs the person. */
+export const exchangeAfterLeaving = (turn) => (turn?.status === "running" || turn?.status === "waiting" ? turn.id : null);
 
 const staged = flag(null);
 export const pickStagedTurn = staged.set;

@@ -5,7 +5,12 @@
  *   turns     what the person sees: what they said, then the parts that came
  *             back (text, steps, UI), in order
  *   messages  what is sent back to the agent on the next run (AG-UI messages)
+ *
+ * What it shows goes on the page: `arrangeFromEvent` and `replayTurn` turn it
+ * into the page's arrangement (lib/arrangement.js).
  */
+
+import { EMPTY, addCard, arrange } from "@/lib/arrangement";
 
 export const emptyConversation = (threadId) => ({ threadId, turns: [], messages: [], notes: {} });
 
@@ -108,11 +113,16 @@ export function applyEvent(c, e) {
 const WHOLE_TURNS = 3;
 const GIST_CHARS = 1500;
 
-/** The AG-UI `RunAgentInput` for the next run. */
-export function runInput(c, { runId, hub, timeZone, resume, page, goalId }) {
+/** The AG-UI `RunAgentInput` for the next run. `showing` says what the agent has on the page now. */
+export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showing }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
   const intent = lastTurn(c)?.intent;
   const notes = Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value }));
+  const context = [
+    ...notes,
+    ...(intent ? [{ description: "How the user's last message was meant", value: intent }] : []),
+    ...(showing ? [{ description: "What the page is showing now", value: showing }] : []),
+  ];
   let whole = false;
   const messages = c.messages.map((m) => {
     if (m.role === "user" && recent.has(m.id)) whole = true;
@@ -125,7 +135,7 @@ export function runInput(c, { runId, hub, timeZone, resume, page, goalId }) {
     messages,
     tools: [],
     state: {},
-    context: intent ? [...notes, { description: "How the user's last message was meant", value: intent }] : notes,
+    context,
     forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false, ...(page ? { page } : {}), ...(goalId ? { goalId } : {}) },
     ...(resume ? { resume } : {}),
   };
@@ -150,6 +160,30 @@ export function currentStep(turn) {
 
 /** What the agent brings forward to look at, as opposed to what it says. */
 export const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
+
+const place = (state, turnId, part) => {
+  if (part.kind === "arrange") return arrange(state, { turnId, content: part.content });
+  return isCard(part) ? addCard(state, { turnId, part }) : state;
+};
+
+/** The page's arrangement after one event of a run. Words, choices and links change nothing on it. */
+export const arrangeFromEvent = (state, turnId, e) =>
+  e.type === "ACTIVITY_SNAPSHOT" ? place(state, turnId, { id: e.messageId, kind: e.activityType, content: e.content }) : state;
+
+/** An earlier answer's arrangement again. A move it suggested is old news and isn't offered twice. */
+export function replayTurn(turn) {
+  return turn.parts.reduce((state, part) => {
+    if (part.kind !== "arrange") return place(state, turn.id, part);
+    const pieces = part.content.pieces.map(({ move_to: _old, ...p }) => p);
+    return place(state, turn.id, { ...part, content: { ...part.content, pieces } });
+  }, EMPTY);
+}
+
+/** The exchange the dock shows: the one asked for, else one that still needs the person or is still coming. */
+export function shownExchange(turns, id) {
+  const last = turns.at(-1);
+  return turns.find((t) => t.id === id) ?? (last?.status === "running" || last?.status === "waiting" ? last : null);
+}
 
 /**
  * The exchange whose cards take the page beside the chat, or null when there

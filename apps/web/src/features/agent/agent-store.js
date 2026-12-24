@@ -8,8 +8,10 @@
 
 import { useSyncExternalStore } from "react";
 import { apiPost } from "@/lib/api-client";
+import { applyArrangement, clearArrangement, clearNotice, describeShowing, getArrangement } from "@/lib/arrangement";
 import {
   applyEvent,
+  arrangeFromEvent,
   continueTurn,
   emptyConversation,
   failTurn,
@@ -19,6 +21,7 @@ import {
 } from "./conversation";
 import { pageContext } from "./page-context";
 import { readEventStream } from "./event-stream";
+import { conversationOnPage, showExchange } from "./presence-flags";
 
 const KEY = "espace-devhub:agent";
 const EMPTY = emptyConversation("");
@@ -76,6 +79,8 @@ export function resetConversation() {
   } catch {
     /* nothing saved */
   }
+  showExchange(null);
+  clearArrangement();
   set(emptyConversation(newId()));
 }
 
@@ -87,9 +92,11 @@ async function run(hub, resume) {
   const controller = new AbortController();
   running = controller;
   const mine = () => running === controller;
+  const turnId = get().turns.at(-1).id;
+  const showing = describeShowing(getArrangement());
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {
-    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume, ...pageContext(window.location.pathname, window.location.search) }), {
+    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume, showing, ...pageContext(window.location.pathname, window.location.search) }), {
       signal: controller.signal,
       headers: { Accept: "text/event-stream" },
       stream: true,
@@ -100,7 +107,10 @@ async function run(hub, resume) {
       return;
     }
     await readEventStream(res.data, (event) => {
-      if (mine()) set(applyEvent(get(), event));
+      if (!mine()) return;
+      set(applyEvent(get(), event));
+      // A page that is the conversation shows its cards in it.
+      if (!conversationOnPage()) applyArrangement((s) => arrangeFromEvent(s, turnId, event));
     });
     if (mine() && get().turns.at(-1)?.status === "running") set(failTurn(get(), CUT_OFF));
   } catch {
@@ -122,7 +132,10 @@ export const isRunning = () => running !== null;
 export function send(text, { hub, voice = false, intent = null }) {
   const said = text.trim();
   if (!said || running) return false;
-  set(startTurn(get(), { id: newId(), text: said, voice, intent }));
+  const id = newId();
+  set(startTurn(get(), { id, text: said, voice, intent }));
+  showExchange(id);
+  clearNotice();
   void run(hub);
   return true;
 }
@@ -162,3 +175,6 @@ export function noteFromCard(partId, text) {
   set({ ...get(), notes: { ...others, [partId]: text } });
   save();
 }
+
+/** What the person did on the page itself: kept or undid a suggested move. */
+export const noteFromPage = (text) => noteFromCard("page", text);
