@@ -24,27 +24,27 @@ function targetLine(spec) {
   return OPS[target.op] ? `${OPS[target.op]} ${n}` : n;
 }
 
-export function GoalFocusCard({ item, href, style, className }) {
+export function GoalFocusCard({ item, href, style, className, compact = false }) {
   const { goal, spec, status, invalidSpec } = item;
   const target = targetLine(spec);
   const weight = weightLine(goal);
   return (
-    <Link href={href} data-goal-row={goal.id} style={style} className={cn(SURFACE, "transition-colors hover:bg-card-alt", className)}>
+    <Link href={href} data-goal-row={goal.id} style={style} className={cn(SURFACE, compact && "p-5", "transition-colors hover:bg-card-alt", className)}>
       <span className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden="true"
           className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ background: invalidSpec ? "var(--peach-text)" : toneColor(status.tone) }}
         />
-        <span className="line-clamp-3 min-w-0 break-words text-[20px] font-extrabold leading-[1.25] tracking-[-0.02em] text-fg">{goalTitle(item)}</span>
+        <span className={cn("min-w-0 break-words text-[20px] font-extrabold leading-[1.25] tracking-[-0.02em] text-fg", compact ? "line-clamp-2" : "line-clamp-3")}>{goalTitle(item)}</span>
       </span>
       <span className="mt-3 flex min-w-0 flex-wrap gap-1.5">
         <GoalTags item={item} />
       </span>
-      <span className="mt-4 line-clamp-4 text-[14px] leading-[1.5] text-fg">{standsFor(item)}</span>
+      <span className={cn("text-[14px] leading-[1.5] text-fg", compact ? "mt-3 line-clamp-2" : "mt-4 line-clamp-4")}>{standsFor(item)}</span>
       <span className="mt-auto flex flex-col gap-0.5 pt-3 text-[13px] text-muted-fg">
         {target ? <span>Target: {target}</span> : null}
-        {weight ? <span>{weight}</span> : null}
+        {weight && !compact ? <span>{weight}</span> : null}
       </span>
     </Link>
   );

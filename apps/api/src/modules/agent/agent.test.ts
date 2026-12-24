@@ -275,7 +275,7 @@ test("with the real MCP server: every write needs approval, and people decisions
 
 const FACTS: ArrangeFacts = {
   goalIds: new Set(["g1", "g2"]),
-  plan: { status: "active", actions: new Map([["a1", { done: false }], ["a2", { done: true }]]) },
+  plan: { status: "active", actions: new Map([["a1", { done: false, due: "2026-11-28" }], ["a2", { done: true, due: null }]]) },
   weeks: new Map([["g1", new Set(["W45-2026"])]]),
 };
 const problem = (a: object, facts = FACTS) => checkArrangement(arrangeSchema.parse(a), facts, "2026-11-24");
@@ -307,7 +307,7 @@ test("the facts come from the person's goals, live plan and saved numbers", () =
   const tree = { l1s: [{ l2s: [goal("g1")] }], assigned: [{ l2s: [goal("asg_1")] }] } as never;
   const guided = {
     plan: { status: "active", goals: [
-      { goalId: "g1", tier: "achieved", actions: [{ id: "a1", title: "x", due: null, doneAt: null }, { id: "a2", title: "y", due: null, doneAt: new Date() }] },
+      { goalId: "g1", tier: "achieved", actions: [{ id: "a1", title: "x", due: "2026-11-28", doneAt: null }, { id: "a2", title: "y", due: null, doneAt: new Date() }] },
       { goalId: "deleted", tier: "achieved", actions: [{ id: "a9", title: "z", due: null, doneAt: null }] },
     ] },
   } as never;
@@ -317,7 +317,7 @@ test("the facts come from the person's goals, live plan and saved numbers", () =
   ] as never;
   const f = arrangeFacts(tree, guided, snapshots);
   assert.deepEqual([...f.goalIds], ["g1", "asg_1"]);
-  assert.deepEqual([...f.plan!.actions], [["a1", { done: false }], ["a2", { done: true }]]);
+  assert.deepEqual([...f.plan!.actions], [["a1", { done: false, due: "2026-11-28" }], ["a2", { done: true, due: null }]]);
   assert.deepEqual([...f.weeks.get("g1")!], ["W45-2026"]);
 });
 
@@ -356,4 +356,8 @@ test("the instructions put the page first and never call a suggestion saved", ()
   assert.match(p, /arrange_page/);
   assert.match(p, /not saved until they press Keep/);
   assert.doesNotMatch(p, /beside the conversation/);
+});
+
+test("moving an action to the day it is already due is sent back", () => {
+  assert.match(problem({ pieces: [{ kind: "plan_action", action_id: "a1", move_to: "2026-11-28" }] })!, /already due on 2026-11-28/);
 });

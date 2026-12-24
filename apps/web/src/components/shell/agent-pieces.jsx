@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { PieceCard, PieceNote, Loader } from "@/components/ui";
 import { CardPiece } from "@/features/agent";
 import { setPieceRenderer } from "@/lib/arrangement";
+import { cn } from "@/lib/cn";
 import { flyParts } from "@/lib/fly-out";
 
 const loading = (source) =>
@@ -61,9 +62,10 @@ function Flown({ children, className }) {
 /** Goals in focus, then the pieces, for a page that can't give them a place of its own. */
 export function PieceList({ arrangement: { focus, pieces } }) {
   return (
-    <div className="flex flex-col gap-5">
+    // Side by side as on Home where there is room: goals left, pieces right.
+    <div className={cn("flex flex-col gap-5", focus.length && pieces.length && "min-[1100px]:grid min-[1100px]:grid-cols-[35fr_65fr] min-[1100px]:items-start")}>
       {focus.length ? (
-        <div className={focus.length > 1 ? "grid gap-5 md:grid-cols-2" : undefined}>
+        <div className={cn("grid gap-5", focus.length > 1 && (pieces.length ? "md:max-[1099px]:grid-cols-2" : "md:grid-cols-2"))}>
           {focus.map((id) => (
             <Flown key={id}>
               <GoalFocusById goalId={id} />

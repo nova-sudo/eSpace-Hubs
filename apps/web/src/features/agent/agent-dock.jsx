@@ -13,9 +13,10 @@
  *   inDock      the pieces, where the page has no room for them
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { History } from "lucide-react";
 import { Button } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { applyArrangement, getArrangement } from "@/lib/arrangement";
 import { replayTurn, shownExchange } from "./conversation";
 import { Exchange } from "./exchange";
@@ -28,7 +29,12 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
   const { hub, turns, latest, busy, say, answer, again, stop, reset } = useAgent();
   const [listing, setListing] = useState(false);
   const shown = shownExchange(turns, useShownExchangeId());
-  const closeList = useCallback(() => setListing(false), []);
+  const opener = useRef(null);
+  // The picked row goes with the list, so the focus goes back to what opened it.
+  const closeList = useCallback(() => {
+    setListing(false);
+    opener.current?.focus({ preventScroll: true });
+  }, []);
 
   const pick = (turn) => {
     closeList();
@@ -43,7 +49,7 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
   };
   const ask = (...args) => {
     const sent = say(...args);
-    if (sent) closeList();
+    if (sent) setListing(false);
     return sent;
   };
 
@@ -57,12 +63,13 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
         <div className="agent-exchange overflow-y-auto rounded-[var(--radius-lg)] bg-bg p-3">{inDock}</div>
       ) : null}
       {turns.length || onPutBack ? (
-        <div className="mt-2 flex min-h-11 flex-wrap items-center gap-2">
+        <div className="mt-2 flex min-h-11 flex-wrap items-center gap-1.5 sm:gap-2">
           {/* The logo stands here while something is on the page (agent-presence.jsx). */}
           {onPutBack ? <span data-logo-slot="" aria-hidden="true" className="h-[52px] w-[52px] shrink-0" /> : null}
           {suggestion ? (
             <>
-              <span className="text-[13.5px] font-bold">Not saved yet</span>
+              {/* Two short lines on a phone, so the row stays one row. */}
+              <span className="text-[13.5px] font-bold leading-[1.25] max-sm:w-[58px]">Not saved yet</span>
               <Button variant="soft" size="lg" disabled={suggestion.saving} onClick={suggestion.onUndo}>
                 Undo
               </Button>
@@ -75,11 +82,11 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
               Put it back
             </Button>
           ) : null}
-          <p role="status" className="min-w-0 flex-1 text-[13px] text-muted-fg">
+          <p role="status" className={cn("min-w-0 flex-1 text-[13px] text-muted-fg", notice && "max-sm:order-last max-sm:basis-full")}>
             {notice}
           </p>
           {turns.length ? (
-            <Button variant="ghost" size="lg" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
+            <Button ref={opener} variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
               <History size={16} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Earlier</span>
             </Button>

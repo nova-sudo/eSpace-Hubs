@@ -10,7 +10,8 @@ export function PieceCard({ source, tone = "neutral", title, notes, action, chil
   return (
     <Card padding={20} role="group" aria-label={title || source} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
+        {/* A basis, so a long source and the link wrap on a phone and don't overlap. */}
+        <div className="min-w-0 flex-[1_1_200px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={tone}>{source}</Badge>
             {notes}

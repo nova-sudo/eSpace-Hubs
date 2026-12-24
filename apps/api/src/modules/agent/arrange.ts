@@ -37,7 +37,7 @@ export type Arrangement = z.infer<typeof arrangeSchema>;
 /** What the person has, as far as an arrangement can name it. */
 export interface ArrangeFacts {
   goalIds: ReadonlySet<string>;
-  plan: { status: "draft" | "active"; actions: ReadonlyMap<string, { done: boolean }> } | null;
+  plan: { status: "draft" | "active"; actions: ReadonlyMap<string, { done: boolean; due: string | null }> } | null;
   /** Goal id → the saved weeks that hold a number for it. */
   weeks: ReadonlyMap<string, ReadonlySet<string>>;
 }
@@ -56,7 +56,7 @@ export function arrangeFacts(tree: GoalTreeView, guided: GuidedView, snapshots: 
     goalIds: new Set(allGoals(tree).map((g) => g.id)),
     plan: plan && {
       status: plan.status,
-      actions: new Map(plan.goals.flatMap((g) => g.actions.map((a) => [a.id, { done: a.doneAt !== null }] as const))),
+      actions: new Map(plan.goals.flatMap((g) => g.actions.map((a) => [a.id, { done: a.doneAt !== null, due: a.due }] as const))),
     },
     weeks,
   };
@@ -83,6 +83,7 @@ export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: str
     if (!action) return `There is no action with the id "${p.action_id}" in their plan. Read the plan with open_process.`;
     if (action.done) return "That action is already done.";
     if (p.move_to && p.move_to < today) return `move_to can't be before today (${today}).`;
+    if (p.move_to && p.move_to === action.due) return `That action is already due on ${action.due}. Suggest another date, or leave move_to out.`;
   }
   return null;
 }

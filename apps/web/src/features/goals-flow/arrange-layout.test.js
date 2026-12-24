@@ -54,3 +54,8 @@ test("under the map's width it is one column: focus, pieces, the rest", () => {
   assert.equal(r.mode, "list");
   assert.ok(r.rects["g:a"].y < r.rects.p.y && r.rects.p.y < r.rects["g:b"].y);
 });
+
+test("in one column the goal is short, so what the agent brought shows above the dock", () => {
+  const r = layoutArrangement({ width: 390, height: 728, goalIds: ["a"], focus: ["a"], pieces: [{ key: "p", goalId: "a" }], heights: { p: 260 }, padBottom: 200 });
+  assert.ok(r.rects.p.y < 280);
+});

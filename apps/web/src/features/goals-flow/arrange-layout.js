@@ -11,6 +11,8 @@
 import { MAP_MIN_WIDTH } from "./map-layout";
 
 export const FOCUS_H = 316;
+/** In one column, so the pieces under it still show above the dock. */
+export const FOCUS_LIST_H = 212;
 export const MINI_H = 62;
 /** A piece's height until it has been measured. */
 const PIECE_H = 280;
@@ -56,7 +58,7 @@ export function layoutArrangement({ width, height, goalIds, focus, pieces, heigh
   const left = (width - w) / 2;
   const rects = {};
   const links = [];
-  const goals = focus.map((id) => [`g:${id}`, FOCUS_H]);
+  const goals = focus.map((id) => [`g:${id}`, list ? FOCUS_LIST_H : FOCUS_H]);
   const boxes = pieces.map((p) => [p.key, heights[p.key] ?? PIECE_H]);
   const others = goalIds.filter((id) => !focus.includes(id));
   let y = PAD_TOP;

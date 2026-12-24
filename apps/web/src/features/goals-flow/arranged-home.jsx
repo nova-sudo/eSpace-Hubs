@@ -64,7 +64,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, link, memory }) {
           </svg>
           {focus.map(({ id, item }) => {
             const place = { style: at(layout.rects[`g:${id}`]), className: `absolute ${MOVES}` };
-            return item ? <GoalFocusCard key={id} item={item} href={link(goalPath(id))} {...place} /> : <GoneGoal key={id} {...place} />;
+            return item ? <GoalFocusCard key={id} item={item} compact={layout.mode === "list"} href={link(goalPath(id))} {...place} /> : <GoneGoal key={id} {...place} />;
           })}
           {pieces.map((p) => (
             <PlacedPiece key={p.key} piece={p} rect={layout.rects[p.key]} onHeight={onHeight} onGoal={onGoal} />

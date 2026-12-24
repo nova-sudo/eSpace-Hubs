@@ -190,6 +190,8 @@ function Presence({ home }) {
     if (move) noteFromPage(`The user undid the suggested move of action ${move.actionId} to ${move.to}. Nothing was saved.`);
     setLine(null);
     setSuggestion(null);
+    // The buttons it was pressed with are gone.
+    if (move) focusInput(dock.current, dock.current);
   }, []);
 
   /** The page as it was. The dock stays, empty. */
@@ -214,6 +216,7 @@ function Presence({ home }) {
     const now = getArrangement();
     const still = now.suggestion?.status === "saving" && now.suggestion.actionId === move.actionId && now.suggestion.to === move.to;
     if (still) setSuggestion(r.status === "failed" ? { status: "failed" } : null);
+    if (still && r.status !== "failed" && isShowing(getArrangement())) focusInput(dock.current, dock.current);
     // The dock says it, unless the page has moved on or the dock goes with the suggestion.
     if (isShowing(getArrangement()) && still) setLine(said);
     else toast(said);

@@ -98,7 +98,7 @@ function Trend({ trend: { points, target }, spec }) {
     <div>
       {/* Scrolls on a phone, so the numbers never get too small to read. */}
       <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={said} className="block w-full min-w-[520px]">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={said} className="mx-auto block max-h-[260px] w-full min-w-[520px]">
           {target ? (
             <>
               <line x1={LEFT} x2={W - RIGHT} y1={y(target.value)} y2={y(target.value)} stroke="var(--track)" strokeWidth="2" />
@@ -120,6 +120,10 @@ function Trend({ trend: { points, target }, spec }) {
                     fontSize={p.marked ? 14 : 12}
                     fontWeight="700"
                     fill={p.marked ? "var(--peach-text)" : "var(--fg)"}
+                    // Keeps the number readable where a line runs behind it.
+                    stroke="var(--card)"
+                    strokeWidth="4"
+                    paintOrder="stroke"
                   >
                     {p.text}
                   </text>
