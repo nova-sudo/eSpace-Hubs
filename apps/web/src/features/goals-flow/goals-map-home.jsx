@@ -11,8 +11,8 @@
  * to it. On a narrow screen the same cards become a list under the logo.
  *
  * Every card opens something: an objective narrows the map to itself, a goal
- * opens its own page (`/goals/<id>`). Timeline and Board are at
- * `/goals?view=…`.
+ * opens its own page (`/goals/<id>`). Timeline and Board are still at
+ * `/goals?view=…`, without a switch here.
  *
  * Keyboard: every card is a Tab stop; on a goal, ↑ ↓ Home End move between
  * goals, → opens it and ← goes to its objective.
@@ -29,7 +29,6 @@ import { LOGO_RAISE } from "@/lib/agent-presence";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useHubLink } from "@/features/hubs";
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
-import { EvidenceDrawer } from "./evidence-drawer";
 import { GoalCard, ObjectiveCard } from "./map-cards";
 import { elbow, layoutGoalsMap, rootStart } from "./map-layout";
 import { MapToolbar } from "./map-toolbar";
@@ -148,28 +147,17 @@ function LoadFailed({ error, onRetry }) {
 }
 
 function GoalsMap({ data }) {
-  const { treeRows, summary, owedCount, totalGoals, ghostCount, hasL2s } = data;
+  const { treeRows, summary, totalGoals, ghostCount, hasL2s } = data;
   const link = useHubLink();
   const router = useRouter();
   const analyst = useAnalystOptional();
   const [stageRef, stage] = useStage();
   const [scrollTop, setScrollTop] = useState(0);
-  const [owedOnly, setOwedOnly] = useState(false);
   const [objectiveId, setObjectiveId] = useState(null);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
-  // "Missed only" hides goals and drops objectives that empty out. An
-  // objective filter that no longer matches anything is ignored, not obeyed.
-  const owedRows = useMemo(
-    () =>
-      owedOnly
-        ? treeRows.map((r) => ({ ...r, l2s: r.l2s.filter((x) => x.status.owed) })).filter((r) => r.l2s.length > 0)
-        : treeRows,
-    [treeRows, owedOnly],
-  );
-  const active = owedRows.find((r) => r.l1.id === objectiveId && r.l2s.length > 0) || null;
-  const rows = useMemo(() => (active ? [active] : owedRows), [active, owedRows]);
+  const active = treeRows.find((r) => r.l1.id === objectiveId && r.l2s.length > 0) || null;
+  const rows = useMemo(() => (active ? [active] : treeRows), [active, treeRows]);
   const shown = rows.reduce((n, r) => n + r.l2s.length, 0);
 
   const map = useMemo(
@@ -187,18 +175,12 @@ function GoalsMap({ data }) {
   const flyRef = useFlyIn(Boolean(map));
 
   const year = new Date().getFullYear();
-  const nothingMissed = owedOnly && owedRows.length === 0;
 
   function toggleObjective(id) {
     const clearing = active?.l1.id === id;
     setObjectiveId(clearing ? null : id);
     const title = treeRows.find((r) => r.l1.id === id)?.l1.title || "objective";
     setAnnouncement(clearing ? "Objective filter cleared" : `Filtered to ${title}`);
-  }
-
-  function toggleOwed() {
-    setOwedOnly(!owedOnly);
-    setAnnouncement(owedOnly ? "Showing all goals" : `Showing ${owedCount} goals with missed windows`);
   }
 
   function onKeyDown(e) {
@@ -227,28 +209,15 @@ function GoalsMap({ data }) {
   const toolbar = hasL2s ? (
     <MapToolbar
       summary={summary}
-      owedCount={owedCount}
       ghostCount={ghostCount}
-      owedOnly={owedOnly}
-      onToggleOwed={toggleOwed}
       onClassify={() => analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS)}
-      onView={(view) => router.push(link(`/goals?view=${view}`))}
-      evidenceOpen={evidenceOpen}
-      onEvidence={() => setEvidenceOpen((v) => !v)}
       filter={active ? { title: active.l1.title || "objective", count: active.l2s.length, total: totalGoals } : null}
       onClearFilter={() => toggleObjective(active.l1.id)}
     />
   ) : null;
 
   const body = { rows, map, stage, active, link, onToggle: toggleObjective, fly: rows.length + shown <= MAX_FLY };
-  const note = nothingMissed ? (
-    <Note>
-      <p className="text-[13px] font-semibold text-fg">Nothing missed right now.</p>
-      <Button variant="soft" size="sm" onClick={toggleOwed}>
-        Show all goals
-      </Button>
-    </Note>
-  ) : !hasL2s ? (
+  const note = !hasL2s ? (
     <Note>
       <div className="min-w-0 flex-1">
         <h2 className="text-[14px] font-bold text-fg">Your objectives have no goals under them yet</h2>
@@ -299,7 +268,6 @@ function GoalsMap({ data }) {
           }
         />
       </Stage>
-      {evidenceOpen ? <EvidenceDrawer onClose={() => setEvidenceOpen(false)} /> : null}
     </>
   );
 }

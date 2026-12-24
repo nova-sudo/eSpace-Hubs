@@ -509,6 +509,13 @@ em.accent {
 .agent-turns .is-latest { min-height: var(--most); }
 .agent-scrim { position: fixed; z-index: 29; inset: var(--header-height) 0 0; backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }
 .agent-scrim[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+/* On a wide screen, a conversation with something to show takes the page:
+   the chat is the left third and what the agent shows the other two. */
+:root { --agent-chat: max(33.333vw, 340px); }
+.agent-dock[data-split="true"] { inset: var(--header-height) auto 0 0; width: var(--agent-chat); max-width: none; margin: 0; display: flex; flex-direction: column; gap: 8px; border-width: 0 1px 0 0; border-color: var(--line); border-radius: 0; box-shadow: none; }
+.agent-stage { position: fixed; z-index: 28; inset: var(--header-height) 0 0 var(--agent-chat); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); opacity: 0; visibility: hidden; translate: 24px 0; transition: opacity 260ms ease-out, translate 420ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 420ms; }
+.agent-stage[data-open="true"] { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .agent-stage { transition: none; } }
 /* No room for the dock beside the corner logo: stand above it. */
 @media (max-width: 959px) { .agent-dock[data-place="corner"] { bottom: 96px; } }
 /* No room for the dock under the centred logo: the logo steps into the corner while it is open. */

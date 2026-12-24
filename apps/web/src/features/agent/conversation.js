@@ -109,7 +109,7 @@ const WHOLE_TURNS = 3;
 const GIST_CHARS = 1500;
 
 /** The AG-UI `RunAgentInput` for the next run. */
-export function runInput(c, { runId, hub, timeZone, resume }) {
+export function runInput(c, { runId, hub, timeZone, resume, page, goalId }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
   const intent = lastTurn(c)?.intent;
   const notes = Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value }));
@@ -126,7 +126,7 @@ export function runInput(c, { runId, hub, timeZone, resume }) {
     tools: [],
     state: {},
     context: intent ? [...notes, { description: "How the user's last message was meant", value: intent }] : notes,
-    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false },
+    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false, ...(page ? { page } : {}), ...(goalId ? { goalId } : {}) },
     ...(resume ? { resume } : {}),
   };
 }
@@ -148,7 +148,21 @@ export function currentStep(turn) {
   return last?.kind === "step" ? last.title : null;
 }
 
-const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
+/** What the agent brings forward to look at, as opposed to what it says. */
+export const isCard = (p) => p.kind === "mcp-apps" || p.kind === "view";
+
+/**
+ * The exchange whose cards take the page beside the chat, or null when there
+ * is nothing to show and the chat stays a box over the page: the one the
+ * person picked, else the newest exchange if it brought a card. A plain
+ * answer therefore gives the page back.
+ */
+export function stageTurn(turns, pickedId = null) {
+  const hasCards = (t) => Boolean(t) && t.parts.some(isCard);
+  const picked = turns.find((t) => t.id === pickedId);
+  if (hasCards(picked)) return picked;
+  return hasCards(turns.at(-1)) ? turns.at(-1) : null;
+}
 
 /**
  * The parts in the order they are shown. The agent can only comment on a card

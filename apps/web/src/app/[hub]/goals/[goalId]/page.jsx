@@ -22,7 +22,8 @@ export default function Page() {
   const { goalId } = useParams();
   return (
     <HubSlotGate slot="goals">
-      <AppShell>
+      {/* Nothing above or below the goal: on a wide screen it fills the window and scrolls inside. */}
+      <AppShell hideFooter quiet>
         <GoalPage goalId={decode(String(goalId))} />
       </AppShell>
     </HubSlotGate>

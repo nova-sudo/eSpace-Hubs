@@ -2,32 +2,20 @@
 
 /**
  * The one row of controls over the map: how the cycle stands (opens the full
- * summary), then the page's actions. Timeline and Board are their own page.
+ * summary), the objective the map is narrowed to, and goals still to classify.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Sparkles, X } from "lucide-react";
-import { Badge, Button, SegmentedControl } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { loggedLine } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
 import { GoalsSummary } from "./goals-overview";
 
-const VIEWS = [
-  { value: "map", label: "Map" },
-  { value: "timeline", label: "Timeline" },
-  { value: "board", label: "Board" },
-];
-
 export function MapToolbar({
   summary,
-  owedCount,
   ghostCount,
-  owedOnly,
-  onToggleOwed,
   onClassify,
-  onView,
-  evidenceOpen,
-  onEvidence,
   filter,
   onClearFilter,
   className,
@@ -43,43 +31,12 @@ export function MapToolbar({
           <X size={13} />
         </Button>
       ) : null}
-      <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto [scrollbar-width:none] lg:ml-auto [&::-webkit-scrollbar]:hidden">
-        {ghostCount > 0 ? (
-          <Button variant="tint" tone="lav" size="sm" onClick={onClassify} className="shrink-0">
-            <Sparkles size={13} />
-            Classify {ghostCount}
-          </Button>
-        ) : null}
-        <Button
-          variant={owedOnly ? "ink" : "soft"}
-          size="sm"
-          onClick={onToggleOwed}
-          aria-pressed={owedOnly}
-          title="Only goals with a missed window — one that ended without an entry"
-          className={cn("shrink-0", owedOnly ? "" : "bg-card")}
-        >
-          Missed only
-          {owedCount > 0 ? <Badge tone="peach">{owedCount}</Badge> : null}
+      {ghostCount > 0 ? (
+        <Button variant="tint" tone="lav" size="sm" onClick={onClassify} className="shrink-0 lg:ml-auto">
+          <Sparkles size={13} />
+          Classify {ghostCount}
         </Button>
-        <SegmentedControl
-          ariaLabel="Goals view"
-          as="radiogroup"
-          options={VIEWS}
-          value="map"
-          onChange={onView}
-          size="sm"
-          className="shrink-0"
-        />
-        <Button
-          variant={evidenceOpen ? "ink" : "soft"}
-          size="sm"
-          onClick={onEvidence}
-          aria-expanded={evidenceOpen}
-          className={cn("shrink-0", evidenceOpen ? "" : "bg-card")}
-        >
-          Evidence
-        </Button>
-      </div>
+      ) : null}
     </div>
   );
 }

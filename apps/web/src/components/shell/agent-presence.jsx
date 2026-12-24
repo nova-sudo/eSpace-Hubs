@@ -7,14 +7,26 @@
  * logo survives a change of page and can travel, a spoken answer is heard to
  * its end, and a half-typed message is still there on the next page.
  *
- * The logo toggles the dock. Where the page itself is the conversation
+ * The logo toggles the dock. On a wide screen, when the agent has something
+ * to show (a card, a chart, a form), the conversation takes the page: the
+ * chat is the left third and what is shown the other two thirds
+ * (features/agent AgentStage). A plain answer stays in the dock. Where the page itself is the conversation
  * (features/agent AgentHome) there is no dock, and the logo leads to its input.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LivingLogo, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
-import { AgentDock, useAgentListening, useConversation, useConversationOnPage, useSpokenAnswers } from "@/features/agent";
+import {
+  AgentDock,
+  AgentStage,
+  stageTurn,
+  useAgentListening,
+  useConversation,
+  useConversationOnPage,
+  useSpokenAnswers,
+  useStagedTurnId,
+} from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
 import { logoPlace, logoState } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
@@ -45,6 +57,19 @@ function useScrolledAway(watch) {
   return watch && away;
 }
 
+/** Room for a chat column beside the page. Matches the 960px rules in globals.css. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 960px)");
+    const look = () => setWide(query.matches);
+    look();
+    query.addEventListener("change", look);
+    return () => query.removeEventListener("change", look);
+  }, []);
+  return wide;
+}
+
 function Presence({ home }) {
   const pathname = usePathname();
   const going = useGoing();
@@ -59,6 +84,10 @@ function Presence({ home }) {
   const logo = useRef(null);
   const dock = useRef(null);
   const open = wanted && !onPage;
+  const wide = useWide();
+  // Only something to show splits the page; a plain answer stays in the dock.
+  const stagedId = useStagedTurnId();
+  const split = open && wide && Boolean(stageTurn(turns, stagedId));
 
   useSpokenAnswers();
   useArrival();
@@ -71,6 +100,7 @@ function Presence({ home }) {
     talking: turns.length > 0,
     reading: open || onPage,
   });
+
   const state = logoState({ page, listening, running: turns.at(-1)?.status === "running" });
 
   // The dock grows out of, and folds back into, wherever the logo is now.
@@ -101,6 +131,8 @@ function Presence({ home }) {
       if (!layer || layer === dock.current) close();
     };
     const onDown = (e) => {
+      // Split, the chat and what it shows are the page: there is no outside to press.
+      if (split) return;
       if (!dock.current?.contains(e.target) && !logo.current?.contains(e.target)) toggle(false);
     };
     document.addEventListener("keydown", onKey);
@@ -109,7 +141,7 @@ function Presence({ home }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, close, toggle]);
+  }, [open, split, close, toggle]);
 
   // "/" talks to the agent from anywhere.
   useEffect(() => {
@@ -126,7 +158,10 @@ function Presence({ home }) {
 
   return (
     <div className="no-print">
-      <div className="agent-scrim" data-open={open} aria-hidden="true" />
+      <div className="agent-scrim" data-open={open && !split} aria-hidden="true" />
+      <section className="agent-stage" data-open={split} inert={!split || undefined} aria-label="What the agent is showing">
+        {used && split ? <AgentStage /> : null}
+      </section>
       <div
         ref={dock}
         id={DOCK_ID}
@@ -136,9 +171,10 @@ function Presence({ home }) {
         inert={!open || undefined}
         data-open={open}
         data-place={place}
+        data-split={split}
         className="agent-dock rounded-[24px] border border-field-line bg-card p-3 text-fg outline-none focus-within:border-ink sm:p-4"
       >
-        {used ? <AgentDock open={open} /> : null}
+        {used ? <AgentDock open={open} split={split} /> : null}
       </div>
       <button
         ref={logo}

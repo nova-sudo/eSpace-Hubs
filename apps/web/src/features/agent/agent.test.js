@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, stageTurn, startTurn, stopTurn } from "./conversation.js";
 import { modesFor } from "./agent-modes.js";
+import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
 import { readEventStream } from "./event-stream.js";
 
@@ -109,4 +110,28 @@ test("the chosen mode reaches the agent as a note, not in the person's words", (
 
 test("every hub gets the same three modes", () => {
   for (const hub of ["dev", "manager", "other"]) assert.deepEqual(modesFor(hub).map((m) => m.label), ["Ask", "Log work", "Get ready"]);
+});
+
+test("the open page and goal are read from the address and sent with the run", () => {
+  assert.deepEqual(pageContext("/dev"), { page: "home" });
+  assert.deepEqual(pageContext("/dev/plan"), { page: "plan" });
+  assert.deepEqual(pageContext("/dev/goals/g_12"), { page: "goal", goalId: "g_12" });
+  assert.deepEqual(pageContext("/dev/goals", "?goal=asg_9"), { page: "goal", goalId: "asg_9" });
+  assert.deepEqual(pageContext("/dev/goals/a%20b"), { page: "goals" });
+  const c = startTurn(emptyConversation("t1"), { id: "u1", text: "Fill this in" });
+  assert.deepEqual(runInput(c, { runId: "r", hub: "dev", ...pageContext("/dev/goals/g_12") }).forwardedProps, { hub: "dev", timeZone: undefined, voice: false, page: "goal", goalId: "g_12" });
+  assert.equal("page" in runInput(c, { runId: "r", hub: "dev" }).forwardedProps, false);
+});
+
+test("the page splits only for an exchange that shows a card, or one picked again", () => {
+  const turn = (id, kinds) => ({ id, parts: kinds.map((kind, i) => ({ id: `${id}${i}`, kind })) });
+  const a = turn("a", ["text", "view"]);
+  const b = turn("b", ["mcp-apps"]);
+  const c = turn("c", ["text", "choices"]);
+  assert.equal(stageTurn([a, b]).id, "b");
+  assert.equal(stageTurn([a, b], "a").id, "a");
+  assert.equal(stageTurn([a, b, c]), null);
+  assert.equal(stageTurn([a, b, c], "a").id, "a");
+  assert.equal(stageTurn([a, b, c], "c"), null);
+  assert.equal(stageTurn([]), null);
 });

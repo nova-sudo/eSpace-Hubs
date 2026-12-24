@@ -36,9 +36,23 @@ recognise a goal widget at a glance, open the
 
 ### Ask for what you need
 
-The Dev Hub opens on one question: **What do you need?** Type your answer
-and press Enter, or press the microphone and speak. The agent brings up
-what fits: your goals, a form to log your week, a chart, or a page.
+The Dev Hub opens on **Home**: a map of your goals, growing out of the
+eSpace Hubs logo in the middle. Click a goal to open its own page, with
+its chart and the periods you still have to fill.
+
+The logo is the agent. Click it to open the box, then type and press
+Enter, or press the microphone and speak. Pick **Ask**, **Log work** or
+**Get ready** first if you like. The agent brings up what fits: your
+goals, a form to log your week, a chart, or a page. Click the logo again
+to close the box. On every other page the logo sits at the bottom left
+and works the same way, and the agent knows which page or goal you have
+open, so "fill this in" on a goal's page means that goal.
+
+A plain answer stays in the box. On a wide screen, when the agent has
+something to show (a chart, a goal, a form to fill), the chat becomes the
+left third of the page and what it shows takes the other two thirds, in
+place of the page. Click the logo to get the page back. On a phone the answer and its
+cards stay together in the box.
 
 - **It asks before it changes anything.** You see exactly what will be
   saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
@@ -47,24 +61,25 @@ what fits: your goals, a form to log your week, a chart, or a page.
   text. Pause to send, or press Esc to cancel. If you speak, the answer is
   read out loud. Some browsers send the audio to their maker (Chrome sends
   it to Google) to turn it into text.
-- **Keys.** `/` puts the cursor in the box, Shift+Enter starts a new line,
+- **Keys.** `/` opens the box from any page, Shift+Enter starts a new line,
   Esc stops the answer.
 - **Start over** clears the conversation. It is kept only in this browser
   tab, until you close the tab or sign out.
 
 ### The pages
 
-Every page is in the menu at the top left (**Open navigation**):
+The round icons at the top are the main pages:
 
-- **Ask**: the page above. An **Ask** button in the top bar also takes you
-  back to it from any page.
-- **Intelligence**: what needs you right now.
-- **Goals**: every goal, in one place.
+- **Home**: the map of your goals.
 - **Plan**: what is left to do to reach the tier you want on each goal.
-- **Evidence**: build the document you send your manager.
-- **Reviews log**, **Snapshots** and **Shared with me**: also linked under
-  the title of the Intelligence page.
-- **Settings**: your goals, tokens, account and preferences.
+- **Evidence**: what you submitted for each goal, and the document you
+  send your manager.
+- **Snapshots**: one week compared with another.
+
+The **Open menu** button beside your name holds the rest, such as
+**Intelligence** (what needs you right now), **Shared with me** and
+**Settings**. The Reviews log is no longer in the navigation; search
+still finds it.
 
 On the right of the bar you'll find:
 
@@ -75,8 +90,6 @@ On the right of the bar you'll find:
   set". It is hidden on phones.
 - The notification bell.
 - Your name, with a sign-out menu.
-
-The search and AI analyst buttons are left out on the Ask page.
 
 ---
 

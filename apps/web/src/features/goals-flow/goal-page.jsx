@@ -3,9 +3,10 @@
 /**
  * One goal, on the whole page (`/[hub]/goals/<id>`).
  *
- * Left, and always in view: the summary, the chart and the cycle's windows.
- * Right: the work itself, every owed period as a full form and the goal's own
- * widget. Nothing here reimplements a widget; this page owns layout, and which
+ * Left: the summary, the chart and the cycle's windows. Right: the work
+ * itself, every owed period as a full form and the goal's own widget. On a
+ * wide screen the page stands still and each side scrolls inside the goal's
+ * panel; on a narrow one the page scrolls as usual. Nothing here reimplements a widget; this page owns layout, and which
  * periods stand open.
  */
 
@@ -28,6 +29,10 @@ import { GoalSummary } from "./goal-summary";
 import { CURRENT_ID, GoalWork, periodForm, periodId } from "./goal-work";
 import { keepOwed } from "./period-stack";
 import { goalPath, useGoalRows } from "./use-goal-rows";
+
+/** One side of the goal's panel: its own scroll on a wide screen. */
+const SIDE =
+  "flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[16px] lg:[scrollbar-width:thin]";
 
 export function GoalPage({ goalId }) {
   const data = useGoalRows();
@@ -79,7 +84,10 @@ export function GoalPage({ goalId }) {
     );
   }
   return (
-    <PageContainer className="pb-[130px]">
+    <PageContainer
+      className="pb-[130px] lg:h-[calc(100dvh-var(--header-height))] lg:overflow-hidden lg:pb-4 lg:pt-4"
+      innerClassName="lg:h-full"
+    >
       {/* Keyed: another goal starts with its own open periods and scroll. */}
       <GoalView key={goalId} data={data} all={all} index={index} back={back} backLabel={backLabel} canAsk={home} />
     </PageContainer>
@@ -134,8 +142,8 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
   const next = all[index + 1]?.item;
 
   return (
-    <div ref={flyRef} className="rounded-[var(--radius-xl)] bg-card p-4 shadow-[var(--shadow-card)] sm:p-7">
-      <nav aria-label="Goals" className="mb-5 flex flex-wrap items-center gap-2" data-fly>
+    <div ref={flyRef} className="rounded-[var(--radius-xl)] bg-card p-4 shadow-[var(--shadow-card)] sm:p-7 lg:flex lg:h-full lg:flex-col lg:pb-0">
+      <nav aria-label="Goals" className="mb-5 flex shrink-0 flex-wrap items-center gap-2" data-fly>
         <Button as={Link} href={back} variant="soft" size="lg" className="pl-4">
           <ArrowLeft size={16} aria-hidden="true" />
           {backLabel}
@@ -163,9 +171,9 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
         </div>
       </nav>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)]">
-        {/* The column stops above the agent's logo in the page's corner. */}
-        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-200px)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-[16px] lg:[scrollbar-width:thin]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)] lg:items-stretch">
+        {/* Each side scrolls by itself. The left one ends clear of the agent's logo in the corner. */}
+        <div className={`${SIDE} lg:pb-24`}>
           <GoalSummary
             item={item}
             objective={row.l1}
@@ -178,7 +186,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
             onAsk={canAsk ? openAgent : null}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className={`${SIDE} lg:pb-7`}>
           <GoalWork
             item={item}
             ready={ready}
