@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { LivingLogo, useReportedPageStatus } from "@/components/ui";
+import { LivingLogo, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import { AgentDock, useAgentListening, useConversation, useConversationOnPage, useSpokenAnswers } from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
 import { logoPlace, logoState } from "./agent-place";
@@ -49,6 +49,7 @@ function Presence({ home }) {
   const pathname = usePathname();
   const going = useGoing();
   const page = useReportedPageStatus();
+  const raised = useReportedLogoRaised();
   const listening = useAgentListening();
   const onPage = useConversationOnPage();
   const { turns } = useConversation();
@@ -144,6 +145,7 @@ function Presence({ home }) {
         type="button"
         data-agent-logo=""
         data-place={place}
+        data-raised={raised}
         data-on-page={onPage}
         data-open={open}
         aria-label="Ask the agent"

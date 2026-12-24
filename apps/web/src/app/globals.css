@@ -490,6 +490,7 @@ em.accent {
    window on Home, the bottom left corner elsewhere. One 96px button that is
    moved and scaled, so the trip between the two is a plain transition. */
 .agent-logo { position: fixed; z-index: 31; left: 50%; top: calc(50% + 30px); width: 96px; height: 96px; border-radius: 32%; translate: -50% -50%; scale: 1; cursor: pointer; transition: left 700ms cubic-bezier(0.16, 1, 0.3, 1), top 700ms cubic-bezier(0.16, 1, 0.3, 1), scale 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+.agent-logo[data-place="center"][data-raised="true"] { top: calc(50% + 30px - 150px); }
 .agent-logo[data-place="corner"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
 .agent-logo > span { transition: scale 300ms cubic-bezier(0.16, 1, 0.3, 1); }
 .agent-logo:hover > span { scale: 1.07; }

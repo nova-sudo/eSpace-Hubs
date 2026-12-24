@@ -24,7 +24,8 @@ import { useRouter } from "next/navigation";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import "@/features/goal-widgets";
-import { Badge, Button, Card, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageLoading, useFlyIn, useLogoRaised, usePageStatus } from "@/components/ui";
+import { LOGO_RAISE } from "@/lib/agent-presence";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useHubLink } from "@/features/hubs";
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
@@ -74,12 +75,12 @@ function Stage({ stageRef, children, className = "", ...rest }) {
 }
 
 /** The two lines under the logo. */
-function Caption({ stage, title, line }) {
+function Caption({ stage, title, line, raise = 0 }) {
   if (!stage) return null;
   return (
     <div
       className="pointer-events-none absolute left-1/2 z-[1] w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[var(--radius-lg)] bg-bg px-2.5 py-0.5 text-center"
-      style={{ top: stage.cy + CAPTION }}
+      style={{ top: stage.cy + CAPTION - raise }}
     >
       <p className="text-[14px] font-extrabold leading-[1.4] text-fg">{title}</p>
       <p className="text-[12.5px] leading-[1.4] text-muted-fg">{line}</p>
@@ -89,8 +90,9 @@ function Caption({ stage, title, line }) {
 
 /** A state's card, centred under the logo and its caption. */
 function StateCard({ stage, children }) {
+  const top = stage ? Math.max(0, stage.cy + AFTER_CAPTION - LOGO_RAISE) : "40vh";
   return (
-    <div className="flex justify-center px-4 pb-8" style={{ paddingTop: stage ? stage.cy + AFTER_CAPTION : "60vh" }}>
+    <div className="flex justify-center px-4 pb-8" style={{ paddingTop: top }}>
       <Card padding={28} className="flex w-full max-w-[480px] flex-col items-center gap-3 text-center" data-fly>
         {children}
       </Card>
@@ -102,9 +104,10 @@ function Starting() {
   const link = useHubLink();
   const [ref, stage] = useStage();
   const fly = useFlyIn(Boolean(stage));
+  useLogoRaised();
   return (
     <Stage stageRef={ref}>
-      <Caption stage={stage} title="Welcome to eSpace Hubs" line="Tap me and tell me your goals, or add them below." />
+      <Caption stage={stage} raise={LOGO_RAISE} title="Welcome to eSpace Hubs" line="Tap me and tell me your goals, or add them below." />
       <div ref={fly}>
         <StateCard stage={stage}>
           <h2 className="text-[18px] font-bold text-fg">No goals yet</h2>
@@ -123,10 +126,11 @@ function Starting() {
 
 function LoadFailed({ error, onRetry }) {
   usePageStatus("error");
+  useLogoRaised();
   const [ref, stage] = useStage();
   return (
     <Stage stageRef={ref}>
-      <Caption stage={stage} title="I could not reach your goals" line="Nothing is lost. Try again in a moment." />
+      <Caption stage={stage} raise={LOGO_RAISE} title="I could not reach your goals" line="Nothing is lost. Try again in a moment." />
       <div role="alert">
         <StateCard stage={stage}>
           <Badge tone="peach">Error</Badge>
