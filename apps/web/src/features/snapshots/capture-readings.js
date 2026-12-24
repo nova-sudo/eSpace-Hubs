@@ -348,6 +348,18 @@ function readFirstPass(spec, ctx) {
  */
 const SCORE_ONLY = new Set([SPEC_KINDS.DEFECT_RATE, SPEC_KINDS.RESTORE_TIME]);
 
+/**
+ * The number a live reading stands for. A scorecard has no display text, only
+ * its score. Lead time's text is "2h 5m median", whose leading number is the
+ * hours without the minutes, so it is read from `minutes` or not at all.
+ */
+function liveNumber(spec, envelope) {
+  if (SCORE_ONLY.has(spec.widget)) return leadingNumber(envelope.score);
+  if (spec.widget === SPEC_KINDS.SCORECARD) return Number.isFinite(envelope.score) ? envelope.score : null;
+  if (spec.widget === SPEC_KINDS.LEAD_TIME) return Number.isFinite(envelope.minutes) ? envelope.minutes : null;
+  return leadingNumber(envelope.value);
+}
+
 function readFromLive(spec, goal, ctx) {
   const envelope =
     typeof ctx.readLive === "function" ? ctx.readLive(goal.id) : null;
@@ -356,12 +368,14 @@ function readFromLive(spec, goal, ctx) {
     !SCORE_ONLY.has(spec.widget) || envelope?.provenance?.window === quarterFor(ctx).label;
   const value =
     envelope && sameQuarter && (!envelope.widget || envelope.widget === spec.widget)
-      ? leadingNumber(SCORE_ONLY.has(spec.widget) ? envelope.score : envelope.value)
+      ? liveNumber(spec, envelope)
       : null;
   return baseReading(spec, ctx, {
     weekContribution: null,
     cumulative: value,
     windowMet: null,
+    // Minutes, so two weeks of lead time can be compared.
+    unit: value != null && spec.widget === SPEC_KINDS.LEAD_TIME ? "min" : undefined,
   });
 }
 
@@ -559,6 +573,7 @@ function baseReading(spec, ctx, fields) {
     target: target ? { op: target.op, value: target.value } : null,
     windowMet: fields.windowMet ?? null,
     onPace: fields.onPace ?? null,
+    ...(fields.unit ? { unit: fields.unit } : {}),
   };
 }
 

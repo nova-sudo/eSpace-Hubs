@@ -784,6 +784,8 @@ export interface GoalReading {
   windowMet: boolean | null;
   /** For cumulative goals — are we on pace? */
   onPace: boolean | null;
+  /** Unit of `cumulative` where the kind alone doesn't say it (lead time: "min"). */
+  unit?: string;
 }
 
 export interface Snapshot {

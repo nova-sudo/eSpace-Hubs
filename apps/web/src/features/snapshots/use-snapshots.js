@@ -21,7 +21,13 @@ import {
   useCombinedMergedSince,
   useIntegrations,
 } from "@/features/integrations";
-import { isoDaysAgo, weekKey } from "@/lib/date";
+import { getGoalsState } from "@/features/goals";
+import { getSpecsState } from "@/features/goal-specs";
+import { getInputsState, readInputs } from "@/features/goal-inputs";
+import { readGoalLiveReading } from "@/features/goal-tiers";
+import { isoDaysAgo, weekKey, weekRangeFromLabel } from "@/lib/date";
+import { captureGoalReadings } from "./capture-readings";
+import { mergeNowReadings } from "./now-readings";
 import { useDeferredFeeds } from "./use-deferred-feeds";
 
 /** The gap tag a capture carries when it has no PR / review numbers. */
@@ -128,6 +134,34 @@ export function useSnapshotReadiness() {
 }
 
 /**
+ * This week's goal readings as they stand now, over the ones the week already
+ * holds. Reads the goal, tracker and entry stores as they are: a store that
+ * hasn't loaded yet leaves the saved readings untouched rather than blank.
+ */
+function readingsNow({ week, existing, mrs, events, hasCodeHost }) {
+  const saved = existing?.goalReadings || {};
+  const goals = getGoalsState();
+  const specs = getSpecsState();
+  const range = weekRangeFromLabel(week);
+  if (!goals.fetched || !specs.fetched || !getInputsState().fetched || !range) return saved;
+  const assigned = Array.isArray(goals.assigned) ? goals.assigned : [];
+  const prior = readSnapshots().find((s) => s.week !== week);
+  const captured = captureGoalReadings({
+    weekStart: range.start,
+    weekEnd: range.end,
+    goals: { l1s: [...(goals.l1s || []), ...assigned] },
+    specs: specs.specs,
+    mrs: mrs || [],
+    events: events || [],
+    tickets: [],
+    allInputs: readInputs(),
+    priorReadings: prior?.goalReadings || null,
+    readLive: readGoalLiveReading,
+  });
+  return mergeNowReadings({ existing: saved, captured, specs: specs.specs, hasCodeHost });
+}
+
+/**
  * Captures a snapshot from the live metrics.
  * Returns a callback the UI can bind to a "Snapshot now" button; the
  * callback resolves to `{ ok, error }` (see `saveSnapshot`) so callers
@@ -141,7 +175,8 @@ export function useSnapshotReadiness() {
  * canonical feeds (the Snapshots page's readiness check does), the capture
  * resolves from cache with no request.
  *
- * The capture is keyed to the CURRENT week (`weekKey()`), as manual.
+ * The capture is keyed to the CURRENT week (`weekKey()`), as manual, and
+ * takes the week's goal readings as they stand (`readingsNow`).
  * Existing goalReadings / note for that week are carried forward — the
  * server merges too — so a mid-week or weekend capture never blanks the
  * weekly readings the auto-capture recorded.
@@ -175,7 +210,7 @@ export function useSnapshotNow() {
           linkage: 0,
           rounds: 0,
           note: noteText,
-          goalReadings: existing?.goalReadings || {},
+          goalReadings: readingsNow({ week, existing, hasCodeHost: false }),
           partial: true,
           gaps: [PROVIDER_METRICS_GAP],
         });
@@ -210,7 +245,7 @@ export function useSnapshotNow() {
         linkage,
         rounds: Math.round(rounds * 10) / 10,
         note: noteText,
-        goalReadings: existing?.goalReadings || {},
+        goalReadings: readingsNow({ week, existing, mrs, events, hasCodeHost: true }),
       });
     },
     [armed, waitForFeeds, noCodeHost],
