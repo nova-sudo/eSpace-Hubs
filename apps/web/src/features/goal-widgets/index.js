@@ -20,6 +20,8 @@ export { ComposeWidgetModal } from "./compose-widget-modal";
 export { PlanEditor } from "./plan-editor/plan-editor";
 export { EditPlanModal } from "./plan-editor/edit-plan-modal";
 export { resolvePlanBounds, describeCycle, stampBounds } from "./plan-editor/plan-model";
+// One past window's form, for a page that opens several at once (goal page).
+export { PeriodForm } from "./cadence-stepper";
 export { GoalWidgetsGrid } from "./goal-widgets-grid";
 export { WidgetShell, TargetChip } from "./widget-shell";
 export { WidgetErrorBoundary } from "./widget-error-boundary";

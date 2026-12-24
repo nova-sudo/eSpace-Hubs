@@ -98,7 +98,11 @@ export function IntegrationsTab() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <PrivacyPoint
               title="AI text does leave"
-              body="What you type into the AI surfaces — goal descriptions, tracker descriptions, chat — is sent to our API and on to Claude, Anthropic's AI model. There's no on-device model; that trip is how you get an answer."
+              body="What you type into the AI surfaces — the Ask page, goal descriptions, tracker descriptions, chat — is sent to our API and on to Claude, Anthropic's AI model. There's no on-device model; that trip is how you get an answer."
+            />
+            <PrivacyPoint
+              title="Ask reads your data to answer"
+              body="To answer you, the agent on the Ask page looks up what it needs — your goals, readings, evidence and grades, and your team's if you manage one — and sends that to Claude with your question. It asks before it changes anything. The conversation stays in this browser tab and goes when you close it, start over or sign out. If you speak, your browser turns the audio into text, and some browsers send it to their maker to do that; we never receive the audio."
             />
             <PrivacyPoint
               title="Attached documents too"

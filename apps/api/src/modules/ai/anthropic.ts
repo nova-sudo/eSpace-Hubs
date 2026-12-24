@@ -287,6 +287,42 @@ export async function anthropicComplete(
 }
 
 /**
+ * One streamed turn with tools, for the home page's agent (modules/agent).
+ * Tools and the system prompt are cached: they are the same for every step
+ * of every conversation, and far longer than the messages.
+ */
+export async function anthropicTurn(turn: {
+  system: string;
+  tools: Anthropic.Tool[];
+  messages: Anthropic.MessageParam[];
+  signal: AbortSignal;
+  onText(delta: string): void;
+  onToolStart(call: { id: string; name: string }): void;
+}): Promise<Anthropic.Message> {
+  const c = getClient();
+  try {
+    const stream = c.messages.stream(
+      {
+        model: anthropicModel(),
+        max_tokens: 16_000,
+        // Tools come before the system prompt, so this one point caches both.
+        system: [{ type: "text", text: turn.system, cache_control: { type: "ephemeral" } }],
+        tools: turn.tools,
+        messages: turn.messages,
+      },
+      { signal: turn.signal },
+    );
+    stream.on("text", (delta) => turn.onText(delta));
+    stream.on("streamEvent", (event) => {
+      if (event.type === "content_block_start" && event.content_block.type === "tool_use") turn.onToolStart(event.content_block);
+    });
+    return await stream.finalMessage();
+  } catch (err) {
+    throw mapSdkError(err);
+  }
+}
+
+/**
  * Map SDK errors onto the app's HttpError shape.
  * Duck-typed on `.status` so it works for both the direct and Bedrock
  * SDK error classes.

@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { agentNavFor } from "./agent-nav.js";
+import { logoPlace, logoState } from "./agent-place.js";
+
+const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
+const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
+const MANAGER = ["home", "dashboard", "delegated", "approvals", "tierpolicies", "sharedgoals", "settings"];
+const slots = (list) => list.map((p) => p.slot);
+
+test("the dev bar has four icons; every other page but Reviews is in the menu", () => {
+  const { bar, menu } = agentNavFor(pages("dev", DEV, "plan"), "dev");
+  assert.deepEqual(slots(bar), ["home", "plan", "evidence", "snapshots"]);
+  assert.deepEqual(slots(menu), ["dashboard", "goals", "sharedgoals", "settings"]);
+  assert.deepEqual(slots(bar.filter((p) => p.active)), ["plan"]);
+});
+
+test("a goal's own page keeps Home lit", () => {
+  const { bar } = agentNavFor(pages("dev", DEV, "goals"), "dev");
+  assert.deepEqual(slots(bar.filter((p) => p.active)), ["home"]);
+});
+
+test("no manager page is lost, and what folds on a phone is also in the menu", () => {
+  const { bar, menu } = agentNavFor(pages("manager", MANAGER), "manager");
+  assert.deepEqual(new Set([...slots(bar), ...slots(menu)]), new Set(MANAGER));
+  assert.deepEqual(slots(menu).slice(0, 2), slots(bar.filter((p) => p.folds)));
+});
+
+test("a page the hub hasn't got leaves no hole", () => {
+  assert.deepEqual(slots(agentNavFor(pages("dev", ["home", "plan", "settings"]), "dev").bar), ["home", "plan"]);
+});
+
+test("the logo is centred on the home until there is something to read", () => {
+  assert.equal(logoPlace({ onHome: true }), "center");
+  assert.equal(logoPlace({ onHome: false }), "corner");
+  assert.equal(logoPlace({ onHome: true, scrolled: true }), "corner");
+  assert.equal(logoPlace({ onHome: true, talking: true }), "center");
+  assert.equal(logoPlace({ onHome: true, talking: true, reading: true }), "corner");
+});
+
+test("the logo shows one thing at a time", () => {
+  assert.equal(logoState({ page: "rest" }), "rest");
+  assert.equal(logoState({ page: "loading" }), "work");
+  assert.equal(logoState({ page: "error" }), "error");
+  assert.equal(logoState({ page: "error", running: true }), "work");
+  assert.equal(logoState({ page: "rest", running: true, listening: true }), "hear");
+});

@@ -22,7 +22,7 @@ export function GithubCorrelationSection() {
   const { data, isLoading, error } = useGithubCorrelation(undefined, { enabled: hasLinks });
   if (!hasLinks) return null;
   return (
-    <Section title="GitHub" className="no-print mt-8">
+    <Section title="GitHub" className="no-print">
       <CorrelationReport data={data} loading={isLoading} error={error} actions />
     </Section>
   );

@@ -13,18 +13,21 @@ New here? Start with [getting-started.md](getting-started.md). Words in this gui
 
 ## Finding your way around
 
-The top bar of the Manager Hub has these pages:
+The Manager Hub opens on one question: **What do you need?** Type or say it, for example "Who on my team needs me?", and the agent brings up what fits. It never approves, grades or assigns for you: it opens the form, and you press the button. The [developer guide](developer-guide.md#ask-for-what-you-need) explains how asking works.
+
+Every page is in the menu at the top left (**Open navigation**):
 
 | Menu item | What it is |
 |---|---|
-| **Team** | Your home page. Everyone who reports to you, and what they need from you. |
+| **Ask** | The page you land on. |
+| **Team** | Everyone who reports to you, and what they need from you. |
 | **Delegated** | Goals your reports handed to you to judge. |
 | **Approvals** | Trackers your reports built themselves, waiting for your yes or no. |
 | **Goals & policies** | Shared goals you author, and tier policies by Goal Code. |
 | **Shared with me** | Shared goals someone else lets you watch. |
 | **Settings** | Your account, notifications and GitHub connection. |
 
-There is no separate "Employees" item in the top bar. The Team page is the roster. Opening one person takes you to their board.
+There is no separate "Employees" item in the menu. The Team page is the roster. Opening one person takes you to their board.
 
 ## Team page
 
@@ -144,7 +147,7 @@ To respond, open the goal and grade it again. You can keep the same tier or chan
 
 ## Delegated goals
 
-Open **Delegated** from the top bar. The page is titled "Goals only you can score."
+Open **Delegated** from the menu. The page is titled "Goals only you can score."
 
 When a report uses **Delegate…** on one of their goals, they stop tracking it themselves. It lands here for you to judge.
 
@@ -155,7 +158,7 @@ When a report uses **Delegate…** on one of their goals, they stop tracking it 
 
 ## Approvals (build-your-own trackers)
 
-Open **Approvals** from the top bar. The page is titled "Custom trackers, on hold."
+Open **Approvals** from the menu. The page is titled "Custom trackers, on hold."
 
 When a report builds their own tracker, it does not go live until you approve it. Nothing goes live behind your back.
 
@@ -187,7 +190,7 @@ People with no manager, or whose manager is disabled, have their trackers sent t
 
 ## Goals & policies
 
-Open **Goals & policies** from the top bar. It has two tabs: **Shared goals** and **Tier policies**.
+Open **Goals & policies** from the menu. It has two tabs: **Shared goals** and **Tier policies**.
 
 ### Tier policies by Goal Code
 

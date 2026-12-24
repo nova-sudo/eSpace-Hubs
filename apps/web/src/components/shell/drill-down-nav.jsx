@@ -19,7 +19,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { useActiveHub, useHubLink } from "@/features/hubs";
+import { overviewPath, useActiveHub, useHubLink } from "@/features/hubs";
 import { isNavHidden } from "./nav-visibility";
 
 /**
@@ -55,7 +55,7 @@ export function DrillDownNav({ className }) {
   const drills = drillDownsFor(hub).map((d) => ({ ...d, href: link(d.path) }));
   if (!hub || drills.length === 0) return null;
 
-  const homeHref = `/${hub.id}`;
+  const homeHref = link(overviewPath(hub.id));
   const onHome = pathname === homeHref;
   const onDrill = drills.some((d) => isAt(pathname, d.href));
   if (!onHome && !onDrill) return null;

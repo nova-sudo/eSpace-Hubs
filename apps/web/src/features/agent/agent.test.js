@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyEvent, currentStep, emptyConversation, runInput, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { modesFor } from "./agent-modes.js";
+import { answerCard, linkTarget } from "./card-host.js";
+import { readEventStream } from "./event-stream.js";
+
+const play = (c, events) => events.reduce(applyEvent, c);
+const asked = (text = "How am I doing?") => startTurn(emptyConversation("t1"), { id: "u1", text });
+const call = (id, name, args, parent = "a1") => [
+  { type: "TOOL_CALL_START", toolCallId: id, toolCallName: name, parentMessageId: parent, metadata: { title: "Checking goals" } },
+  { type: "TOOL_CALL_ARGS", toolCallId: id, delta: args },
+  { type: "TOOL_CALL_END", toolCallId: id },
+];
+const lastTurn = (c) => c.turns.at(-1);
+
+test("a run becomes the parts on screen and the messages for the next run", () => {
+  let c = play(asked(), call("c1", "goal_health", '{"show":true}'));
+  assert.equal(currentStep(lastTurn(c)), "Checking goals");
+  c = play(c, [
+    { type: "TOOL_CALL_RESULT", messageId: "r1", toolCallId: "c1", content: "2 behind" },
+    { type: "ACTIVITY_SNAPSHOT", messageId: "ui1", activityType: "mcp-apps", content: { resourceUri: "ui://x/goal-health.html" } },
+    { type: "TEXT_MESSAGE_START", messageId: "a2", role: "assistant" },
+    { type: "TEXT_MESSAGE_CONTENT", messageId: "a2", delta: "Two goals " },
+    { type: "TEXT_MESSAGE_CONTENT", messageId: "a2", delta: "are **behind**." },
+    { type: "TEXT_MESSAGE_END", messageId: "a2" },
+    { type: "RUN_FINISHED" },
+  ]);
+  assert.deepEqual(lastTurn(c).parts.map((p) => p.kind), ["step", "mcp-apps", "text"]);
+  assert.equal(lastTurn(c).status, "done");
+  assert.equal(spokenText(lastTurn(c)), "Two goals are behind.");
+  assert.deepEqual(c.messages.map((m) => m.role), ["user", "assistant", "tool", "assistant"]);
+  assert.deepEqual(c.messages[1].toolCalls[0].function, { name: "goal_health", arguments: '{"show":true}' });
+});
+
+test("the agent's words go above the cards they are about", () => {
+  const parts = [["a", "text"], ["s", "step"], ["b", "mcp-apps"], ["c", "view"], ["d", "text"], ["e", "choices"], ["f", "text"]].map(([id, kind]) => ({ id, kind }));
+  assert.deepEqual(shownParts(parts).map((p) => p.id), ["a", "d", "b", "c", "e", "f"]);
+});
+
+test("talking past an approval answers it with a no", () => {
+  const waiting = play(asked("Delete it"), [
+    ...call("c1", "delete_goal", "{}"),
+    { type: "RUN_FINISHED", outcome: { type: "interrupt", interrupts: [{ id: "approve:x", toolCallId: "c1" }] } },
+  ]);
+  assert.equal(lastTurn(waiting).status, "waiting");
+  const c = startTurn(waiting, { id: "u2", text: "Wait, show me first" });
+  assert.equal(c.turns[0].status, "done");
+  assert.deepEqual(c.turns[0].interrupts, []);
+  const answer = c.messages.find((m) => m.role === "tool");
+  assert.equal(answer.toolCallId, "c1");
+  assert.match(answer.content, /^Not run/);
+});
+
+test("only a running turn can be stopped", () => {
+  assert.equal(lastTurn(stopTurn(asked())).status, "stopped");
+  const done = play(asked(), [{ type: "RUN_FINISHED" }]);
+  assert.equal(stopTurn(done), done);
+});
+
+test("tool results from older turns are shortened, recent ones are not", () => {
+  let c = emptyConversation("t1");
+  for (let i = 0; i < 5; i++) {
+    c = play(startTurn(c, { id: `u${i}`, text: "Again" }), [
+      ...call(`c${i}`, "get_goal", "{}", `a${i}`),
+      { type: "TOOL_CALL_RESULT", messageId: `r${i}`, toolCallId: `c${i}`, content: "x".repeat(5000) },
+      { type: "RUN_FINISHED" },
+    ]);
+  }
+  const tools = runInput(c, { runId: "r", hub: "dev", timeZone: "UTC" }).messages.filter((m) => m.role === "tool");
+  assert.deepEqual(tools.map((m) => m.content.length < 2000), [true, true, false, false, false]);
+});
+
+test("events split anywhere across chunks are read whole", async () => {
+  const bytes = new TextEncoder().encode(': hi\n\ndata: {"type":"A","delta":"é"}\n\ndata: {"type":"B"}\n\n');
+  const body = new ReadableStream({
+    start(controller) {
+      for (const b of bytes) controller.enqueue(new Uint8Array([b]));
+      controller.close();
+    },
+  });
+  const seen = [];
+  await readEventStream(body, (e) => seen.push(e));
+  assert.deepEqual(seen, [{ type: "A", delta: "é" }, { type: "B" }]);
+});
+
+test("a card can only open web pages, and our own in place", () => {
+  const origin = "https://hubs.example";
+  assert.deepEqual(linkTarget("https://hubs.example/dev/goals?x=1", origin), { path: "/dev/goals?x=1" });
+  assert.equal(linkTarget("https://github.com/a/b", origin).href, "https://github.com/a/b");
+  assert.equal(linkTarget("javascript:alert(1)", origin), null);
+  assert.equal(linkTarget("data:text/html,x", origin), null);
+});
+
+test("a card's request it has no right to is refused", async () => {
+  const sent = [];
+  await answerCard({ jsonrpc: "2.0", id: 7, method: "session/steal" }, { post: (m) => sent.push(m) });
+  assert.equal(sent[0].id, 7);
+  assert.ok(sent[0].error);
+});
+
+test("the chosen mode reaches the agent as a note, not in the person's words", () => {
+  const [ask, log] = modesFor("dev");
+  const input = (mode) => runInput(startTurn(emptyConversation("t1"), { id: "u1", text: "Merged the refund flow", intent: mode.intent }), { runId: "r", hub: "dev", timeZone: "UTC" });
+  assert.deepEqual(input(ask).context, []);
+  assert.equal(input(log).context[0].value, log.intent);
+  assert.equal(input(log).messages[0].content, "Merged the refund flow");
+});
+
+test("every hub gets the same three modes", () => {
+  for (const hub of ["dev", "manager", "other"]) assert.deepEqual(modesFor(hub).map((m) => m.label), ["Ask", "Log work", "Get ready"]);
+});

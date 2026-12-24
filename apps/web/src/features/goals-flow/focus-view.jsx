@@ -157,10 +157,10 @@ export function FocusView({
 const goalName = (it) => it.goal.title || it.spec?.title || "(untitled)";
 const tierName = (tier) => (tier ? TIER_LABELS[tier] : "Not graded yet");
 
-/** The rail on a phone: one native picker, so the goal itself comes first. */
-function GoalPicker({ rows, selectedId, onSelect }) {
+/** Every goal in one native picker: the rail on a phone, and the goal page's switcher. */
+export function GoalPicker({ rows, selectedId, onSelect, className = "lg:hidden" }) {
   return (
-    <label className="relative flex min-w-0 items-center lg:hidden">
+    <label className={cn("relative flex min-w-0 items-center", className)}>
       <span className="sr-only">Goal</span>
       <select
         value={selectedId ?? ""}

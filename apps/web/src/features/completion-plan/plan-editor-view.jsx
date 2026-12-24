@@ -93,7 +93,7 @@ export function PlanEditor({ page, onDirty, onSaved, onLatest, onCancel }) {
 
   return (
     <>
-      <div>
+      <div data-fly="">
         <h2 ref={headingRef} tabIndex={-1} className="text-[18px] font-bold tracking-[-0.01em] outline-none">
           {choosing ? "Choose a tier for each goal" : "Edit the actions"}
         </h2>
@@ -106,9 +106,13 @@ export function PlanEditor({ page, onDirty, onSaved, onLatest, onCancel }) {
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
         <legend className="sr-only">{choosing ? "Tiers" : "Actions"}</legend>
         {choosing ? (
-          <ChooseTargets rows={targetRows(page)} choices={choices} onChoose={(id, tier) => setChoices((c) => ({ ...c, [id]: tier }))} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ChooseTargets rows={targetRows(page)} choices={choices} onChoose={(id, tier) => setChoices((c) => ({ ...c, [id]: tier }))} />
+          </div>
         ) : (
-          <EditActions goals={goals} onChange={setGoals} showErrors={showErrors} today={dayOf()} />
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <EditActions goals={goals} onChange={setGoals} showErrors={showErrors} today={dayOf()} />
+          </div>
         )}
         {error ? (
           <div ref={messageRef} tabIndex={-1} role="alert" className="outline-none">

@@ -5,7 +5,7 @@
  *
  *   const link = useHubLink();
  *   link("/goals")             → "/dev/goals"   (or "/qa/goals" under QA)
- *   link("")                   → "/dev"         (the hub's dashboard)
+ *   link("")                   → "/dev"         (the hub's home)
  *   link("/evidence?print=1")  → "/dev/evidence?print=1"
  *
  * Outside an active hub (e.g. a component that accidentally renders

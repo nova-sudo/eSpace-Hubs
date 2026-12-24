@@ -231,7 +231,8 @@ async function request(method, path, body, init = {}, attempt = 1) {
   // `headers` and `signal` are pulled out of `init` so spreading the rest
   // can never clobber the merged headers (callers passing
   // `init.headers` used to lose Accept / Content-Type).
-  const { headers: initHeaders, signal: initSignal, ...restInit } = init;
+  // `stream: true` hands back the unread body of a successful response.
+  const { headers: initHeaders, signal: initSignal, stream = false, ...restInit } = init;
   const controller = initSignal ? null : new AbortController();
   const timer = controller
     ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -260,6 +261,8 @@ async function request(method, path, body, init = {}, attempt = 1) {
   } finally {
     if (timer) clearTimeout(timer);
   }
+
+  if (stream && res.ok) return { ok: true, status: res.status, data: res.body };
 
   // 204 / empty body — uniform handling.
   const contentType = res.headers.get("content-type") || "";

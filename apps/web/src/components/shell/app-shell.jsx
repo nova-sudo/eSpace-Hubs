@@ -20,16 +20,22 @@ import { Footer } from "./footer";
  * `@/features/analyst/analyst-chat-mode.jsx`. The old standalone
  * ChatProvider / ChatPage / ChatActivator remain in `@/features/chat` for
  * direct use if needed, but the primary experience is now goal analysis.
+ *
+ * The agent's logo and dock are not here but one level up, in
+ * app/[hub]/layout.jsx (agent-presence.jsx says why).
+ *
+ * `quiet` leaves the backfill banner out: the home of an agent hub is laid
+ * out around the logo in the middle of the window, so nothing may push it down.
  */
-export function AppShell({ children, hideFooter = false }) {
+export function AppShell({ children, hideFooter = false, quiet = false }) {
   return (
     <AnalystProvider>
-      <AppShellInner hideFooter={hideFooter}>{children}</AppShellInner>
+      <AppShellInner hideFooter={hideFooter} quiet={quiet}>{children}</AppShellInner>
     </AnalystProvider>
   );
 }
 
-function AppShellInner({ children, hideFooter }) {
+function AppShellInner({ children, hideFooter, quiet }) {
   const { open } = useAnalyst();
   // The snapshot / backfill machinery is the DEV goal-cycle-history feature.
   // The goal + snapshot stores are per-user, NOT hub-scoped, so mounting this
@@ -59,16 +65,17 @@ function AppShellInner({ children, hideFooter }) {
         // attribute entirely otherwise.
         inert={open || undefined}
         style={{
-          transform: open ? "translateX(-100%)" : "translateX(0)",
+          // No transform at rest: one would trap the page's `position: fixed`
+          // children (the loading aurora) inside this wrapper.
+          transform: open ? "translateX(-100%)" : "none",
           transition: "transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1)",
-          willChange: "transform",
         }}
       >
         {/* Backfill banner sits above the header. Self-hides when the
             snapshot store has every completed Sun → Thu week of the
             current year already covered. Gated to snapshot-tracking hubs
             (dev) so it never surfaces in admin/qa/manager. */}
-        {tracksSnapshots ? <BackfillBannerGate /> : null}
+        {tracksSnapshots && !quiet ? <BackfillBannerGate /> : null}
         <Header />
         <div>{children}</div>
         {hideFooter ? null : (

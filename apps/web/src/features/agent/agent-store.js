@@ -1,0 +1,163 @@
+"use client";
+
+/**
+ * One conversation per tab, shared by whatever shows it. Kept in memory while
+ * the person moves between pages and in sessionStorage across a reload; it
+ * goes when the tab closes or they sign out, because it can hold team data.
+ */
+
+import { useSyncExternalStore } from "react";
+import { apiPost } from "@/lib/api-client";
+import {
+  applyEvent,
+  continueTurn,
+  emptyConversation,
+  failTurn,
+  runInput,
+  startTurn,
+  stopTurn,
+} from "./conversation";
+import { readEventStream } from "./event-stream";
+
+const KEY = "espace-devhub:agent";
+const EMPTY = emptyConversation("");
+const OFFLINE = "I couldn't reach the server. Check your connection and try again.";
+const CUT_OFF = "The connection was lost before I finished. Try again.";
+
+let conversation = null;
+let running = null;
+const listeners = new Set();
+
+const newId = () => crypto.randomUUID();
+
+function load() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    // A reload cuts a run off; say so instead of showing it as still working.
+    if (saved?.threadId) return stopTurn(saved);
+  } catch {
+    /* blocked or damaged storage: start fresh */
+  }
+  return emptyConversation(newId());
+}
+
+function get() {
+  if (typeof window === "undefined") return EMPTY;
+  conversation ??= load();
+  return conversation;
+}
+
+function set(next) {
+  conversation = next;
+  for (const l of listeners) l();
+}
+
+function save() {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(get()));
+  } catch {
+    /* full or blocked: the conversation still works until a reload */
+  }
+}
+
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const useConversation = () => useSyncExternalStore(subscribe, get, () => EMPTY);
+
+export function resetConversation() {
+  running?.abort();
+  running = null;
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    /* nothing saved */
+  }
+  set(emptyConversation(newId()));
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("auth:user-storage-cleared", resetConversation);
+}
+
+async function run(hub, resume) {
+  const controller = new AbortController();
+  running = controller;
+  const mine = () => running === controller;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume }), {
+      signal: controller.signal,
+      headers: { Accept: "text/event-stream" },
+      stream: true,
+    });
+    if (!mine()) return;
+    if (!res.ok) {
+      set(failTurn(get(), res.error.message));
+      return;
+    }
+    await readEventStream(res.data, (event) => {
+      if (mine()) set(applyEvent(get(), event));
+    });
+    if (mine() && get().turns.at(-1)?.status === "running") set(failTurn(get(), CUT_OFF));
+  } catch {
+    if (mine()) set(failTurn(get(), OFFLINE));
+  } finally {
+    if (mine()) {
+      running = null;
+      save();
+    }
+  }
+}
+
+export const isRunning = () => running !== null;
+
+/**
+ * Say something to the agent. Returns false while it is still answering.
+ * `intent` tells it how the message was meant (agent-modes.js).
+ */
+export function send(text, { hub, voice = false, intent = null }) {
+  const said = text.trim();
+  if (!said || running) return false;
+  set(startTurn(get(), { id: newId(), text: said, voice, intent }));
+  void run(hub);
+  return true;
+}
+
+export function stop() {
+  running?.abort();
+  running = null;
+  set(stopTurn(get()));
+  save();
+}
+
+/** Answer everything the agent is waiting to change. */
+export function answerApproval(approved, { hub }) {
+  const turn = get().turns.at(-1);
+  if (running || turn?.status !== "waiting") return;
+  const resume = turn.interrupts.map((i) => ({ interruptId: i.id, status: "resolved", payload: { approved } }));
+  set(continueTurn(get()));
+  void run(hub, resume);
+}
+
+/**
+ * Pick a failed turn up again. An approval is never sent twice: the change
+ * may already be saved, so the agent is told that it was interrupted.
+ */
+export function retry({ hub }) {
+  if (running) return;
+  const c = get();
+  const last = c.messages.at(-1);
+  const next = last?.role === "assistant" ? { ...c, messages: [...c.messages, { id: newId(), role: "user", content: "Please go on." }] } : c;
+  set(continueTurn(next));
+  void run(hub);
+}
+
+/** What the person did inside a card, for the agent's next run. The newest note of a card replaces its last one. */
+export function noteFromCard(partId, text) {
+  const { [partId]: _old, ...others } = get().notes;
+  set({ ...get(), notes: { ...others, [partId]: text } });
+  save();
+}

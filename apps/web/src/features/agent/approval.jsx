@@ -1,0 +1,42 @@
+"use client";
+
+/** What the agent wants to change, in full, and the person's yes or no. */
+
+import { Button, Card } from "@/components/ui";
+
+export function Approval({ interrupts, onAnswer }) {
+  const destructive = interrupts.some((i) => i.metadata.approval.destructive);
+  return (
+    <Card padding={24} role="group" aria-label="Confirm this change">
+      <p className="text-[13px] font-semibold text-muted-fg">
+        {interrupts.length > 1 ? `Make these ${interrupts.length} changes?` : "Make this change?"}
+      </p>
+      <div className="mt-3 flex flex-col gap-5">
+        {interrupts.map(({ id, metadata: { approval } }) => (
+          <section key={id}>
+            <h2 className="text-[18px] font-bold tracking-[-0.01em]">{approval.title}</h2>
+            {approval.facts.length ? (
+              <dl className="mt-3 max-h-[320px] overflow-y-auto rounded-[var(--radius-lg)] bg-card-alt px-4 py-1">
+                {approval.facts.map((f, i) => (
+                  <div key={i} className="grid gap-x-4 gap-y-0.5 border-t border-line py-2.5 text-[13.5px] first:border-0 sm:grid-cols-[150px_1fr]">
+                    <dt className="text-muted-fg">{f.label}</dt>
+                    <dd className="whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </section>
+        ))}
+      </div>
+      {destructive ? <p className="mt-3 text-[13px] text-peach-text">This replaces or removes what is there now.</p> : null}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button size="lg" onClick={() => onAnswer(true)}>
+          {interrupts.length > 1 ? "Yes, do all of it" : "Yes, go ahead"}
+        </Button>
+        <Button size="lg" variant="soft" onClick={() => onAnswer(false)}>
+          No, leave it
+        </Button>
+      </div>
+    </Card>
+  );
+}

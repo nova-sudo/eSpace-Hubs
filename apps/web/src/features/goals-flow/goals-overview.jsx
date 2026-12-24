@@ -56,6 +56,7 @@ export function ObjectiveTiles({ rows, selectedId, onSelect }) {
           <button
             key={row.l1.id}
             type="button"
+            data-fly
             onClick={() => onSelect(row.l1.id)}
             aria-pressed={selected}
             title={title}

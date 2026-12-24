@@ -182,6 +182,7 @@ function GoalWidgetBody({
       ...publishControls,
       assigned: goal?.assigned ?? { byName: null, graceHours: 0 },
       bare,
+      hideStepper: controlsOverride?.hideStepper ?? false,
     };
     const showGithubAsk =
       publishable && githubRequest && !githubLinksLoading && !githubLinks.some(isActiveLink);
