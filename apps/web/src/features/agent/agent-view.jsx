@@ -57,6 +57,55 @@ function Bars({ items, unit }) {
   );
 }
 
+const LABELS = 6;
+
+/** Something over time. One series, so the columns are ink; every value is on hover and in the table. */
+function Chart({ title, points }) {
+  const max = Math.max(...points.map((p) => p.value), 1);
+  const direct = points.length <= 12;
+  const step = Math.ceil(points.length / LABELS);
+  const last = points.length - 1;
+  return (
+    <figure className="m-0">
+      <div aria-hidden="true">
+        <div className="flex h-[170px] items-end gap-0.5 border-b border-line">
+          {points.map((p, i) => (
+            <span key={i} title={`${p.label}: ${p.value.toLocaleString()}`} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              {direct || i === last ? (
+                <span className="mb-1 whitespace-nowrap text-[11.5px] font-bold leading-none tabular-nums">{p.value.toLocaleString()}</span>
+              ) : null}
+              {p.value > 0 ? (
+                <span
+                  className="min-h-0.5 w-full max-w-6 rounded-t-[4px] bg-ink transition-opacity group-hover:opacity-70"
+                  style={{ height: `${(p.value / max) * 100}%` }}
+                />
+              ) : null}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1.5 flex gap-0.5">
+          {points.map((p, i) => (
+            <span key={i} className="flex h-4 min-w-0 flex-1 justify-center whitespace-nowrap text-[11.5px] text-muted-fg">
+              {(last - i) % step === 0 ? p.label : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+      <table className="sr-only">
+        <caption>{title ?? "Values over time"}</caption>
+        <tbody>
+          {points.map((p, i) => (
+            <tr key={i}>
+              <th scope="row">{p.label}</th>
+              <td>{p.value.toLocaleString()}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
 function Table({ columns, rows }) {
   return (
     <div className="-mx-6 overflow-x-auto px-6" tabIndex={0} role="group" aria-label="Table">
@@ -135,7 +184,7 @@ function List({ items, onSay, disabled }) {
   );
 }
 
-const BLOCKS = { metrics: Metrics, bars: Bars, table: Table, facts: Facts, list: List };
+const BLOCKS = { metrics: Metrics, bars: Bars, chart: Chart, table: Table, facts: Facts, list: List };
 
 export function AgentView({ content, onSay, disabled }) {
   return (

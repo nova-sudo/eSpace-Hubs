@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { AppTool } from "./app-tools.js";
-import type { Arrangement } from "./arrange.js";
+import { whatIsShown, type Arrangement } from "./arrange.js";
 import type { Emit, Interrupt } from "./events.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
 import { describeCall, resultText, splitShow, type AgentTool, type ToolBox } from "./tools.js";
@@ -29,6 +29,21 @@ export interface ModelTurn {
   onToolStart(call: { id: string; name: string }): void;
 }
 
+export interface GoalChart {
+  title: string;
+  /** What a point counts. */
+  unit: string;
+  points: Array<{ label: string; value: number }>;
+}
+
+/** What the person now sees, in words: the agent must not claim more. */
+function saidShown(tool: AppTool, content: Record<string, unknown>): string {
+  if (tool.check === "arrange") return `The page now shows: ${whatIsShown(content as unknown as Arrangement)}.`;
+  if (tool.activity !== "view") return "Shown to the user.";
+  const { title, blocks } = content as { title: string; blocks: Array<{ type: string }> };
+  return `The page now shows "${title}": ${blocks.map((b) => b.type).join(", ")}.`;
+}
+
 export interface RunDeps {
   model(turn: ModelTurn): Promise<Anthropic.Message>;
   toolBox: ToolBox;
@@ -39,6 +54,8 @@ export interface RunDeps {
   goalTitles(): Promise<Map<string, string>>;
   /** What is wrong with an arrangement of the page, or null (arrange.ts). */
   checkArrangement(a: Arrangement): Promise<string | null>;
+  /** A chart of what the person logged for a goal, or why there is none. */
+  goalChart(goalId: string): Promise<GoalChart | string>;
   /**
    * A server-only signature of a call. It is part of the approval's id, so
    * what runs after "yes" is exactly the call the person was shown.
@@ -90,14 +107,16 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       const problem = await deps.checkArrangement(parsed.data as Arrangement).catch(() => BROKEN);
       if (problem) return answer(call, `Not shown. ${problem}`, true);
     }
-    emit({
-      type: "ACTIVITY_SNAPSHOT",
-      messageId: randomUUID(),
-      activityType: tool.activity,
-      content: parsed.data as Record<string, unknown>,
-      replace: true,
-    });
-    return answer(call, "Shown to the user.");
+    let content = parsed.data as Record<string, unknown>;
+    let numbers = "";
+    if (tool.source === "goalChart") {
+      const chart = await deps.goalChart(String(content.goal_id)).catch(() => BROKEN);
+      if (typeof chart === "string") return answer(call, `Not shown. ${chart}`, true);
+      content = { title: chart.title, blocks: [{ type: "chart", title: chart.unit, points: chart.points }] };
+      numbers = ` ${chart.unit}, oldest first: ${chart.points.map((p) => `${p.label}: ${p.value}`).join(", ")}.`;
+    }
+    emit({ type: "ACTIVITY_SNAPSHOT", messageId: randomUUID(), activityType: tool.activity, content, replace: true });
+    return answer(call, saidShown(tool, content) + numbers);
   };
 
   const runTool = async (tool: AgentTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {

@@ -1,20 +1,19 @@
 "use client";
 
 /**
- * Home while the agent has something to show: the goals it is about grow,
- * the others step back into one row, and its pieces fly out of the logo and
- * join their goal by a line. Where things stand is arrange-layout.js.
+ * Home while the agent has something to show: the goals it is about grow
+ * and its pieces fly out of the logo and join their goal by a line. The rest
+ * of the map waits behind Put it back. Where things stand is arrange-layout.js.
  *
  * Everything is placed by position in one container, in every width, because
  * a card's frame reloads (and loses what was typed) when its node moves.
  */
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getPieceRenderer, piecesElsewhere, revealPage } from "@/lib/arrangement";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { getPieceRenderer, piecesElsewhere } from "@/lib/arrangement";
 import { flyParts } from "@/lib/fly-out";
 import { arrangedGoals, layoutArrangement } from "./arrange-layout";
 import { GoalFocusCard, GoneGoal } from "./focus-card";
-import { MiniGoalCard } from "./map-cards";
 import { elbow } from "./map-layout";
 import { goalPath } from "./use-goal-rows";
 import { useTravel } from "./use-travel";
@@ -28,7 +27,7 @@ const at = (r) => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory }) {
   const [heights, setHeights] = useState({});
   const [owners, setOwners] = useState({});
-  const { focus, others } = useMemo(() => arrangedGoals(treeRows, arrangement.focus), [treeRows, arrangement.focus]);
+  const focus = useMemo(() => arrangedGoals(treeRows, arrangement.focus), [treeRows, arrangement.focus]);
   const pieces = useMemo(() => piecesElsewhere(arrangement), [arrangement]);
 
   const layout = useMemo(
@@ -36,20 +35,33 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
       layoutArrangement({
         width: stage.width,
         height: stage.height,
-        goalIds: [...focus, ...others.map((i) => ({ id: i.goal.id }))].map((g) => g.id),
         focus: focus.map((f) => f.id),
         pieces: pieces.map((p) => ({ key: p.key, goalId: p.goalId ?? owners[p.key] ?? null })),
         heights,
         padBottom: DOCK_ROOM,
         room,
       }),
-    [stage, room, focus, others, pieces, owners, heights],
+    [stage, room, focus, pieces, owners, heights],
   );
   const root = useTravel(memory, arrangement.focus.join("\n"));
 
   const onHeight = useCallback((key, h) => setHeights((all) => (all[key] === h ? all : { ...all, [key]: h })), []);
   const onGoal = useCallback((key, goalId) => setOwners((all) => (all[key] === goalId ? all : { ...all, [key]: goalId })), []);
-  const minis = others.filter((i) => layout.rects[`g:${i.goal.id}`]);
+
+  // A piece that joins the ones already here may stand under the dock or below the window.
+  const newest = pieces.at(-1)?.key;
+  const seen = useRef(newest);
+  const { y: top, h: tall } = layout.rects[newest] ?? {};
+  useEffect(() => {
+    if (seen.current === newest) return;
+    seen.current = newest;
+    const el = root.current;
+    if (top === undefined || !el) return;
+    const free = stage.height - DOCK_ROOM;
+    if (top >= el.scrollTop && top + Math.min(tall, free) <= el.scrollTop + free) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: top - 28, behavior: still ? "auto" : "smooth" });
+  }, [root, newest, top, tall, stage.height]);
 
   return (
     <div ref={root} className="absolute inset-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
@@ -70,19 +82,6 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
           {pieces.map((p) => (
             <PlacedPiece key={p.key} piece={p} rect={layout.rects[p.key]} onHeight={onHeight} onGoal={onGoal} />
           ))}
-          {minis.map((item) => (
-            <MiniGoalCard key={item.goal.id} item={item} href={link(goalPath(item.goal.id))} style={at(layout.rects[`g:${item.goal.id}`])} />
-          ))}
-          {layout.more ? (
-            <button
-              type="button"
-              onClick={() => revealPage()}
-              style={at(layout.more.rect)}
-              className="absolute rounded-[16px] bg-card-alt px-3.5 text-left text-[13.5px] font-bold text-fg transition-opacity hover:opacity-80"
-            >
-              {layout.more.count} more {layout.more.count === 1 ? "goal" : "goals"}
-            </button>
-          ) : null}
         </div>
       </div>
     </div>

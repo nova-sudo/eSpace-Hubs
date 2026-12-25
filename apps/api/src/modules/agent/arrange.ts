@@ -89,6 +89,10 @@ export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: str
   }
   for (const p of a.pieces) {
     if (p.kind === "weekly_trend") {
+      const saved = facts.weeks.get(p.goal_id)?.size ?? 0;
+      if (saved < 2) {
+        return `The snapshots hold ${saved === 0 ? "no week" : "only 1 week"} for that goal, and a trend needs two. Use chart_goal to draw what the user logged, or say there is no trend yet.`;
+      }
       if (p.mark_week && !facts.weeks.get(p.goal_id)?.has(p.mark_week)) {
         return `No reading is saved for that goal in week ${p.mark_week}. Leave mark_week out, or pick a saved week.`;
       }
@@ -101,6 +105,16 @@ export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: str
     if (p.move_to && p.move_to === due) return `That action is already due on ${due}. Suggest another date, or leave move_to out.`;
   }
   return null;
+}
+
+/** What an accepted arrangement put on the page, so the agent claims no more than that. */
+export function whatIsShown({ focus, actions, pieces }: Arrangement): string {
+  const count = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? "" : "s"}`] : []);
+  return [
+    ...count(focus.length, "goal").map((g) => `${g} in focus`),
+    ...count(actions.length, "plan action"),
+    ...pieces.map((p) => (p.kind === "weekly_trend" ? "a weekly trend of saved snapshots" : p.move_to ? `an action with ${p.move_to} suggested, not saved` : "a plan action")),
+  ].join(", ");
 }
 
 /** The person's own day, as YYYY-MM-DD. */

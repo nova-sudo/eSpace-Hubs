@@ -73,6 +73,7 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null) 
       note: "NOTE",
       goalTitles: async () => new Map([["g1", "Ship the API"]]),
       checkArrangement: async () => refuse,
+      goalChart: async (id) => (id === "g1" ? { title: "Ship the API", unit: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: 0 }] } : "Nothing is logged for that goal yet."),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
       emit: (e) => events.push(e),
       signal: new AbortController().signal,
@@ -276,7 +277,7 @@ test("with the real MCP server: every write needs approval, and people decisions
 const FACTS: ArrangeFacts = {
   goalIds: new Set(["g1", "g2"]),
   plan: { status: "active", actions: new Map([["a1", { done: false, due: "2026-11-28" }], ["a2", { done: true, due: null }]]) },
-  weeks: new Map([["g1", new Set(["W45-2026"])]]),
+  weeks: new Map([["g1", new Set(["W44-2026", "W45-2026"])], ["g2", new Set(["W45-2026"])]]),
 };
 const problem = (a: object, facts = FACTS) => checkArrangement(arrangeSchema.parse(a), facts, "2026-11-24");
 
@@ -370,4 +371,37 @@ test("the instructions put the page first and never call a suggestion saved", ()
 
 test("moving an action to the day it is already due is sent back", () => {
   assert.match(problem({ pieces: [{ kind: "plan_action", action_id: "a1", move_to: "2026-11-28" }] })!, /already due on 2026-11-28/);
+});
+
+test("a trend that would come out empty is refused, with another way to show it", () => {
+  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g2" }] })!, /1 week.*chart_goal/i);
+  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g1" }] }, { ...FACTS, weeks: new Map() })!, /no week/i);
+});
+
+test("a goal's chart is drawn from the person's entries, and the agent reads the same numbers", async () => {
+  const chart = (goal_id: string) => ({ type: "tool_use" as const, id: "c", name: "chart_goal", input: { goal_id } });
+  const events = await harness([[chart("g1")]]).run({ messages: [user("chart it")] });
+  const [shown] = of(events, "ACTIVITY_SNAPSHOT");
+  assert.equal(shown!.activityType, "view");
+  assert.deepEqual(shown!.content, { title: "Ship the API", blocks: [{ type: "chart", title: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: 0 }] }] });
+  assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /Entries logged.*W44: 2, W45: 0/s);
+
+  const none = await harness([[chart("g2")]]).run({ messages: [user("chart it")] });
+  assert.equal(of(none, "ACTIVITY_SNAPSHOT").length, 0);
+  assert.match(of(none, "TOOL_CALL_RESULT")[0]!.content, /Not shown\. Nothing is logged/);
+});
+
+test("the agent is told what is on the page, not only that something is", async () => {
+  const view = { title: "PRs", blocks: [{ type: "chart", title: "Merged", points: [{ label: "Jan", value: 1 }, { label: "Feb", value: 2 }] }] };
+  const h = harness([[{ type: "tool_use", id: "v", name: "show_view", input: view }, arranges({ focus: ["g1"], pieces: [{ kind: "weekly_trend", goal_id: "g1" }] })]]);
+  const said = of(await h.run({ messages: [user("show me")] }), "TOOL_CALL_RESULT").map((e) => e.content);
+  assert.match(said[0]!, /PRs.*chart/i);
+  assert.match(said[1]!, /1 goal in focus.*a weekly trend/i);
+});
+
+test("the instructions forbid filler and showing the same thing twice", () => {
+  const p = systemPrompt(false);
+  assert.match(p, /chart_goal/);
+  assert.match(p, /don't show the same thing again/);
+  assert.match(p, /never end with an offer/i);
 });

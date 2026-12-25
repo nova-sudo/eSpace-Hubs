@@ -25,13 +25,14 @@ import { mongoMcpManagerActions } from "../mcp/manager-actions.js";
 import { createMcpServer } from "../mcp/server.js";
 import { managesTeam } from "../mcp/team-access.js";
 import { isUserAllowed, scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
+import { loggedSeries } from "../mcp/submissions.js";
 import { mongoMcpWrites } from "../mcp/writes.js";
 import { appTools } from "./app-tools.js";
 import { arrangeFacts, checkArrangement, dayIn, type Arrangement } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
 import { contextNote, systemPrompt } from "./prompt.js";
-import { runAgent } from "./run.js";
+import { runAgent, type GoalChart } from "./run.js";
 import { openToolBox, type ToolBox } from "./tools.js";
 
 /** The signed-in person, with everything they may do on the website. */
@@ -83,6 +84,23 @@ async function arrangementProblem(principal: McpPrincipal, a: Arrangement, timeZ
   return checkArrangement(a, arrangeFacts(tree, guided, snapshots), dayIn(new Date(), timeZone));
 }
 
+/** More saves than a year of weekly entries with their corrections. */
+const CHART_ENTRIES = 2000;
+
+async function goalChart(principal: McpPrincipal, goalId: string): Promise<GoalChart | string> {
+  const title = (await goalTitles(principal)).get(goalId);
+  if (!title) return `The user has no goal with the id "${goalId}". Look it up with list_goals.`;
+  const [spec, entries, files] = await Promise.all([
+    mongoMcpData.goalSpec(principal, goalId),
+    mongoMcpData.goalInputs(principal, goalId, CHART_ENTRIES),
+    mongoMcpData.goalFiles(principal, goalId),
+  ]);
+  const series = loggedSeries(spec, entries, Date.now(), files);
+  if (!series) return "Nothing was logged by hand for that goal. If it is measured automatically, try weekly_trend in arrange_page; otherwise say there is nothing to draw yet.";
+  if (series.points.length < 2) return "Only one period has anything to draw. Say the number in words instead.";
+  return { title, unit: series.measure, points: series.points };
+}
+
 /** What the person reads when a run fails. The detail goes to the log. */
 function failure(err: unknown): { message: string; code: string } {
   const code = err instanceof HttpError ? err.code : "agent_failed";
@@ -127,6 +145,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
             .digest("base64url"),
         goalTitles: () => goalTitles(principal),
+        goalChart: (goalId) => goalChart(principal, goalId),
         checkArrangement: (a) => arrangementProblem(principal, a, input.forwardedProps.timeZone),
         emit,
         signal: abort.signal,
