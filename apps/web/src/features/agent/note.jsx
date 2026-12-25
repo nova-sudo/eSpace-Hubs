@@ -9,7 +9,7 @@
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { AgentText } from "./agent-text";
-import { spokenText } from "./conversation";
+import { saidParts, spokenText } from "./conversation";
 import { Asks } from "./exchange";
 import { noteTint } from "./note-tint";
 import { NOTE_H } from "./notes-layout";
@@ -25,7 +25,7 @@ const preview = (turn) => (turn.status === "error" ? LINES.error : spokenText(tu
 export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, onClose, onSay, onAnswer, onRetry }) {
   const tone = noteTint(turn.status, tint);
   const busy = turn.status === "running" || turn.status === "waiting";
-  const words = turn.parts.filter((p) => p.kind === "text" && p.text);
+  const words = saidParts(turn.parts);
   return (
     <article
       className={cn(

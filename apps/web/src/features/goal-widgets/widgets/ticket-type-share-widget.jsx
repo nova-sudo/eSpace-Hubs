@@ -123,9 +123,11 @@ export function TicketTypeShareWidget({ spec, goal, variant = "light", className
           </p>
         ) : null}
 
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
-          <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
-        </div>
+        {headline != null ? (
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
+            <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
+          </div>
+        ) : null}
 
         {!jiraConnected || noneMatched ? (
           <p className="text-[12.5px] leading-snug text-fg">

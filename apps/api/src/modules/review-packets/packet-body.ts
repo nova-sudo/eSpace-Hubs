@@ -71,6 +71,12 @@ const packetGoal = z.object({
   reading: optText,
   statusLabel: optText,
   statusReason: optText,
+  // The status key and where the number stands against the target, for tints.
+  status: z.string().max(30).nullable().optional(),
+  targetResult: z
+    .object({ label: z.string().max(60), tone: z.string().max(30), line: z.string().max(300).nullable() })
+    .nullable()
+    .optional(),
   tiers: ladder.nullable().optional(),
   cadenceTiers: ladder.nullable().optional(),
   verdict: z
@@ -138,6 +144,19 @@ const payloadSchema = z
       )
       .max(200),
     untracked: z.array(z.object({ id, title, l1Title: title })).max(MAX_GOAL_ROWS),
+    /** The person's own words. Absent on packets frozen before it was carried. */
+    summary: z.string().max(20_000).nullable().optional(),
+    starred: z
+      .array(
+        z.object({
+          ref: z.string().max(256),
+          title,
+          date: z.string().max(64),
+          impact: title,
+        }),
+      )
+      .max(100)
+      .optional(),
     totals: z.object({
       goals: count,
       tracked: count,
@@ -225,6 +244,7 @@ export interface PacketBodyV2 {
   payload: ReviewPacketPayload;
   goals: ReviewPacketGoalRow[];
   goalCount: number;
+  starredCount: number;
   level: string;
   rangeLabel: string;
   markdown?: string;
@@ -245,6 +265,7 @@ export function parsePacketBody(body: unknown): PacketBody {
     payload,
     goals,
     goalCount: goals.length,
+    starredCount: parsed.payload.starred?.length ?? 0,
     level: payload.submitter.level ?? "",
     rangeLabel: payload.range.label,
     ...(parsed.markdown ? { markdown: parsed.markdown } : {}),

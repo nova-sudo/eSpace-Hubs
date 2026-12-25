@@ -38,7 +38,7 @@ export function PageLoading({ title, label, loader = true }) {
     <>
       <Aurora />
       <div className="relative z-[1] flex min-h-[calc(100dvh-var(--header-height)-48px)] flex-col items-center justify-center gap-4 text-center">
-        {title ? <h1 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.03em]">{title}</h1> : null}
+        {title ? <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em]">{title}</h1> : null}
         {loader ? <BlockLoader label={label ?? `Loading ${title ?? "the page"}`} /> : <span role="status" aria-label={label ?? "Loading"} />}
       </div>
     </>

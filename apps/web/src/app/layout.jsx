@@ -11,7 +11,7 @@ import { ProviderCacheConfig } from "@/features/integrations";
 // see docs/design-system-v2.md.
 
 export const metadata = {
-  title: "eSpace Hubs",
+  title: { default: "eSpace Hubs", template: "%s · eSpace Hubs" },
   description:
     "A personal performance dashboard and evidence tracker for eSpace engineers.",
 };

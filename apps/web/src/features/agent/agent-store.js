@@ -18,10 +18,12 @@ import {
   onlyWords,
   replayTurn,
   failTurn,
+  markUndone,
   runInput,
   startTurn,
   stopTurn,
 } from "./conversation";
+import { noteArrival } from "./arrivals";
 import { pageContext } from "./page-context";
 import { readEventStream } from "./event-stream";
 import { conversationOnPage, showExchange, shownExchangeId } from "./presence-flags";
@@ -137,6 +139,7 @@ async function run(hub, resume) {
     }
     await readEventStream(res.data, (event) => {
       if (!mine()) return;
+      noteArrival(event);
       set(applyEvent(get(), event));
       // A page that is the conversation shows its cards in it.
       if (!conversationOnPage()) applyArrangement((s) => arrangeFromEvent(s, turnId, event));
@@ -226,3 +229,9 @@ export function noteFromCard(partId, text) {
 
 /** What the person did on the page itself: kept or undid a suggested move. */
 export const noteFromPage = (text) => noteFromCard("page", text);
+
+/** The person took a saved entry back with Undo. The agent hears of it with the next question. */
+export function noteUndone(partId, { what, goal }) {
+  set(markUndone(get(), partId));
+  noteFromCard(partId, `Undid the save: the entry "${what}" on "${goal}" is deleted.`);
+}

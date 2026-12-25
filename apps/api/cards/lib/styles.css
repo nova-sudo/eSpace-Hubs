@@ -151,6 +151,20 @@ h2 { font-size: 13px; font-weight: 700; }
 .tiers .on.t-mint { background: var(--mint); color: var(--mint-ink); }
 .tiers .on.t-sky { background: var(--sky); color: var(--sky-ink); }
 .tiers .on.t-lav { background: var(--lav); color: var(--lav-ink); }
+/* goals side by side: the rows line up across the columns */
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px 20px; }
+.compare li { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.compare h2 { font-size: 14px; line-height: 1.35; }
+.compare-value { display: flex; flex-direction: column; gap: 2px; }
+.compare-value strong { font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.compare dl { margin: 0; }
+.compare dl div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; font-size: 13px; }
+.compare dt { color: var(--muted); }
+.compare dd { font-weight: 600; text-align: right; }
+.compare .more { min-height: 44px; justify-self: start; padding-inline: 0; }
+/* Four go two by two, so none is left alone on its line. */
+@media (min-width: 480px) { .compare:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } }
+
 .rows + .rows, .more + .rows { border-top: 1px solid var(--line); }
 
 /* buttons */

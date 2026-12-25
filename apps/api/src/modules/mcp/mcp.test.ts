@@ -139,30 +139,30 @@ test("whatsNext puts worst status first, then due dates, then notifications, wit
   const out = whatsNext({ health, tree, unreadNotifications: 2, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
   assert.deepEqual(
     out.actions.map((a) => [a.kind, a.goalId]),
-    [["status", "g3"], ["due", "g1"], ["status", "g2"], ["notifications", null]],
+    [["status", "g3"], ["status", "g2"], ["notifications", null]],
+    "g1 is up to date, so there is nothing to do on it however soon it ends",
   );
-  assert.equal(out.actions[1]!.message, "Due in 4 days.");
-  assert.equal(out.actions[3]!.message, "2 unread notifications.");
+  assert.equal(out.actions[2]!.message, "2 unread notifications.");
   assert.equal(out.more, 0);
 });
 
 test("whatsNext respects the limit and reports the rest", () => {
   const out = whatsNext({ health, tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 1 });
   assert.equal(out.actions.length, 1);
-  assert.equal(out.more, 2);
+  assert.equal(out.more, 1);
 });
 
 test("whatsNext reports overdue goals that are not already flagged", () => {
-  const calm = { ...health, groups: [{ ...health.groups[0]!, goals: [row("g1", "Ship the API", "on-pace", null)] }] } as unknown as GoalHealth;
+  const calm = { ...health, groups: [{ ...health.groups[0]!, goals: [{ ...row("g1", "Ship the API", "on-pace", null), entryCount: 0 }] }] } as unknown as GoalHealth;
   const out = whatsNext({ health: calm, tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
   assert.deepEqual(out.actions.map((a) => [a.goalId, a.message]), [["g3", "Overdue by 2 days."], ["g1", "Due in 4 days."]]);
 });
 
-test("whatsNext marks automatic goals, which have nothing to log", () => {
+test("whatsNext lists an automatic goal only when it is behind, and says there is nothing to log", () => {
   const goals = [{ ...row("g1", "Ship the API", "exceeding", null), variant: "auto" }, { ...row("g3", "Docs", "behind", null), variant: "auto" }, row("g2", "Review turnaround", "behind", null)];
   const auto = { ...health, groups: [{ ...health.groups[0]!, goals }] } as unknown as GoalHealth;
   const out = whatsNext({ health: auto, tree, unreadNotifications: 0, now: new Date("2026-12-21T10:00:00Z"), limit: 10 });
-  assert.deepEqual(out.actions.map((a) => [a.goalId, a.kind, a.automatic]), [["g1", "due", true], ["g3", "status", true], ["g2", "status", undefined]]);
+  assert.deepEqual(out.actions.map((a) => [a.goalId, a.kind, a.automatic]), [["g3", "status", true], ["g2", "status", undefined]]);
 });
 
 // ─── the timeline ────────────────────────────────────────────────────
@@ -234,10 +234,10 @@ test("whatsNext groups each goal by what it needs", () => {
   assert.deepEqual([owed.group, owed.missing, owed.message], ["overdue", 3, "Exceeding. 3 weeks missing"]);
   assert.equal(nextFor("a", "2026-12-19", { status: "not-logged", entryCount: 0 })!.group, "overdue");
   assert.equal(nextFor("a", "2026-12-19", { entryCount: 4 }), null);
-  const full = nextFor("a", "2026-12-25", { periods: weeks.slice(0, 2) })!;
-  assert.deepEqual([full.group, full.nothingLeft, full.message], ["due_soon", true, "Everything is logged. Due in 4 days."]);
-  const measured = nextFor("a", "2026-12-25", { ...auto, status: "auto" })!;
-  assert.deepEqual([measured.group, measured.automatic], ["due_soon", true]);
+  assert.equal(nextFor("a", "2026-12-25", { periods: weeks.slice(0, 2) }), null, "everything is logged");
+  assert.equal(nextFor("a", "2026-12-25", { ...auto, status: "auto" }), null, "measured automatically");
+  const open = nextFor("a", "2026-12-25", { periods: [weeks[0], weeks[3]] })!;
+  assert.deepEqual([open.group, open.message], ["due_soon", "This week isn't logged yet. Due in 4 days."]);
   assert.equal(nextFor("a", "2027-06-30", { status: "not-logged", entryCount: 0 })!.group, "other");
   assert.equal(nextFor("a", "2027-06-30", { status: "behind", statusReason: "Graded Not achieved" })!.group, "other");
   assert.equal(nextFor("a", "2026-12-25", { status: "needs-setup", readiness: "delegated" }), null);
@@ -245,7 +245,28 @@ test("whatsNext groups each goal by what it needs", () => {
 
 test("whatsNext counts its groups before the limit", () => {
   const out = whatsNext({ health, tree, unreadNotifications: 2, now: NOW, limit: 1 });
-  assert.deepEqual([out.actions.length, out.groups], [1, { overdue: 1, due_soon: 1, other: 2 }]);
+  assert.deepEqual([out.actions.length, out.groups], [1, { plan: 0, overdue: 1, due_soon: 0, other: 2 }]);
+});
+
+const planned = (id: string, due: string | null, doneAt: Date | null = null) => ({ id, title: `Do ${id}`, due, doneAt });
+const activePlan = { status: "active" as const, goals: [
+  { goalId: "g1", tier: "achieved" as const, actions: [planned("soon", "2026-12-23"), planned("later", "2027-02-01"), planned("undated", null)] },
+  { goalId: "g2", tier: "achieved" as const, actions: [planned("late", "2026-12-18"), planned("done", "2026-12-01", new Date())] },
+] };
+
+test("whatsNext starts with the completion plan: late actions, then the ones coming up", () => {
+  const next = (plan: Parameters<typeof whatsNext>[0]["plan"]) => whatsNext({ health, tree, plan, unreadNotifications: 0, now: NOW, limit: 10 });
+  const out = next(activePlan);
+  assert.deepEqual(out.actions.map((a) => a.actionId ?? a.goalId), ["late", "soon", "g3", "g2"]);
+  assert.deepEqual(out.actions[0], {
+    goalId: "g2", goalTitle: "Review turnaround", kind: "plan", group: "plan", actionId: "late", actionTitle: "Do late",
+    due: "2026-12-18", late: true, message: "Late by 3 days.",
+  });
+  assert.equal(out.actions[1]!.message, "Due Wed 23 Dec, in 2 days.");
+  assert.deepEqual(out.plan, { status: "active", done: 1, open: 4, late: 1 });
+  const draft = next({ ...activePlan, status: "draft" });
+  assert.deepEqual([draft.plan!.status, draft.groups.plan], ["draft", 0]);
+  assert.equal(next(null).plan, null);
 });
 
 test("goalDetailView marks the periods that can be logged", () => {
@@ -341,13 +362,13 @@ function parse(result: unknown): unknown {
   return JSON.parse(r.content.at(-1)!.text);
 }
 
-test("without agents, lists the fifteen read-only tools", async () => {
+test("without agents, lists the sixteen read-only tools", async () => {
   const { client, close } = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
     [
-      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "get_period", "goal_health", "list_evidence",
+      "check_goal_plan", "compare_cycles", "compare_goals", "gap_to_next_tier", "get_goal", "get_period", "goal_health", "list_evidence",
       "list_goals", "list_notifications", "list_past_cycles", "list_snapshots", "preview_tracker", "progress_report", "read_plan_document", "whats_next",
     ],
   );
@@ -361,8 +382,8 @@ test("tools read the principal's data and write one audit row per call", async (
   assert.equal(goals.totals.goals, 3);
   assert.equal(seen.at(-1)!.userId, principal.userId.toHexString());
 
-  const next = parse(await client.callTool({ name: "whats_next", arguments: { limit: 2 } })) as { actions: unknown[]; more: number };
-  assert.equal(next.actions.length, 2);
+  const next = parse(await client.callTool({ name: "whats_next", arguments: { limit: 1 } })) as { actions: unknown[]; more: number };
+  assert.equal(next.actions.length, 1);
   assert.equal(next.more, 1);
 
   const ev = parse(await client.callTool({ name: "list_evidence", arguments: {} })) as { evidence: unknown[] };

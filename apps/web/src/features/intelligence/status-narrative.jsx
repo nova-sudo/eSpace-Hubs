@@ -33,7 +33,7 @@ export function ruleBasedNarrative(summary, queue = []) {
   if (total === 0) {
     return {
       headline: "No goals are being tracked yet.",
-      detail: "Add goals and classify them to start seeing your progress here.",
+      detail: "Add goals and set up their trackers to start seeing your progress here.",
     };
   }
 
@@ -43,7 +43,7 @@ export function ruleBasedNarrative(summary, queue = []) {
         ? `${auto} run automatically from your activity; the rest are filled and meeting target.`
         : "Everything's filled and meeting target — nothing needs you right now.";
     return {
-      headline: `All ${total} tracked goals are on pace.`,
+      headline: `All ${total} tracked goals are up to date.`,
       detail: base + trendTail(summary),
     };
   }
@@ -99,7 +99,7 @@ export function StatusNarrative({ summary, queue }) {
   const attentionMode = summary.attention > 0;
 
   const statNum = attentionMode ? summary.attention : summary.onPace + summary.auto;
-  const statLabel = attentionMode ? "Need your attention" : "All on pace";
+  const statLabel = attentionMode ? "Need your attention" : "All up to date";
 
   return (
     <Card padding={24} className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">

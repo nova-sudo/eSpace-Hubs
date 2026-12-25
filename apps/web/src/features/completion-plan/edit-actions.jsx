@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { Badge, Button, Card, IconButton, Input } from "@/components/ui";
-import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
+import { TIER_LABELS } from "@/features/goal-tiers";
 import { addAction, isLate, LIMITS, removeAction, titleError, updateAction } from "./plan-editor";
 
 let added = 0;
@@ -26,7 +26,7 @@ export function EditActions({ goals, onChange, showErrors, today }) {
       <Card key={g.goalId} data-fly="">
         <div className="flex items-start justify-between gap-4">
           <h3 className="min-w-0 break-words text-[15px] font-bold leading-[1.3]">{g.title}</h3>
-          <Badge tone={tierTone(g.tier)} className="shrink-0">{TIER_LABELS[g.tier]}</Badge>
+          <Badge className="shrink-0">Aiming for {TIER_LABELS[g.tier]}</Badge>
         </div>
         <ul className="mt-3">
           {g.actions.map((a, i) => (

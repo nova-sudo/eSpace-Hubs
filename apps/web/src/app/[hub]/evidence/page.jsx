@@ -1,6 +1,9 @@
 import { AppShell } from "@/components/shell/app-shell";
 import { HubSlotGate } from "@/features/hubs";
 import { EvidencePage } from "@/features/evidence";
+import { titled } from "@/components/shell/page-names";
+
+export const generateMetadata = titled("evidence");
 
 // Evidence page reads `?view=compile` / `?print=1` via `useSearchParams` to
 // deep-link straight into the document builder (where you export a real .pdf

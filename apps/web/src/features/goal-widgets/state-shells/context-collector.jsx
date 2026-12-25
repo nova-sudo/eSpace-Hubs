@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button, Label, Select } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
+import { useConfirm } from "../use-confirm";
 import { useGoalContext } from "@/features/goal-context";
 import { RepoMultiPicker, isRepoQuestion } from "./repo-multi-picker";
 import { LabelMultiPicker, isLabelQuestion } from "./label-multi-picker";
@@ -98,6 +99,7 @@ export function ContextCollector({
     return normalized;
   }
 
+  const { confirm, confirmDialog } = useConfirm();
   async function handleReclassify() {
     if (!onReclassify || busy) return;
     // A re-analysis can swap the tracker and delete everything logged on
@@ -105,10 +107,11 @@ export function ContextCollector({
     // if the user backs out.
     if (
       historyCount > 0 &&
-      typeof window !== "undefined" &&
-      !window.confirm(
-        `Re-analyzing may replace this tracker and delete its ${historyCount} logged ${historyCount === 1 ? "entry" : "entries"} (history is kept if the tracker kind stays the same). Continue?`,
-      )
+      !(await confirm({
+        title: "Re-analyze this goal?",
+        body: `It may replace this tracker and delete its ${historyCount} logged ${historyCount === 1 ? "entry" : "entries"}. They are kept if the kind of tracker stays the same.`,
+        confirmLabel: "Re-analyze",
+      }))
     ) {
       return;
     }
@@ -252,6 +255,7 @@ export function ContextCollector({
           </Button>
         ) : null}
       </form>
+      {confirmDialog}
     </WidgetShell>
   );
 }

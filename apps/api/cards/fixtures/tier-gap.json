@@ -47,7 +47,18 @@
         "remaining": 2,
         "unit": "PRs"
       },
-      "message": ""
+      "message": "",
+      "pace": {
+        "have": 4,
+        "need": 6,
+        "op": ">=",
+        "unit": "PRs",
+        "verdict": "behind",
+        "label": "Behind target",
+        "tone": "lemon",
+        "span": "week",
+        "text": "Behind target: 4 of 6 PRs."
+      }
     }
   },
   {
@@ -101,6 +112,60 @@
       "hasLadder": false,
       "nextTier": null,
       "message": ""
+    }
+  },
+  {
+    "title": "Every goal",
+    "result": {
+      "goals": [
+        {
+          "id": "g3",
+          "title": "Keep the CI build pass rate at 90% or more",
+          "currentTier": null,
+          "nextTier": "Achieved",
+          "criterion": "90% or more",
+          "pace": null,
+          "automatic": true,
+          "distance": {
+            "have": 90,
+            "need": 90,
+            "left": 0,
+            "share": 1,
+            "text": "90%, target 90%, there already."
+          }
+        },
+        {
+          "id": "g1",
+          "title": "Deliver 12 knowledge-sharing sessions",
+          "currentTier": null,
+          "nextTier": "Achieved",
+          "criterion": "12 sessions in the year",
+          "pace": null,
+          "automatic": false,
+          "distance": {
+            "have": 4,
+            "need": 12,
+            "left": 8,
+            "share": 0.33,
+            "text": "4 of 12 sessions, 8 sessions to go."
+          }
+        },
+        {
+          "id": "g4",
+          "title": "Write a learning journal every week",
+          "currentTier": "Achieved",
+          "nextTier": "Over achieved",
+          "criterion": "Entries link to what changed in the team's work",
+          "pace": null,
+          "automatic": false,
+          "distance": null
+        }
+      ],
+      "atTop": [],
+      "noTiers": [
+        { "id": "g7", "title": "Log every mentoring 1:1", "pace": "Behind target: 5 of 12 sessions." },
+        { "id": "g8", "title": "Mentor a junior developer", "pace": null }
+      ]
     }
   }
 ]

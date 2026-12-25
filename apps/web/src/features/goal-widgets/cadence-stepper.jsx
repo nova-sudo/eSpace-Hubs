@@ -76,6 +76,7 @@ import { LinkedPrs, findLink, useGithubLinks } from "@/features/github-links";
 import { ComposedFields } from "./widgets/composed-fields.jsx";
 import { PeriodDetail } from "./period-detail.jsx";
 import { EvidenceAttachments } from "./evidence-attachments.jsx";
+import { useConfirm } from "./use-confirm.jsx";
 
 /** Mirrors the shared validator's COMPOSED_MAX_NEST_DEPTH — a safety ceiling. */
 const MAX_NEST_DEPTH = 8;
@@ -607,7 +608,22 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
   // Drafts held by the inline editors (free-text note, before/after pair).
   // The panel's Save flushes them; "Back" asks before dropping them.
   const drafts = useDraftRegistry();
-  function saveAndGrade() {
+  const { confirm, confirmDialog } = useConfirm();
+  /** True when the panel may close: nothing typed, or the person let it go. */
+  async function mayLeave() {
+    if (!drafts.anyDirty()) return true;
+    const yes = await confirm({
+      title: "Discard what you typed?",
+      body: "This window has an entry you haven't saved.",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+    });
+    if (yes) drafts.discardAll();
+    return yes;
+  }
+  const [savingDraft, setSavingDraft] = useState(false);
+  async function saveAndGrade() {
+    if (savingDraft) return;
     // A draft that fails validation (half a before/after pair, a rejected
     // note) is NOT saved — closing the panel would unmount the editor and
     // silently drop both the draft and its error. Stay open and put the
@@ -619,17 +635,15 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
     }
     captureBefore();
     settleAfter();
-    leaveWindow();
+    // Nor close over a save the server refuses: the editor says so and keeps
+    // the text.
+    setSavingDraft(true);
+    const saved = await flushed.saved;
+    setSavingDraft(false);
+    if (saved) leaveWindow();
   }
-  function closePanel() {
-    if (
-      drafts.anyDirty() &&
-      typeof window !== "undefined" &&
-      !window.confirm("You have an unsaved entry in this window. Discard it?")
-    ) {
-      return;
-    }
-    leaveWindow();
+  async function closePanel() {
+    if (await mayLeave()) leaveWindow();
   }
 
   const data = useMemo(
@@ -658,20 +672,13 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
   }, [editingOtherWindow]);
   useEffect(() => () => notifyRef.current?.(false), []);
 
-  function selectWindow(key) {
+  async function selectWindow(key) {
     // Clicking the current window returns to the default body instead of
     // duplicating it in the panel. Leaving a window with a dirty draft asks
     // first, same as "Back".
     const next = key === currentKey ? null : key;
     if (next === selectedKey) return;
-    if (
-      selectedKey != null &&
-      drafts.anyDirty() &&
-      typeof window !== "undefined" &&
-      !window.confirm("You have an unsaved entry in this window. Discard it?")
-    ) {
-      return;
-    }
+    if (selectedKey != null && !(await mayLeave())) return;
     setSelectedKey(next);
   }
   const periodWord = cadencePeriodWord(cadence);
@@ -741,9 +748,10 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
             variant="ink"
             size="sm"
             onClick={saveAndGrade}
+            disabled={savingDraft}
             title={hasTiers ? "Save this period and re-grade the goal" : "Save this period"}
           >
-            {hasTiers ? "Save & grade" : "Save"}
+            {savingDraft ? "Saving…" : hasTiers ? "Save & grade" : "Save"}
           </Button>
         </div>
       </div>
@@ -808,7 +816,14 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
     </div>
   ) : null;
 
-  if (pinned) return <DraftFlushProvider registry={drafts}>{editorPanel}</DraftFlushProvider>;
+  if (pinned) {
+    return (
+      <DraftFlushProvider registry={drafts}>
+        {editorPanel}
+        {confirmDialog}
+      </DraftFlushProvider>
+    );
+  }
 
   // Which window the body above is filling right now. Without this line a
   // user had to infer it from which cell was dashed.
@@ -842,6 +857,7 @@ export function CadenceStepper({ spec, onEditingWindowChange, pinnedKey = null, 
         />
         {editorPanel}
       </div>
+      {confirmDialog}
     </DraftFlushProvider>
   );
 }

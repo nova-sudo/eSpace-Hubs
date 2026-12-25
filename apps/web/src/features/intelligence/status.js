@@ -25,7 +25,7 @@
  *   BEHIND        manual goal filled this window but below target — on the
  *                 board, just not hitting the number.
  *   ON_PACE       manual goal filled this window and meeting target (or no
- *                 target defined, in which case presence === on pace).
+ *                 target defined, in which case presence === up to date).
  */
 
 import {
@@ -71,7 +71,7 @@ export const NEEDS_ATTENTION = Object.freeze(
 // objects — feeding those to computeCompliance coerces them to NaN and
 // falsely reads "behind" (a 100%-complete milestone is NOT behind). For
 // those kinds the AI tier verdict carries achievement; the rule-based
-// status just says "on pace" once it's filled.
+// status just says "up to date" once it's filled.
 const NUMERIC_MANUAL_KINDS = Object.freeze(
   new Set([SPEC_KINDS.COUNTER, SPEC_KINDS.SCALE, SPEC_KINDS.DATE_LOG]),
 );
@@ -103,6 +103,7 @@ export function deriveGoalHealth({
   lockedCurrentWindow = false,
   contextComplete = false,
   lockedKeys = null,
+  scorecard = null,
 }) {
   if (!spec) {
     return { status: HEALTH.UNCLASSIFIED, needsFill: false, fill: null, compliance: null };
@@ -123,6 +124,19 @@ export function deriveGoalHealth({
       fill: null,
       compliance: null,
     };
+  }
+
+  // A scorecard keeps nothing under its own id. Its parts already worked out
+  // where it stands (goal-inputs `scorecardStatus`), so nothing is "no data"
+  // just because the goal's own entry list is empty.
+  if (scorecard) {
+    const byStatus = {
+      [GOAL_STATUS.AUTO]: HEALTH.AUTO,
+      [GOAL_STATUS.NOT_LOGGED]: HEALTH.NO_DATA,
+      [GOAL_STATUS.BEHIND]: HEALTH.BEHIND,
+    };
+    const status = byStatus[scorecard.status] ?? HEALTH.ON_PACE;
+    return { status, needsFill: status === HEALTH.NO_DATA, fill: null, compliance: null, cycle: null };
   }
 
   const variant = SPEC_KIND_META[spec.widget]?.variant ?? null;

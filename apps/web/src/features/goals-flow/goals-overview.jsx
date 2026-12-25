@@ -20,7 +20,7 @@ import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
 import { AssignedBadge } from "@/features/assigned-goals";
 
 const HEADLINE_HELP =
-  "Of the check-ins that were due so far, how many you logged (or marked as nothing to report), weighted by each objective's share. Weeks before a tracker existed and weeks still to come never count. On pace means everything due is logged. Your grade is separate, on each goal's achievement levels.";
+  "Of the check-ins that were due so far, how many you logged (or marked as nothing to report), weighted by each objective's share. Weeks before a tracker existed and weeks still to come never count. Up to date means everything due is logged; whether the target is met is said separately on each goal. Your grade is separate too, on each goal's achievement levels.";
 
 /**
  * The headline — "Logged so far", the SAME number Home leads with (both read
@@ -83,6 +83,7 @@ export function ObjectiveTiles({ rows, selectedId, onSelect }) {
                 ) : (
                   <Badge tone={row.rollup.tone}>{row.rollup.label}</Badge>
                 )}
+                {row.rollup.offTarget > 0 ? <Badge tone="lemon">{row.rollup.offTarget} off target</Badge> : null}
                 <span className="text-[12px] text-muted-fg">
                   {n} goal{n === 1 ? "" : "s"}
                   {weight != null ? ` · ${weight}% weight` : ""}

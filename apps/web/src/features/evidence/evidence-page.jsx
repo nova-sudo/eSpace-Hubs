@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -17,13 +17,13 @@ import {
 import { useIntegrations } from "@/features/integrations";
 import { useSession } from "@/features/auth";
 import { useActiveHub, useHubLink } from "@/features/hubs";
-import { buildPacketPayload, usePacketTemplate } from "@/features/review-packet";
+import { renderPacketMarkdown, usePacketTemplate } from "@/features/review-packet";
 import { useGoals } from "@/features/goals";
 import { useGoalWidgetItems } from "@/features/goal-widgets";
-import { readInputsTruncated } from "@/features/goal-inputs";
+import { CONNECT_PATH, readInputsTruncated } from "@/features/goal-inputs";
 import { ConfigPanel } from "./config-panel";
 import { DocumentPreview } from "./document-preview";
-import { PLACEHOLDER_READING, PacketDialogs } from "./packet-dialogs";
+import { PacketDialogs } from "./packet-dialogs";
 import { ReviewPrepChecklist } from "./review-prep-checklist";
 import { StarredEvidenceCard } from "./starred-evidence-card";
 import { LinkedOnGithubCard } from "./linked-on-github-card";
@@ -32,12 +32,15 @@ import { SubmissionsView } from "./submissions-view";
 import { SubmitPacketCard } from "./submit-packet-card";
 import { nextToFill } from "./submissions-model";
 import { toggleEvidence, useStarredEvidence } from "./use-evidence";
+import { useMyManager, useMyPackets } from "./use-packets";
 import { useSubmissions } from "./use-submissions";
 import { useGoalReadings } from "./goal-readings";
 import { buildGoalEvidenceGroups } from "./goal-evidence";
 import { GoalEvidenceBoard } from "./goal-evidence-board";
 import { EvidenceSummary } from "./evidence-summary";
-import { downloadMarkdown, renderMarkdown } from "./markdown-export";
+import { downloadMarkdown } from "./markdown-export";
+import { buildReviewDocument } from "./review-document";
+import { submitChecks } from "./submit-checks";
 import { yearToDateLabel } from "@/lib/date";
 import { apiGet, apiPost } from "@/lib/api-client";
 import { generateEvidencePdf } from "./pdf/generate-pdf";
@@ -162,82 +165,44 @@ export function EvidencePage() {
 
   // F1 — submission status. The "Review packet" sidebar shows when this
   // document was last submitted; submitting freezes it server-side as a
-  // review packet the manager grades against. Fetched once on mount (not
-  // gated on `view`) so the sidebar can show it from the board view too.
+  // review packet the manager grades against.
   const [submitting, setSubmitting] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
-  const [lastPacket, setLastPacket] = useState(null); // {id, submittedAt, hasManager} | null
+  // Every version sent, newest first: {id, submittedAt, hasManager, …}.
+  const { packets, add: addPacket } = useMyPackets();
+  const lastPacket = packets[0] ?? null;
   const [packetView, setPacketView] = useState({ status: "idle", packet: null, error: null });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   // Who the packet goes to — known BEFORE the first submit (it used to be
   // read off the last packet, so a first-timer was told "your manager, if
   // one is assigned to you"). undefined = still loading, null = none.
-  const [manager, setManager] = useState(undefined);
-  useEffect(() => {
-    let cancelled = false;
-    void apiGet("/review-packets/mine").then((r) => {
-      if (cancelled || !r.ok) return;
-      setLastPacket(r.data?.packets?.[0] ?? null);
-    });
-    void apiGet("/my-reports/manager").then((r) => {
-      if (cancelled) return;
-      setManager(r.ok ? (r.data?.manager ?? null) : undefined);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const manager = useMyManager();
   const managerName = manager?.displayName || lastPacket?.managerName || null;
 
-  function buildDocProps() {
-    return {
-      name: docName,
-      team: docTeam,
-      level,
-      rangeLabel,
-      narrative,
-      goalReadings,
-      untracked,
-      starred,
+  // The one document. The preview, the .md, the PDF and the packet all render
+  // it. Reads stores (verdicts, policies, inputs) at call time, so a submit or
+  // an export builds it fresh instead of using the preview's memo.
+  function buildDocument() {
+    return buildReviewDocument({
       include,
-    };
-  }
-
-  // The structured v2 payload the templates render — live-bound to the tier
-  // and manager-verdict stores, so it re-derives whenever the readings do.
-  // One args builder shared by the preview memo and the submit, so they
-  // can't drift. Reads stores (verdicts, policies, inputs) at call time.
-  function packetArgs() {
-    return {
+      narrative,
+      starred,
       goalReadings,
       untracked,
-      submitter: { displayName: docName, level, department: docTeam },
+      submitter: { displayName: docName, level: level.trim(), department: docTeam },
       rangeLabel,
       rangeStart: new Date(new Date().getFullYear(), 0, 1),
       rangeEnd: new Date(),
       cycleKey: String(new Date().getFullYear()),
       windowsFor: (goalId, spec) => windowsForGoal(goalId, spec),
-    };
+    });
   }
-
-  // Preview only (TemplatePicker). Submit rebuilds fresh — this memo does not
-  // track the stores it reads.
-  const packetPayload = useMemo(
-    () => buildPacketPayload(packetArgs()),
+  const draft = useDeferredValue(narrative); // typing stays quick on a long document
+  const documentPayload = useMemo(
+    () => buildDocument(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goalReadings, untracked, docName, level, docTeam, rangeLabel],
-  );
-
-  // What the confirm dialog needs to say before the user freezes anything.
-  const pendingMarkdown = useMemo(
-    () => (confirmOpen ? renderMarkdown(buildDocProps()) : ""),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [confirmOpen, level, narrative, goalReadings, untracked, starred, include, docName, docTeam],
-  );
-  const placeholderCount = useMemo(
-    () => (pendingMarkdown.match(new RegExp(PLACEHOLDER_READING, "g")) || []).length,
-    [pendingMarkdown],
+    [goalReadings, untracked, starred, include, draft, docName, level, docTeam, rangeLabel],
   );
 
   // A PR-derived reading whose feed hasn't answered yet ("Still loading").
@@ -246,7 +211,7 @@ export function EvidencePage() {
   function blockWhilePending() {
     if (!readingsPending) return false;
     toast("Some readings are still loading from your code host", {
-      description: "Give it a moment — the document would print \u201cStill loading\u201d for them.",
+      description: "Give it a moment, or the document would say \u201cStill loading\u201d for them.",
     });
     return true;
   }
@@ -255,13 +220,8 @@ export function EvidencePage() {
     if (submitting) return;
     if (blockWhilePending()) return;
     setSubmitting(true);
-    const payload = buildPacketPayload(packetArgs());
-    // Goals-only side export: the narrative and starred proof are not part
-    // of the v2 packet, so they stay out of its markdown too.
-    const markdown = renderMarkdown({
-      ...buildDocProps(),
-      include: { ...include, narrative: false, starred: false },
-    });
+    const payload = buildDocument();
+    const markdown = renderPacketMarkdown(payload);
     const body = { version: 2, template, level, rangeLabel, payload, markdown };
     if (JSON.stringify(body).length > PACKET_BODY_SOFT_LIMIT) {
       delete body.markdown;
@@ -277,7 +237,7 @@ export function EvidencePage() {
     }
     setConfirmOpen(false);
     const packet = r.data?.packet ?? null;
-    setLastPacket(packet);
+    if (packet) void addPacket(packet);
     // The submit response is meta-only; seed the viewer with what we just
     // sent so "View last submitted packet" is instant for this version.
     setPacketView({
@@ -288,19 +248,19 @@ export function EvidencePage() {
     if (packet?.hasManager) {
       toast.success("Submitted for review.", {
         description:
-          "Your manager received the frozen document — it's the record you'll both be looking at.",
+          "Your manager can open the frozen document now.",
       });
     } else {
       toast.success("Review packet saved.", {
         description:
-          "No manager on file yet — the frozen version is stored and appears to a manager once one is assigned.",
+          "You have no manager assigned yet. The packet is kept, and a manager sees it once you have one.",
       });
     }
   }
 
   function handleDownloadMarkdown() {
     if (blockWhilePending()) return;
-    downloadMarkdown(`${exportStem(docName)}.md`, renderMarkdown(buildDocProps()));
+    downloadMarkdown(`${exportStem(docName)}.md`, renderPacketMarkdown(buildDocument()));
     toast.success("Markdown downloaded");
   }
 
@@ -310,12 +270,19 @@ export function EvidencePage() {
     setGeneratingPdf(true);
     const t = toast.loading("Generating PDF…");
     try {
-      await generateEvidencePdf(buildDocProps(), `${exportStem(docName)}.pdf`);
-      toast.success("PDF downloaded", { id: t });
+      const { complete } = await generateEvidencePdf(buildDocument(), `${exportStem(docName)}.pdf`);
+      if (complete) toast.success("PDF downloaded", { id: t });
+      else {
+        toast.warning("PDF downloaded, with some letters missing", {
+          id: t,
+          description: "The PDF fonts don't have emoji or some scripts. The .md file has all of the text.",
+          action: { label: "Download .md", onClick: handleDownloadMarkdown },
+        });
+      }
     } catch (err) {
       toast.error("PDF export failed", {
         id: t,
-        description: `${err?.message || err}. Try Download .md instead — it's the same document.`,
+        description: `${err?.message || err}. Try Download .md instead. It is the same document.`,
         action: { label: "Download .md", onClick: handleDownloadMarkdown },
       });
     } finally {
@@ -366,12 +333,21 @@ export function EvidencePage() {
 
   const goalHref = (goalId) => link(`/goals/${encodeURIComponent(goalId)}`);
   const objectives = (allGoals?.l1s || []).filter((l1) => l1.id).map((l1) => ({ id: l1.id, title: l1.title }));
-  const toFill = nextToFill(model.goals);
+  const next = nextToFill(model.goals);
+  const toFill = next?.state === "missing" ? next : null;
   const hasTracked = model.goals.length > 0;
+  // A new account: nothing to show, export or submit until it has goals.
+  const noGoals = !hasTracked && untracked.length === 0 && starred.length === 0;
   const nothingYet =
     hasTracked &&
     model.counts.sent === 0 &&
     !model.goals.some((g) => g.auto || g.looseFiles.length > 0 || g.periods.some((p) => p.files.length > 0));
+  const checks = submitChecks({
+    summary: narrative,
+    include,
+    rows: goalReadings.filter((r) => r.level === "L2"),
+    untracked,
+  });
   const submitCard = (
     <SubmitPacketCard
       manager={manager}
@@ -379,10 +355,12 @@ export function EvidencePage() {
       lastPacket={lastPacket}
       template={template}
       setTemplate={setTemplate}
-      payload={packetPayload}
+      payload={documentPayload}
       submitting={submitting}
       onSubmit={() => setConfirmOpen(true)}
       onView={() => void openPacketViewer()}
+      earlier={packets.slice(1)}
+      packetHref={(id) => link(`/packets/${id}`)}
     />
   );
 
@@ -392,30 +370,34 @@ export function EvidencePage() {
       <div ref={pageRef} className="flex flex-col gap-4">
         <div data-fly className="flex flex-wrap items-center gap-x-4 gap-y-2.5 no-print">
           <div className="flex min-w-[180px] flex-1 flex-wrap items-baseline gap-x-3">
-            <h1 className="m-0 text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em] text-fg">Evidence</h1>
+            <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em] text-fg">Evidence</h1>
             <span className="text-[13px] text-muted-fg">{rangeLabel}</span>
           </div>
-          <SegmentedControl ariaLabel="Evidence view" options={VIEW_OPTIONS} value={view} onChange={setView} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="soft" size="lg" className="bg-card" onClick={handleDownloadMarkdown}>
-              Download .md
-            </Button>
-            <Button
-              variant="soft"
-              size="lg"
-              className="bg-card"
-              onClick={() => void handleExportPdf()}
-              disabled={generatingPdf}
-            >
-              {generatingPdf ? "Generating…" : "Export PDF"}
-            </Button>
-            {/* One ink button per view: here it fills, elsewhere it submits. */}
-            {view === "submissions" && toFill && !nothingYet ? (
-              <Button as={Link} size="lg" href={goalHref(toFill.goalId)}>
-                {toFill.state === "missing" ? "Fill a missing period" : "Fill a period"}
-              </Button>
-            ) : null}
-          </div>
+          {noGoals ? null : (
+            <>
+              <SegmentedControl ariaLabel="Evidence view" options={VIEW_OPTIONS} value={view} onChange={setView} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="soft" size="lg" className="bg-card" onClick={handleDownloadMarkdown}>
+                  Download .md
+                </Button>
+                <Button
+                  variant="soft"
+                  size="lg"
+                  className="bg-card"
+                  onClick={() => void handleExportPdf()}
+                  disabled={generatingPdf}
+                >
+                  {generatingPdf ? "Generating…" : "Export PDF"}
+                </Button>
+                {/* One ink button per view: here it fills, elsewhere it submits. */}
+                {view === "submissions" && toFill && !nothingYet ? (
+                  <Button as={Link} size="lg" href={goalHref(toFill.goalId)}>
+                    Fill a missing period
+                  </Button>
+                ) : null}
+              </div>
+            </>
+          )}
         </div>
 
         {readingsPending || submissions.filesError || readInputsTruncated() ? (
@@ -445,15 +427,18 @@ export function EvidencePage() {
           </div>
         ) : null}
 
-        {view === "submissions" ? (
+        {noGoals ? <NoGoals href={link("/settings?tab=goals")} /> : null}
+
+        {view === "submissions" && !noGoals ? (
           nothingYet ? (
-            <NothingYet href={toFill ? goalHref(toFill.goalId) : link("/goals")} missing={model.counts.missing} />
+            <NothingYet href={next ? goalHref(next.goalId) : link("/goals")} missing={model.counts.missing} />
           ) : hasTracked ? (
             <SubmissionsView
               model={model}
               readings={goalReadings}
               objectives={objectives}
               goalHref={goalHref}
+              connectHref={link(CONNECT_PATH)}
               starredIds={new Set(starred.map((s) => s.id))}
               onStar={toggleEvidence}
             />
@@ -462,7 +447,7 @@ export function EvidencePage() {
           )
         ) : null}
 
-        {view === "objectives" ? (
+        {view === "objectives" && !noGoals ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
             <GoalEvidenceBoard
               groups={evidence.groups}
@@ -485,7 +470,7 @@ export function EvidencePage() {
           </div>
         ) : null}
 
-        {view === "proof" ? (
+        {view === "proof" && !noGoals ? (
           <>
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               <StarredEvidenceCard />
@@ -495,7 +480,7 @@ export function EvidencePage() {
           </>
         ) : null}
 
-        {view === "compile" ? (
+        {view === "compile" && !noGoals ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
             <div className="flex flex-col gap-4 no-print">
               <ConfigPanel
@@ -509,17 +494,11 @@ export function EvidencePage() {
             </div>
             <div className="flex min-w-0 flex-col gap-4">
               <DocumentPreview
-                name={docName}
-                team={docTeam}
-                untracked={untracked}
+                payload={documentPayload}
                 filename={`${exportStem(docName)}.md / .pdf`}
-                level={level}
                 narrative={narrative}
                 setNarrative={setNarrative}
-                include={include}
-                goalReadings={goalReadings}
-                starred={starred}
-                rangeLabel={rangeLabel}
+                showSummary={include.narrative}
               />
             </div>
           </div>
@@ -536,9 +515,13 @@ export function EvidencePage() {
         submitting={submitting}
         manager={manager}
         managerName={managerName}
-        trackedCount={goalReadings.filter((r) => r.level === "L2").length}
-        untracked={untracked}
-        placeholderCount={placeholderCount}
+        checks={checks}
+        hrefs={{ settings: link(CONNECT_PATH), goals: link("/goals") }}
+        goalHref={goalHref}
+        onWrite={() => {
+          setConfirmOpen(false);
+          setView("compile");
+        }}
         lastPacket={lastPacket}
         packetView={packetView}
         submittedFilename={`${exportStem(docName)}-submitted.md`}
@@ -563,6 +546,23 @@ function LoadError({ title, message, onRetry }) {
         </p>
         <Button size="lg" className="mt-2" onClick={onRetry}>
           Retry
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
+/** A brand-new account: evidence starts with goals. */
+function NoGoals({ href }) {
+  return (
+    <div className={CENTRED}>
+      <Card data-fly padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+        <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-fg">Evidence starts with your goals.</h2>
+        <p className="m-0 text-[13.5px] leading-[1.5] text-muted-fg">
+          Add or import them, and what you log for each goal collects here, ready for your review.
+        </p>
+        <Button as={Link} href={href} size="lg" className="mt-2">
+          Add or import goals
         </Button>
       </Card>
     </div>

@@ -11,22 +11,17 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { Badge, Button, Card, ValueSkeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { cadenceWindowLabel } from "@/features/goal-inputs";
+import { GOAL_STATUS, cadenceWindowLabel } from "@/features/goal-inputs";
 import { SPEC_KIND_META } from "@/features/goal-specs";
 import { GoalTierBadge } from "@/features/goal-tiers";
 import { evidenceFileUrl } from "@/features/goal-widgets";
 import { prEvidenceId } from "@/features/github-links";
-import { formatExpected } from "./format-expected";
+import { targetText } from "@/features/review-packet";
 import { PeriodRow, starrable } from "./period-row";
+import { GAP } from "./reading-gap";
 
 /** Rows shown before "Show all" where columns are stacked and don't scroll. */
-const STACKED_ROWS = 6;
-
-/** "Target ≥ 85." when the tracker names a number; other trackers have none to print. */
-function targetText(spec) {
-  const expected = formatExpected(spec);
-  return /^[≥≤=<>]/.test(expected) ? `Target ${expected}.` : "";
-}
+const STACKED_ROWS = 3;
 
 /** The number a goal reads right now, honest about a feed that hasn't answered. */
 function ReadingValue({ reading }) {
@@ -34,10 +29,12 @@ function ReadingValue({ reading }) {
   return reading?.value || "—";
 }
 
-export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, onDetail, starredIds, onStar, fly }) {
+export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, onDetail, starredIds, onStar, connectHref, fly, className }) {
   const [all, setAll] = useState(false);
   const { counts } = goal;
   const gap = counts.missing > 0;
+  // A scorecard's entries belong to its parts, so its own count is always 0.
+  const parts = Boolean(row.status?.parts);
   const reason = row.verdict && !row.verdict.awaiting && !row.verdict.pendingSetup ? row.verdict.reasoning : "";
   return (
     <Card
@@ -49,12 +46,17 @@ export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, on
         "flex min-w-0 flex-col gap-2.5",
         gap && "outline-2 outline-[var(--spark-peach)]",
         goal.auto ? "lg:min-w-[196px] lg:flex-[1_1_0]" : "sm:col-span-2 lg:min-w-[320px] lg:flex-[2.3_1_0]",
+        className,
       )}
     >
       <Header row={row} goal={goal} href={href} starredIds={starredIds} />
-      {goal.auto ? <Reading row={row} /> : null}
+      {goal.auto ? <Reading row={row} connectHref={connectHref} /> : null}
 
-      {rows.length ? (
+      {parts ? (
+        <p className="m-0 text-[12.5px] leading-[1.5] text-muted-fg">
+          Its parts are logged on the goal&apos;s page.
+        </p>
+      ) : rows.length ? (
         <>
           <ul
             aria-label={`Submissions for ${goal.title}, newest first`}
@@ -104,13 +106,15 @@ export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, on
         </>
       )}
 
-      {!goal.auto && (gap || counts.sent === 0) ? <FillFooter goal={goal} href={href} /> : null}
+      {!goal.auto && !parts && (gap || counts.sent === 0) ? (
+        <FillFooter goal={goal} href={href} setup={row.status?.status === GOAL_STATUS.NEEDS_SETUP} />
+      ) : null}
     </Card>
   );
 }
 
 function Header({ row, goal, href, starredIds }) {
-  const { spec, parentL1, reading, status } = row;
+  const { spec, parentL1, reading, status, target } = row;
   const { counts, auto } = goal;
   const [, many] = cadenceWindowLabel(goal.cadence);
   const starred = goal.periods.filter((p) => starrable(p).some((pr) => starredIds.has(prEvidenceId(pr)))).length;
@@ -136,7 +140,7 @@ function Header({ row, goal, href, starredIds }) {
             </div>
           ) : null}
         </div>
-        {auto ? (
+        {status?.parts ? null : auto ? (
           status?.tone === "mint" ? <Check size={20} strokeWidth={3} className="shrink-0 text-fg" aria-hidden="true" /> : null
         ) : (
           <span
@@ -178,13 +182,25 @@ function Header({ row, goal, href, starredIds }) {
       </div>
       {!auto ? (
         <p className="m-0 mt-1.5 text-[12px] leading-[1.5] text-muted-fg">
-          {targetText(spec)} Now at{" "}
+          {targetText(spec) ? `Target ${targetText(spec)}. ` : ""}Now at{" "}
           <span className="font-semibold text-fg">
             <ReadingValue reading={reading} />
           </span>
         </p>
       ) : null}
+      <TargetFact target={target} />
     </div>
+  );
+}
+
+/** Where the number stands: a fact of its own, whatever the logging status says. */
+function TargetFact({ target }) {
+  if (!target) return null;
+  return (
+    <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-[1.5] text-muted-fg">
+      <Badge tone={target.tone}>{target.label}</Badge>
+      <span>{target.line}</span>
+    </p>
   );
 }
 
@@ -195,20 +211,35 @@ const READING_TONE = {
   peach: "bg-peach text-peach-ink",
 };
 
-function Reading({ row }) {
+function Reading({ row, connectHref }) {
   const { spec, reading, status } = row;
+  const target = targetText(spec);
+  const tone = reading?.gap ? "bg-card-alt text-fg" : (READING_TONE[status?.tone] ?? "bg-sky text-sky-ink");
   return (
     <>
-      <div className={cn("rounded-[var(--radius-lg)] px-3 py-2.5", READING_TONE[status?.tone] ?? "bg-sky text-sky-ink")}>
-        <div className="text-[12px] font-bold">{reading?.lastKnown ? "Last known reading" : "Latest reading"}</div>
+      <div className={cn("rounded-[var(--radius-lg)] px-3 py-2.5", tone)}>
+        <div className="text-[12px] font-bold">
+          {reading?.gap ? "No reading" : reading?.lastKnown || reading?.saved ? "Last known reading" : "Latest reading"}
+        </div>
         <div className="mt-0.5 break-words text-[15px] font-extrabold leading-[1.3]">
           <ReadingValue reading={reading} />
         </div>
       </div>
       <div className="rounded-[var(--radius-lg)] bg-card-alt px-3 py-2.5">
         <div className="text-[13px] font-semibold text-fg">{SPEC_KIND_META[spec.widget]?.label ?? "Tracked"}</div>
-        {targetText(spec) ? <div className="text-[12px] text-muted-fg">{targetText(spec)}</div> : null}
-        <div className="mt-1.5 text-[12px] leading-[1.5] text-muted-fg">Read automatically. Nothing to submit by hand.</div>
+        {target ? <div className="text-[12px] text-muted-fg">Target {target}</div> : null}
+        <div className="mt-1.5 text-[12px] leading-[1.5] text-muted-fg">
+          {reading?.gap === GAP.OPEN
+            ? "The number is worked out on the goal's page. Open it once to read it here."
+            : status?.missing && !status.missing.partial
+              ? "Nothing reads this number until the tool is connected."
+              : "Read automatically. Nothing to submit by hand."}
+        </div>
+        {status?.missing ? (
+          <Link href={connectHref} className="link-target text-[12.5px] font-bold text-fg underline">
+            Connect {status.missing.label}
+          </Link>
+        ) : null}
       </div>
     </>
   );
@@ -248,7 +279,7 @@ function LinkedWork({ work }) {
 }
 
 /** What is owed, in words, and the way to fill it. */
-function FillFooter({ goal, href }) {
+function FillFooter({ goal, href, setup }) {
   const { missing } = goal.counts;
   const [one, many] = cadenceWindowLabel(goal.cadence);
   return (
@@ -257,7 +288,7 @@ function FillFooter({ goal, href }) {
         {missing ? `Nothing submitted for ${missing} ${missing === 1 ? one : many}.` : "Nothing submitted yet."}
       </p>
       <Button as={Link} href={href} size="lg" variant="soft" className="w-full">
-        {missing ? "Fill a missing period" : "Fill a period"}
+        {setup ? "Open the goal" : missing ? "Fill a missing period" : "Fill a period"}
       </Button>
     </div>
   );

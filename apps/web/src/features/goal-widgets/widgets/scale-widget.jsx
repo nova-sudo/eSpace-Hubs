@@ -3,6 +3,7 @@
 import { LineSpark, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useGoalInputs } from "@/features/goal-inputs";
+import { SavedNote, useSaveEntry } from "@/features/goal-editors";
 import { WidgetShell } from "../widget-shell";
 
 /**
@@ -10,7 +11,8 @@ import { WidgetShell } from "../widget-shell";
  * an 8-entry trend, and inline click-to-log buttons.
  */
 export function ScaleWidget({ spec, goal, variant = "light", className, onRetry }) {
-  const { entries, latest, append } = useGoalInputs(goal?.id);
+  const { entries, latest } = useGoalInputs(goal?.id);
+  const { save, note } = useSaveEntry(goal?.id);
   const trend = entries.slice(-8).map((e) => {
     const n = Number(e.value);
     return Number.isFinite(n) ? n : 0;
@@ -38,11 +40,17 @@ export function ScaleWidget({ spec, goal, variant = "light", className, onRetry 
         {trend.length >= 2 ? (
           <LineSpark data={trend} color="var(--ink)" height={36} strokeWidth={2} fillOpacity={0.16} showDots />
         ) : null}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" role="group" aria-label={`${promptCopy}, 1 lowest to 5 highest`}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <ScaleButton key={n} n={n} active={currentValue === n} onClick={() => append(n)} />
+            <ScaleButton
+              key={n}
+              n={n}
+              active={currentValue === n}
+              onClick={() => void save(n, { saved: `Saved · ${n} of 5` })}
+            />
           ))}
         </div>
+        <SavedNote note={note} />
       </div>
     </WidgetShell>
   );
@@ -53,6 +61,7 @@ function ScaleButton({ n, active, onClick }) {
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "h-9 flex-1 rounded-[var(--radius-md)] text-[13px] font-bold transition-colors",
         active ? "bg-ink text-ink-on" : "bg-card-alt text-fg hover:opacity-80",

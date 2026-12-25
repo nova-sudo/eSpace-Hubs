@@ -17,7 +17,7 @@ test("flushAll: ok when every dirty draft saved; clean drafts are skipped", () =
   r.register("a", { dirty: true, flush: () => (calls.push("a"), { ok: true }) });
   r.register("b", { dirty: false, flush: () => (calls.push("b"), { ok: false }) });
   r.register("c", { dirty: true, flush: () => calls.push("c") });
-  assert.deepEqual(r.flushAll(), { ok: true, failed: [] });
+  assert.equal(r.flushAll().ok, true);
   assert.deepEqual(calls, ["a", "c"]);
 });
 
@@ -48,5 +48,26 @@ test("anyDirty / unregister", () => {
   assert.equal(r.anyDirty(), true);
   r.unregister("a");
   assert.equal(r.anyDirty(), false);
-  assert.deepEqual(r.flushAll(), { ok: true, failed: [] });
+  assert.equal(r.flushAll().ok, true);
+});
+
+test("discardAll: throws away every dirty draft and leaves clean ones alone", () => {
+  const r = createDraftRegistry();
+  const gone = [];
+  r.register("a", { dirty: true, flush: () => true, discard: () => gone.push("a") });
+  r.register("b", { dirty: false, flush: () => true, discard: () => gone.push("b") });
+  r.register("c", { dirty: true, flush: () => true });
+  r.discardAll();
+  assert.deepEqual(gone, ["a"]);
+});
+
+test("flushAll: `saved` waits for the server's answer", async () => {
+  const r = createDraftRegistry();
+  r.register("a", { dirty: true, flush: () => ({ ok: true, saved: Promise.resolve({ ok: true }) }) });
+  r.register("b", { dirty: true, flush: () => true });
+  assert.equal(await r.flushAll().saved, true);
+  r.register("c", { dirty: true, flush: () => ({ ok: true, saved: Promise.resolve({ ok: false, error: true }) }) });
+  const res = r.flushAll();
+  assert.equal(res.ok, true);
+  assert.equal(await res.saved, false);
 });

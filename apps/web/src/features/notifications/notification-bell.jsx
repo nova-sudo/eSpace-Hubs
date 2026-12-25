@@ -73,7 +73,14 @@ export function NotificationBell() {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      // Tabbing out closes it; a press on nothing focusable is the mousedown's above.
+      onBlur={(e) => {
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <IconButton
         ref={buttonRef}
         label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}

@@ -16,6 +16,7 @@
  */
 
 import {
+  GOAL_STATUS,
   SPEC_KIND_META,
   SPEC_KINDS,
   SPEC_VARIANTS,
@@ -447,13 +448,36 @@ export function goalRows(goal, show = "all") {
   return goal.periods.filter(wanted).sort((a, b) => b.sortAt - a.sortAt);
 }
 
+/** Groups of the page, in order. The ones after the first fold away where cards are stacked. */
+export const GOAL_GROUPS = Object.freeze({ ATTENTION: "attention", DONE: "done", AUTO: "auto" });
+
+const NEEDS = new Set([GOAL_STATUS.BEHIND, GOAL_STATUS.NOT_LOGGED, GOAL_STATUS.NEEDS_SETUP]);
+const OFF_TARGET = new Set(["over_limit", "missed"]);
+
 /**
- * The columns of the page: goals the person submits for first, then the ones
- * read automatically. A timing filter keeps only the goals it matches.
+ * A period is owed, its status asks for something, or its number has already
+ * failed the target. "Up to date" goals that only have time left don't count.
+ * @param {{ status?: string, verdict?: string }} [facts]
  */
-export function goalColumns(goals, show = "all") {
-  return [...goals.filter((g) => !g.auto), ...goals.filter((g) => g.auto)]
-    .map((goal) => ({ goal, rows: goalRows(goal, show) }))
+export function needsAttention(goal, { status, verdict } = {}) {
+  if (goal.auto) return false;
+  if (goal.counts.missing > 0 || NEEDS.has(status) || OFF_TARGET.has(verdict)) return true;
+  return !status && goal.counts.sent + goal.counts.settled === 0;
+}
+
+/**
+ * The columns of the page: goals that need the person first, then the ones
+ * they submit for and are up to date, then the ones read automatically. A
+ * timing filter keeps only the goals it matches.
+ *
+ * @param {(goalId: string) => object|undefined} [factsOf]  a goal's `{ status, verdict }`
+ */
+export function goalColumns(goals, show = "all", factsOf = () => undefined) {
+  const { ATTENTION, DONE, AUTO } = GOAL_GROUPS;
+  const groupOf = (g) => (g.auto ? AUTO : needsAttention(g, factsOf(g.id)) ? ATTENTION : DONE);
+  const all = goals.map((goal) => ({ goal, group: groupOf(goal), rows: goalRows(goal, show) }));
+  return [ATTENTION, DONE, AUTO]
+    .flatMap((group) => all.filter((c) => c.group === group))
     .filter((c) => show === "all" || c.rows.length > 0);
 }
 

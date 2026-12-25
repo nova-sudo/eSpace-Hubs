@@ -10,7 +10,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const doc = docBySlug(slug);
-  return { title: doc ? `${doc.title} · eSpace Hubs docs` : "Docs · eSpace Hubs" };
+  return { title: doc ? doc.title : "Docs" };
 }
 
 export default async function DocRoute({ params }) {

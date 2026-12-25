@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { X } from "lucide-react";
-import { Button, Checkbox, IconButton, Input, ItemEvidence, Label } from "@/components/ui";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button, Checkbox, Input, ItemEvidence, Label } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
 import { useGoalInputs } from "@/features/goal-inputs";
+import { RemoveButton, SavedNote, restoreItem, useRemoval, useSaveEntry } from "@/features/goal-editors";
 import { useGoalContext, resolveMilestoneItems } from "@/features/goal-context";
 import {
   recurringPeriodKey as periodKey,
@@ -42,7 +42,9 @@ export function RecurringMilestoneWidget({
   className,
   onRetry,
 }) {
-  const { entries, append } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note, saving } = useSaveEntry(goal?.id);
+  const { listRef, fallbackRef, removed } = useRemoval(goal?.id);
   // Phase D bug-fix: same context-driven seed path as MilestoneWidget.
   // Without this, a goal that asked the user to define "what counts"
   // via the ContextCollector (e.g. PDP milestones, DR drill steps)
@@ -83,38 +85,47 @@ export function RecurringMilestoneWidget({
     [entries, cadence, nowPeriodKey],
   );
 
-  function writeCurrent(nextItems) {
-    append({ periodKey: nowPeriodKey, items: nextItems });
+  // Undo comes later, from a toast: it works on the list as it is then.
+  const latestItems = useRef(items);
+  useLayoutEffect(() => {
+    latestItems.current = items;
+  });
+
+  function write(next, opts) {
+    return save({ periodKey: nowPeriodKey, items: next }, opts);
   }
 
   function toggle(id) {
     const next = items.map((it) =>
       it.id === id ? { ...it, done: !it.done } : it,
     );
-    writeCurrent(next);
+    write(next);
   }
 
   function add() {
     const label = draft.trim();
-    if (!label) return;
+    if (!label || saving) return;
     const next = [
       ...items,
       { id: `m-${Date.now()}`, label, done: false },
     ];
-    writeCurrent(next);
-    setDraft("");
+    write(next, {
+      failed: "Not added. What you typed is still here.",
+      onSaved: () => setDraft((now) => (now === draft ? "" : now)),
+    });
   }
 
-  function remove(id) {
-    const next = items.filter((i) => i.id !== id);
-    writeCurrent(next);
+  function remove(item, index) {
+    const saving = write(items.filter((it) => it.id !== item.id));
+    const undo = () => void write(restoreItem(latestItems.current, item, index));
+    removed(`“${item.label}”`, index, undo, saving);
   }
 
   function setEvidence(id, text) {
     const next = items.map((it) =>
       it.id === id ? { ...it, evidence: text || undefined } : it,
     );
-    writeCurrent(next);
+    write(next);
   }
 
   return (
@@ -132,10 +143,10 @@ export function RecurringMilestoneWidget({
           <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
         </div>
         <Label>{promptCopy}</Label>
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-[13px]">
+        <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-[13px]">
           {items.length === 0 ? <li className="text-muted-fg">No items yet — add one below.</li> : null}
-          {items.map((it) => (
-            <li key={it.id} className="group flex min-w-0 flex-col gap-0.5">
+          {items.map((it, i) => (
+            <li key={it.id} className="flex min-w-0 flex-col gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="shrink-0">
                   <Checkbox checked={!!it.done} onChange={() => toggle(it.id)} label={it.label || "checklist item"} />
@@ -146,15 +157,7 @@ export function RecurringMilestoneWidget({
                 >
                   {it.label}
                 </span>
-                <IconButton
-                  label={`Remove ${it.label}`}
-                  size="sm"
-                  onCard
-                  className="opacity-0 transition-opacity group-hover:opacity-100"
-                  onClick={() => remove(it.id)}
-                >
-                  <X size={12} />
-                </IconButton>
+                <RemoveButton what={it.label} onClick={() => remove(it, i)} />
               </div>
               <div className="min-w-0 pl-[26px]">
                 <ItemEvidence value={it.evidence} variant="dark" onSave={(t) => setEvidence(it.id, t)} />
@@ -164,6 +167,7 @@ export function RecurringMilestoneWidget({
         </ul>
         <div className="flex min-w-0 items-center gap-1.5">
           <Input
+            ref={fallbackRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -173,12 +177,14 @@ export function RecurringMilestoneWidget({
               }
             }}
             placeholder="+ Add item for this period"
+            aria-label="New item for this period"
             className="min-w-0 flex-1"
           />
-          <Button size="sm" disabled={!draft.trim()} className="shrink-0" onClick={add}>
+          <Button size="sm" disabled={!draft.trim() || saving} className="shrink-0" onClick={add}>
             Add
           </Button>
         </div>
+        <SavedNote note={note} />
       </div>
     </WidgetShell>
   );

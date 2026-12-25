@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Badge, Card, Checkbox, LivingLogo } from "@/components/ui";
-import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
+import { TIER_LABELS } from "@/features/goal-tiers";
+import { useHubLink } from "@/features/hubs";
 import { hasPieces } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { focusAfterTick } from "./plan-checklist";
 import { movedLine } from "./move-action";
+import { ActionDate, dateButtonId } from "./action-date";
 import { PlanAnswer } from "./plan-answer";
 import { dayOf } from "./plan-editor";
 import { answerTarget, besideNamed, foldRows, namedActions } from "./plan-fold";
@@ -27,7 +30,7 @@ const FLYING = 20;
  * goal's own due date. While the agent's answer is about some of the actions
  * (`arrangement`), the time between them is folded away.
  */
-export function PlanTimeline({ goals, arrangement, move = null, ghost = null, late = false, hideDone, onTick }) {
+export function PlanTimeline({ goals, arrangement, move = null, ghost = null, late = false, hideDone, onTick, onDate, savingDate }) {
   const [said, setSaid] = useState("");
   const focusNext = useRef(null);
   const today = dayOf();
@@ -71,6 +74,13 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
     onTick(a.id, !a.done);
   };
 
+  const setDate = (a, to) => {
+    // Its card is drawn anew on the new day.
+    focusNext.current = dateButtonId(a.id);
+    setSaid(to ? `${a.title}: now due ${dayLabel(to, today)}` : `${a.title}: no date`);
+    onDate(a.id, a.due ?? null, to);
+  };
+
   const toggle = ({ open, rowKeys }) => {
     const keys = new Set(opened.answer === answer ? opened.keys : []);
     rowKeys.forEach((k) => (open ? keys.delete(k) : keys.add(k)));
@@ -92,6 +102,8 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
               dim={besideNamed(entry, a.id, named)}
               move={move?.actionId === a.id ? { ...move, late } : null}
               onTick={() => tick(a)}
+              onDate={(to) => setDate(a, to)}
+              savingDate={savingDate(a.id)}
             />
           ))}
         </ul>
@@ -142,7 +154,7 @@ function Fold({ fold, onToggle }) {
 /** Where a suggested move takes an action away from. The moved card says so in words. */
 function Ghost({ title }) {
   return (
-    <li aria-hidden="true" className="flex min-w-0 max-w-full flex-[1_1_250px] items-center rounded-[16px] px-3.5 py-3 text-[14px] text-muted-fg shadow-[0_0_0_1px_var(--line)] sm:max-w-[380px]">
+    <li aria-hidden="true" className="flex min-w-0 max-w-full flex-[1_1_300px] items-center rounded-[16px] px-3.5 py-3 text-[14px] text-muted-fg shadow-[0_0_0_1px_var(--line)]">
       <span className="min-w-0 break-words">{title}</span>
     </li>
   );
@@ -196,32 +208,45 @@ function TodayCard({ summary, total, today }) {
   );
 }
 
-/** One action. The box is small, so the whole card ticks it. `dim`: only near what the answer is about. */
-function ActionCard({ action: a, today, next, dim, move, onTick }) {
+/** What isn't part of the card's own click: its box ticks itself, the rest does something else. */
+const OWN_CLICK = "[role=checkbox], a, button, input, form";
+
+/**
+ * One action. The box is small, so the whole card ticks it. With the row to
+ * itself the card is wide, and its date moves to the end of the line.
+ * `dim`: only near what the answer is about.
+ */
+function ActionCard({ action: a, today, next, dim, move, onTick, onDate, savingDate }) {
+  const link = useHubLink();
   const late = a.group === "late";
   return (
     <li
       {...{ [ACTION]: a.id }}
       onClick={(e) => {
-        if (!e.target.closest("[role=checkbox]")) onTick(); // the box ticks itself
+        if (!e.target.closest(OWN_CLICK)) onTick();
       }}
-      className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
+      className="@container flex min-w-0 max-w-full flex-[1_1_300px] cursor-pointer items-center gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300"
       style={{ boxShadow: dim ? "none" : move ? "0 0 0 3px var(--spark-sky)" : next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
     >
       <Checkbox id={rowId(a.id)} checked={a.done} onChange={onTick} label={`${a.title}, ${a.goal}`} />
-      <div className="min-w-0 flex-1">
-        <div className={cn("break-words text-[14px] font-bold leading-[1.35] transition-colors", dim && "font-medium text-muted-fg", a.done && "text-muted-fg line-through")}>{a.title}</div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-fg">
-          <Badge tone={dim ? "neutral" : tierTone(a.tier)} className="max-w-full whitespace-normal rounded-[12px]">
-            <span className="min-w-0 break-words">{a.goal}</span>
-          </Badge>
+      <div className="flex min-w-0 flex-1 flex-col gap-x-5 gap-y-1 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
+        <div className="min-w-0">
+          <div className={cn("break-words text-[14px] font-bold leading-[1.35] transition-colors", dim && "font-medium text-muted-fg", a.done && "text-muted-fg line-through")}>{a.title}</div>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[13px] leading-[1.5] text-muted-fg">
+            <Link href={link(`/goals/${encodeURIComponent(a.goalId)}`)} className="link-target min-w-0 break-words underline decoration-[var(--field-line)] underline-offset-4 hover:text-fg">{a.goal}</Link>
+            <span>Aiming for {TIER_LABELS[a.tier]}</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-fg @[640px]:shrink-0 @[640px]:justify-end">
           {move && move.from !== undefined ? <Badge tone="sky">{movedLine(move.from, today)}</Badge> : null}
           {move?.late ? <Badge tone="lemon">After the goal&apos;s due date</Badge> : null}
           {next ? <Badge tone="lemon">Do next</Badge> : null}
           {late ? <Badge tone="peach">Late</Badge> : null}
-          <span className={cn("tabular-nums", late && "font-semibold text-peach-text")}>
-            {TIER_LABELS[a.tier]}{a.due ? ` · By ${dayLabel(a.due, today)}` : ""}
-          </span>
+          {a.done ? (
+            a.due ? <span className="tabular-nums">By {dayLabel(a.due, today)}</span> : null
+          ) : (
+            <ActionDate action={a} today={today} late={late} saving={savingDate} onSave={onDate} />
+          )}
         </div>
       </div>
     </li>

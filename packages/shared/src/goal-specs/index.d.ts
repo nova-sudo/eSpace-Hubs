@@ -198,6 +198,12 @@ export {
 } from "./goal-status.js";
 export type { GoalStatusKey, GoalStatusMeta, GoalStatusResult, LoggedSoFar } from "./goal-status.js";
 
+export { goalPace, paceMeta } from "./goal-pace.js";
+export type { GoalPace, GoalPaceVerdict } from "./goal-pace.js";
+
+export { isScorecard, scorecardMeasured, scorecardPartId, scorecardParts, scorecardStatus } from "./scorecard-status.js";
+export type { ScorecardPart, ScorecardStatusResult } from "./scorecard-status.js";
+
 export { resolveLadders } from "./ladders.js";
 export type { LadderPolicy, ResolvedLadders } from "./ladders.js";
 

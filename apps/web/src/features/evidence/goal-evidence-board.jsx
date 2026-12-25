@@ -37,9 +37,9 @@ export function GoalEvidenceBoard({ groups, untracked = [], loading, goalsHref, 
   if ((!groups || groups.length === 0) && untracked.length === 0) {
     return (
       <Card className="px-4 py-10 text-center">
-        <div className="text-[15px] font-bold text-fg">No classified goals yet</div>
+          <div className="text-[15px] font-bold text-fg">No goals with a tracker yet</div>
         <p className="mt-1.5 text-[13px] text-muted-fg">
-          Classify your goals to start collecting evidence against them.
+          Give a goal a tracker and what you log for it collects here.
         </p>
         <Link
           href={goalsHref || link("/goals")}

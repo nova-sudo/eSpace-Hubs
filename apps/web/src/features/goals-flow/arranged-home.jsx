@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getPieceRenderer, piecesElsewhere } from "@/lib/arrangement";
+import { firstOfAnswer, getPieceRenderer, piecesElsewhere } from "@/lib/arrangement";
 import { flyParts } from "@/lib/fly-out";
 import { arrangedGoals, layoutArrangement } from "./arrange-layout";
 import { GoalFocusCard, GoneGoal } from "./focus-card";
@@ -48,7 +48,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
   const onGoal = useCallback((key, goalId) => setOwners((all) => (all[key] === goalId ? all : { ...all, [key]: goalId })), []);
 
   // A piece that joins the ones already here may stand under the dock or below the window.
-  const newest = pieces.at(-1)?.key;
+  const newest = firstOfAnswer(arrangement) ?? undefined;
   const seen = useRef(newest);
   const { y: top, h: tall } = layout.rects[newest] ?? {};
   useEffect(() => {

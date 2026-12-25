@@ -4,9 +4,11 @@
  * Settings → Notifications (hub-audit §1.6 / §3.4). Per-kind mutes and
  * one email switch, saved per account via
  * GET/PUT /api/v1/notifications/preferences. A muted kind is never
- * written to the inbox at all; "Email me" off stops the weekly digest and
- * admin alert emails (security mail — password resets, invites — isn't a
- * notification and always sends).
+ * written to the inbox and never emailed. "Email me" is one switch for all
+ * of it: every notification that reaches the inbox is also emailed
+ * (apps/api/src/lib/notifications.ts), plus the Monday digest. Security mail
+ * (password resets, invites) isn't a notification and always sends. There is
+ * no email choice per kind, so none is shown.
  *
  * The "Reviewing others" group only shows to people who review (manager
  * team view, or admin hub access) — a dev has nothing to mute there.
@@ -55,7 +57,7 @@ export function NotificationPreferences() {
         <Card className="px-6 py-3">
           <Row
             label="Email me"
-            hint="The Monday digest and admin alerts. Password resets and invites always send."
+            hint="Every notification that reaches your inbox is also emailed, and a digest comes on Mondays. Turn this off to get them in the app only. Password resets and invites are always emailed."
             checked={prefs.email}
             disabled={prefs.saving}
             onToggle={() => void prefs.setEmail(!prefs.email)}
@@ -74,7 +76,7 @@ export function NotificationPreferences() {
                 <Row
                   key={k.kind}
                   label={k.label}
-                  hint={locked ? "Always on — you're the one who acts on these" : undefined}
+                  hint={locked ? "Always on, because you are the one who acts on these" : undefined}
                   checked={locked || !prefs.muted.includes(k.kind)}
                   disabled={locked || prefs.saving}
                   onToggle={() => void prefs.toggleKind(k.kind)}
@@ -85,7 +87,7 @@ export function NotificationPreferences() {
         </Section>
       ))}
       <p className="text-[12px] text-muted-fg">
-        Unticked kinds are muted: they don&apos;t reach your inbox or the bell.
+        Kinds you turn off don&apos;t reach your inbox or the bell, and are not emailed.
       </p>
     </div>
   );

@@ -86,19 +86,23 @@ export function FirstPassRateWidget({
         >
           {pct != null ? `${pct}%` : null}
         </WidgetHeadline>
-        <div className="flex items-center gap-3 text-[12.5px] text-muted-fg">
-          <span>
-            clean: <strong className="text-fg">{clean}</strong>
-          </span>
-          <span className="text-dim-fg">·</span>
-          <span>
-            ping-pong: <strong className="text-fg">{pingPong}</strong>
-          </span>
-        </div>
-        {/* Single-segment bar — same chrome as LinkageWidget. */}
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
-          <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
-        </div>
+        {pct != null ? (
+          <>
+            <div className="flex items-center gap-3 text-[12.5px] text-muted-fg">
+              <span>
+                clean: <strong className="text-fg">{clean}</strong>
+              </span>
+              <span className="text-dim-fg">·</span>
+              <span>
+                ping-pong: <strong className="text-fg">{pingPong}</strong>
+              </span>
+            </div>
+            {/* Single-segment bar — same chrome as LinkageWidget. */}
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
+              <div className="bg-ink" style={{ width: `${pct}%` }} />
+            </div>
+          </>
+        ) : null}
         <ComplianceLine goalId={goal?.id} variant={variant} />
       </div>
     </WidgetShell>

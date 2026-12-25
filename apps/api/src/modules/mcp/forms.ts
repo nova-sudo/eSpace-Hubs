@@ -199,7 +199,7 @@ export function logForm({ goal, spec, entries, answers, now, period, day }: LogF
     };
   }
 
-  if (!guide.loggable) return notice(goal.id, goal.title, guide.note);
+  if (!guide.loggable) return notice(goal.id, goal.title, guide.reason ?? "There is nothing to log by hand for this goal.");
   const last = entries[0];
   return {
     kind: "log",

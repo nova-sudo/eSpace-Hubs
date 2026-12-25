@@ -16,6 +16,8 @@
 import { AuthGuard } from "@/features/auth";
 import { OnboardingPage } from "@/features/onboarding";
 
+export const metadata = { title: "Welcome" };
+
 export const dynamic = "force-dynamic";
 
 export default function Page() {

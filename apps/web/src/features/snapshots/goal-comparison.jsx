@@ -84,9 +84,13 @@ function Row({ row, two }) {
  */
 export function GoalComparison({ older, newer, comparison, goalsError, onRetryGoals, footer }) {
   const [all, setAll] = useState(false);
+  const [showApart, setShowApart] = useState(false);
   const two = Boolean(older);
   const withYear = two && older.week.slice(-4) !== newer.week.slice(-4);
-  const { rows, unread, removed } = comparison;
+  const { unread, removed } = comparison;
+  // Goals without a number on both sides say nothing about change: folded.
+  const rows = two ? comparison.rows.filter((r) => r.change.comparable) : comparison.rows;
+  const apart = two ? comparison.rows.filter((r) => !r.change.comparable) : [];
   const shown = all ? rows : rows.slice(0, FIRST_ROWS);
   const left = [
     unread > 0
@@ -108,7 +112,7 @@ export function GoalComparison({ older, newer, comparison, goalsError, onRetryGo
           </div>
         </div>
         <div role="rowgroup">
-          {goalsError ? null : shown.map((row) => <Row key={row.id} row={row} two={two} />)}
+          {goalsError ? null : [...shown, ...(showApart ? apart : [])].map((row) => <Row key={row.id} row={row} two={two} />)}
         </div>
       </div>
 
@@ -119,13 +123,26 @@ export function GoalComparison({ older, newer, comparison, goalsError, onRetryGo
         </div>
       ) : rows.length === 0 ? (
         <p className="border-t border-line py-4 text-[13px] text-muted-fg">
-          {two ? "Neither week holds goal readings." : "This week holds no goal readings."}
+          {!two
+            ? "This week holds no goal readings."
+            : apart.length > 0
+              ? "No goal can be compared between these two weeks."
+              : "Neither week holds goal readings."}
         </p>
       ) : null}
-      {!goalsError && rows.length > FIRST_ROWS ? (
-        <Button variant="soft" size="lg" className="mb-2 mt-1" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? "Show fewer goals" : `Show all ${rows.length} goals`}
-        </Button>
+      {!goalsError && (rows.length > FIRST_ROWS || apart.length > 0) ? (
+        <div className="mb-2 mt-1 flex flex-wrap gap-2">
+          {rows.length > FIRST_ROWS ? (
+            <Button variant="soft" size="lg" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+              {all ? "Show fewer goals" : `Show all ${rows.length} goals`}
+            </Button>
+          ) : null}
+          {apart.length > 0 ? (
+            <Button variant="soft" size="lg" aria-expanded={showApart} onClick={() => setShowApart((v) => !v)}>
+              {showApart ? "Hide" : "Show"} {plural(apart.length, "goal")} that can&apos;t be compared
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {footer || (!goalsError && left.length > 0) ? (
         <div data-fly className="flex flex-col gap-3 border-t border-line pt-3.5 sm:flex-row sm:items-center">

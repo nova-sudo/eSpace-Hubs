@@ -7,10 +7,7 @@ import { Button } from "@/components/ui";
 import { PacketView } from "@/features/review-packet";
 import { EvidenceDialog } from "./evidence-dialog";
 import { downloadMarkdown } from "./markdown-export";
-
-/** Readings the export prints when a live-only widget hasn't published on
- *  this device — a packet containing them isn't the record you want frozen. */
-export const PLACEHOLDER_READING = "No reading on this device";
+import { SubmitChecklist } from "./submit-checklist";
 
 export function PacketDialogs({
   confirmOpen,
@@ -22,9 +19,10 @@ export function PacketDialogs({
   submitting,
   manager,
   managerName,
-  trackedCount,
-  untracked,
-  placeholderCount,
+  checks,
+  hrefs,
+  goalHref,
+  onWrite,
   lastPacket,
   packetView,
   submittedFilename,
@@ -33,11 +31,8 @@ export function PacketDialogs({
   const managerLine = managerName
     ? `It goes to ${managerName}.`
     : manager === null
-      ? "You don't have a manager assigned yet — ask your admin. The packet is stored and appears to a manager once one is."
+      ? "You don't have a manager assigned yet — ask your admin. The packet is kept, and a manager sees it once you have one."
       : "It goes to your manager.";
-  // Goals that won't carry a verdict in the packet (no tracker at all).
-  const totalGoalCount = trackedCount + untracked.length;
-
   return (
     <>
       <EvidenceDialog
@@ -46,34 +41,17 @@ export function PacketDialogs({
         onClose={() => (submitting ? null : onCloseConfirm())}
       >
         <p className="mt-2 text-[13px] leading-[1.6] text-muted-fg">
-          This freezes the document exactly as the preview shows it. {managerLine}{" "}
-          Resubmitting later creates a newer version — nothing is overwritten.
+          This freezes the document as the preview shows it: your summary, goal readings and
+          starred proof. {managerLine} Submitting again later adds a newer version and keeps
+          this one.
         </p>
-        {untracked.length > 0 ? (
-          <div className="mt-3 rounded-[var(--radius-lg)] bg-lemon px-3.5 py-3 text-[13px] leading-[1.5] text-lemon-ink">
-            {untracked.length} of your {totalGoalCount} goals aren&apos;t in this packet&apos;s
-            verdicts because they have no tracker — they&apos;re listed under &ldquo;Not yet
-            tracked&rdquo;. Submit anyway?
-          </div>
-        ) : null}
-        {placeholderCount > 0 ? (
-          <div className="mt-3 rounded-[var(--radius-lg)] bg-lemon px-3.5 py-3 text-[13px] leading-[1.5] text-lemon-ink">
-            {placeholderCount} goal{placeholderCount === 1 ? "" : "s"} read{" "}
-            &ldquo;{PLACEHOLDER_READING}&rdquo;. Open the Goals page once on this device so
-            those widgets publish a number, then submit — or submit anyway and the packet
-            carries the placeholder.
-          </div>
-        ) : null}
+        <SubmitChecklist checks={checks} hrefs={hrefs} goalHref={goalHref} onWrite={onWrite} />
         <div className="mt-5 flex justify-end gap-2.5">
           <Button variant="soft" onClick={() => onCloseConfirm()} disabled={submitting}>
             Cancel
           </Button>
           <Button onClick={onSubmit} disabled={submitting}>
-            {submitting
-              ? "Submitting…"
-              : placeholderCount > 0 || untracked.length > 0
-                ? "Submit anyway"
-                : "Submit packet"}
+            {submitting ? "Submitting…" : checks.every((c) => c.ok) ? "Submit packet" : "Submit anyway"}
           </Button>
         </div>
       </EvidenceDialog>

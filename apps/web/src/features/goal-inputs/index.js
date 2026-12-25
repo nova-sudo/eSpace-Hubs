@@ -62,3 +62,17 @@ export {
   loggedTotals,
   unmeasuredLine,
 } from "./goal-progress";
+export {
+  CONNECT_PATH,
+  isNotConnected,
+  missingConnection,
+  objectiveBadge,
+  splitNotConnected,
+  withConnection,
+} from "./connection";
+export { useConnectedProviders } from "./use-connected-providers";
+export { partlyFilled, partlyFilledWindows, partlyWords } from "./partly-filled";
+// One copy, shared with the API (the manager board and the assistant).
+export { isScorecard, scorecardMeasured, scorecardParts, scorecardStatus } from "@espace-devhub/shared/goal-specs";
+export { goalPath } from "./goal-path";
+export { hasOwnNumber, numericTarget, unitOf } from "./goal-number";

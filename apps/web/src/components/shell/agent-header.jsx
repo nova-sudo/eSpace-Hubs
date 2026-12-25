@@ -2,7 +2,8 @@
 
 /**
  * The top bar of the hubs that open on the agent: the name, the pages as round
- * icons in one white pill (the current one in ink, with its name), and the
+ * icons in one white pill (the current one in ink, with its name; the others
+ * show theirs on hover and focus), and the
  * bell and account. Everything else the header offers is in the menu between
  * them. The bar lets the loading aurora through.
  */
@@ -13,16 +14,21 @@ import { usePathname } from "next/navigation";
 import {
   AlignLeft,
   BadgeCheck,
+  Bell,
+  ChartNoAxesColumn,
   Clock,
   Ellipsis,
   FileText,
   House,
+  MessageSquare,
   Search,
   Send,
+  Settings,
   Share2,
   Star,
   Target,
   Users,
+  Workflow,
   X,
 } from "lucide-react";
 import { IconButton, PageWidth, useReportedPageStatus } from "@/components/ui";
@@ -35,40 +41,58 @@ import { NotificationBell } from "@/features/notifications";
 import { cn } from "@/lib/cn";
 import { agentNavFor } from "./agent-nav";
 import { useGoing, useLeavePage } from "./leave-page";
-import { navItemsFor } from "./nav-items";
+import { searchPagesFor } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
 const ICONS = {
   home: House,
+  goals: Workflow,
   plan: AlignLeft,
   evidence: Star,
   snapshots: Clock,
-  dashboard: Users,
+  dashboard: ChartNoAxesColumn,
   approvals: BadgeCheck,
   delegated: Send,
   tierpolicies: Target,
   sharedgoals: Share2,
+  reviews: MessageSquare,
+  settings: Settings,
+  notifications: Bell,
 };
+
+/** The manager's dashboard is the team. */
+const HUB_ICONS = { manager: { dashboard: Users } };
 
 const MENU_ID = "shell-menu";
 
-function BarLink({ item, onLeave }) {
-  const Icon = ICONS[item.slot] ?? FileText;
+/** The name of an icon-only page, under it while it is pointed at or focused. The link itself is named for screen readers. */
+function IconName({ children }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-10 -translate-x-1/2 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-ink-on opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      {children}
+    </span>
+  );
+}
+
+function BarLink({ hubId, item, onLeave }) {
+  const Icon = HUB_ICONS[hubId]?.[item.slot] ?? ICONS[item.slot] ?? FileText;
   return (
     <Link
       href={item.href}
       aria-label={item.label}
       aria-current={item.active ? "page" : undefined}
-      title={item.active ? undefined : item.label}
       onClick={(e) => onLeave(e, item.href)}
       className={cn(
-        "h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full text-[14px] font-bold transition-[background,color,scale] active:scale-95 sm:h-12 sm:min-w-12",
-        item.folds ? "hidden lg:inline-flex" : "inline-flex",
-        item.active ? "bg-ink text-ink-on sm:pl-3.5 sm:pr-4.5" : "bg-card-alt text-fg hover:opacity-80",
+        "group relative h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full text-[14px] font-bold transition-[background,color,scale] active:scale-95 sm:h-12 sm:min-w-12",
+        item.folds && !item.active ? "hidden lg:inline-flex" : "inline-flex",
+        item.active ? "bg-ink text-ink-on sm:pl-3.5 sm:pr-4.5" : "bg-card-alt text-fg hover:bg-track",
       )}
     >
       <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
-      {item.active ? <span className="hidden sm:inline">{item.label}</span> : null}
+      {item.active ? <span className="hidden sm:inline">{item.label}</span> : <IconName>{item.label}</IconName>}
     </Link>
   );
 }
@@ -101,6 +125,13 @@ function ShellMenu({ hub, items, onLeave }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  // What opens over the page takes the menu it was pressed in away, and gives
+  // the focus back to what had it: the menu's button, which stays.
+  const foldForDialog = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
 
   return (
     <div ref={root} className="relative">
@@ -151,10 +182,10 @@ function ShellMenu({ hub, items, onLeave }) {
           </nav>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-1.5 pb-1 pt-2">
             <IconButton
-              label="Open command palette"
+              label="Search"
               onCard
               onClick={() => {
-                setOpen(false);
+                foldForDialog();
                 openCommandPalette();
               }}
             >
@@ -164,8 +195,7 @@ function ShellMenu({ hub, items, onLeave }) {
               <ThemeToggle />
             </div>
             {hub.pages?.analyst ? (
-              // It opens over the page, so the menu it was pressed in goes away.
-              <div onClick={() => setOpen(false)}>
+              <div onClick={foldForDialog}>
                 <AnalystActivator />
               </div>
             ) : null}
@@ -183,7 +213,7 @@ export function AgentHeader({ hub }) {
   const loading = useReportedPageStatus() === "loading";
   const leave = useLeavePage();
   // Light the icon that was pressed at once, not when its page arrives.
-  const { bar, menu } = agentNavFor(navItemsFor(hub, going.href ?? pathname), hub.id);
+  const { bar, menu } = agentNavFor(searchPagesFor(hub, going.href ?? pathname), hub.id);
 
   return (
     <header className={cn("no-print sticky top-0 z-20 h-[var(--header-height)] transition-colors", loading ? "bg-transparent" : "bg-bg")}>
@@ -211,7 +241,7 @@ export function AgentHeader({ hub }) {
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           {bar.map((item) => (
-            <BarLink key={item.slot} item={item} onLeave={leave} />
+            <BarLink key={item.slot} hubId={hub.id} item={item} onLeave={leave} />
           ))}
         </nav>
         <div className="flex items-center justify-end gap-1.5 sm:gap-2">

@@ -7,3 +7,4 @@ export {
   downloadMarkdown,
   rangeToLabel,
 } from "./markdown-export";
+export { generateEvidencePdf } from "./pdf/generate-pdf";

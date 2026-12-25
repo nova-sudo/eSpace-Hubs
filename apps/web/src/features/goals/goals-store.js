@@ -16,7 +16,9 @@
  * Fix: the API is now the only source of truth. State lives in a
  * module-level value; useGoals subscribes via useSyncExternalStore.
  * Mutations optimistically update local state and PUT to the API in
- * the background — failures roll back and surface in `error`.
+ * the background. A failed field edit stays on screen and can be sent
+ * again (`retryGoalsSave`); a failed add, removal or import rolls back.
+ * Both surface in `error` and `saveState`.
  *
  * Auth transitions: the auth feature dispatches
  * `auth:user-storage-cleared` after wiping localStorage (logout, login,
@@ -45,6 +47,7 @@
  */
 
 import { apiGet, apiPut } from "@/lib/api-client";
+import { keepDrafts, stillDrafts, withoutDrafts } from "./goals-drafts";
 
 const CHANGE_EVENT = "goals:change";
 
@@ -105,6 +108,13 @@ const INITIAL_STATE = {
    *  optimistic-concurrency token PUT /goals echoes back. Null until
    *  the first fetch, or when the server has no tree yet. */
   updatedAt: null,
+  /** Ids of objectives and goals without a title yet. They are in `l1s` for
+   *  the editor, are never saved, and are hidden from every other page
+   *  (see goals-drafts.js). */
+  draftIds: [],
+  /** Where the last edit is: "idle" | "saving" | "saved" | "failed" (still
+   *  on screen, `retryGoalsSave` sends it) | "undone" (rolled back). */
+  saveState: "idle",
 };
 
 let state = { ...INITIAL_STATE };
@@ -188,7 +198,7 @@ export async function fetchGoals() {
       });
       return state.l1s;
     }
-    const l1s = Array.isArray(r.data?.l1s) ? r.data.l1s : [];
+    const l1s = keepDrafts(Array.isArray(r.data?.l1s) ? r.data.l1s : [], state.l1s, state.draftIds);
     setState({
       loading: false,
       fetched: true,
@@ -223,9 +233,10 @@ let sessionGen = 0; // bumped by resetGoals — stale responses are dropped
 
 function queueSave(prevL1s, options = {}) {
   if (queuedSave && !options.archiveCurrent && !queuedSave.options.archiveCurrent) {
+    if (options.keepOnFail) queuedSave.options.keepOnFail = true;
     return queuedSave.promise;
   }
-  const entry = { prevL1s, options, promise: null };
+  const entry = { prevL1s, options: { ...options }, promise: null };
   const gen = sessionGen;
   entry.promise = saveTail.then(() => {
     if (queuedSave === entry) queuedSave = null;
@@ -254,7 +265,7 @@ async function sendTree(prevL1s, options = {}, init = undefined) {
     r = await apiPut(
       "/goals",
       {
-        l1s: sent,
+        l1s: withoutDrafts(sent, state.draftIds),
         updatedAt: state.updatedAt,
         // Replace imports send an archive label so the outgoing tree is
         // frozen into goal_cycles instead of destroyed (F2 v1).
@@ -275,23 +286,24 @@ async function sendTree(prevL1s, options = {}, init = undefined) {
       const current = r.error?.details?.current;
       if (current && Array.isArray(current.l1s)) {
         setState({
-          l1s: current.l1s,
+          l1s: keepDrafts(current.l1s, state.l1s, state.draftIds),
           ...(Array.isArray(current.assigned) ? { assigned: current.assigned } : {}),
           updatedAt: current.updatedAt ?? null,
           fetched: true,
           attempted: true,
           error: r.error,
+          saveState: "undone",
         });
       } else {
-        setState({ l1s: prevL1s, error: r.error });
+        setState({ l1s: prevL1s, error: r.error, saveState: "undone" });
         void fetchGoals();
       }
-    } else if (state.l1s === sent) {
-      setState({ l1s: prevL1s, error: r.error });
+    } else if (state.l1s === sent && !options.keepOnFail) {
+      setState({ l1s: prevL1s, error: r.error, saveState: "undone" });
     } else {
-      // Edits landed while this PUT was out — rolling back would throw
-      // them away too. Keep them; the save queued behind retries them.
-      setState({ error: r.error });
+      // Typed text stays on screen for "Try again". Edits that landed while
+      // this PUT was out stay too: the save queued behind retries them.
+      setState({ error: r.error, saveState: "failed" });
     }
     // eslint-disable-next-line no-console
     console.warn(
@@ -303,7 +315,11 @@ async function sendTree(prevL1s, options = {}, init = undefined) {
   }
   // A successful save advances the token — without this, the NEXT save
   // from this tab would conflict against its own write.
-  setState({ updatedAt: r.data?.updatedAt ?? state.updatedAt });
+  setState({
+    updatedAt: r.data?.updatedAt ?? state.updatedAt,
+    // Newer edits have their own save coming.
+    ...(pendingPrevL1s === null && !queuedSave ? { error: null, saveState: "saved" } : {}),
+  });
   return { ok: true };
 }
 
@@ -313,8 +329,13 @@ async function sendTree(prevL1s, options = {}, init = undefined) {
  * can await it.
  */
 function persistL1s(nextL1s, options = {}, prevL1s = state.l1s) {
-  setState({ l1s: nextL1s, error: null });
+  setState({ l1s: nextL1s, error: null, saveState: "saving" });
   return queueSave(prevL1s, options);
+}
+
+/** Send the tree on screen again after a failed save. */
+export function retryGoalsSave() {
+  return persistL1s(state.l1s, { keepOnFail: true });
 }
 
 /* ─── Debounced field edits ──────────────────────────────────────────
@@ -329,9 +350,15 @@ const EDIT_DEBOUNCE_MS = 600;
 let pendingTimer = null;
 let pendingPrevL1s = null; // tree before the FIRST coalesced edit
 
-function persistL1sDebounced(nextL1s) {
+function persistL1sDebounced(nextL1s, touchedIds) {
+  // Still a draft (or under one) after this edit: nothing to save yet.
+  const draftIds = stillDrafts(nextL1s, state.draftIds);
+  if (touchedIds.some((id) => draftIds.includes(id))) {
+    setState({ l1s: nextL1s, draftIds });
+    return;
+  }
   if (pendingPrevL1s === null) pendingPrevL1s = state.l1s;
-  setState({ l1s: nextL1s, error: null });
+  setState({ l1s: nextL1s, draftIds, error: null, saveState: "saving" });
   if (pendingTimer) clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => void flushPendingGoalsSave(), EDIT_DEBOUNCE_MS);
 }
@@ -345,7 +372,7 @@ export function flushPendingGoalsSave() {
   if (pendingPrevL1s === null) return Promise.resolve({ ok: true });
   const prev = pendingPrevL1s;
   pendingPrevL1s = null;
-  return queueSave(prev);
+  return queueSave(prev, { keepOnFail: true });
 }
 
 /** Browsers cap the total body of in-flight keepalive requests at 64 KiB. */
@@ -373,7 +400,7 @@ export function flushGoalsOnPageHide() {
   } catch {
     /* size unknown → no keepalive */
   }
-  void sendTree(prev, {}, size <= KEEPALIVE_BODY_LIMIT ? { keepalive: true } : undefined);
+  void sendTree(prev, { keepOnFail: true }, size <= KEEPALIVE_BODY_LIMIT ? { keepalive: true } : undefined);
 }
 
 if (typeof window !== "undefined") {
@@ -424,7 +451,7 @@ function emptyL2() {
 // They'll see an empty tree until `fetchGoals()` completes; consumers
 // that care about loading state should use `useGoals()` instead.
 export function readGoals() {
-  return { schemaVersion: GOALS_SCHEMA_VERSION, l1s: state.l1s };
+  return { schemaVersion: GOALS_SCHEMA_VERSION, l1s: withoutDrafts(state.l1s, state.draftIds) };
 }
 
 // ─── Mutations ───────────────────────────────────────────────────────
@@ -441,26 +468,40 @@ function persistStructural(nextL1sFn, options) {
   return persistL1s(nextL1sFn(state.l1s), options);
 }
 
+/** Add an untitled objective to the editor. Returns its id; it is saved once it has a title. */
 export function addL1() {
-  void persistStructural((l1s) => [...l1s, emptyL1()]);
+  const l1 = emptyL1();
+  setState({ l1s: [...state.l1s, l1], draftIds: [...state.draftIds, l1.id] });
+  return l1.id;
 }
 
 export function updateL1(id, patch) {
   persistL1sDebounced(
     state.l1s.map((l1) => (l1.id === id ? { ...l1, ...patch } : l1)),
+    [id],
   );
+}
+
+/** Drop a draft from the editor: the server never had it. */
+function removeDraft(nextL1s, id) {
+  if (!state.draftIds.includes(id)) return false;
+  setState({ l1s: nextL1s, draftIds: stillDrafts(nextL1s, state.draftIds) });
+  return true;
 }
 
 export function removeL1(id) {
+  if (removeDraft(state.l1s.filter((l1) => l1.id !== id), id)) return;
   void persistStructural((l1s) => l1s.filter((l1) => l1.id !== id));
 }
 
+/** Add an untitled goal under an objective. Same rule as `addL1`. */
 export function addL2(l1Id) {
-  void persistStructural((l1s) =>
-    l1s.map((l1) =>
-      l1.id === l1Id ? { ...l1, l2s: [...l1.l2s, emptyL2()] } : l1,
-    ),
-  );
+  const l2 = emptyL2();
+  setState({
+    l1s: state.l1s.map((l1) => (l1.id === l1Id ? { ...l1, l2s: [...l1.l2s, l2] } : l1)),
+    draftIds: [...state.draftIds, l2.id],
+  });
+  return l2.id;
 }
 
 export function updateL2(l1Id, l2Id, patch) {
@@ -472,16 +513,18 @@ export function updateL2(l1Id, l2Id, patch) {
         l2s: l1.l2s.map((l2) => (l2.id === l2Id ? { ...l2, ...patch } : l2)),
       };
     }),
+    [l1Id, l2Id],
   );
 }
 
 export function removeL2(l1Id, l2Id) {
-  void persistStructural((l1s) =>
-    l1s.map((l1) => {
-      if (l1.id !== l1Id) return l1;
-      return { ...l1, l2s: l1.l2s.filter((l2) => l2.id !== l2Id) };
-    }),
-  );
+  const without = (l1s) =>
+    l1s.map((l1) => (l1.id === l1Id ? { ...l1, l2s: l1.l2s.filter((l2) => l2.id !== l2Id) } : l1));
+  if (removeDraft(without(state.l1s), l2Id) || state.draftIds.includes(l1Id)) {
+    setState({ l1s: without(state.l1s) });
+    return;
+  }
+  void persistStructural(without);
 }
 
 export function clearGoals() {
@@ -510,7 +553,7 @@ export async function replaceGoals(tree) {
   }));
   // A replace over a non-empty tree archives the outgoing one first —
   // importing next cycle's goals must never be a data-loss event.
-  const hadGoals = state.l1s.length > 0;
+  const hadGoals = readGoals().l1s.length > 0;
   const archiveCurrent = hadGoals
     ? `Archived ${new Date().toLocaleDateString("en-US", {
         month: "short",

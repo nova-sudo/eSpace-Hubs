@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { ownTitle } from "./view-titles";
 
 const TONES = {
-  good: { badge: "mint", text: "text-mint-text", word: "On pace" },
+  good: { badge: "mint", text: "text-mint-text", word: "Up to date" },
   info: { badge: "sky", text: "text-sky-text", word: "Note" },
   waiting: { badge: "lemon", text: "text-lemon-text", word: "Waiting" },
   behind: { badge: "peach", text: "text-peach-text", word: "Behind" },
@@ -33,56 +33,67 @@ function Metrics({ items }) {
   );
 }
 
-function Bars({ items, unit }) {
-  const max = Math.max(...items.map((b) => b.value), 1);
-  return (
-    <ul className="flex flex-col gap-3">
-      {items.map((b, i) => (
-        <li key={i}>
-          <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
-            <span className="min-w-0">{b.label}</span>
-            <span className={cn("shrink-0 font-bold tabular-nums", TONES[b.tone]?.text)}>
-              {b.value.toLocaleString()}
-              {unit ? ` ${unit}` : ""}
-            </span>
-          </div>
-          <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-track">
-            <div
-              className={cn("h-full rounded-full", b.tone === "behind" ? "bg-peach-text" : "bg-ink")}
-              style={{ width: `${(b.value / max) * 100}%` }}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const LABELS = 6;
 
-/** Something over time. One series, so the columns are ink; every value is on hover and in the table. */
-function Chart({ title, points }) {
-  const max = Math.max(...points.map((p) => p.value), 1);
+/**
+ * Something over time, filled in by the server. One series, so the columns are
+ * ink and the target is a named line. A shaded column is a period with nothing
+ * saved, which isn't a zero.
+ */
+function Chart({ title, points, current, target, note }) {
+  const known = points.filter((p) => p.value !== null);
+  const max = Math.max(...known.map((p) => p.value), target?.value ?? 0, 1);
   const direct = points.length <= 12;
   const step = Math.ceil(points.length / LABELS);
   const last = points.length - 1;
+  const newest = points.lastIndexOf(known.at(-1));
+  const gaps = known.length < points.length;
   return (
     <figure className="m-0">
+      {current ? (
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p>
+            <span className="text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{current.text}</span>{" "}
+            <span className="text-[12.5px] text-muted-fg">in {current.at}</span>
+          </p>
+          {target ? (
+            <p className="flex items-center gap-2 text-[12.5px] font-semibold text-muted-fg">
+              <span aria-hidden="true" className="h-0.5 w-5 rounded-full bg-muted-fg" />
+              {target.text}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div aria-hidden="true">
-        <div className="flex h-[170px] items-end gap-0.5 border-b border-line">
-          {points.map((p, i) => (
-            <span key={i} title={`${p.label}: ${p.value.toLocaleString()}`} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-              {direct || i === last ? (
-                <span className="mb-1 whitespace-nowrap text-[11.5px] font-bold leading-none tabular-nums">{p.value.toLocaleString()}</span>
-              ) : null}
-              {p.value > 0 ? (
-                <span
-                  className="min-h-0.5 w-full max-w-6 rounded-t-[4px] bg-ink transition-opacity group-hover:opacity-70"
-                  style={{ height: `${(p.value / max) * 100}%` }}
-                />
-              ) : null}
-            </span>
-          ))}
+        {/* The room above is for the number on the tallest column. */}
+        <div className="relative h-[170px] border-b border-line pt-5">
+          <div className="relative flex h-full items-end gap-0.5">
+            {points.map((p, i) => (
+              <span key={i} title={`${p.label}: ${p.value === null ? "nothing saved" : p.value.toLocaleString()}`} className="group relative flex h-full min-w-0 flex-1 items-end justify-center">
+                {p.value === null ? (
+                  <span className="h-full w-full max-w-6 rounded-t-[4px] bg-track opacity-60" />
+                ) : (
+                  <>
+                    <span
+                      className="w-full max-w-6 rounded-t-[4px] bg-ink transition-opacity group-hover:opacity-70"
+                      style={{ height: `${(p.value / max) * 100}%` }}
+                    />
+                    {direct || i === newest ? (
+                      <span
+                        className="absolute left-1/2 z-[1] mb-1 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-card px-1 text-[11.5px] font-bold leading-none tabular-nums"
+                        style={{ bottom: `${(p.value / max) * 100}%` }}
+                      >
+                        {p.value.toLocaleString()}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </span>
+            ))}
+            {target ? (
+              <span className="absolute inset-x-0 h-0.5 bg-muted-fg shadow-[0_0_0_1px_var(--card)]" style={{ bottom: `calc(${(target.value / max) * 100}% - 1px)` }} />
+            ) : null}
+          </div>
         </div>
         <div className="mt-1.5 flex gap-0.5">
           {points.map((p, i) => (
@@ -92,13 +103,16 @@ function Chart({ title, points }) {
           ))}
         </div>
       </div>
+      {gaps || note ? (
+        <figcaption className="mt-2.5 text-[12.5px] text-muted-fg">{[gaps ? "Shaded: nothing saved." : null, note].filter(Boolean).join(" ")}</figcaption>
+      ) : null}
       <table className="sr-only">
-        <caption>{title ?? "Values over time"}</caption>
+        <caption>{`${title ?? "Values over time"}${target ? `. ${target.text}` : ""}`}</caption>
         <tbody>
           {points.map((p, i) => (
             <tr key={i}>
               <th scope="row">{p.label}</th>
-              <td>{p.value.toLocaleString()}</td>
+              <td>{p.value === null ? "Nothing saved" : p.value.toLocaleString()}</td>
             </tr>
           ))}
         </tbody>
@@ -185,7 +199,7 @@ function List({ items, onSay, disabled }) {
   );
 }
 
-const BLOCKS = { metrics: Metrics, bars: Bars, chart: Chart, table: Table, facts: Facts, list: List };
+const BLOCKS = { metrics: Metrics, chart: Chart, table: Table, facts: Facts, list: List };
 
 export function AgentView({ content, onSay, disabled }) {
   return (

@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Card, Section } from "@/components/ui";
-import { disconnectAll, PROVIDERS } from "@/features/integrations";
-import { clearSnapshots, readSnapshots } from "@/features/snapshots";
+import { Button, Card, ConfirmDialog, Section } from "@/components/ui";
+import { disconnectAll, providerLabel, useIntegrations } from "@/features/integrations";
+import { clearSnapshots, useSnapshots } from "@/features/snapshots";
 import { useMyEngagementConfig, useSession } from "@/features/auth";
 
 /**
@@ -33,7 +34,7 @@ function RevokeLinks() {
   ];
   return (
     <span>
-      Revoke at the source:{" "}
+      Revoke them at{" "}
       {links.map((l, i) => (
         <span key={l.label}>
           {l.href ? (
@@ -53,123 +54,137 @@ function RevokeLinks() {
   );
 }
 
-const ACTIONS = [
-  {
-    title: "Export snapshots as JSON",
-    body: "Download all snapshots from your account as a portable archive.",
-    cta: "Export JSON",
-    danger: false,
-    onClick: () => {
-      const data = JSON.stringify(readSnapshots(), null, 2);
-      const blob = new Blob([data], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `espace-devhub-snapshots-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Snapshots exported");
-    },
-  },
-  {
-    title: "Clear snapshot history",
-    // Honest scope: this fires DELETE /snapshots per week — a permanent,
-    // account-wide deletion across every device, and the compliance
-    // stream (trends, evidence readings, the manager's view) goes with
-    // it. It is NOT a browser-local cleanup.
-    body: "Permanently deletes all weekly snapshots from your account — every device. Trend history and compliance readings go with them.",
-    cta: "Clear snapshots",
-    danger: true,
-    onClick: () => {
-      if (
-        confirm(
-          "Permanently delete ALL snapshots from your account? Trend history and compliance readings are lost on every device. This cannot be undone.",
-        )
-      ) {
-        clearSnapshots();
-        toast.success("Snapshots deleted from your account");
-      }
-    },
-  },
-  {
-    title: "Disconnect all providers",
-    // Honest scope: DELETE /integrations/:id for every provider — the
-    // encrypted credential is removed from the account (so from every
-    // device). Nothing is revoked upstream; see RevokeLinks.
-    body: (
-      <>
-        Deletes your saved credentials for{" "}
-        {Object.values(PROVIDERS)
-          .map((p) => p.label)
-          .join(", ")}{" "}
-        from your account on every device. The tokens themselves stay valid at
-        each provider until you revoke them there. <RevokeLinks />
-      </>
-    ),
-    cta: "Disconnect all",
-    danger: true,
-    onClick: () => {
-      if (
-        confirm(
-          "Disconnect all providers? Saved credentials are deleted from your account on every device; widgets go blank until you reconnect. Tokens stay valid at each provider until you revoke them there.",
-        )
-      ) {
-        disconnectAll();
-        toast.success("All providers disconnected");
-      }
-    },
-  },
-  {
-    title: "Reset this device",
-    // Honest scope: localStorage.clear() wipes DEVICE state only —
-    // preferences, drafts, cached readings, settle-locks (which can
-    // change displayed tiers until re-settled). Goals, snapshots, and
-    // grades are server-side and survive; onboarding is a server-side
-    // flag and does NOT re-show.
-    body: "Wipes app data stored on this device — preferences, drafts, cached readings. Your goals, snapshots, and grades live in your account and are not deleted.",
-    cta: "Reset device",
-    danger: true,
-    onClick: () => {
-      if (
-        confirm(
-          "Reset this device? Local preferences, drafts, and cached readings are wiped. Your account data (goals, snapshots, grades) is kept.",
-        )
-      ) {
-        localStorage.clear();
-        location.href = "/";
-      }
-    },
-  },
-];
+function exportSnapshots(snapshots) {
+  const blob = new Blob([JSON.stringify(snapshots, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `espace-devhub-snapshots-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast.success("Snapshots exported");
+}
+
+/** "GitHub, GitLab and Jira" */
+function listed(names) {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
 
 export function DangerTab() {
+  const { snapshots } = useSnapshots();
+  const { connectedProviders } = useIntegrations();
+  const [asking, setAsking] = useState(null); // the action being confirmed
+
+  const n = snapshots.length;
+  const weeks = `${n} weekly snapshot${n === 1 ? "" : "s"}`;
+  const connected = connectedProviders.map(providerLabel);
+
+  const actions = [
+    {
+      title: "Export snapshots",
+      body: "Download every weekly snapshot in your account as a JSON file.",
+      cta: "Export",
+      off: n === 0 ? "You have no snapshots yet." : null,
+      run: () => exportSnapshots(snapshots),
+    },
+    {
+      title: "Delete snapshot history",
+      // Honest scope: this fires DELETE /snapshots per week, for the whole
+      // account. Trends and the manager's view of them go with it.
+      body: "Deletes every weekly snapshot from your account, on every device, with its notes. Your trends go with them.",
+      cta: "Delete snapshots",
+      off: n === 0 ? "You have no snapshots yet." : null,
+      ask: {
+        title: `Delete ${weeks}?`,
+        body: `This deletes ${weeks} from your account on every device, with the numbers, goal readings and notes in them. Your goals and what you logged are kept. This can't be undone, so export them first if you may need them.`,
+      },
+      run: async () => {
+        const r = await clearSnapshots();
+        if (r?.ok) toast.success(`Deleted ${weeks}`);
+        else toast.error(`${r?.failed ?? "Some"} of ${weeks} couldn't be deleted. Try again.`);
+      },
+    },
+    {
+      title: "Disconnect everything",
+      // Honest scope: DELETE /integrations/:id for every provider. Nothing
+      // is revoked upstream; see RevokeLinks.
+      body: (
+        <>
+          Deletes every sign-in saved in your account{connected.length ? ` (${listed(connected)})` : ""}, on every
+          device. The tokens stay valid at each provider until you revoke them there. <RevokeLinks />
+        </>
+      ),
+      cta: "Disconnect all",
+      off: connected.length === 0 ? "Nothing is connected." : null,
+      ask: {
+        title: `Disconnect ${listed(connected)}?`,
+        body: `This deletes the saved sign-in for ${listed(connected)} on every device. Goals and pages that read from ${connected.length === 1 ? "it" : "them"} stop updating until you connect again.`,
+      },
+      run: async () => {
+        const r = await disconnectAll();
+        if (r?.ok) toast.success(`Disconnected ${listed(connected)}`);
+        else toast.error("Not everything could be disconnected. Check Integrations and try again.");
+      },
+    },
+    {
+      title: "Reset this device",
+      // Honest scope: localStorage.clear() wipes DEVICE state only. Goals,
+      // snapshots and grades are server-side and survive.
+      body: "Clears what this app stored in this browser: preferences, drafts and saved copies of your data. Your goals, snapshots and grades stay in your account.",
+      cta: "Reset device",
+      ask: {
+        title: "Reset this device?",
+        body: "This clears your preferences, unsaved drafts and saved copies of your data in this browser. Your account keeps your goals, snapshots, evidence and grades.",
+      },
+      run: () => {
+        localStorage.clear();
+        location.href = "/";
+      },
+    },
+  ];
+
   return (
     <Section title="Danger zone">
       <div className="flex flex-col gap-3">
-        {ACTIONS.map(({ title, body, cta, danger, onClick }) =>
-          danger ? (
-            <Card key={title} tone="peach" className="flex items-center justify-between gap-5 p-5">
+        {actions.map((action) => {
+          const { title, body, cta, ask, off, run } = action;
+          return (
+            <Card
+              key={title}
+              tone={ask ? "peach" : undefined}
+              className="flex flex-col items-start gap-x-5 gap-y-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+            >
               <div>
                 <div className="text-[14.5px] font-bold">{title}</div>
-                <div className="mt-0.5 text-[12.5px] leading-[1.45]">{body}</div>
+                <div className={`mt-0.5 max-w-[80ch] text-[12.5px] leading-[1.45] ${ask ? "" : "text-muted-fg"}`}>
+                  {body}
+                  {off ? ` ${off}` : ""}
+                </div>
               </div>
-              <Button variant="danger" size="sm" onClick={onClick}>
+              <Button
+                variant={ask ? "danger" : "soft"}
+                size="sm"
+                className="shrink-0"
+                disabled={Boolean(off)}
+                onClick={() => (ask ? setAsking(action) : run())}
+              >
                 {cta}
               </Button>
             </Card>
-          ) : (
-            <Card key={title} className="flex items-center justify-between gap-5 p-5">
-              <div>
-                <div className="text-[14.5px] font-bold text-fg">{title}</div>
-                <div className="mt-0.5 text-[12.5px] leading-[1.45] text-muted-fg">{body}</div>
-              </div>
-              <Button variant="soft" size="sm" onClick={onClick}>
-                {cta}
-              </Button>
-            </Card>
-          ),
-        )}
+          );
+        })}
       </div>
+      <ConfirmDialog
+        open={asking !== null}
+        title={asking?.ask.title}
+        body={asking?.ask.body}
+        confirmLabel={asking?.cta}
+        onClose={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          void asking.run();
+        }}
+      />
     </Section>
   );
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, pressNote, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, canPick, closeNote, continueTurn, currentStep, emptyConversation, failTurn, markUndone, onlyWords, openNotes, pressNote, replayTurn, runInput, saidParts, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { noteTint, tintOf } from "./note-tint.js";
@@ -8,6 +8,7 @@ import { modesFor } from "./agent-modes.js";
 import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
 import { ownTitle } from "./view-titles.js";
+import { noteArrival, takeArrival } from "./arrivals.js";
 import { readEventStream } from "./event-stream.js";
 
 const play = (c, events) => events.reduce(applyEvent, c);
@@ -87,6 +88,36 @@ test("events split anywhere across chunks are read whole", async () => {
   const seen = [];
   await readEventStream(body, (e) => seen.push(e));
   assert.deepEqual(seen, [{ type: "A", delta: "é" }, { type: "B" }]);
+});
+
+test("a server that goes quiet ends the reading instead of leaving it open", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start: (c) => c.enqueue(new TextEncoder().encode('data: {"type":"A"}\n\n')),
+    cancel: () => { cancelled = true; },
+  });
+  const seen = [];
+  await readEventStream(body, (e) => seen.push(e), 20);
+  assert.deepEqual([seen, cancelled], [[{ type: "A" }], true]);
+});
+
+test("a line said again after a lookup shows once, and news stays", () => {
+  const says = (...texts) => saidParts(texts.map((text, i) => ({ id: `t${i}`, kind: "text", text }))).map((p) => p.id);
+  assert.deepEqual(says("Your sessions goal is behind: 4 of 6.", "Your knowledge-sharing sessions goal is behind: 4 of 6 with 6 days left."), ["t1"]);
+  assert.deepEqual(says("CI is at 90%, on the line.", "Sessions are behind: 4 of 6."), ["t0", "t1"]);
+  assert.deepEqual(says("Your goal is at 4 of 6 now.", "Your goal is at 5 of 6 now."), ["t0", "t1"], "a number that changed is news");
+});
+
+test("a saved entry can be taken back once, on whichever answer it is", () => {
+  const undo = { goalId: "g1", entryId: "e1", what: "25 Dec 2026: 2", goal: "Sessions" };
+  let c = play(asked(), [
+    ...call("c1", "record_reading", "{}"),
+    { type: "TOOL_CALL_RESULT", messageId: "r1", toolCallId: "c1", content: "ok", metadata: { undo } },
+    { type: "RUN_FINISHED" },
+  ]);
+  assert.deepEqual(shownParts(lastTurn(c).parts).map((p) => p.undo), [undo]);
+  c = markUndone(startTurn(c, { id: "u9", text: "Next" }), "c1");
+  assert.equal(c.turns[0].parts.find((p) => p.id === "c1").undo.done, true);
 });
 
 test("a card can only open web pages, and our own in place", () => {
@@ -226,4 +257,40 @@ test("a view's title isn't printed again over its parts", () => {
   assert.equal(ownTitle("By repository", view), "By repository");
   assert.equal(ownTitle("تقدم الأسبوع", "تقدم الشهر"), "تقدم الأسبوع");
   assert.equal(ownTitle(undefined, view), null);
+});
+
+test("what the person did in a card is told once, with their next message", () => {
+  const ask = (c) => runInput(c, { runId: "r", hub: "dev", timeZone: "UTC" }).context.map((x) => x.value);
+  const done = (c) => play(c, [{ type: "RUN_FINISHED" }]);
+  let c = done(asked());
+  c = startTurn({ ...c, notes: { page: "The user undid the move." } }, { id: "u2", text: "Thanks" });
+  assert.deepEqual(ask(c), ["The user undid the move."]);
+  assert.deepEqual(ask(startTurn(done(c), { id: "u3", text: "Am I on track?" })), []);
+  // One made while a change waits goes with the answer to it.
+  const waiting = { ...c, notes: { card1: "Logged 3" } };
+  assert.deepEqual(ask(continueTurn(waiting)), ["The user undid the move.", "Logged 3"]);
+  // A question that failed may not have arrived.
+  assert.deepEqual(ask(startTurn(failTurn(c, "Offline"), { id: "u3", text: "Again" })), ["The user undid the move."]);
+});
+
+test("a change that was allowed and failed says so in the answer", () => {
+  const c = play(asked("Log 3"), [
+    ...call("c1", "record_reading", "{}"),
+    { type: "TOOL_CALL_RESULT", messageId: "r1", toolCallId: "c1", content: "Your goals kept changing.", metadata: { failed: "Your goals kept changing." } },
+    ...call("c2", "get_goal", "{}"),
+    { type: "TOOL_CALL_RESULT", messageId: "r2", toolCallId: "c2", content: "ok" },
+  ]);
+  assert.deepEqual(shownParts(lastTurn(c).parts).map((p) => [p.kind, p.failed]), [["step", "Your goals kept changing."]]);
+});
+
+test("a list in a note's preview keeps its items apart", () => {
+  const said = (text) => spokenText({ parts: [{ kind: "text", text }] });
+  assert.equal(said("Three things:\n- Write the runbook\n- Fix **flaky** tests\n1. Ask Mona?"), "Three things: Write the runbook. Fix flaky tests. Ask Mona?");
+});
+
+test("a page link takes the person along once, as it arrives", () => {
+  const link = (messageId, go) => ({ type: "ACTIVITY_SNAPSHOT", messageId, activityType: "page", content: { page: "snapshots", go } });
+  noteArrival(link("p1", true));
+  noteArrival(link("p2", false));
+  assert.deepEqual([takeArrival("p1"), takeArrival("p1"), takeArrival("p2"), takeArrival("saved")], [true, false, false, false]);
 });

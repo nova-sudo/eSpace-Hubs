@@ -125,3 +125,35 @@ test("v2 rejects a bad verdict tier and an unknown version", () => {
   assert.throws(() => parsePacketBody(bad), ZodError);
   assert.throws(() => parsePacketBody({ ...V2, version: 3 }), ZodError);
 });
+
+const RESULT = { label: "Behind target", tone: "lemon", line: "4 of 6 sessions, 7 days left" };
+
+test("v2 keeps the summary, the starred proof and the target result", () => {
+  const base = V2;
+  const parsed = parsePacketBody({
+    ...base,
+    payload: {
+      ...base.payload,
+      summary: "Shipped the thing.",
+      starred: [{ ref: "!12", title: "Billing", date: "Dec 3", impact: "Cut costs" }],
+      objectives: base.payload.objectives.map((o) => ({
+        ...o,
+        goals: o.goals.map((g) => ({ ...g, status: "on-pace", targetResult: RESULT })),
+      })),
+    },
+  });
+  assert.ok(parsed.version === 2);
+  const payload = parsed.payload as typeof parsed.payload & Record<string, unknown>;
+  assert.equal(payload.summary, "Shipped the thing.");
+  assert.deepEqual(payload.starred, [{ ref: "!12", title: "Billing", date: "Dec 3", impact: "Cut costs" }]);
+  assert.equal(parsed.starredCount, 1);
+  const goal = payload.objectives[0]!.goals[0] as unknown as Record<string, unknown>;
+  assert.equal(goal.status, "on-pace");
+  assert.deepEqual(goal.targetResult, RESULT);
+});
+
+test("v2 without a summary or starred proof still parses", () => {
+  const parsed = parsePacketBody(V2);
+  assert.ok(parsed.version === 2);
+  assert.equal(parsed.starredCount, 0);
+});

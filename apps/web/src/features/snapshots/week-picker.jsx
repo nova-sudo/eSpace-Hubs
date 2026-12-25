@@ -30,7 +30,7 @@ function savedSpan(snapshots) {
   const last = weekRangeFromLabel(snapshots[0]?.week);
   if (!first || !last) return "";
   const end = new Date(last.start);
-  end.setDate(end.getDate() + 6);
+  end.setDate(end.getDate() + 4); // the work week ends on Thursday
   const day = first.start.getFullYear() === end.getFullYear() ? shortDate : fullDate;
   return `, ${day(first.start)} to ${day(end)}`;
 }

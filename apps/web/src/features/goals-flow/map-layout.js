@@ -9,7 +9,8 @@
  * Every objective owns a block as tall as its goals; blocks never overlap.
  * When the blocks fit, the space left over is spread between them. When they
  * don't, cards switch to their compact height, and past that the map grows
- * taller than the stage and scrolls. Under `MAP_MIN_WIDTH` there is no room
+ * taller than the stage and scrolls. `grow` makes every card taller, for text
+ * that is drawn larger than the design's. Under `MAP_MIN_WIDTH` there is no room
  * for four columns beside the logo, so the caller shows a list instead.
  */
 
@@ -23,8 +24,10 @@ const LOGO_REACH = 60;
 
 const HEIGHTS = {
   comfortable: { goal: 146, objective: 100, goalGap: 16, blockGap: 28 },
-  compact: { goal: 108, objective: 100, goalGap: 12, blockGap: 22 },
+  compact: { goal: 112, objective: 100, goalGap: 12, blockGap: 22 },
 };
+
+const grown = (h, by) => ({ ...h, goal: h.goal + by, objective: h.objective + by });
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -71,13 +74,14 @@ const sideHeight = (list, h) =>
  * @param {number} o.height
  * @param {number} [o.padTop]
  * @param {number} [o.padBottom]  room for a bar at the bottom of the stage
+ * @param {number} [o.grow]       extra height for every card, in px
  * @returns {{ mode:"map"|"list", compact?:boolean, width:number, height:number, cards:Array, links:Array }}
  *   cards `{ key, kind, id, objectiveId, side, x, y, w, h }`;
  *   links `{ key, kind, id, objectiveId, x1, y1, x2, y2 }`. A "root" link has
  *   no start: it begins at the logo, which stays put while the map scrolls
  *   (see `rootStart`).
  */
-export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, padBottom = 24 }) {
+export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, padBottom = 24, grow = 0 }) {
   if (!(width >= MAP_MIN_WIDTH)) return { mode: "list", width, height, cards: [], links: [] };
 
   const room = height - padTop - padBottom;
@@ -85,8 +89,8 @@ export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, pa
     const s = dealSides(objectives, h);
     return Math.max(sideHeight(s.left, h), sideHeight(s.right, h)) <= room;
   };
-  const compact = !fits(HEIGHTS.comfortable);
-  const h = compact ? HEIGHTS.compact : HEIGHTS.comfortable;
+  const compact = !fits(grown(HEIGHTS.comfortable, grow));
+  const h = grown(compact ? HEIGHTS.compact : HEIGHTS.comfortable, grow);
   const sides = dealSides(objectives, h);
   const cols = mapColumns(width);
   const inside = Math.max(room, sideHeight(sides.left, h), sideHeight(sides.right, h));

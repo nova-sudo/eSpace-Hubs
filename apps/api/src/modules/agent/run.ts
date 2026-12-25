@@ -10,12 +10,15 @@
 
 import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { AppTool } from "./app-tools.js";
+import type { AppTool, ChartAsk } from "./app-tools.js";
 import { whatIsShown, type Arrangement } from "./arrange.js";
-import type { Emit, Interrupt } from "./events.js";
+import type { Change, Undo } from "./changes.js";
+import type { ChartBlock } from "./charts.js";
+import type { AgentEvent, Emit, Interrupt } from "./events.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
-import { describeCall, resultText, splitShow, type AgentTool, type ToolBox } from "./tools.js";
+import { describeCall, reasonForPerson, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
 
 /** Model calls in one run. Far above a normal question; stops a loop. */
 const MAX_STEPS = 12;
@@ -29,16 +32,17 @@ export interface ModelTurn {
   onToolStart(call: { id: string; name: string }): void;
 }
 
-export interface GoalChart {
+export interface Chart {
   title: string;
-  /** What a point counts. */
-  unit: string;
-  points: Array<{ label: string; value: number }>;
+  blocks: ChartBlock[];
+  /** The numbers, for the agent. */
+  words: string;
 }
 
 /** What the person now sees, in words: the agent must not claim more. */
 function saidShown(tool: AppTool, content: Record<string, unknown>): string {
   if (tool.check === "arrange") return `The page now shows: ${whatIsShown(content as unknown as Arrangement)}.`;
+  if (tool.activity === "page") return content.go ? `The user is on the ${String(content.page)} page now.` : `A link to the ${String(content.page)} page is shown. The user is still where they were.`;
   if (tool.activity !== "view") return "Shown to the user.";
   const { title, blocks } = content as { title: string; blocks: Array<{ type: string }> };
   return `The page now shows "${title}": ${blocks.map((b) => b.type).join(", ")}.`;
@@ -49,15 +53,18 @@ export interface RunDeps {
   toolBox: ToolBox;
   appTools: AppTool[];
   system: string;
-  /** Appended after the last message on every model call. */
+  /** Facts about the moment the person wrote; goes with their message, so what tools say after it is newer. */
   note: string;
-  goalTitles(): Promise<Map<string, string>>;
-  /** The person's plan actions by id, for the words of a confirmation. */
-  actionTitles(): Promise<Map<string, string>>;
+  /** What the ids in a call stand for, for the words of its confirmation (names.ts). */
+  names(call: { name: string; args: Record<string, unknown> }): Promise<Names>;
+  /** What a change does, in plain words with before and after (changes.ts), or null when there is nothing to add. */
+  changeOf(name: string, args: Record<string, unknown>): Promise<Change | null>;
+  /** The saved entry in words, when the person could delete it again. */
+  undoOf(goalId: string, entryId: string): Promise<Undo | null>;
   /** What is wrong with an arrangement of the page, or null (arrange.ts). */
   checkArrangement(a: Arrangement): Promise<string | null>;
-  /** A chart of what the person logged for a goal, or why there is none. */
-  goalChart(goalId: string): Promise<GoalChart | string>;
+  /** A chart filled from the person's own data, with its numbers in words, or why there is none. */
+  chart(ask: ChartAsk): Promise<Chart | string>;
   /**
    * A server-only signature of a call. It is part of the approval's id, so
    * what runs after "yes" is exactly the call the person was shown.
@@ -69,6 +76,33 @@ export interface RunDeps {
 
 const BROKEN = "This didn't work. Try again, or tell the user it is unavailable.";
 const DECLINED = "The user said no. Nothing was changed.";
+const ANSWERED =
+  "The user already answered this exact change in this turn and it was not made. They were not asked again. Say what happened, and don't repeat the call.";
+const CARD_SHOWN =
+  "Not shown. A ready-made card is already in front of the user in this answer, and a second view beside it says the same twice. Add what it doesn't say in one or two sentences.";
+
+const SECOND_CARD = "[Not shown as a card: the user already has one in this answer. This is for you: say only what it adds to that card.]\n";
+
+type ResultMeta = Extract<AgentEvent, { type: "TOOL_CALL_RESULT" }>["metadata"];
+
+const UNDO = "delete_entry";
+/** Changes that save one entry, which that tool can take back. */
+const SAVES_ENTRY = new Set(["record_reading", "fill_period", "update_checklist"]);
+
+function savedId(result: CallToolResult): string | null {
+  for (const c of result.content) {
+    if (c.type !== "text") continue;
+    try {
+      const { saved, id } = JSON.parse(c.text) as { saved?: unknown; id?: unknown };
+      if (saved === true && typeof id === "string") return id;
+    } catch {
+      /* the words that come before the data */
+    }
+  }
+  return null;
+}
+
+const ACTIONS_LISTED = "Not shown. The card in front of the user already lists these actions. Say which to start with, in one or two sentences.";
 
 export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
   const { emit, toolBox, signal } = deps;
@@ -97,36 +131,68 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       outcome: interrupts.length ? { type: "interrupt", interrupts } : { type: "success" },
     });
 
-  const answer = (call: PendingCall, content: string, isError = false): Anthropic.ToolResultBlockParam => {
-    emit({ type: "TOOL_CALL_RESULT", messageId: randomUUID(), toolCallId: call.id, content, role: "tool" });
+  /** `metadata` is for the person: what became of a change they allowed. */
+  const answer = (call: PendingCall, content: string, isError = false, metadata?: ResultMeta): Anthropic.ToolResultBlockParam => {
+    emit({ type: "TOOL_CALL_RESULT", messageId: randomUUID(), toolCallId: call.id, content, role: "tool", ...(metadata ? { metadata } : {}) });
     return { type: "tool_result", tool_use_id: call.id, content, ...(isError ? { is_error: true } : {}) };
   };
+  /** The tools whose ready-made card is up in this answer. */
+  const cardsUp = new Set<string>();
+  /** The tool whose card is this answer; taken when the call starts, since a step's calls run side by side. */
+  let answerCard: string | null = null;
+  /** The step's calls run side by side; a view waits to see whether one of them brings a card. */
+  let cardsIn: Promise<unknown> = Promise.resolve();
+  /** Calls the person has answered in this turn that changed nothing, by what they do. */
+  const settled = new Set<string>();
+  const sameCall = (call: PendingCall) => JSON.stringify([call.name, call.args]);
 
   const runAppTool = async (tool: AppTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {
     const parsed = tool.schema.safeParse(call.args);
     if (!parsed.success) return answer(call, `Not shown. ${z.prettifyError(parsed.error)}`, true);
+    if (tool.name === "show_view") {
+      await cardsIn;
+      if (cardsUp.size > 0) return answer(call, CARD_SHOWN, true);
+    }
     if (tool.check) {
+      await cardsIn;
+      const { focus, pieces, actions } = parsed.data as Arrangement;
+      // Plan folds its own timeline around them; anywhere else they would repeat the card's rows as pieces.
+      const repeats = actions.length > 0 && focus.length + pieces.length === 0 && input.forwardedProps.page !== "plan";
+      if (repeats && cardsUp.has("whats_next")) return answer(call, ACTIONS_LISTED, true);
       const problem = await deps.checkArrangement(parsed.data as Arrangement).catch(() => BROKEN);
       if (problem) return answer(call, `Not shown. ${problem}`, true);
     }
     let content = parsed.data as Record<string, unknown>;
     let numbers = "";
-    if (tool.source === "goalChart") {
-      const chart = await deps.goalChart(String(content.goal_id)).catch(() => BROKEN);
+    if (tool.source === "chart") {
+      const chart = await deps.chart(content as unknown as ChartAsk).catch(() => BROKEN);
       if (typeof chart === "string") return answer(call, `Not shown. ${chart}`, true);
-      content = { title: chart.title, blocks: [{ type: "chart", title: chart.unit, points: chart.points }] };
-      numbers = ` ${chart.unit}, oldest first: ${chart.points.map((p) => `${p.label}: ${p.value}`).join(", ")}.`;
+      content = { title: chart.title, blocks: chart.blocks };
+      numbers = ` ${chart.words}`;
     }
     emit({ type: "ACTIVITY_SNAPSHOT", messageId: randomUUID(), activityType: tool.activity, content, replace: true });
     return answer(call, saidShown(tool, content) + numbers);
   };
 
-  const runTool = async (tool: AgentTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {
+  /** The entry a save made, when it can be taken back. */
+  const undoFor = async (goalId: unknown, result: CallToolResult): Promise<Undo | null> => {
+    const id = byName.has(UNDO) ? savedId(result) : null;
+    return id ? deps.undoOf(String(goalId), id).catch(() => null) : null;
+  };
+
+  /** `allowed`: the person said yes to this change, so they are told when it fails. */
+  const runTool = async (tool: AgentTool, call: PendingCall, allowed = false): Promise<Anthropic.ToolResultBlockParam> => {
     const { show, args } = tool.cardUri ? splitShow(call.args) : { show: false, args: call.args };
+    // One card answers; a second one of the same facts only pushes it away. A form is something to do, not an answer.
+    const isForm = tool.name.startsWith("open_");
+    const second = show && !isForm && answerCard !== null && answerCard !== tool.name;
+    if (show && !isForm && !second) answerCard = tool.name;
     try {
       const result = await toolBox.call(tool.name, args);
-      const shown = show && !result.isError;
+      if (result.isError && answerCard === tool.name && !cardsUp.has(tool.name)) answerCard = null;
+      const shown = show && !second && !result.isError;
       if (shown) {
+        cardsUp.add(tool.name);
         emit({
           type: "ACTIVITY_SNAPSHOT",
           messageId: randomUUID(),
@@ -135,9 +201,13 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
           replace: true,
         });
       }
-      return answer(call, (shown ? "[The user sees this as a card.]\n" : "") + resultText(result), result.isError === true);
+      const text = resultText(result);
+      const undo = allowed && !result.isError && SAVES_ENTRY.has(tool.name) ? await undoFor(args.goal_id, result) : null;
+      const metadata = allowed && result.isError ? { failed: reasonForPerson(text) } : undo ? { undo } : undefined;
+      const told = shown ? "[The user sees this as a card. Add one or two sentences, and don't list it again.]\n" : second && !result.isError ? SECOND_CARD : "";
+      return answer(call, told + text, result.isError === true, metadata);
     } catch {
-      return answer(call, BROKEN, true);
+      return answer(call, BROKEN, true, allowed ? { failed: "Something went wrong on our side." } : undefined);
     }
   };
 
@@ -152,7 +222,10 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     // One at a time: two changes to the same goal tree must not race.
     for (const call of pending) {
       const tool = byName.get(call.name);
-      results.push(tool && approved.has(interruptId(call)) ? await runTool(tool, call) : answer(call, DECLINED));
+      const allowed = tool && approved.has(interruptId(call));
+      const result = allowed ? await runTool(tool, call, true) : answer(call, DECLINED);
+      if (!allowed || result.is_error) settled.add(sameCall(call));
+      results.push(result);
     }
     // Some calls of that turn may already be answered; all answers share one message.
     const last = messages.at(-1);
@@ -206,25 +279,49 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     if (speaking) emit({ type: "TEXT_MESSAGE_END", messageId });
     messages.push({ role: "assistant", content: reply.content as Anthropic.ContentBlockParam[] });
 
-    const waiting = calls.filter((c) => byName.get(c.name)?.needsApproval);
+    const waiting: PendingCall[] = [];
+    const refused = new Map<PendingCall, string>();
+    const changes = new Map<PendingCall, Change | null>();
+    for (const call of calls) {
+      const tool = byName.get(call.name);
+      if (!tool?.needsApproval) continue;
+      if (settled.has(sameCall(call))) {
+        refused.set(call, ANSWERED);
+        continue;
+      }
+      const args = tool.cardUri ? splitShow(call.args).args : call.args;
+      // A check that breaks says nothing about the call: ask, and let the save decide.
+      const problem = await toolBox.check(tool.name, args).catch(() => null);
+      if (problem) refused.set(call, `The user was not asked, and nothing was changed. ${problem}`);
+      else {
+        waiting.push(call);
+        changes.set(call, await deps.changeOf(tool.name, args).catch(() => null));
+      }
+    }
+    const now = calls.filter((c) => !waiting.includes(c));
+    const read = new Map(
+      now.flatMap((call) => {
+        const tool = byName.get(call.name);
+        return tool && !refused.has(call) ? [[call, runTool(tool, call)] as const] : [];
+      }),
+    );
+    cardsIn = Promise.all(read.values());
     const results = await Promise.all(
-      calls
-        .filter((c) => !waiting.includes(c))
-        .map((call) => {
-          const app = appByName.get(call.name);
-          if (app) return runAppTool(app, call);
-          const tool = byName.get(call.name);
-          return tool ? runTool(tool, call) : answer(call, "There is no such tool.", true);
-        }),
+      now.map((call) => {
+        if (refused.has(call)) return answer(call, refused.get(call)!, true);
+        const app = appByName.get(call.name);
+        if (app) return runAppTool(app, call);
+        return read.get(call) ?? answer(call, "There is no such tool.", true);
+      }),
     );
 
     if (waiting.length > 0) {
-      const none = () => new Map<string, string>();
-      const [titles, actions] = await Promise.all([deps.goalTitles().catch(none), deps.actionTitles().catch(none)]);
+      const none = (): Names => ({});
+      const names = await Promise.all(waiting.map((call) => deps.names(call).catch(none)));
       return finish(
-        waiting.map((call) => {
+        waiting.map((call, i) => {
           const tool = byName.get(call.name)!;
-          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, titles, actions);
+          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, names[i], changes.get(call));
           return {
             id: interruptId(call),
             reason: "tool_call",
@@ -237,9 +334,13 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       );
     }
 
+    // Words before a call stay on the screen, and the model likes to say them again after it.
+    const spoken = reply.content.flatMap((b) => (b.type === "text" ? [b.text.trim()] : [])).filter(Boolean).join(" ");
+    const lastResult = results.at(-1);
+    if (spoken && lastResult) lastResult.content = `${lastResult.content as string}\n[${saidAlready(spoken)}]`;
     messages.push({ role: "user", content: results });
-    // Choices were put in front of the person: the next move is theirs.
-    if (calls.some((c, i) => appByName.get(c.name)?.endsTurn && !results[i]!.is_error)) return finish();
+    // Choices were put in front of the person, or they are on another page now: the next move is theirs.
+    if (calls.some((c, i) => appByName.get(c.name)?.endsTurn?.(c.args) && !results[i]!.is_error)) return finish();
   }
 
   const messageId = randomUUID();
@@ -249,20 +350,27 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
   finish();
 }
 
-/** A copy with the note after the last user message, and the cache point just before it. */
+const saidAlready = (words: string) =>
+  `The user already reads this from you: "${words.length > 300 ? `${words.slice(0, 299)}…` : words}" It stays there. Don't say it again in other words: add only what is new, or end here.`;
+
+const isText = (b: Anthropic.ContentBlockParam) => b.type === "text";
+
+/**
+ * A copy with the note beside the person's own latest message. Put after the
+ * tool results it would look like the newest fact on every step, and the agent
+ * would go back to the page it describes after having changed it.
+ *
+ * Two cache points: what came before the note is the same bytes in the next
+ * question's request, and the end is the same bytes in this one's next step.
+ */
 function withNote(messages: Anthropic.MessageParam[], note: string): Anthropic.MessageParam[] {
-  const last = messages.at(-1)!;
-  const blocks = [...(last.content as Anthropic.ContentBlockParam[])];
-  const end = blocks.pop()!;
-  return [
-    ...messages.slice(0, -1),
-    {
-      role: "user",
-      content: [
-        ...blocks,
-        { ...end, cache_control: { type: "ephemeral" } } as Anthropic.ContentBlockParam,
-        { type: "text", text: note },
-      ],
-    },
-  ];
+  const out = messages.map((m) => ({ ...m, content: [...(m.content as Anthropic.ContentBlockParam[])] }));
+  const cached = (b: Anthropic.ContentBlockParam) => ({ ...b, cache_control: { type: "ephemeral" } }) as Anthropic.ContentBlockParam;
+  const asked = out.filter((m) => m.role === "user" && m.content.some(isText)).at(-1) ?? out.at(-1)!;
+  const at = asked.content.map(isText).lastIndexOf(true);
+  const end = at < 0 ? asked.content.length - 1 : at;
+  asked.content.splice(end, 1, cached(asked.content[end]!), { type: "text", text: note });
+  const last = out.at(-1)!.content;
+  if (out.at(-1) !== asked) last.push(cached(last.pop()!));
+  return out;
 }

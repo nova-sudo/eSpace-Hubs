@@ -3,7 +3,7 @@
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
 import type { ActionGroup, whatsNext } from "../../src/modules/mcp/views.js";
 import {
-  ActionButton, Button, Card, Header, Row, Rows, Section, callTool, can, mountCard, tellAssistant, useAction,
+  ActionButton, Badge, Button, Card, Header, Row, Rows, Section, callTool, can, mountCard, tellAssistant, useAction,
   useCard, useViews, type CardProps,
 } from "../lib/index.js";
 import { GoalActions, GoalView } from "../shared/goal-view.js";
@@ -11,9 +11,10 @@ import { GoalActions, GoalView } from "../shared/goal-view.js";
 type Full = ReturnType<typeof whatsNext>;
 /** A chat reopened from before the groups existed replays actions without one. */
 type NextAction = Omit<Full["actions"][number], "group"> & { group?: ActionGroup };
-type Data = { actions: NextAction[]; more: number; groups?: Full["groups"] };
+type Data = { actions: NextAction[]; more: number; groups?: Partial<Full["groups"]>; plan?: Full["plan"] };
 
 const GROUPS: ReadonlyArray<{ id: ActionGroup; title: string }> = [
+  { id: "plan", title: "In your plan" },
   { id: "overdue", title: "Overdue" },
   { id: "due_soon", title: "Due soon" },
   { id: "other", title: "Other" },
@@ -24,7 +25,8 @@ function WhatsNext({ data }: CardProps<Data>) {
   if (view) return <GoalView goalId={view} onBack={back} />;
   const total = data.actions.length + data.more;
   const { overdue = 0, due_soon = 0 } = data.groups ?? {};
-  const title = overdue > 0 ? `${overdue} overdue`
+  const late = overdue + (data.plan?.late ?? 0);
+  const title = late > 0 ? `${late} overdue`
     : due_soon > 0 ? `${due_soon} due soon`
     : total === 0 ? "You're all caught up" : "What's next";
   const shown = GROUPS
@@ -41,7 +43,8 @@ function WhatsNext({ data }: CardProps<Data>) {
           <Section key={g.id} title={shown.length > 1 ? g.title : undefined}>
             {lead && <Lead action={lead} goalId={lead.goalId!} open={open} />}
             <Rows items={lead ? rest : items} render={(a, i) =>
-              a.goalId ? <GoalItem key={a.goalId} action={a} goalId={a.goalId} open={open} /> : <Unread key={i} message={a.message} />
+              a.actionId ? <PlanItem key={a.actionId} action={a} id={a.actionId} />
+              : a.goalId ? <GoalItem key={a.goalId} action={a} goalId={a.goalId} open={open} /> : <Unread key={i} message={a.message} />
             } />
           </Section>
         );
@@ -80,6 +83,26 @@ function GoalItem({ action: a, goalId, open }: ItemProps) {
   );
 }
 
+/** One action of the completion plan, ticked off here. */
+function PlanItem({ action: a, id }: { action: NextAction; id: string }) {
+  const { canWrite, refresh } = useCard();
+  const tick = useAction(async () => {
+    await callTool("tick_plan_action", { action_id: id, done: true });
+    void tellAssistant(`Finished the plan action "${a.actionTitle}".`);
+    await refresh();
+  });
+  return (
+    <Row
+      title={a.actionTitle ?? "Untitled action"}
+      sub={[a.goalTitle, a.message].filter(Boolean).join(". ")}
+      badge={a.late && <Badge tone="peach">Late</Badge>}
+      right={canWrite && can.callTools() && (
+        <ActionButton action={tick} kind="secondary" size="sm" doneLabel="Done">Mark done</ActionButton>
+      )}
+    />
+  );
+}
+
 function ItemButton({ action: a, goalId, open, kind }: ItemProps & { kind: "primary" | "secondary" }) {
   const { canWrite } = useCard();
   const title = a.goalTitle ?? "Untitled goal";
@@ -89,9 +112,9 @@ function ItemButton({ action: a, goalId, open, kind }: ItemProps & { kind: "prim
       {a.missing && kind === "primary" ? "See what's missing" : "Open"}
     </Button>
   );
-  // An automatic goal has nothing to log, and a finished one nothing left.
+  // An automatic goal has nothing to log.
   // What a half-set-up tracker needs varies, so its detail explains instead.
-  if (a.automatic || a.nothingLeft || a.status === GOAL_STATUS.NEEDS_SETUP) return kind === "primary" ? <>{openIt}</> : null;
+  if (a.automatic || a.status === GOAL_STATUS.NEEDS_SETUP) return kind === "primary" ? <>{openIt}</> : null;
   // The main block isn't a link itself, so a reader still needs a way in.
   if (!canWrite && kind === "primary") return <>{openIt}</>;
   // A plain Log is for today, which leaves a missed period missing: the goal has a Log for each one.

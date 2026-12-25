@@ -6,6 +6,8 @@
  * readings instead, so the chart still says how it moved.
  */
 
+import { numericTarget } from "@/features/goal-inputs";
+
 export const MAX_POINTS = 12;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -52,15 +54,7 @@ function sortKey(label) {
 }
 
 /** The bar a good reading reaches: the tracker's target, else its first level. */
-export function chartTarget(spec) {
-  const target = spec?.source?.target || spec?.manual?.target;
-  if (Number.isFinite(Number(target?.value)) && target?.value != null) {
-    return { value: Number(target.value), op: target.op || null };
-  }
-  const scale = spec?.tierScale;
-  if (Number.isFinite(scale?.achieved)) return { value: scale.achieved, op: scale.direction === "lower" ? "<=" : ">=" };
-  return null;
-}
+export const chartTarget = numericTarget;
 
 /** Top of the axis: the tallest of the bars and the target, with headroom. */
 export function chartMax(points, target) {

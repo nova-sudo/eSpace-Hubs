@@ -27,6 +27,7 @@ import { ChevronRight } from "lucide-react";
 import {
   Button,
   Card,
+  ConfirmDialog,
   Field,
   Input,
   Label,
@@ -37,6 +38,7 @@ import { DEFAULT_QA_CONFIG, useQaHubConfig } from "@/features/hubs";
 export function QaConfigTab() {
   const { config, setConfig, resetConfig } = useQaHubConfig();
   const [draft, setDraft] = useState(config);
+  const [asking, setAsking] = useState(false);
 
   // If the underlying config changes externally (other tab, or our
   // own resetConfig call) re-seed the draft so the form doesn't show
@@ -71,16 +73,9 @@ export function QaConfigTab() {
   };
 
   const handleReset = () => {
-    if (
-      window.confirm(
-        `Reset QA Hub config to defaults?\n\n` +
-          `Jira project key → ${DEFAULT_QA_CONFIG.jiraProjectKey}\n` +
-          `Jenkins job name → ${DEFAULT_QA_CONFIG.jenkinsJobName}`,
-      )
-    ) {
-      resetConfig();
-      setDraft({ ...DEFAULT_QA_CONFIG });
-    }
+    setAsking(false);
+    resetConfig();
+    setDraft({ ...DEFAULT_QA_CONFIG });
   };
 
   return (
@@ -89,8 +84,8 @@ export function QaConfigTab() {
         <Card className="p-6">
           <p className="mb-5 text-[13px] leading-[1.55] text-muted-fg">
             Which Jira project the defect widgets query, and which Jenkins job
-            powers the automation-health tiles. Changes apply immediately on
-            save — refresh the dashboard tab to see them.
+            feeds the automation tiles. Refresh the dashboard after saving to
+            see the change.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <Field
@@ -107,7 +102,7 @@ export function QaConfigTab() {
             </Field>
             <Field
               label="Jenkins job name"
-              hint="Job that runs your regression suite. FlakeRateTile reads it directly; BuildPassRateTile uses it as the default selection."
+              hint="Job that runs your regression suite. The flaky test tile reads it, and the build pass rate tile starts on it."
             >
               <Input
                 value={draft.jenkinsJobName}
@@ -122,7 +117,7 @@ export function QaConfigTab() {
             <Button onClick={save} disabled={!dirty}>
               Save
             </Button>
-            <Button variant="ghost" onClick={handleReset}>
+            <Button variant="ghost" onClick={() => setAsking(true)}>
               Reset to defaults
             </Button>
           </div>
@@ -168,6 +163,14 @@ export function QaConfigTab() {
           </ul>
         </Card>
       </Section>
+      <ConfirmDialog
+        open={asking}
+        title="Reset to the defaults?"
+        body={`Your Jira project key becomes ${DEFAULT_QA_CONFIG.jiraProjectKey} and your Jenkins job name becomes ${DEFAULT_QA_CONFIG.jenkinsJobName}.`}
+        confirmLabel="Reset"
+        onClose={() => setAsking(false)}
+        onConfirm={handleReset}
+      />
     </div>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Badge, Card, Label } from "@/components/ui";
+import { Card, Label } from "@/components/ui";
+import { displayedTier, packetGoals } from "../packet-format";
 import { CountUp } from "./shared/count-up";
 import { useMotionPresets } from "./shared/motion";
+import { EmptyPacket, EvidenceDetails, GoalFacts, PacketIntro, PacketOutro } from "./shared/packet-parts";
 import { TierChip } from "./shared/tier-chip";
 import { WeightRing } from "./shared/weight-ring";
 
@@ -14,78 +16,36 @@ const TIER_STATS = [
   { key: "roleModel", label: "Role model", tone: "lav" },
 ];
 
-function fmtReading(v) {
-  if (v == null || v === "") return null;
-  return String(v);
-}
-
 function GoalRow({ goal, mode, item }) {
-  const verdict = goal.verdict;
-  const tier = goal.managerVerdict?.tier || verdict?.tier || null;
-  const reading = fmtReading(goal.reading);
-  const target = fmtReading(goal.target);
-  const evidence = mode === "page" ? (goal.evidence ?? []) : [];
   return (
     <motion.li variants={item} className="flex flex-col gap-2 rounded-[var(--radius-lg)] bg-card px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-48">
-          <p className="break-words text-[14px] font-semibold text-fg">{goal.title}</p>
-          {reading || target ? (
-            <p className="mt-0.5 text-[12.5px] text-muted-fg">
-              {reading ?? "No reading"}
-              {target ? <> <span aria-hidden="true">/</span> target {target}</> : null}
-            </p>
-          ) : goal.statusLabel ? (
-            <p className="mt-0.5 text-[12.5px] text-muted-fg">{goal.statusLabel}</p>
-          ) : null}
+          <p className="m-0 break-words text-[14px] font-semibold text-fg">{goal.title}</p>
+          <GoalFacts goal={goal} />
         </div>
-        <TierChip tier={tier} manager={!!goal.managerVerdict?.tier} />
+        <TierChip tier={displayedTier(goal)} manager={!!goal.managerVerdict?.tier} />
       </div>
-      {evidence.length ? (
-        <details className="group">
-          <summary className="cursor-pointer select-none text-[12px] font-semibold text-muted-fg">
-            Evidence ({evidence.length})
-          </summary>
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {evidence.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="break-words text-[12.5px] text-fg">
-                <span className="text-muted-fg">{e.at ? `${String(e.at).slice(0, 10)} - ` : ""}</span>
-                {e.link ? (
-                  <a href={e.link} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                    {e.text || e.link}
-                  </a>
-                ) : (
-                  e.text
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
+      {mode === "page" ? <EvidenceDetails items={goal.evidence} /> : null}
     </motion.li>
   );
 }
 
 export function Scorecard({ payload, mode = "page" }) {
   const { reduced, container, item } = useMotionPresets();
-  const all = payload?.objectives ?? [];
-  const totals = payload?.totals ?? { goals: 0, tracked: 0, byTier: {} };
-  const goalCount = all.reduce((n, o) => n + (o.goals?.length ?? 0), 0);
-  const untracked = payload?.untracked ?? [];
+  const preview = mode === "preview";
+  const all = payload.objectives;
+  const totals = payload.totals ?? { goals: 0, tracked: 0, byTier: {} };
+  const goalCount = packetGoals(payload).length;
+  if (!goalCount && !payload.summary && !payload.starred.length && !payload.untracked.length) return <EmptyPacket />;
 
-  if (goalCount === 0) {
-    return (
-      <div className="px-4 @xl:px-0" data-mode={mode}>
-        <Card className="text-[14px] text-muted-fg">Nothing tracked yet.</Card>
-      </div>
-    );
-  }
-
-  const objectives = mode === "preview" ? all.slice(0, 1) : all;
+  const objectives = preview ? all.slice(0, 1) : all;
   const initial = reduced ? false : "hidden";
 
   return (
     <div className="flex flex-col gap-4" data-mode={mode}>
+      <PacketIntro payload={payload} preview={preview} />
+      {goalCount ? (
       <motion.div variants={container} initial={initial} animate="show" className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-6">
         <motion.div variants={item}>
           <Card padding={16} className="h-full">
@@ -108,6 +68,7 @@ export function Scorecard({ payload, mode = "page" }) {
           </motion.div>
         ))}
       </motion.div>
+      ) : null}
 
       {objectives.map((o) => (
         <motion.section key={o.id} variants={container} initial={initial} animate="show">
@@ -128,19 +89,7 @@ export function Scorecard({ payload, mode = "page" }) {
         </motion.section>
       ))}
 
-      {mode === "page" && untracked.length ? (
-        <Card className="flex flex-col gap-2">
-          <Label>Not yet tracked</Label>
-          <ul className="flex flex-col gap-1">
-            {untracked.map((u) => (
-              <li key={u.id} className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-fg">
-                <span className="break-words">{u.title}</span>
-                {u.l1Title ? <Badge>{u.l1Title}</Badge> : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      <PacketOutro payload={payload} preview={preview} />
     </div>
   );
 }

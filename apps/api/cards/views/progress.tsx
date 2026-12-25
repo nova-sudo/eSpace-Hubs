@@ -76,7 +76,7 @@ function Trend({ data }: { data: Report }) {
             const paced = g.weeksOnPace + g.weeksBehindPace;
             return (
               <Row key={g.goalId} title={g.title}
-                sub={paced > 0 ? `On pace ${g.weeksOnPace} of ${paced} weeks` : `Logged in ${g.weeksWithReadings} of ${data.weeks} weeks`}
+                sub={paced > 0 ? `On track ${g.weeksOnPace} of ${paced} weeks` : `Logged in ${g.weeksWithReadings} of ${data.weeks} weeks`}
                 badge={<Sparkline values={g.series.map((s) => s.cumulative)} label={`Running total over ${data.weeks} weeks`} />}
                 onOpen={can.callTools() ? () => open(g.goalId) : undefined} />
             );

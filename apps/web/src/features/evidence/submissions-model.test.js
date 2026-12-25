@@ -163,3 +163,14 @@ test("period dates read as days", () => {
   assert.equal(periodDates({ start: at("2026-11-29"), end: at("2026-12-06") }), "29 Nov to 5 Dec");
   assert.equal(periodDates({ start: at("2026-12-06"), end: at("2026-12-13") }), "6 to 12 Dec");
 });
+
+test("goals that need the person come first, up-to-date ones after, automatic ones last", () => {
+  const owing = build(counter, []).goals[0];
+  const goal = (id, counts, extra = {}) => ({ ...owing, id, periods: [], counts: { ...owing.counts, missing: 0, sent: 3, ...counts }, ...extra });
+  const FACTS = { behind: { status: "behind" }, over: { status: "on-pace", verdict: "over_limit" }, empty: {} };
+  const list = [goal("auto", {}, { auto: true }), goal("done", {}), goal("behind", {}), goal("over", {}), goal("empty", { sent: 0 }), goal("parts", { sent: 0 }), goal("owes", { missing: 1 })];
+  const cols = goalColumns(list, "all", (id) => FACTS[id] ?? { status: "on-pace", verdict: "met" });
+  assert.deepEqual(cols.map((c) => [c.goal.id, c.group]), [
+    ["behind", "attention"], ["over", "attention"], ["empty", "attention"], ["owes", "attention"], ["done", "done"], ["parts", "done"], ["auto", "auto"],
+  ]);
+});

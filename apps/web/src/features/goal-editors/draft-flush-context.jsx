@@ -16,9 +16,10 @@
  *   const { ok, failed } = drafts.flushAll();   // on Save — keep the panel
  *   if (!ok) failed[0].focus?.();                // open when a draft didn't save
  *   drafts.anyDirty();                           // before Back
+ *   drafts.discardAll();                         // Back, and "Discard" chosen
  *
  *   // editor — `flush` returns `{ ok }` (false / { ok: false } = not saved)
- *   const hosted = useDraftFlush({ dirty, flush, focus });
+ *   const hosted = useDraftFlush({ dirty, flush, focus, discard });
  *   // `hosted` is true under a provider — the editor can hide its own
  *   // Save button then, since the host's button now does that job.
  */
@@ -57,16 +58,16 @@ export function DraftFlushProvider({ registry, hosting = true, children }) {
  * Register a draft with the enclosing hosts. Returns true when a HOSTING
  * provider exists (the editor can hide its own Save). The registered entry
  * reads through a ref refreshed after every commit, so a host always sees
- * the latest `dirty`, `flush` and `focus`.
+ * the latest `dirty`, `flush`, `focus` and `discard`.
  */
-export function useDraftFlush({ dirty, flush, focus }) {
+export function useDraftFlush({ dirty, flush, focus, discard }) {
   const chain = useContext(DraftFlushContext);
   const id = useId();
-  const latest = useRef({ dirty, flush, focus });
+  const latest = useRef({ dirty, flush, focus, discard });
   // Refreshed in a layout effect rather than during render — the host only
   // reads it from event handlers, which always run after a commit.
   useLayoutEffect(() => {
-    latest.current = { dirty, flush, focus };
+    latest.current = { dirty, flush, focus, discard };
   });
   useEffect(() => {
     if (!chain || chain.length === 0) return undefined;
@@ -76,6 +77,7 @@ export function useDraftFlush({ dirty, flush, focus }) {
       },
       flush: () => latest.current.flush?.(),
       focus: () => latest.current.focus?.(),
+      discard: () => latest.current.discard?.(),
     };
     for (const { registry } of chain) registry.register(id, entry);
     return () => {

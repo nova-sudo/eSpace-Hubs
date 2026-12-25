@@ -44,12 +44,12 @@
  * tracker whose queries cannot resolve their params is worse than one with no
  * queries at all, because it looks automatic and reports nothing.
  *
- * Presentation-only host: a centred fixed overlay (backdrop + ESC close),
- * matching GoalWidgetModal. Reachable from the ContextCollector ("describe your
+ * Presentation-only host: a centred fixed overlay (backdrop + ESC close).
+ * Reachable from the ContextCollector ("describe your
  * own") and from a mounted widget's "build my own" control.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { FileText, Paperclip, Sparkles, X } from "lucide-react";
@@ -64,7 +64,9 @@ import { clearGoalEntries, readGoalEntries } from "@/features/goal-inputs";
 import { clearGoalLocks } from "@/features/goal-locks";
 import { apiPost } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { Badge, Button, IconButton, Label } from "@/components/ui";
+import { Badge, Button, IconButton, Label, useFocusTrap } from "@/components/ui";
+import { useConfirm } from "./use-confirm";
+import { useDialogEscape } from "./escape-stack";
 import { useIsContextComplete } from "@/features/goal-context";
 import { ContextCollector } from "./state-shells/context-collector";
 import { WidgetErrorBoundary } from "./widget-error-boundary";
@@ -149,6 +151,9 @@ export function ComposeWidgetModal({
   const fileInputRef = useRef(null);
   const reviewHeadingRef = useRef(null);
   const extractAbortRef = useRef(null);
+  const describeRef = useRef(null);
+  const trapRef = useFocusTrap(open);
+  const { confirm, confirmDialog } = useConfirm();
 
   // Reset the flow each time the modal opens for a goal.
   useEffect(() => {
@@ -172,40 +177,40 @@ export function ComposeWidgetModal({
   }, [open]);
 
   // Anything the user would lose on close: typed text, an attached file, or
-  // a generated preview they haven't submitted. Read through a ref so the
-  // Escape listener sees the live value without re-binding on every key.
+  // a generated preview they haven't submitted.
   const dirty =
     open &&
     !saving &&
     (description.trim().length > 0 || file != null || preview != null);
-  const dirtyRef = useRef(dirty);
-  // Refreshed after commit, not during render (React Compiler refs rule).
-  useLayoutEffect(() => {
-    dirtyRef.current = dirty;
-  });
 
+  async function requestClose() {
+    // Nor bin an in-flight extraction: the file is already uploaded and the
+    // user has no way to know it was thrown away.
+    if (phase === PHASE.EXTRACTING) {
+      setError("Still reading your document. Cancel that first, or wait for it to finish.");
+      return;
+    }
+    if (saving) return;
+    if (
+      dirty &&
+      !(await confirm({
+        title: "Discard your changes?",
+        body: "The tracker you described won't be saved.",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+      }))
+    ) {
+      return;
+    }
+    onClose?.();
+  }
+  useDialogEscape(open, requestClose);
+
+  // After the trap's own effect, which remembers the opener and then lands on
+  // the Close button. (`autoFocus` ran first and made the box its own opener.)
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      // ESC must not silently bin an in-flight extraction — the file is
-      // already uploaded and the user has no way to know it was thrown away.
-      if (phase === PHASE.EXTRACTING) {
-        setError("Still reading your document. Cancel that first, or wait for it to finish.");
-        return;
-      }
-      if (
-        dirtyRef.current &&
-        typeof window !== "undefined" &&
-        !window.confirm("Discard your changes? The tracker you described won't be saved.")
-      ) {
-        return;
-      }
-      onClose?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, phase]);
+    if (open) describeRef.current?.focus();
+  }, [open]);
 
   // Focus management: EXTRACT_REVIEW asks the user to verify something, so
   // land them on its heading rather than leaving focus on the (now gone)
@@ -242,21 +247,6 @@ export function ComposeWidgetModal({
   const goalTitle = goal?.title || spec?.title || "this goal";
   const busy = phase === PHASE.BUSY;
   const canGenerate = description.trim().length >= 3 || Boolean(file);
-
-  function requestClose() {
-    if (phase === PHASE.EXTRACTING) {
-      setError("Still reading your document. Cancel that first, or wait for it to finish.");
-      return;
-    }
-    if (
-      dirty &&
-      typeof window !== "undefined" &&
-      !window.confirm("Discard your changes? The tracker you described won't be saved.")
-    ) {
-      return;
-    }
-    onClose?.();
-  }
 
   /** Client-side gate — reject the obvious cases before spending an upload. */
   function acceptFile(candidate) {
@@ -445,10 +435,11 @@ export function ComposeWidgetModal({
     const historyCount = revisingComposed ? 0 : readGoalEntries(goalId).length;
     if (
       historyCount > 0 &&
-      typeof window !== "undefined" &&
-      !window.confirm(
-        `This replaces the current tracker and deletes its ${historyCount} logged ${historyCount === 1 ? "entry" : "entries"}. Continue?`,
-      )
+      !(await confirm({
+        title: "Replace the current tracker?",
+        body: `Its ${historyCount} logged ${historyCount === 1 ? "entry" : "entries"} will be deleted.`,
+        confirmLabel: "Replace",
+      }))
     ) {
       setSaving(false);
       return;
@@ -544,6 +535,7 @@ export function ComposeWidgetModal({
           it gets the wider card; every other step stays at the 560px
           single-column width the rest of the modal family uses. */}
       <div
+        ref={trapRef}
         className={cn(
           "flex max-h-[86vh] w-full flex-col overflow-hidden rounded-[var(--radius-xl)] bg-card",
           phase === PHASE.PLAN ? "max-w-[980px]" : "max-w-[560px]",
@@ -615,11 +607,12 @@ export function ComposeWidgetModal({
             <>
               <Label className="mb-1.5 block">How do you want to track this goal?</Label>
               <textarea
+                ref={describeRef}
+                aria-label="How do you want to track this goal?"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={busy}
                 rows={5}
-                autoFocus
                 placeholder={
                   file
                     ? "Add anything the document doesn't cover (optional)."
@@ -665,7 +658,7 @@ export function ComposeWidgetModal({
           )}
 
           {error ? (
-            <div className="mt-3 text-[13px] leading-[1.45] text-peach-text">{error}</div>
+            <div role="alert" className="mt-3 text-[13px] leading-[1.45] text-peach-text">{error}</div>
           ) : null}
         </div>
 
@@ -820,6 +813,7 @@ export function ComposeWidgetModal({
           )}
         </div>
       </div>
+      {confirmDialog}
     </div>,
     document.body,
   );

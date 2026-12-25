@@ -220,7 +220,10 @@ test("plan: draft from the goal's own gaps, save, tick off", async () => {
   assert.equal((await c.open("plan")).steps[2]!.note, "1 of 2 done");
 
   // Going back to add a goal keeps what is planned, and what is done.
-  const again = (await c.call("draft_completion_plan", { targets: [{ goal_id: "a", tier: "over_achieved" }, { goal_id: "b", tier: "achieved" }] })).body;
+  const refused = await c.call("draft_completion_plan", { targets: [{ goal_id: "b", tier: "achieved" }] });
+  assert.equal(refused.isError, true, "an active plan isn't drafted over by accident");
+  assert.match(refused.text, /already has an active plan with 1 open action\b/);
+  const again = (await c.call("draft_completion_plan", { replace_active: true, targets: [{ goal_id: "a", tier: "over_achieved" }, { goal_id: "b", tier: "achieved" }] })).body;
   assert.deepEqual(again.goals[0].actions.map((x: { title: string; done: boolean }) => [x.title, x.done]), [["Three sessions", true], ["Ask for feedback", false]]);
   // Editing the text keeps it done.
   const kept = (await c.call("save_completion_plan", { goals: [{ goal_id: "a", tier: "over_achieved", actions: [{ id: first.id, title: "Edited" }] }] })).body;

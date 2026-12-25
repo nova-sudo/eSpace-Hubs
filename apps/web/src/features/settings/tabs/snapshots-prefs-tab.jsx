@@ -1,7 +1,8 @@
 "use client";
 
-import { Button, Card, Label, Section } from "@/components/ui";
-import { clearAutoSnapshots, useBackfill } from "@/features/snapshots";
+import { useState } from "react";
+import { Button, Card, ConfirmDialog, Label, Section } from "@/components/ui";
+import { clearAutoSnapshots, useBackfill, useSnapshots } from "@/features/snapshots";
 import { useIntegrations } from "@/features/integrations";
 
 /**
@@ -21,7 +22,7 @@ const HONEST_LIST = [
     "Your metrics are never ranked against teammates inside this tool. Comparisons are you vs. your own baseline.",
   ],
   [
-    "Your manager can see your board — nothing else can.",
+    "Only your manager can see your board.",
     "If an admin has linked you to a manager, that manager (and only that manager) can read your goal health, goal detail and review packets from the Manager hub. There is no org-wide dashboard and no export of your data to HR systems.",
   ],
   [
@@ -35,9 +36,9 @@ const HONEST_LIST = [
 ];
 
 const SCHEDULE = [
-  ["Frequency", "Weekly — the server freezes last week for you if you didn't visit (manual trackers only); a visit captures the full picture."],
-  ["Retention", "The whole performance cycle (calendar year). Past cycles are archived as read-only report cards."],
-  ["Where it lives", "In your account on our server — it follows you across devices and survives clearing this browser."],
+  ["Frequency", "Once per work week, Sunday to Thursday. Opening your pages after the week ends saves all of it. If you don't, our server saves what you logged by hand, without pull request numbers."],
+  ["Retention", "The whole performance cycle (calendar year). Past cycles stay readable as report cards."],
+  ["Where it lives", "In your account on our server, so it is there on every device."],
 ];
 
 export function SnapshotsPrefsTab({ onSwitchTab }) {
@@ -59,8 +60,7 @@ export function SnapshotsPrefsTab({ onSwitchTab }) {
             ))}
           </dl>
           <p className="mt-4 text-[12px] leading-[1.5] text-muted-fg">
-            The schedule isn&apos;t configurable per user — it&apos;s what makes
-            week-over-week trends comparable across the team.
+            Everyone has the same schedule, so weeks can be compared.
           </p>
         </Card>
       </Section>
@@ -91,8 +91,10 @@ export function SnapshotsPrefsTab({ onSwitchTab }) {
  * wonder whether something fired silently.
  */
 function BackfillCard({ onSwitchTab }) {
-  const { run, isRunning, progress, missingWeeks, totalWeeks } = useBackfill();
-  const hasMissing = missingWeeks > 0;
+  const { run, isRunning, progress, missingWeeks, savedWeeks, totalWeeks } = useBackfill();
+  const { snapshots } = useSnapshots();
+  const [asking, setAsking] = useState(false);
+  const autoCount = snapshots.filter((s) => s.capturedBy === "auto").length;
   // Backfill synthesises PR-derived weeks — with no code host connected it
   // can only overwrite history with zeros, so it waits for one.
   const { isConnected } = useIntegrations();
@@ -105,45 +107,32 @@ function BackfillCard({ onSwitchTab }) {
   // re-enters the work queue. Awaiting the clear avoids racing the
   // delete requests against the re-synthesis POSTs.
   const handleResetAndRebackfill = async () => {
-    if (isRunning) return;
-    if (
-      !window.confirm(
-        "Delete all auto-captured snapshots and re-synthesise from your current connected data? Manual snapshots will be preserved.",
-      )
-    ) {
-      return;
-    }
+    setAsking(false);
     await clearAutoSnapshots();
     void run();
   };
 
   return (
     <Card className="p-6">
-      <div className="flex items-start justify-between gap-6">
+      <div className="flex flex-col justify-between gap-x-6 gap-y-4 sm:flex-row sm:items-start">
         <div className="max-w-[560px]">
           <Label>
-            {hasMissing
-              ? `${missingWeeks} week${missingWeeks === 1 ? "" : "s"} missing`
-              : `${totalWeeks} week${totalWeeks === 1 ? "" : "s"} tracked`}
+            {missingWeeks > 0
+              ? `${savedWeeks} of ${savedWeeks + missingWeeks} finished weeks saved`
+              : `${savedWeeks} finished week${savedWeeks === 1 ? "" : "s"} saved`}
           </Label>
           <div className="mt-2 text-[17px] font-bold text-fg">
-            Synthesise weekly snapshots from connected data
+            Rebuild this year&apos;s weeks from your connected tools
           </div>
           <p className="mt-2 text-[13px] leading-[1.55] text-muted-fg">
-            Recomputes <em>every</em> completed Sun → Thu week of the current
-            year from your currently-connected providers and overwrites the
-            saved numbers in place — so a week captured while a provider was
-            unreachable (or before an integration fix landed) gets refreshed,
-            not skipped. Merged count, turnaround, linkage and review rounds
-            are PR-derived and fill for the full year. Weeks older than ~90
-            days stay <em>partial</em> because the GitHub events feed only
-            reaches that far back — reviews-given for those weeks reads as 0,
-            flagged as unavailable rather than zero-effort.
+            Works out every finished week of this year again from GitHub, GitLab and Jira, and
+            replaces the saved numbers. Use it when a week was saved while a tool was not connected.
+            Your notes are kept. For weeks older than about 90 days, reviews given stay unknown,
+            because GitHub doesn&apos;t keep that history.
           </p>
           <p className="mt-2 text-[12px] leading-[1.5] text-muted-fg">
-            Your hand-typed notes are preserved. <span className="text-fg font-semibold">Reset
-            &amp; re-backfill</span> additionally deletes auto-captured
-            snapshots first (manual ones are kept) for a clean re-synthesis.
+            <span className="font-semibold text-fg">Delete and rebuild</span> first deletes the weeks
+            that were saved for you. Weeks you saved with Snapshot now are kept.
           </p>
           {isRunning && progress ? (
             <div className="mt-3 inline-flex items-center gap-2 text-[12px] text-muted-fg">
@@ -159,21 +148,21 @@ function BackfillCard({ onSwitchTab }) {
             aria-describedby={!hasCodeHost ? "backfill-needs-host" : undefined}
             title={
               totalWeeks === 0
-                ? "No completed weeks yet this year."
-                : "Recompute and overwrite every completed week from live data."
+                ? "No week of this year has finished yet."
+                : undefined
             }
           >
-            {isRunning ? "Running…" : "Backfill now"}
+            {isRunning ? "Running…" : "Rebuild weeks"}
           </Button>
           <Button
             variant="ghost"
-            onClick={handleResetAndRebackfill}
-            disabled={isRunning || !hasCodeHost}
+            onClick={() => setAsking(true)}
+            disabled={isRunning || !hasCodeHost || autoCount === 0}
           >
-            Reset &amp; re-backfill
+            Delete and rebuild
           </Button>
           {!hasCodeHost ? (
-            <p id="backfill-needs-host" className="max-w-[200px] text-[12px] leading-[1.45] text-muted-fg">
+            <p id="backfill-needs-host" className="text-[12px] sm:max-w-[200px] leading-[1.45] text-muted-fg">
               Connect GitHub or GitLab first.{" "}
               <button
                 type="button"
@@ -186,6 +175,14 @@ function BackfillCard({ onSwitchTab }) {
           ) : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={asking}
+        title={`Delete and rebuild ${autoCount} week${autoCount === 1 ? "" : "s"}?`}
+        body={`This deletes the ${autoCount} week${autoCount === 1 ? "" : "s"} that ${autoCount === 1 ? "was" : "were"} saved for you, notes included, and builds them again from your connected tools. Weeks you saved yourself are kept.`}
+        confirmLabel="Delete and rebuild"
+        onClose={() => setAsking(false)}
+        onConfirm={() => void handleResetAndRebackfill()}
+      />
     </Card>
   );
 }

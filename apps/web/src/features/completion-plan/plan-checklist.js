@@ -28,7 +28,7 @@ export function groupActions(goals, today) {
     if (a.due < today) return "late";
     return a.due <= end ? "week" : "later";
   };
-  const all = goals.flatMap((g) => g.actions.map((a) => ({ ...a, goal: g.title, tier: g.tier, group: groupOf(a) })));
+  const all = goals.flatMap((g) => g.actions.map((a) => ({ ...a, goal: g.title, goalId: g.goalId, tier: g.tier, group: groupOf(a) })));
   const day = (a) => a.due ?? "9999-12-31";
   all.sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
   return GROUPS.map(([key, label]) => ({ key, label, actions: all.filter((a) => a.group === key) })).filter((g) => g.actions.length > 0);

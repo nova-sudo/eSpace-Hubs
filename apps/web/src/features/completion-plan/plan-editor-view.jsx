@@ -159,9 +159,10 @@ const targetsChanged = (choices, goals) => {
   return [...new Set([...Object.keys(was), ...Object.keys(choices)])].some((id) => (was[id] ?? null) !== (choices[id] ?? null));
 };
 
+/** In reach however long the list is. It starts beside the agent's logo, which holds the window's bottom-left corner. */
 function Actions({ reason, children }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="sticky bottom-3 z-10 ml-[84px] flex flex-wrap items-center gap-x-3 gap-y-2 self-start rounded-[20px] bg-card px-4 py-3 shadow-[var(--shadow-float)] ring-1 ring-line">
       {children}
       {reason ? <span className="text-[13px] text-muted-fg">{reason}</span> : null}
     </div>

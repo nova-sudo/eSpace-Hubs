@@ -7,15 +7,15 @@
  * inputs (we sniff `e.target.tagName` and bail). Cmd+K / `?` are owned by
  * the palette itself; this module covers the rest:
  *
- *   1..N   Jump to section N within the current tab (Intelligence or Goals)
- *   j / k  Next / previous section (only on / or /goals)
+ *   1..N   Jump to section N within the current tab (Overview or Goals)
+ *   j / k  Next / previous section (only on Overview or Goals)
  *   g p    Go to the home page
  *   g g    Go to Goals
  *   g e    Go to Evidence
  *   g t    Go to Settings   (cog/tweak)
  *   g r    Go to Reviews log
  *   g s    Go to Snapshots
- *   g d    Go to the dashboard
+ *   g d    Go to Overview
  *   esc    Close any open dialog (palette handles its own; this is a
  *          fallback that blurs the active element)
  *
@@ -105,7 +105,7 @@ export function useGlobalShortcuts() {
 
       // ── Single-key shortcuts ────────────────────────────────────────
       // Section jumps + j/k only meaningful on routes that own a
-      // scroll-shell — Intelligence (/) and Goals (/goals). Other routes
+      // scroll-shell — Overview and Goals (/goals). Other routes
       // don't have data-section-id targets to jump between.
       if (pathname === link(overview) || pathname?.startsWith(link("/goals"))) {
         if (/^[1-9]$/.test(e.key)) {

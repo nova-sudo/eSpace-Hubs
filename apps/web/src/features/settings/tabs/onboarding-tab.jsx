@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, ChevronRight, X } from "lucide-react";
-import { Badge, Card, Label, Section } from "@/components/ui";
+import { Check, ChevronRight, Sparkles, X } from "lucide-react";
+import { Badge, Button, Card, Label, Section } from "@/components/ui";
 import { providerDescription, useIntegrations } from "@/features/integrations";
 import { useAllowedProviders } from "@/features/hubs";
 import { useSession } from "@/features/auth";
 import { GoalsEditor, useGoals } from "@/features/goals";
+import { useGoalWidgetItems } from "@/features/goal-widgets"; // before analyst: it registers the widgets analyst draws
+import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 
 /**
  * "Goals & setup" tab (settings tab id `goals`; the file keeps its
@@ -25,12 +27,39 @@ export function OnboardingTab({ onSwitchTab }) {
   return (
     <div className="flex flex-col gap-8">
       <FirstRunWelcome />
-      <GoalsEditor />
+      <GoalsEditor nextStep={<TrackersNext />} />
 
       <Section title="Connect your integrations">
         <IntegrationSummary onManage={() => onSwitchTab?.("integrations")} />
       </Section>
     </div>
+  );
+}
+
+/**
+ * What to do once goals are in: have the analyst set up their trackers.
+ * Shown while a titled goal has none.
+ */
+function TrackersNext() {
+  const { unclassifiedGoals, ready } = useGoalWidgetItems();
+  const analyst = useAnalystOptional();
+  const n = unclassifiedGoals.filter((g) => g.title?.trim()).length;
+  if (!ready || !analyst || n === 0) return null;
+  const goals = `${n} goal${n === 1 ? "" : "s"}`;
+  return (
+    <Card tone="lav" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-[15px] font-bold">Next: set up trackers</p>
+        <p className="mt-0.5 max-w-xl text-[13px] leading-[1.55]">
+          {goals} {n === 1 ? "has" : "have"} no tracker yet. The analyst suggests one for each goal, and you
+          approve it. You can finish adding goals first.
+        </p>
+      </div>
+      <Button onClick={() => analyst.requestOpen(ANALYST_MODES.ANALYSIS)}>
+        <Sparkles size={15} aria-hidden="true" />
+        Set up trackers for {goals}
+      </Button>
+    </Card>
   );
 }
 
@@ -51,16 +80,16 @@ function FirstRunWelcome() {
       <p className="mt-1 max-w-2xl text-[13px] leading-[1.55]">
         {manager ? (
           <>
-            Your manager is <span className="font-semibold">{manager}</span> — they approve
+            Your manager is <span className="font-semibold">{manager}</span>. They approve
             the trackers you build and read the review packets you send.
           </>
         ) : (
           <>
-            No manager is assigned to you yet — ask your admin. Until then, trackers you
+            No manager is assigned to you yet, so ask your admin. Until then, trackers you
             build go to the admins for approval.
           </>
         )}{" "}
-        Start by adding the goals from your review document below.
+        Start below by adding the goals from your performance plan.
       </p>
     </Card>
   );

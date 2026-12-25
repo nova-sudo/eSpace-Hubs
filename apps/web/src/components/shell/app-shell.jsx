@@ -1,6 +1,6 @@
 "use client";
 
-import { AnalystPage, AnalystProvider, useAnalyst } from "@/features/analyst";
+import { AnalystOverlay, AnalystProvider, useAnalyst } from "@/features/analyst";
 import { CommandPalette, useGlobalShortcuts } from "@/features/command-palette";
 import { BackfillBanner, useAutoSnapshot } from "@/features/snapshots";
 import { SPEC_KIND_META, SPEC_VARIANTS, useGoalSpecs } from "@/features/goal-specs";
@@ -8,13 +8,15 @@ import { useActiveHub } from "@/features/hubs";
 import { PageWidth } from "@/components/ui";
 import { Header } from "./header";
 import { Footer } from "./footer";
+import { TrackerRefresh } from "./tracker-refresh";
 
 /**
  * Top-level page chrome — grain overlay, sticky header, optional footer.
  *
  * Hosts the AI Analyst overlay: when the header's activator flips the
  * shared `useAnalyst().open`, the dashboard view translates left and the
- * `<AnalystPage />` (fixed sibling) translates in from the right.
+ * `<AnalystOverlay />` (fixed sibling) translates in from the right. Its
+ * code and its widgets come with the first opening.
  *
  * Chat still exists as a secondary mode inside the analyst page — see
  * `@/features/analyst/analyst-chat-mode.jsx`. The old standalone
@@ -84,11 +86,7 @@ function AppShellInner({ children, hideFooter, quiet }) {
           </PageWidth>
         )}
       </div>
-      {/* The analyst overlay loads the dev goal tree (goals, specs, spec
-          meta) on mount; only hubs exposing the analyst (dev) can open it —
-          its activator in the header is gated the same way — so don't pay
-          for those loads on manager/admin/qa. */}
-      {hub?.pages?.analyst ? <AnalystPage /> : null}
+      {hub?.pages?.analyst ? <AnalystOverlay /> : null}
       {/* Mounted last so it floats above the analyst overlay; uses fixed
           positioning + z-100 to clear every other layer including the grain.
           Its snapshot hooks are lazy (nothing fetched until "Snapshot now"
@@ -99,6 +97,7 @@ function AppShellInner({ children, hideFooter, quiet }) {
           only for snapshot-tracking hubs, so outside dev the hook — and the
           integration fetches it drives — never runs at all. */}
       {tracksSnapshots ? <AutoSnapshotRunner /> : null}
+      {tracksSnapshots ? <TrackerRefresh /> : null}
     </>
   );
 }

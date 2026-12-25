@@ -8,7 +8,7 @@
  * straight from `cadenceWindowsFor` — a weekly goal packs four or five
  * windows into a cell, a quarterly one spans three. The cell reports the
  * worst of them, because that is the one that needs you: owed beats current
- * beats filled. The same grey pacing tick the summary row draws is laid over
+ * beats partly filled beats filled. The same grey pacing tick the summary row draws is laid over
  * every axis, so "behind" is something you see rather than read.
  */
 
@@ -24,6 +24,8 @@ const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "
 
 const CELL_STYLE = {
   filled: { background: "var(--ink)" },
+  // Has an entry, but not everything the period asks for (as on the goal page).
+  partly: { background: "var(--lemon)" },
   owed: { background: "transparent", border: "1.5px solid var(--peach-text)" },
   current: { background: "var(--card-alt)", border: "1.5px dashed var(--dim-fg)" },
   settled: { background: "var(--card-alt)", opacity: 0.6 },
@@ -34,17 +36,18 @@ const CELL_STYLE = {
 };
 
 const CELL_TITLE = {
+  partly: "Partly filled",
   before: "Before this tracker existed — you can still backfill it.",
 };
 
 /** Worst-first, so a month holding one owed window reads as owed. A month
  *  that is only pre-tracker windows reads "before", not "upcoming". */
-const CELL_PRIORITY = ["owed", "current", "filled", "settled", "before"];
+const CELL_PRIORITY = ["owed", "current", "partly", "filled", "settled", "before"];
 
 /** The 12 month cells for one goal, or null when it has no cadence at all. */
-function monthCells(cyc, year) {
+function monthCells({ cyc, partly }, year) {
   if (!cyc) return null;
-  const windows = cyc.windows || [];
+  const windows = (cyc.windows || []).map((w) => (partly?.has(w.key) ? { ...w, state: "partly" } : w));
   if (windows.length === 0) return null;
   return Array.from({ length: 12 }, (_, m) => {
     const start = Date.UTC(year, m, 1);
@@ -125,7 +128,7 @@ export function TimelineView({
             {collapsed
               ? null
               : row.l2s.map((it) => {
-                  const cells = monthCells(it.status.cyc, year);
+                  const cells = monthCells(it.status, year);
                   const title = it.goal.title || it.spec?.title || "(untitled)";
                   return (
                     <button
@@ -146,8 +149,8 @@ export function TimelineView({
                           {title}
                         </span>
                         <span className="truncate text-[11px] text-muted-fg">
-                          {it.spec ? humanizeKind(it.spec.widget) : "Unclassified"}
-                          {it.status.cyc ? ` · ${it.status.cyc.filledCount}/${it.status.cyc.total}` : ""}
+                          {it.spec ? humanizeKind(it.spec.widget) : "No tracker"}
+                          {it.status.logged?.due > 0 ? ` · ${it.status.logged.done} of ${it.status.logged.due} logged` : ""}
                         </span>
                       </span>
 
@@ -186,7 +189,7 @@ export function TimelineView({
                         {it.spec ? (
                           <GoalTierBadge goalId={it.goal.id} spec={it.spec} />
                         ) : (
-                          <Badge tone="neutral">Unclassified</Badge>
+                          <Badge tone="neutral">No tracker</Badge>
                         )}
                       </span>
                     </button>

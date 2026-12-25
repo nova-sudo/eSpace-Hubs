@@ -26,6 +26,12 @@ import {
   composedCycleBounds,
   goalStatus,
   withLogged,
+  isScorecard,
+  missingConnection,
+  scorecardParts,
+  scorecardStatus,
+  useConnectedProviders,
+  withConnection,
   GOAL_STATUS,
 } from "@/features/goal-inputs";
 import { useSnapshots } from "@/features/snapshots";
@@ -40,7 +46,9 @@ import { isContextComplete, useAllGoalContext } from "@/features/goal-context";
 import { specCadence } from "@/features/goal-specs";
 import { GOAL_READINESS } from "@/features/goal-widgets";
 import {
+  goalTarget,
   readCappedGoalTier,
+  readGoalLiveReading,
   latestSnapshotReading,
   subscribeGoalLiveReadings,
   getGoalLiveReadingsSnapshot,
@@ -90,6 +98,12 @@ function lockedKeysFor(allLocks, goalId) {
   return set;
 }
 
+/** The week ("W51") a snapshot reading was frozen in. */
+function weekOf(snapshots, goalId, reading) {
+  const week = snapshots.find((s) => s?.goalReadings?.[goalId] === reading)?.week;
+  return String(week || "").split("-")[0] || null;
+}
+
 /**
  * @param {Array<{ l1: object, items: Array<{goal,spec}> }>} groupedItems
  *        Output of useGoalWidgetItems().groupedItems.
@@ -101,6 +115,7 @@ export function useGoalHealth(groupedItems) {
   // Snapshots drive the per-goal trend arrow. useSnapshots subscribes +
   // hydrates; `snapshots` is newest-first.
   const { snapshots } = useSnapshots();
+  const connected = useConnectedProviders();
   // Window locks settle "owed" status. Subscribe so a lock/unlock re-derives.
   const locksTick = useGoalLocks();
   // Context completeness drives the readiness gate. Subscribe + hydrate so a
@@ -163,13 +178,21 @@ export function useGoalHealth(groupedItems) {
           legacyCurrentWindowKey(cadence),
         );
         const lockedKeys = lockedKeysFor(allLocks, goal.id);
+        const parts = isScorecard(spec)
+          ? scorecardParts(spec, goal.id, {
+              readEntries: readGoalEntries,
+              lockedKeysFor: (id) => lockedKeysFor(allLocks, id),
+            })
+          : null;
         const health = deriveGoalHealth({
           spec,
           entries,
           lockedCurrentWindow,
           contextComplete: isContextComplete(spec),
           lockedKeys,
+          scorecard: parts ? scorecardStatus(parts) : null,
         });
+        const reading = latestSnapshotReading(snapshots, goal.id);
         const trend = computeTrend(snapshots, goal.id, spec);
         // The DISPLAYED achievement tier (with the consistency cap), read
         // synchronously — the carousel filters + ranks on it. Force null for
@@ -185,7 +208,7 @@ export function useGoalHealth(groupedItems) {
               spec,
               entries,
               lockedKeys,
-              latestSnapshotReading(snapshots, goal.id),
+              reading,
             )
           : null;
         const tier = verdict?.tier ?? null;
@@ -196,10 +219,11 @@ export function useGoalHealth(groupedItems) {
         // board). `health` stays as this page's chore signal — does the
         // CURRENT window still want an entry — but every label, tint and
         // count a person reads comes from `status`.
-        const status = withLogged(
+        const ready = health.status !== HEALTH.NEEDS_SETUP;
+        const base = parts && ready ? scorecardStatus(parts, { tier }) : withLogged(
           goalStatus({
             hasTracker: true,
-            ready: health.status !== HEALTH.NEEDS_SETUP,
+            ready,
             auto: health.status === HEALTH.AUTO,
             cycle: health.cycle ?? null,
             hasData: entries.length > 0,
@@ -208,11 +232,26 @@ export function useGoalHealth(groupedItems) {
           }),
           { spec, entries },
         );
+        // Two more facts beside the status: the number against its target, and
+        // the tool the goal is waiting for (goals-flow/goal-status.js does the same).
+        const status = {
+          ...withConnection(base, ready ? missingConnection(spec, connected) : null),
+          target: ready
+            ? goalTarget({
+                spec,
+                entries,
+                live: readGoalLiveReading(goal.id),
+                snapshot: reading ? { ...reading, week: weekOf(snapshots, goal.id, reading) } : null,
+                dueDate: goal.dueDate,
+              })
+            : null,
+        };
         const card = {
           goal,
           spec,
           health,
           status,
+          reading,
           trend,
           l1: group.l1,
           tier,
@@ -287,5 +326,5 @@ export function useGoalHealth(groupedItems) {
     // snapshots identity changes when the snapshot store updates; locksTick
     // bumps when a window is locked/unlocked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupedItems, inputsTick, snapshots, locksTick, contextTick, tiersTick, mgrTick, liveTick]);
+  }, [groupedItems, inputsTick, snapshots, locksTick, contextTick, tiersTick, mgrTick, liveTick, connected]);
 }

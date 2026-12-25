@@ -14,10 +14,14 @@ import { z } from "zod";
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
 import { HttpError } from "../../middleware/error-handler.js";
 import { projectSpec } from "../manager/goal-detail.js";
+import { readingSource, specVariant } from "../manager/goal-health.js";
 import type { AgentBudget, ClassifyGoalInput, McpAgents } from "./agents.js";
 import {
   checkGoalPlan,
+  closestText,
+  closestToNextTier,
   compareCycles,
+  gapText,
   gapToNextTier,
   planDataSummary,
   progressReport,
@@ -26,15 +30,21 @@ import {
 } from "./analysis.js";
 import { cardMeta } from "./cards.js";
 import type { McpData } from "./data.js";
+import { compareGoals, compareText } from "./compare.js";
+import { targetStanding, targetStandings } from "./standing.js";
+import { savedReadings } from "./timeline.js";
+import { goalHealthView } from "./views.js";
 import type { McpPrincipal } from "./tokens.js";
 
-type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) => Promise<CallToolResult>;
+type Run = <A, R = unknown>(tool: string, body: (args: A) => Promise<R>, text?: (result: R) => string) => (args: A) => Promise<CallToolResult>;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 /** Reads only, but sends the goal's text to the configured AI provider. */
 const AI_READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: true } as const;
 
 const MAX_ANALYZE = 10;
+/** Three years of weeks, as the goal tools read (server.ts). */
+const READING_WEEKS = 160;
 /** A goal's entries read for one plan grade; the same cap as get_period. */
 const ENTRY_LIMIT = 500;
 
@@ -45,19 +55,55 @@ export function registerAnalysisTools(
   run: Run,
   now: () => Date,
 ): void {
+  /** Extra detail: a failed read only leaves it out. */
+  const readSnapshots = () => data.listSnapshots(principal, READING_WEEKS).catch(() => []);
+
   server.registerTool(
     "gap_to_next_tier",
     {
       title: "Gap to next tier",
       description:
-        "For one goal: its current tier (manager grade over AI grade), the full tier ladder, what the next tier needs, and the latest period's total against the target.",
-      inputSchema: { goal_id: z.string().min(1).max(200) },
+        "What the next tier takes. With a goal_id: that goal's current tier (manager grade over AI grade), its full tier ladder, and its number against the target and the next tier. " +
+        "Without one: every goal at once, closest to its next tier first. Use that for \"which of my goals are closest\"; don't call this once per goal.",
+      inputSchema: { goal_id: z.string().min(1).max(200).optional().describe("Omit to rank every goal.") },
       annotations: READ_ONLY,
       _meta: cardMeta("tier-gap"),
     },
-    run("gap_to_next_tier", async ({ goal_id }: { goal_id: string }) =>
-      gapToNextTier(await data.goalDetail(principal, goal_id)),
-    ),
+    run("gap_to_next_tier", async ({ goal_id }: { goal_id?: string }) => {
+      const [snapshots, tree] = await Promise.all([readSnapshots(), data.goalTree(principal)]);
+      const goals = [...tree.l1s, ...tree.assigned].flatMap((l1) => l1.l2s ?? []);
+      const gapOf = async (id: string) => {
+        const [detail, spec] = await Promise.all([data.goalDetail(principal, id), data.goalSpec(principal, id)]);
+        const saved = savedReadings(id, readingSource(spec, specVariant(spec)), snapshots);
+        const entries = saved ? [] : await data.goalInputs(principal, id, ENTRY_LIMIT);
+        const dueDate = goals.find((g) => g.id === id)?.dueDate || null;
+        return gapToNextTier(detail, saved, { spec, pace: targetStanding({ spec, entries, saved, dueDate, now: now().getTime() }) });
+      };
+      if (goal_id) return gapOf(goal_id);
+      return closestToNextTier(await Promise.all(goals.map((g) => gapOf(g.id))));
+    }, (r) => ("goals" in r ? closestText(r) : gapText(r))),
+  );
+
+  server.registerTool(
+    "compare_goals",
+    {
+      title: "Compare goals",
+      description:
+        "Two to four of the user's goals side by side: each one's value, target, pace, periods logged, days left and tier. Goals that count different things are compared by pace and tier only.",
+      inputSchema: { goal_ids: z.array(z.string().min(1).max(200)).min(2).max(4).describe("Ids from list_goals or goal_health.") },
+      annotations: READ_ONLY,
+      _meta: cardMeta("compare-goals"),
+    },
+    run("compare_goals", async ({ goal_ids }: { goal_ids: string[] }) => {
+      const [health, tree, snapshots] = await Promise.all([data.goalHealth(principal), data.goalTree(principal), readSnapshots()]);
+      const ids = [...new Set(goal_ids)];
+      if (ids.length < 2) throw new HttpError(400, "validation_error", "Name at least two different goals.");
+      const own = new Set([...tree.l1s, ...tree.assigned].flatMap((l1) => l1.l2s ?? []).map((g) => g.id));
+      const unknown = ids.filter((id) => !own.has(id));
+      if (unknown.length > 0) throw new HttpError(404, "not_found", `Not one of the user's goals: ${unknown.join(", ")}. Use list_goals to find the ids.`);
+      const targets = await targetStandings(data, principal, tree, snapshots, now(), new Set(ids));
+      return compareGoals(ids, goalHealthView(health, tree, snapshots, now(), targets));
+    }, compareText),
   );
 
   server.registerTool(
@@ -81,7 +127,7 @@ export function registerAnalysisTools(
     {
       title: "Progress report",
       description:
-        "Trend over the last N weekly snapshots: change in the headline delivery metrics, and per goal how many weeks were on pace, behind pace or had readings. Goals most often behind come first.",
+        "Trend over the last N weekly snapshots: change in the headline delivery metrics, and per goal how many weeks were on track, behind target pace or had readings. Goals most often behind come first.",
       inputSchema: {
         weeks: z.number().int().min(2).max(52).default(8).describe("How many recent weeks to cover."),
       },

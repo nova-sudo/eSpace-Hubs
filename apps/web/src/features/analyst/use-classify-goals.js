@@ -24,7 +24,6 @@ import {
   getClassifyRunState,
   startClassifyRun,
   abortClassifyRun,
-  resetClassifyRun,
   commitSpec,
   commitAllPending,
   discardSpec,
@@ -138,7 +137,6 @@ export function useClassifyGoals() {
     inProgress: s.phase === CLASSIFY_PHASES.RUNNING,
     start,
     abort: abortClassifyRun,
-    reset: resetClassifyRun,
     // Review/edit surface — module functions, referentially stable.
     pendingSpecs: s.pendingSpecs,
     pendingCount: Object.keys(s.pendingSpecs).length,

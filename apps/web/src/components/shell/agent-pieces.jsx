@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Flown, Loader, PieceCard, PieceNote } from "@/components/ui";
 import { AgentNotes, CardPiece } from "@/features/agent";
-import { piecesElsewhere, setNotesRenderer, setPieceRenderer } from "@/lib/arrangement";
+import { firstOfAnswer, piecesElsewhere, setNotesRenderer, setPieceRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 
 const loading = (source) =>
@@ -93,7 +93,7 @@ export function TopPieces({ arrangement, showing }) {
   const before = useRef("");
   const tall = useRef(0);
   const { focus, actions, pieces } = arrangement;
-  const last = showing ? (piecesElsewhere(arrangement).at(-1)?.key ?? "") : "";
+  const last = showing ? (firstOfAnswer(arrangement) ?? "") : "";
   const what = showing ? JSON.stringify([focus, actions, pieces.map((p) => p.key)]) : "";
   useLayoutEffect(() => {
     const was = before.current;

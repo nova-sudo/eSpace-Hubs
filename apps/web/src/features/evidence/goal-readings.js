@@ -26,9 +26,7 @@ import {
   firstPassRatePct,
   linkagePct,
   medianTurnaroundDays,
-  useCombinedEventsSince,
   useCombinedMergedSince,
-  useJiraTickets,
   useLiveStatus,
 } from "@/features/integrations";
 
@@ -80,8 +78,14 @@ import {
   computeCompliance,
   composedCycleBounds,
   currentPeriodKey,
+  isScorecard,
+  missingConnection,
   readInputs,
+  scorecardParts,
+  scorecardStatus,
   useAllGoalInputs,
+  useConnectedProviders,
+  withConnection,
 } from "@/features/goal-inputs";
 import {
   beforeAfterDirection,
@@ -89,8 +93,9 @@ import {
   useSnapshots,
 } from "@/features/snapshots";
 import { isContextComplete, readContextFor, useAllGoalContext } from "@/features/goal-context";
-import { isGoalReady, metricNeedsJiraTickets } from "@/features/goal-widgets";
+import { isGoalReady } from "@/features/goal-widgets";
 import {
+  goalTarget,
   readGoalLiveReading,
   subscribeGoalLiveReadings,
   getGoalLiveReadingsSnapshot,
@@ -108,7 +113,10 @@ import {
   getManagerVerdictsServerSnapshot,
 } from "@/features/goal-tiers";
 import { readLocks, useGoalLocks } from "@/features/goal-locks";
+import { thisPeriodText } from "@/features/review-packet";
 import { extractEvidenceItems, distinctDays } from "./goal-evidence";
+import { gapReading } from "./reading-gap";
+import { savedReading } from "./saved-reading";
 import { startOfYearIso, startOfYearMs } from "@/lib/date";
 import {
   inferIncidentMode,
@@ -167,17 +175,8 @@ export function useGoalReadings() {
           ? "pending"
           : "none";
   const mrsReason = mrsState === "error" ? mergedLive.provider : null;
-  const { data: events } = useCombinedEventsSince(since);
-  // Only the ticket-cycle reading reads the Jira issue list — don't spend a
-  // Jira call on every Evidence load for users with no such goal (the same
-  // gate useDataSource applies).
-  const needsJira = useMemo(() => {
-    const list = specs instanceof Map ? [...specs.values()] : Object.values(specs || {});
-    return list.some(
-      (sp) => sp?.widget === SPEC_KINDS.TICKET_CYCLE || metricNeedsJiraTickets(sp?.source?.metric),
-    );
-  }, [specs]);
-  const { data: jira } = useJiraTickets(needsJira);
+  // Null until the list has loaded (or failed to): nothing is claimed then.
+  const connected = useConnectedProviders();
   const { snapshots } = useSnapshots();
   // Subscribe to the API-direct inputs + context stores. The memo below
   // reads readInputs() and readContextFor() synchronously, so it must
@@ -232,15 +231,13 @@ export function useGoalReadings() {
     const mrs = (merged || []).filter(
       (m) => m.merged_at && new Date(m.merged_at).getTime() >= yearStart,
     );
-    const tickets = Array.isArray(jira?.issues) ? jira.issues : [];
 
     const ctxBase = {
       specs,
       mrs,
       mrsState,
       mrsReason,
-      events,
-      tickets,
+      connected,
       allInputs,
       allLocks: readLocks(),
       snapshots,
@@ -258,7 +255,7 @@ export function useGoalReadings() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals, specs, merged, mrsState, mrsReason, events, jira, snapshots, inputsTick, contextTick, liveTick, tiersTick, managerTick, locksTick]);
+  }, [goals, specs, merged, mrsState, mrsReason, connected, snapshots, inputsTick, contextTick, liveTick, tiersTick, managerTick, locksTick]);
 }
 
 /** Locked window keys for one goal, from the flat goal-locks map
@@ -280,7 +277,9 @@ function pushReading(out, goal, level, ctx) {
   // read for cadence-window goals. Threaded into the per-widget reader
   // so it can prefer compliance over a single in-window snapshot.
   const compliance = goalCompliance(ctx.snapshots || [], goal.id);
-  const ctxWithCompliance = { ...ctx, compliance };
+  const ready = isGoalReady(spec, isContextComplete(spec));
+  const missing = missingConnection(spec, ctx.connected);
+  const ctxWithCompliance = { ...ctx, compliance, ready, missing };
   const row = {
     goal,
     spec,
@@ -316,16 +315,30 @@ function pushReading(out, goal, level, ctx) {
     // board, the preview, the export and the frozen packet can't disagree
     // with the rest of the app.
     const graded = row.verdict && !row.verdict.awaiting && !row.verdict.pendingSetup;
-    const status = withLogged(
-      sharedStatusFor(
-        spec,
-        entries,
-        graded ? row.verdict.tier ?? null : null,
-        ctx.allLocks,
-        goal.id,
-      ),
-      { spec, entries },
+    const tier = graded ? row.verdict.tier ?? null : null;
+    const status = withConnection(
+      isScorecard(spec) && ready
+        ? scorecardStatus(
+            scorecardParts(spec, goal.id, {
+              readEntries: (id) => ctx.allInputs?.[id],
+              lockedKeysFor: (id) => lockedKeysForGoal(ctx.allLocks, id),
+            }),
+            { tier },
+          )
+        : withLogged(sharedStatusFor(spec, entries, tier, ctx.allLocks, goal.id, ready), { spec, entries }),
+      missing,
     );
+    // The second fact: where the number stands. With its tool not connected
+    // there is no number now, and a saved one isn't judged as if it were.
+    row.target = isNotRead(missing)
+      ? null
+      : goalTarget({
+          spec,
+          entries,
+          live: missing ? null : readGoalLiveReading(goal.id),
+          snapshot: latestSnapshotReading(ctx.snapshots, goal.id),
+          dueDate: goal.dueDate,
+        });
     row.status = status;
     row.reading = {
       ...(row.reading || { value: "—" }),
@@ -349,8 +362,7 @@ function pushReading(out, goal, level, ctx) {
  * holds — spec readiness, auto-vs-manual, the cadence windows with the
  * goal's settle locks, and the DISPLAYED tier.
  */
-function sharedStatusFor(spec, entries, tier, allLocks, goalId) {
-  const ready = isGoalReady(spec, isContextComplete(spec));
+function sharedStatusFor(spec, entries, tier, allLocks, goalId, ready) {
   const auto =
     SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO &&
     spec?.kind !== SPEC_VARIANTS.HYBRID;
@@ -400,13 +412,19 @@ function readingFromCompliance(spec, ctx) {
 
 /* ──────────────────────── pure summarizer ──────────────────────── */
 
+/** Is nothing reading the goal's number? (A scorecard with one lost part still has some.) */
+const isNotRead = (missing) => Boolean(missing && !missing.partial);
+
+const isAutoKind = (spec) =>
+  SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO && spec?.widget !== SPEC_KINDS.SCORECARD;
+
 /**
  * Deterministic, render-free summary of one goal. Looks at the spec's
  * widget kind and computes the headline figure + a coarse status tone.
  *
  * @param {object} spec  GoalSpec from `goal-specs`
  * @param {object} goal  L1 or L2 from `goals-store`
- * @param {object} ctx   { mrs, events, tickets, allInputs }
+ * @param {object} ctx   { mrs, allInputs, compliance, ready, missing }
  */
 export function summarizeGoal(spec, goal, ctx) {
   // Delegated wins over everything — the user explicitly handed off
@@ -430,6 +448,15 @@ export function summarizeGoal(spec, goal, ctx) {
     };
   }
 
+  // Nothing reads this number now: the last one saved, dated, or why there is
+  // none. Never a 0.
+  const off = isNotRead(ctx.missing);
+  if (off || (ctx.ready === false && isAutoKind(spec))) {
+    const saved = off ? savedReading({ spec, goalId: goal.id, snapshots: ctx.snapshots, missing: ctx.missing }) : readingFromCompliance(spec, ctx);
+    if (saved) return { statusTone: TONES.MUTED, statusLabel: "not measured", ...saved };
+    return { ...gapReading(ctx), statusTone: TONES.MUTED, statusLabel: "not measured" };
+  }
+
   switch (spec.widget) {
     case SPEC_KINDS.MERGED_COUNT:
       return readMergedCount(spec, ctx);
@@ -439,8 +466,6 @@ export function summarizeGoal(spec, goal, ctx) {
       return readTurnaround(spec, ctx);
     case SPEC_KINDS.LINKAGE:
       return readLinkage(spec, ctx);
-    case SPEC_KINDS.TICKET_CYCLE:
-      return readTicketCycle(spec, ctx);
     case SPEC_KINDS.CODE_RUBRIC:
       return readCodeRubric(spec, goal, ctx);
     case SPEC_KINDS.COUNTER:
@@ -466,9 +491,10 @@ export function summarizeGoal(spec, goal, ctx) {
     // Phase D3: CI/CD widgets. No live build-events in the evidence
     // ctx (the resolver doesn't fetch Jenkins / GH Actions), so we
     // prefer snapshot compliance when available and otherwise
-    // surface a "needs scope / tracked via dashboard" placeholder.
+    // say it hasn't been read yet.
     // The PR-share kinds publish the same way and used to fall through to
     // "unknown" here, so a review packet showed them as a bare dash.
+    case SPEC_KINDS.TICKET_CYCLE:
     case SPEC_KINDS.ASSISTED_SHARE:
     case SPEC_KINDS.LABEL_SHARE:
     case SPEC_KINDS.TICKET_TYPE_SHARE:
@@ -534,15 +560,6 @@ function readLinkage(spec, ctx) {
   if (!result) return empty();
   const pct = result.pct ?? 0;
   return withTarget(pct, spec.source?.target, `${pct}% linked`);
-}
-
-function readTicketCycle(_spec, { tickets }) {
-  if (!tickets.length) return empty();
-  return {
-    value: `${tickets.length} tickets`,
-    statusTone: TONES.MUTED,
-    statusLabel: "preview",
-  };
 }
 
 function readCodeRubric(spec, goal, _ctx) {
@@ -666,18 +683,13 @@ function readCounter(spec, goal, { allInputs }) {
           ? "drifting"
           : "below";
     return {
-      value: `${compliance.pct}% · ${compliance.metWindows} of ${compliance.totalWindows} ${noun} at target · Σ ${total} ${unit || "logged"}`,
+      value: `${compliance.pct}% · ${compliance.metWindows} of ${compliance.totalWindows} ${noun} at target · ${total} ${unit || "logged"} in total`,
       statusTone: tone,
       statusLabel: label,
     };
   }
 
-  return withTarget(
-    total,
-    spec.manual?.target,
-    `${total} ${unit || "logged"}`,
-    { suffix: ` (${cadence})` },
-  );
+  return withTarget(total, spec.manual?.target, `${total} ${unit || "logged"}`);
 }
 
 function readScale(_spec, goal, { allInputs }) {
@@ -794,7 +806,7 @@ function readIncidentLog(spec, goal, { allInputs }) {
   const target = spec.manual?.target;
   const unit = spec.manual?.unit || "minutes";
   const period = target?.period || spec.manual?.cadence;
-  const periodSuffix = period ? ` / ${period}` : "";
+  const periodSuffix = thisPeriodText(period) ? ` ${thisPeriodText(period)}` : "";
   const isCountMode = inferIncidentMode(unit) === "count";
   // Window to the current cadence period so the reading matches the widget
   // (which resets its budget/rate each period).
@@ -813,7 +825,7 @@ function readIncidentLog(spec, goal, { allInputs }) {
       const d = Number(e?.value?.downtime);
       return Number.isFinite(d) ? s + d : s;
     }, 0);
-    const summary = `${defects.length} incidents · Σ ${totalDowntime} ${unit}`;
+    const summary = `${defects.length} ${defects.length === 1 ? "incident" : "incidents"} · ${totalDowntime} ${unit}`;
     if (!budgeted) {
       return { value: summary, statusTone: TONES.ACCENT, statusLabel: "tracked" };
     }
@@ -834,7 +846,7 @@ function readIncidentLog(spec, goal, { allInputs }) {
     const clean = defects.length === 0;
     const documented = clean || (s.fullyDocumented && s.preventiveOpen === 0);
     return {
-      value: `${rate}% defect rate · ${defects.length}/${deliverables}${periodSuffix}`,
+      value: `${rate}% defect rate · ${defects.length} of ${deliverables}${periodSuffix}`,
       statusTone: documented ? TONES.OK : TONES.ACCENT,
       statusLabel: clean ? "no defects" : documented ? "documented" : "tracked",
     };
@@ -878,24 +890,18 @@ function readRecurringMilestone(_spec, goal, { allInputs }) {
  * The evidence resolver doesn't fetch build events (no Jenkins /
  * GH Actions wiring here — that's the dashboard's job). So we try
  * snapshot-stream compliance first (captured by the dashboard
- * snapshotter when goal readings are taken) and otherwise show a
- * "tracked on dashboard" placeholder rather than a blank "—". The
- * value still appears in exports, just without a numeric headline.
+ * snapshotter when goal readings are taken) and otherwise say there is
+ * no reading yet.
  */
 function readCiCdFromCompliance(spec, ctx) {
   const live = fromLiveReading(spec);
   if (live) return live;
   const fromCompliance = readingFromCompliance(spec, ctx);
   if (fromCompliance) return fromCompliance;
-  // Audit #238 ("secret ritual"): live-only widgets publish their number
-  // when their Goals-page widget mounts, cached per device. A fresh
-  // device deep-linking straight to /evidence used to export a mute
-  // placeholder with no explanation — say HOW to get the number instead.
-  return {
-    value: "No reading on this device",
-    statusTone: TONES.WARN,
-    statusLabel: "open Goals, then export",
-  };
+  // The number is worked out by the goal's own page and kept in this browser;
+  // it hasn't been opened here yet. The page says so and links to it.
+  if (!ctx.connected) return { value: "Still loading", statusTone: TONES.MUTED, statusLabel: "loading", pending: true };
+  return { ...gapReading({ missing: null, ready: true }), statusTone: TONES.MUTED, statusLabel: "not read" };
 }
 
 /**

@@ -84,7 +84,7 @@ export function LeadTimeWidget({
             skeleton="w-[3.5ch]"
             after={
               <>
-                <span className="text-[13px] text-muted-fg">median</span>
+                {medianMin != null ? <span className="text-[13px] text-muted-fg">median</span> : null}
                 {hit != null ? (
                   <Badge tone={hit ? "mint" : "peach"} className="ml-auto">
                     {hit ? "On target" : "Above target"}
@@ -107,9 +107,11 @@ export function LeadTimeWidget({
               </div>
             </>
           ) : null}
-          <Label>
-            n = {n} successful build{n === 1 ? "" : "s"} in window
-          </Label>
+          {n > 0 ? (
+            <Label>
+              {n} successful build{n === 1 ? "" : "s"} {windowLabel}
+            </Label>
+          ) : null}
         </div>
       )}
     </WidgetShell>

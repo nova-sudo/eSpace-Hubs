@@ -25,7 +25,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { Button, Badge, Card, Field, Label, Select } from "@/components/ui";
+import { Button, Badge, Card, Field, Label, Select, useConfirm } from "@/components/ui";
 import {
   SPEC_VARIANTS,
   ALL_SPEC_KINDS,
@@ -171,28 +171,30 @@ export function ReviewPane({
   );
 
   const [bulkError, setBulkError] = useState(null);
+  const { confirm, confirmDialog } = useConfirm();
   const pendingEntries = Object.entries(pendingSpecs);
 
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : (word.endsWith("y") ? "" : "s")}`;
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
     setBulkError(null);
     // Say what saving deletes BEFORE it deletes it. Only shape-changing
     // proposals wipe history, so the count is exact, not a scare.
     const impact = pendingCommitImpactAll?.() || { entries: 0, goals: 0 };
     if (
       impact.entries > 0 &&
-      typeof window !== "undefined" &&
-      !window.confirm(
-        `Saving all replaces the tracker on ${plural(impact.goals, "goal")} and deletes ${impact.entries} logged ${impact.entries === 1 ? "entry" : "entries"}. Continue?`,
-      )
+      !(await confirm({
+        title: "Save all and delete what was logged?",
+        body: `This replaces the tracker on ${plural(impact.goals, "goal")} and deletes ${impact.entries} logged ${impact.entries === 1 ? "entry" : "entries"}.`,
+        confirmLabel: "Save all",
+      }))
     ) {
       return;
     }
     const { saved, failed: rejectedSpecs } = commitAllPending();
     if (rejectedSpecs.length > 0) {
       setBulkError(
-        `${saved} saved, ${rejectedSpecs.length} rejected by validator. ` +
+        `${saved} saved, ${rejectedSpecs.length} couldn't be saved. ` +
           `Fix or skip the highlighted goals.`,
       );
     } else if (saved > 0) {
@@ -203,20 +205,19 @@ export function ReviewPane({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {confirmDialog}
       <BulkStrip
         pendingCount={pendingEntries.length}
         failedCount={failed.length}
         bulkError={bulkError}
         onSaveAll={handleSaveAll}
-        onDiscardAll={() => {
-          if (
-            typeof window !== "undefined" &&
-            !window.confirm(
-              `Discard all ${pendingEntries.length} proposal${pendingEntries.length === 1 ? "" : "s"}? You'd need to run the analysis again to get them back.`,
-            )
-          ) {
-            return;
-          }
+        onDiscardAll={async () => {
+          const yes = await confirm({
+            title: `Discard ${pendingEntries.length === 1 ? "this proposal" : `all ${pendingEntries.length} proposals`}?`,
+            body: "You'd need to run the analysis again to get them back.",
+            confirmLabel: "Discard",
+          });
+          if (!yes) return;
           setBulkError(null);
           discardAllPending();
         }}
@@ -238,21 +239,22 @@ export function ReviewPane({
             labelOptions={labelOptions}
             ticketTypeOptions={ticketTypeOptions}
             impact={pendingCommitImpact?.(goalId) || null}
-            onSave={() => {
+            onSave={async () => {
               const impact = pendingCommitImpact?.(goalId);
               if (
                 impact?.wipes &&
-                typeof window !== "undefined" &&
-                !window.confirm(
-                  `This replaces the tracker and deletes ${impact.entries} logged ${impact.entries === 1 ? "entry" : "entries"}. Continue?`,
-                )
+                !(await confirm({
+                  title: "Replace this tracker?",
+                  body: `Saving deletes ${impact.entries} logged ${impact.entries === 1 ? "entry" : "entries"}.`,
+                  confirmLabel: "Replace and delete",
+                }))
               ) {
                 return;
               }
               const result = commitSpec(goalId);
               if (!result.ok) {
                 setBulkError(
-                  `Validator rejected ${goalId.slice(-4)}: ${result.errors?.join(
+                  `Couldn't save “${goalsById.get(goalId)?.title || spec.title || "this goal"}”: ${result.errors?.join(
                     "; ",
                   )}`,
                 );
@@ -667,7 +669,7 @@ function PendingCard({
             Can't track this
           </Button>
         ) : null}
-        <Button variant="danger" size="sm" onClick={onSkip}>
+        <Button variant="soft" size="sm" onClick={onSkip}>
           Skip
         </Button>
         <Button variant="ink" size="sm" onClick={onSave}>
@@ -697,7 +699,7 @@ function FieldDropdown({ label, value, onChange, options }) {
 function FailedStrip({ failed, goalsById, onRetry }) {
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-lg)] bg-peach px-3.5 py-3 text-peach-ink">
-      <span className="text-[12px] font-semibold">Failed to classify ({failed.length})</span>
+      <span className="text-[12px] font-semibold">Couldn't set up ({failed.length})</span>
       {failed.map((f) => (
         <div key={f.goalId} className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">

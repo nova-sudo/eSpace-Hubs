@@ -43,6 +43,7 @@ export function ItemEvidence({ value, onSave, variant = "light" }) {
       <div className="flex items-center gap-1.5">
         <input
           autoFocus
+          aria-label="Evidence"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {

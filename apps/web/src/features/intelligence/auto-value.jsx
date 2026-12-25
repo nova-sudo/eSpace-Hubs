@@ -16,6 +16,7 @@
 
 import { useSyncExternalStore } from "react";
 import { LiveValue } from "@/components/ui";
+import { hasOwnNumber, unitOf } from "@/features/goal-inputs";
 import { useDataSource, useSourceLiveStatus } from "@/features/goal-widgets";
 import {
   getGoalLiveReadingsServerSnapshot,
@@ -90,13 +91,15 @@ function emptyLabelFor(metric, data) {
  *
  * @param {object|null} spec  pass null for a non-AUTO goal; the hook still
  *        runs (hook order) but short-circuits.
+ * @param {object|null} [reading]  the goal's latest snapshot reading: the last
+ *        resort, and the number the goals map shows (`fromSnapshot`)
  * @returns {{ supported: boolean, isLoading: boolean, value: number|null,
  *             unit: string, target: object|null, lastKnown: boolean,
  *             status: object }}
  *        `supported` is false when the metric has no mapped headline.
  *        `isLoading` is true only when there is nothing at all to show.
  */
-export function useAutoHeadline(spec) {
+export function useAutoHeadline(spec, reading = null) {
   const source = spec?.source || null;
   // Hook must run every render — useDataSource short-circuits to
   // { data: null } when source/metric is missing, so calling it with a
@@ -113,6 +116,7 @@ export function useAutoHeadline(spec) {
   let unit = "";
   let lastKnown = false;
   let notFinal = false;
+  let fromSnapshot = false;
   if (mapper) {
     const live = mapper(ds.data);
     unit = live.unit || "";
@@ -133,6 +137,14 @@ export function useAutoHeadline(spec) {
       }
     }
   }
+  // Lead times are frozen in a unit of their own, so they don't fall back.
+  const frozen = Number(reading?.cumulative ?? reading?.weekContribution ?? NaN);
+  if (mapper && value == null && Number.isFinite(frozen) && hasOwnNumber(spec) && spec.widget !== "LEAD_TIME") {
+    value = round1(frozen);
+    unit = unit || unitOf(spec).trim();
+    lastKnown = true;
+    fromSnapshot = true;
+  }
   const status = useSourceLiveStatus(mapper ? source : null, ds, {
     hasValue: value != null,
     emptyLabel: emptyLabelFor(source?.metric, ds.data),
@@ -147,14 +159,15 @@ export function useAutoHeadline(spec) {
     unit,
     target: source.target || null,
     lastKnown,
+    fromSnapshot,
     notFinal,
     status,
   };
 }
 
 /** One goal's live number for a dense row; the unit word goes to the tooltip. */
-export function AutoGoalValue({ spec }) {
-  const { supported, value, unit, notFinal, status } = useAutoHeadline(spec);
+export function AutoGoalValue({ spec, reading }) {
+  const { supported, value, unit, fromSnapshot, notFinal, status } = useAutoHeadline(spec, reading);
   if (!supported) return <span className="text-muted-fg">—</span>;
   const short = value == null ? "" : unit && unit.length <= 2 ? `${value}${unit}` : String(value);
   return (
@@ -166,7 +179,7 @@ export function AutoGoalValue({ spec }) {
     >
       <span
         className="flex flex-col items-end leading-tight"
-        title={`${value} ${unit}`.trim() + (notFinal ? " so far. Some of the data could not be read." : "")}
+        title={`${value} ${unit}`.trim() + (fromSnapshot ? " in the last snapshot" : "") + (notFinal ? " so far. Some of the data could not be read." : "")}
       >
         {short}
         {notFinal ? <span className="text-[11.5px] font-semibold text-lemon-text">not final</span> : null}

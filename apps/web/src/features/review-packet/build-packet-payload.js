@@ -14,6 +14,7 @@
  */
 
 import { isSingleRecordWidget, resolveLadders, specCadence } from "@/features/goal-specs";
+import { targetText } from "./target-text";
 
 /** Serialised-JSON cap on the whole payload (API: MAX_PAYLOAD_CHARS). */
 export const MAX_PAYLOAD_CHARS = 400_000;
@@ -22,9 +23,11 @@ export const MAX_GOAL_ROWS = 500;
 const MAX_OBJECTIVES = 200;
 const MAX_WINDOWS = 60;
 const MAX_EVIDENCE = 200;
+const MAX_STARRED = 100;
 
 const TITLE = 1_000;
 const TEXT = 4_000;
+const SUMMARY = 20_000;
 const ID = 200;
 
 const TIERS = ["not_achieved", "achieved", "over_achieved", "role_model"];
@@ -73,15 +76,6 @@ function ladder(tiers) {
   };
 }
 
-/** A short "op value unit / period" target, when the spec states one. */
-function targetOf(spec) {
-  const t = spec?.source?.target ?? spec?.manual?.target ?? spec?.target ?? null;
-  if (!t || typeof t !== "object" || t.value == null) return null;
-  const unit = spec?.manual?.unit ? ` ${spec.manual.unit}` : "";
-  const period = t.period ? ` / ${t.period}` : "";
-  return clip(`${t.op ? `${t.op} ` : ""}${t.value}${unit}${period}`, TITLE);
-}
-
 /** A graded verdict (not awaiting / pending setup, known tier), else null. */
 function gradedVerdict(v) {
   if (!v || v.awaiting || v.pendingSetup || !isTier(v.tier)) return null;
@@ -126,8 +120,10 @@ function mapGoal(row, readers, windowsFor) {
     title: clipOr(goal.title, TITLE),
     kind: clipOr(spec?.widget, 100),
     cadence: isSingleRecordWidget(spec?.widget) ? null : clip(specCadence(spec), 100),
-    target: targetOf(spec),
-    reading: clip(reading?.value, TEXT),
+    target: clip(targetText(spec), TITLE),
+    reading: clip(reading?.lastKnown ? `${reading.value} · last known` : reading?.value, TEXT),
+    status: clip(reading?.status, 30),
+    targetResult: mapResult(row.target),
     statusLabel: clip(reading?.statusLabel, TEXT),
     statusReason: clip(reading?.statusReason, TEXT),
     tiers: ladder(ladders.final),
@@ -146,7 +142,24 @@ function mapGoal(row, readers, windowsFor) {
         : null,
     windows: mapWindows(windowsFor, goal.id, spec),
     evidence: mapEvidence(row.evidence),
+    // On screen only: a submit waits for it, and the API drops it.
+    ...(reading?.pending ? { pending: true } : {}),
   };
+}
+
+/** Where the number stands against the target: a fact of its own beside the status. */
+function mapResult(target) {
+  if (!target?.label) return null;
+  return { label: clipOr(target.label, 60), tone: clipOr(target.tone, 30), line: clip(target.line || null, 300) };
+}
+
+function mapStarred(starred) {
+  return (Array.isArray(starred) ? starred : []).slice(0, MAX_STARRED).map((s) => ({
+    ref: clipOr(s?.ref, 256),
+    title: clipOr(s?.title, TITLE),
+    date: clipOr(s?.date, 64),
+    impact: clipOr(s?.impact, TITLE).trim(),
+  }));
 }
 
 /* ─────────────────────────── size fitting ─────────────────────────── */
@@ -157,6 +170,7 @@ function fitToCap(payload) {
   const size = () => JSON.stringify(payload).length;
   if (size() <= MAX_PAYLOAD_CHARS) return payload;
   const goals = payload.objectives.flatMap((o) => o.goals);
+  payload.starred.forEach((s) => (s.impact = s.impact.slice(0, 300)));
   const steps = [
     (g) => (g.evidence = g.evidence.slice(0, 20)),
     (g) => (g.evidence = g.evidence.map((e) => ({ ...e, text: e.text.slice(0, 500) }))),
@@ -210,6 +224,8 @@ function shortenText(g, max) {
  * @param {object[]} input.goalReadings  `useGoalReadings()` rows
  * @param {{id,title,l1Title}[]} [input.untracked]
  * @param {{displayName?,level?,department?}} [input.submitter]
+ * @param {string} [input.summary]  the person's own words
+ * @param {object[]} [input.starred]  proof they picked: `{ ref, title, date, impact }`
  * @param {string} [input.rangeLabel]
  * @param {string|number|Date} [input.rangeStart]
  * @param {string|number|Date} [input.rangeEnd]
@@ -223,6 +239,8 @@ export function buildPacketPayload(input = {}, readers = NO_READERS) {
     goalReadings = [],
     untracked = [],
     submitter = {},
+    summary,
+    starred = [],
     rangeLabel,
     rangeStart,
     rangeEnd,
@@ -286,6 +304,8 @@ export function buildPacketPayload(input = {}, readers = NO_READERS) {
       level: clip(submitter?.level || null, 100),
       department: clip(submitter?.department || null, TITLE),
     },
+    summary: clip((typeof summary === "string" && summary.trim()) || null, SUMMARY),
+    starred: mapStarred(starred),
     objectives,
     untracked: untrackedOut,
     totals: { goals: tracked + untrackedOut.length, tracked, byTier },

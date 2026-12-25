@@ -30,6 +30,7 @@ import {
   syntheticAssignedL1,
 } from "../../lib/assigned-goals.js";
 import { listEvidenceFiles } from "../goal-evidence/files.js";
+import { scorecardPartIds } from "../manager/goal-health.js";
 import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
 import { loadCorrelation } from "../github-links/controller.js";
 import type { CorrelationGoal } from "../github-links/correlation.js";
@@ -72,6 +73,8 @@ export interface RawEntry {
   value: unknown;
   note: string | null;
   source: string;
+  /** Which goal id it is saved under: a scorecard's entries sit under its parts' ids. */
+  goalId?: string;
 }
 
 /** A file attached to a goal on the website. */
@@ -143,7 +146,7 @@ export interface McpData {
   goalDetail(p: DataOwner, goalId: string): Promise<GoalDetail>;
   /** Raw tracker spec for a goal (own or shared), or null. */
   goalSpec(p: DataOwner, goalId: string): Promise<Record<string, unknown> | null>;
-  /** A goal's logged entries, newest first (ts in epoch ms). */
+  /** A goal's logged entries, newest first (ts in epoch ms). A scorecard's are its parts' entries. */
   goalInputs(p: DataOwner, goalId: string, limit: number): Promise<RawEntry[]>;
   goalFiles(p: DataOwner, goalId: string): Promise<GoalFile[]>;
   /** The user's answers to a goal's context questions. */
@@ -201,8 +204,9 @@ export const mongoMcpData: McpData = {
   },
 
   async goalInputs(p, goalId, limit) {
+    const ids = [goalId, ...scorecardPartIds(await this.goalSpec(p, goalId), goalId)];
     const rows = await getGoalInputsCollection().then((c) =>
-      c.find({ ...scopeOf(p), goalId }).sort({ ts: -1, _id: -1 }).limit(limit).toArray(),
+      c.find({ ...scopeOf(p), goalId: { $in: ids } }).sort({ ts: -1, _id: -1 }).limit(limit).toArray(),
     );
     return rows.map((r) => ({
       id: r._id.toHexString(),
@@ -210,6 +214,7 @@ export const mongoMcpData: McpData = {
       value: r.value,
       note: r.note ?? null,
       source: r.source,
+      goalId: r.goalId,
     }));
   },
 

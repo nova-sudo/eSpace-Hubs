@@ -23,6 +23,8 @@ import { Suspense } from "react";
 import { SignInGate } from "@/features/auth";
 import { CompanionPairForm } from "@/features/companion";
 
+export const metadata = { title: "Pair the companion app" };
+
 export const dynamic = "force-dynamic";
 
 export default function CompanionPairPage() {

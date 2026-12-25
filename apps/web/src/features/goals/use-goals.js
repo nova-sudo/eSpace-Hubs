@@ -25,6 +25,7 @@ import {
   subscribeGoals,
   GOALS_SCHEMA_VERSION,
 } from "./goals-store";
+import { withoutDrafts } from "./goals-drafts";
 
 const SERVER_SNAPSHOT_KEY = JSON.stringify({
   loading: false,
@@ -34,6 +35,8 @@ const SERVER_SNAPSHOT_KEY = JSON.stringify({
   l1s: [],
   assigned: [],
   updatedAt: null,
+  draftIds: [],
+  saveState: "idle",
 });
 
 function getSnapshot() {
@@ -70,7 +73,7 @@ export function useGoals() {
 
   const goals = {
     schemaVersion: GOALS_SCHEMA_VERSION,
-    l1s: stateSnapshot.l1s,
+    l1s: withoutDrafts(stateSnapshot.l1s, stateSnapshot.draftIds),
   };
   // Own tree + the read-only "Shared goals" L1. Surfaces that RENDER and
   // FILL goals use this; anything that edits, weights, imports or
@@ -79,7 +82,7 @@ export function useGoals() {
   const assigned = Array.isArray(stateSnapshot.assigned) ? stateSnapshot.assigned : [];
   const allGoals = {
     schemaVersion: GOALS_SCHEMA_VERSION,
-    l1s: assigned.length ? [...stateSnapshot.l1s, ...assigned] : stateSnapshot.l1s,
+    l1s: assigned.length ? [...goals.l1s, ...assigned] : goals.l1s,
   };
 
   const totalL1 = goals.l1s.length;
@@ -91,6 +94,9 @@ export function useGoals() {
 
   return {
     goals,
+    // For the goals editor only: the tree with the untitled objectives and
+    // goals being written, which of them are, and where the last edit is.
+    editing: { l1s: stateSnapshot.l1s, draftIds: stateSnapshot.draftIds, saveState: stateSnapshot.saveState },
     assigned,
     allGoals,
     total: { l1s: totalL1, l2s: totalL2 },

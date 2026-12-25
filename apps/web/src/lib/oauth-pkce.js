@@ -154,7 +154,7 @@ export async function startGitHubOAuth({ clientId, returnTo } = {}) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
   if (!resolvedClientId) {
     throw new Error(
-      "GitHub OAuth not configured for this engagement (no githubClientId from /auth/me/engagement-config and no NEXT_PUBLIC_GITHUB_CLIENT_ID fallback).",
+      "Signing in with GitHub isn't set up for your team yet. Ask your admin to turn it on.",
     );
   }
 

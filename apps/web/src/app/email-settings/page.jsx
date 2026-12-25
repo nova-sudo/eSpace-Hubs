@@ -2,6 +2,8 @@
 
 import { EmailLinkRedirect } from "@/features/notifications";
 
+export const metadata = { title: "Email settings" };
+
 export const dynamic = "force-dynamic";
 
 export default function EmailSettingsPage() {

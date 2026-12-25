@@ -94,7 +94,7 @@ export function registerFormTools(
           .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
           .optional()
           .describe("With goal_id, for a reading: the day it is for. Defaults to today."),
-        include_on_pace: z.boolean().default(false).describe("Also include goals that are on pace."),
+        include_on_pace: z.boolean().default(false).describe("Also include goals that are up to date."),
         limit: z.number().int().min(1).max(20).default(8).describe("Most goals to include."),
       },
       annotations: OPENS,

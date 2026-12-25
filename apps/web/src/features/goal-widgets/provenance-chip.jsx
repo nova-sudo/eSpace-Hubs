@@ -18,23 +18,19 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { Badge, absoluteTime, asOfLabel, clockTime, relativeAgo } from "@/components/ui";
-import { refreshIntegrationData, useProviderActivity } from "@/features/integrations";
+import { CONNECT_PATH, useConnectedProviders } from "@/features/goal-inputs";
+import { useHubLink } from "@/features/hubs";
+import {
+  providersLabel,
+  refreshIntegrationData,
+  useProviderActivity,
+} from "@/features/integrations";
+import { isPartial, provenanceParts, readsNothing } from "./provenance-text";
 import { providersForSource } from "./use-source-live-status";
-
-const UNIT_WORDS = {
-  MRs: ["merged PR", "merged PRs"],
-  tickets: ["ticket", "tickets"],
-  builds: ["build", "builds"],
-  deploys: ["deploy", "deploys"],
-};
-
-/** Are rows missing from this number, rather than just out of its sight? */
-export function isPartial(provenance) {
-  return Boolean(provenance?.truncated && !provenance.complete);
-}
 
 /**
  * Same words as <LiveValue> for the same situation: "as of 10:42, updating…"
@@ -43,11 +39,29 @@ export function isPartial(provenance) {
  */
 export function ProvenanceChip({ provenance, source }) {
   const [busy, setBusy] = useState(false);
-  const activity = useProviderActivity(providersForSource(source));
+  const link = useHubLink();
+  const providers = providersForSource(source);
+  const activity = useProviderActivity(providers);
+  // Ticket types need Jira too, but the PRs they are read from come from the
+  // code hosts, so those decide whether anything can be read.
+  const hosts = providers.length > 1 ? providers.filter((id) => id !== "jira") : providers;
+  // Null until the list has loaded: "not connected" waits for the answer.
+  const known = useConnectedProviders();
+  const connected = !known || hosts.length === 0 || hosts.some((id) => known.has(id));
   if (!provenance) return null;
 
-  const { sample, unit, window, fetchedAt, error } = provenance;
+  const { fetchedAt, error } = provenance;
   const partial = isPartial(provenance);
+
+  if (readsNothing(provenance, { connected })) {
+    return (
+      <Link href={link(CONNECT_PATH)} className="inline-flex max-w-full rounded-full">
+        <Badge tone="neutral" className="max-w-full">
+          <span className="truncate">{providersLabel(hosts)} not connected</span>
+        </Badge>
+      </Link>
+    );
+  }
 
   async function handleRefresh() {
     if (busy) return;
@@ -62,20 +76,12 @@ export function ProvenanceChip({ provenance, source }) {
     }
   }
 
-  const limitedUntil = provenance.error && activity.rateLimitedUntil ? activity.rateLimitedUntil : null;
-  const parts = [];
-  if (sample == null) {
-    parts.push(error ? (limitedUntil ? "rate limited" : "no data") : "loading");
-  } else {
-    if (partial) parts.push("Partial data");
-    const words = UNIT_WORDS[unit] || [unit, unit];
-    parts.push([sample, sample === 1 ? words[0] : words[1]].filter((x) => x != null).join(" "));
-  }
-  if (window) parts.push(window);
-  if (activity.isRefreshing && sample != null) parts.push([asOfLabel(fetchedAt), "updating…"].filter(Boolean).join(", "));
-  else if (limitedUntil) parts.push(`rate limited until ${clockTime(limitedUntil)}`);
-  else if (error) parts.push("last refresh failed");
-  else if (fetchedAt) parts.push(`updated ${relativeAgo(fetchedAt)}`);
+  const parts = provenanceParts(provenance, {
+    refreshing: activity.isRefreshing,
+    asOf: asOfLabel(fetchedAt),
+    updated: fetchedAt ? relativeAgo(fetchedAt) : null,
+    limitedUntil: error && activity.rateLimitedUntil ? clockTime(activity.rateLimitedUntil) : null,
+  });
 
   const tooltip = [
     fetchedAt ? `Fetched ${absoluteTime(fetchedAt)}.` : null,

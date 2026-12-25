@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
+import { pageName, titled } from "./page-names.js";
 import { dockHas, dockMoment, escapeStep, barLabel, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
@@ -8,16 +9,27 @@ const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snaps
 const MANAGER = ["home", "dashboard", "delegated", "approvals", "tierpolicies", "sharedgoals", "settings"];
 const slots = (list) => list.map((p) => p.slot);
 
-test("the dev bar has four icons; every other page but Reviews is in the menu", () => {
+test("the dev bar has the five everyday pages; every other page but Reviews is in the menu", () => {
   const { bar, menu } = agentNavFor(pages("dev", DEV, "plan"), "dev");
-  assert.deepEqual(slots(bar), ["home", "plan", "evidence", "snapshots"]);
-  assert.deepEqual(slots(menu), ["dashboard", "goals", "sharedgoals", "settings"]);
+  assert.deepEqual(slots(bar), ["home", "goals", "plan", "evidence", "snapshots"]);
+  assert.deepEqual(slots(menu), ["snapshots", "dashboard", "sharedgoals", "settings"]);
   assert.deepEqual(slots(bar.filter((p) => p.active)), ["plan"]);
 });
 
-test("a goal's own page keeps Home lit", () => {
-  const { bar } = agentNavFor(pages("dev", DEV, "goals"), "dev");
-  assert.deepEqual(slots(bar.filter((p) => p.active)), ["home"]);
+test("the bar says where you are, also on a page that has no icon in it", () => {
+  for (const page of DEV) {
+    const { bar } = agentNavFor(pages("dev", DEV, page), "dev");
+    assert.deepEqual(slots(bar.filter((p) => p.active)), [page]);
+  }
+  const { bar, menu } = agentNavFor(pages("dev", [...DEV, "notifications"], "notifications"), "dev");
+  assert.equal(bar.at(-1).slot, "notifications");
+  assert.equal(slots(menu).includes("notifications"), false, "the bell is its place");
+});
+
+test("every page has one name, whichever hub or tab says it", async () => {
+  assert.equal(pageName("dashboard", "dev"), "Overview");
+  assert.equal(pageName("dashboard", "manager"), "Team");
+  assert.deepEqual(await titled("plan")({ params: Promise.resolve({ hub: "dev" }) }), { title: "Plan" });
 });
 
 test("no manager page is lost, and what folds on a phone is also in the menu", () => {

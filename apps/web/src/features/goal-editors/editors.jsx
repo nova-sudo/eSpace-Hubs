@@ -5,7 +5,7 @@
  *
  * Each editor renders the "what did you do for this goal THIS week"
  * input shape, scoped to the active week's [start, end) window. Writes
- * go through `useGoalInputs().append(value, note, ts)` with `ts` set
+ * go through `useSaveEntry().save(value, { ts })` with `ts` set
  * to the mid-week timestamp of the active week — so re-runs of the
  * snapshot capture bucket the entry under the right `cadenceWindow`.
  *
@@ -17,7 +17,7 @@
  *   - CounterEditor          (number; sum of entries this week)
  *   - ScaleEditor            (1–5 pills; latest entry this week)
  *   - MilestoneEditor        (checklist; latest checklist snapshot)
- *   - DateLogEditor          (count + add today; entries this week)
+ *   - DateLogEditor          (count + add a day of this week)
  *   - FreeTextEditor         (textarea note for this week)
  *   - BeforeAfterEditor      (baseline + current pair)
  *
@@ -30,55 +30,26 @@
 import { recurringPeriodKey } from "@espace-devhub/shared/goal-specs";
 import { opLabel } from "@/lib/fmt";
 import { useMemo, useRef, useState } from "react";
-import { Minus, Plus, Check, X, ArrowRight } from "lucide-react";
-import { toast } from "sonner";
-import { Select, Input, Button, Label, Badge, ItemEvidence } from "@/components/ui";
+import { Minus, Plus, Check, ArrowRight } from "lucide-react";
+import { Select, Input, Button, Field, Label, Badge, ItemEvidence } from "@/components/ui";
 import { thisPeriod, useGoalInputs } from "@/features/goal-inputs";
 import { useGoalContext, resolveMilestoneItems } from "@/features/goal-context";
 import { useTierFillFeedback } from "@/features/goal-tiers";
 import { midWeekTs } from "@/lib/date";
 import { cn } from "@/lib/cn";
 import { useDraftFlush } from "./draft-flush-context.jsx";
-
-/**
- * A local draft seeded from the saved value — and RE-seeded when that saved
- * value changes underneath an untouched draft (entries landing after the
- * panel opened, another tab saving). Without this an editor mounted before
- * its window's note loaded held "" as a dirty draft, and the host's Save
- * flush overwrote the real note with an empty one. A draft the user has
- * edited is never replaced. `keyOf` turns an object seed into a comparable
- * value (default: identity).
- */
-function useSeededDraft(initial, keyOf = (v) => v) {
-  const [draft, setDraft] = useState(initial);
-  const [seed, setSeed] = useState(initial);
-  if (keyOf(initial) !== keyOf(seed)) {
-    // Adjusting state during render (React's documented pattern for
-    // "reset when a prop changes") — no extra commit with the stale draft.
-    setSeed(initial);
-    if (keyOf(draft) === keyOf(seed)) setDraft(initial);
-  }
-  return [draft, setDraft];
-}
-
-/**
- * Surface a rejected append. `append` validates synchronously and returns
- * `{ ok, errors }`; a silent `false` used to look like a save.
- */
-function reportAppend(res, what = "entry") {
-  if (res && res.ok === false) {
-    toast.error(`Couldn't log this ${what}`, {
-      description: (res.errors || []).join(", ") || "Invalid value.",
-    });
-    return false;
-  }
-  return true;
-}
+import { useStoredDraft, windowSlot } from "./use-stored-draft";
+import { savedEntries, useSaveEntry } from "./use-save-entry";
+import { SavedNote } from "./saved-note";
+import { RemoveButton, canRemoveEntries, useRemoval } from "./remove-entry";
+import { dayEntry, dayOfEntry, todayDay, tsAfter } from "./entry-day";
 
 /* ─────────────────────── Counter ─────────────────────── */
 
 export function CounterEditor({ goal, spec, weekStart, weekEnd, activeLabel, writeTs, periodWord }) {
-  const { entries, append, remove } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note } = useSaveEntry(goal?.id);
+  const { fallbackRef, removeEntry } = useRemoval(goal?.id);
   const { captureBefore, settleAfter } = useTierFillFeedback(goal?.id);
   const inWindow = useMemo(
     () => numericEntriesInWindow(entries, weekStart, weekEnd),
@@ -97,7 +68,7 @@ export function CounterEditor({ goal, spec, weekStart, weekEnd, activeLabel, wri
     // F9 G1.1 — explicit-fill bracket: rapid +1 bursts collapse to one
     // re-grade via the orchestrator's trailing debounce.
     captureBefore();
-    reportAppend(append(delta, undefined, ts), "count");
+    void save(delta, { ts, saved: `Saved · ${delta} added` });
     settleAfter();
   };
 
@@ -108,12 +79,12 @@ export function CounterEditor({ goal, spec, weekStart, weekEnd, activeLabel, wri
     const last = inWindow[inWindow.length - 1];
     if (!last) return;
     captureBefore();
-    remove(last);
+    removeEntry(last, `+${formatNumber(Number(last.value))}`);
     settleAfter();
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <span className="text-[11.5px] text-muted-fg">
         {activeLabel ? `${activeLabel}:` : `${capitalizeFirst(thisPeriod(periodWord))}:`}
       </span>
@@ -127,16 +98,17 @@ export function CounterEditor({ goal, spec, weekStart, weekEnd, activeLabel, wri
         onClick={undoLast}
         aria-label={`Remove the last entry logged ${thisPeriod(periodWord)}`}
         title={inWindow.length ? "Remove the last entry logged here" : "Nothing logged here yet"}
-        disabled={inWindow.length === 0}
+        disabled={inWindow.length === 0 || !canRemoveEntries(goal?.id)}
       >
         <Minus size={12} />
       </StepButton>
-      <StepButton onClick={() => add(+1)} aria-label="Add 1" primary>
+      <StepButton ref={fallbackRef} onClick={() => add(+1)} aria-label="Add 1" primary>
         <Plus size={12} />
       </StepButton>
       <StepButton onClick={() => add(+5)} aria-label="Add 5">
         +5
       </StepButton>
+      <SavedNote note={note} />
     </div>
   );
 }
@@ -146,25 +118,26 @@ export function CounterEditor({ goal, spec, weekStart, weekEnd, activeLabel, wri
 const SCALE_ANCHORS = { 1: "lowest", 5: "highest" };
 
 export function ScaleEditor({ goal, weekStart, weekEnd, activeLabel, writeTs, periodWord }) {
-  const { entries, append } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note } = useSaveEntry(goal?.id);
   const { captureBefore, settleAfter } = useTierFillFeedback(goal?.id);
-  const currentValue = useMemo(() => {
+  const latest = useMemo(() => {
     const inWindow = entries.filter(
       (e) =>
         e.ts >= weekStart.getTime() &&
         e.ts < weekEnd.getTime() &&
         Number.isFinite(Number(e.value)),
     );
-    const latest = inWindow[inWindow.length - 1];
-    return latest ? Number(latest.value) : null;
+    return inWindow[inWindow.length - 1] ?? null;
   }, [entries, weekStart, weekEnd]);
+  const currentValue = latest ? Number(latest.value) : null;
 
   const pick = (n) => {
     const ts = writeTs ?? midWeekTs(activeLabel);
     if (ts == null) return;
     // F9 G1.1 — explicit-fill bracket.
     captureBefore();
-    reportAppend(append(n, undefined, ts), "rating");
+    void save(n, { ts: tsAfter(ts, latest), saved: `Saved · ${n} of 5` });
     settleAfter();
   };
 
@@ -192,6 +165,7 @@ export function ScaleEditor({ goal, weekStart, weekEnd, activeLabel, writeTs, pe
           {n}
         </button>
       ))}
+      <SavedNote note={note} className="ml-1.5" />
     </div>
   );
 }
@@ -199,24 +173,26 @@ export function ScaleEditor({ goal, weekStart, weekEnd, activeLabel, writeTs, pe
 /* ─────────────────────── Milestone (checklist) ─────────────────────── */
 
 export function MilestoneEditor({ goal, spec, weekStart, weekEnd, activeLabel, writeTs, periodWord }) {
-  const { entries, append } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note } = useSaveEntry(goal?.id);
   const { answers: contextAnswers } = useGoalContext(goal?.id);
   // Resolve the SAME way the Goals-page MilestoneWidget does (shared resolver:
   // edited entry → context answers → AI seed) so the two surfaces never show
   // different lists. We bound to this week's snapshot for historical accuracy;
   // for the live (current) week the latest entry is the same one Goals reads.
-  const items = useMemo(() => {
-    const upToWeek = entries.filter((e) => e.ts <= weekEnd.getTime());
-    const latest = upToWeek[upToWeek.length - 1];
-    return resolveMilestoneItems(latest?.value?.items, spec, contextAnswers, {
-      reseedOnEmpty: true,
-    });
-  }, [entries, weekEnd, spec, contextAnswers]);
+  const latest = useMemo(
+    () => entries.filter((e) => e.ts <= weekEnd.getTime()).at(-1),
+    [entries, weekEnd],
+  );
+  const items = useMemo(
+    () => resolveMilestoneItems(latest?.value?.items, spec, contextAnswers, { reseedOnEmpty: true }),
+    [latest, spec, contextAnswers],
+  );
 
   const write = (next) => {
     const ts = writeTs ?? midWeekTs(activeLabel);
     if (ts == null) return;
-    append({ items: next }, undefined, ts);
+    void save({ items: next }, { ts: tsAfter(ts, latest) });
   };
   const toggle = (id) =>
     write(items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)));
@@ -245,6 +221,7 @@ export function MilestoneEditor({ goal, spec, weekStart, weekEnd, activeLabel, w
             <button
               type="button"
               onClick={() => toggle(it.id)}
+              aria-pressed={Boolean(it.done)}
               className={cn(
                 "flex w-fit items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-[12px] font-semibold transition-colors",
                 it.done ? "bg-mint text-mint-ink" : "bg-card-alt text-muted-fg hover:text-fg",
@@ -263,6 +240,7 @@ export function MilestoneEditor({ goal, spec, weekStart, weekEnd, activeLabel, w
           </div>
         ))}
       </div>
+      <SavedNote note={note} />
     </div>
   );
 }
@@ -270,37 +248,44 @@ export function MilestoneEditor({ goal, spec, weekStart, weekEnd, activeLabel, w
 /* ─────────────────────── Free-text ─────────────────────── */
 
 export function FreeTextEditor({ goal, weekStart, weekEnd, activeLabel, writeTs, periodWord }) {
-  const { entries, append } = useGoalInputs(goal?.id);
-  const { initial, hasSaved } = useMemo(() => {
-    const inWindow = entries.filter(
-      (e) => e.ts >= weekStart.getTime() && e.ts < weekEnd.getTime(),
-    );
-    const latest = inWindow[inWindow.length - 1];
-    return {
-      initial: typeof latest?.value === "string" ? latest.value : "",
-      hasSaved: latest != null,
-    };
-  }, [entries, weekStart, weekEnd]);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save: saveEntry, note, saving } = useSaveEntry(goal?.id);
+  // Only what the server has: seeding from the optimistic row made a failed
+  // save look like the note had never been typed.
+  const latest = useMemo(
+    () =>
+      savedEntries(entries)
+        .filter((e) => e.ts >= weekStart.getTime() && e.ts < weekEnd.getTime())
+        .at(-1),
+    [entries, weekStart, weekEnd],
+  );
+  const initial = typeof latest?.value === "string" ? latest.value : "";
+  const hasSaved = latest != null;
 
-  const [draft, setDraft] = useSeededDraft(initial);
-  const [error, setError] = useState(null);
-  const dirty = draft !== initial;
+  const { draft, setDraft, dirty, discard, settle } = useStoredDraft({
+    goalId: goal?.id,
+    slot: windowSlot(weekStart),
+    initial,
+  });
   const textareaRef = useRef(null);
 
-  // Returns `{ ok }` so the host's Save can tell a rejected note from a
-  // saved one and keep the panel open (see draft-flush-context.jsx).
+  // `ok` tells the host's Save that the note went out, `saved` whether the
+  // server took it. Refused, the draft stays stored for this window.
   const save = () => {
     const ts = writeTs ?? midWeekTs(activeLabel);
     if (ts == null) return { ok: false };
-    const res = append(draft, undefined, ts);
-    const failed = res && res.ok === false;
-    setError(failed ? (res.errors || []).join(", ") || "Invalid note." : null);
-    return { ok: !failed };
+    if (saving) return { ok: false };
+    const saved = saveEntry(draft, {
+      ts: tsAfter(ts, latest),
+      failed: "Not saved. Your note is still here.",
+      onSaved: () => settle(draft, draft),
+    });
+    return { ok: true, saved };
   };
 
   // Under the stepper's panel the host's Save/Back handle this draft; the
   // inner button would be a second control for the same intent.
-  const hosted = useDraftFlush({ dirty, flush: save, focus: () => textareaRef.current?.focus() });
+  const hosted = useDraftFlush({ dirty, flush: save, focus: () => textareaRef.current?.focus(), discard });
 
   return (
     <div className="flex w-full flex-col gap-1.5">
@@ -315,15 +300,15 @@ export function FreeTextEditor({ goal, weekStart, weekEnd, activeLabel, writeTs,
         aria-label={`Note for ${thisPeriod(periodWord)}`}
         className="w-full resize-none rounded-[var(--radius-lg)] bg-card-alt p-3 text-[13px] text-fg border border-field-line outline-none placeholder:text-dim-fg focus:ring-2 focus:ring-ink"
       />
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-[11.5px] text-muted-fg">
           {draft.length} / 500
-          {error ? <span className="text-peach-text"> · {error}</span> : null}
-          {hosted && dirty ? <span> · unsaved</span> : null}
+          {dirty && !saving ? <span> · not saved yet</span> : null}
         </span>
+        <SavedNote note={note} className="flex-1" />
         {hosted ? null : (
           // Saving an empty note is allowed: it is how a note gets cleared.
-          <Button size="sm" variant={dirty ? "ink" : "soft"} onClick={save} disabled={!dirty}>
+          <Button size="sm" variant={dirty ? "ink" : "soft"} onClick={save} disabled={!dirty || saving}>
             {dirty ? "Save note" : hasSaved ? "Saved" : "Nothing to save"}
           </Button>
         )}
@@ -334,9 +319,10 @@ export function FreeTextEditor({ goal, weekStart, weekEnd, activeLabel, writeTs,
 
 /* ─────────────────────── Date-log ─────────────────────── */
 
-export function DateLogEditor({ goal, weekStart, weekEnd, activeLabel, writeTs }) {
-  const { entries, append } = useGoalInputs(goal?.id);
+export function DateLogEditor({ goal, weekStart, weekEnd, periodWord, writeTs }) {
+  const { entries } = useGoalInputs(goal?.id);
   const { captureBefore, settleAfter } = useTierFillFeedback(goal?.id);
+  const { save, note, say } = useSaveEntry(goal?.id);
   const weekCount = useMemo(
     () =>
       entries.filter(
@@ -345,46 +331,78 @@ export function DateLogEditor({ goal, weekStart, weekEnd, activeLabel, writeTs }
     [entries, weekStart, weekEnd],
   );
 
+  // The days this window covers, up to today.
+  const min = utcDay(weekStart.getTime());
+  const lastDay = utcDay(weekEnd.getTime() - 1);
+  const today = todayDay();
+  const max = lastDay < today ? lastDay : today;
+  const [day, setDay] = useState(() => {
+    const middle = utcDay(writeTs ?? weekStart.getTime());
+    return middle > max ? max : middle;
+  });
+
   const add = () => {
-    const ts = writeTs ?? midWeekTs(activeLabel);
-    if (ts == null) return;
+    const entry = dayEntry(day, { min, max, taken: entries.map((e) => e.ts) });
+    if (entry.error) {
+      say({ kind: "failed", text: entry.error });
+      return;
+    }
     // F9 G1.1 — explicit-fill bracket.
     captureBefore();
-    reportAppend(append(true, undefined, ts), "log");
+    void save(entry.value, { ts: entry.ts });
     settleAfter();
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <ValueChip value={weekCount} unit={weekCount === 1 ? "log" : "logs"} />
+      <Input
+        type="date"
+        value={day}
+        min={min}
+        max={max}
+        onChange={(e) => setDay(e.target.value)}
+        aria-label={`Date to log, in ${thisPeriod(periodWord)}`}
+        className="h-9 w-[150px] px-2 text-[12.5px]"
+      />
       <Button size="sm" variant="soft" onClick={add}>
         <Plus size={12} />
         Log
       </Button>
+      <SavedNote note={note} />
     </div>
   );
 }
+
+const utcDay = (ms) => dayOfEntry({ ts: ms });
 
 /* ─────────────────────── Before-after ─────────────────────── */
 
 const beforeAfterKey = (v) => `${v.baseline}|${v.current}`;
 
 export function BeforeAfterEditor({ goal, weekStart, weekEnd, activeLabel, writeTs }) {
-  const { entries, append } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save: saveEntry, note, saving } = useSaveEntry(goal?.id);
+  const latest = useMemo(
+    () => savedEntries(entries).filter((e) => e.ts <= weekEnd.getTime()).at(-1),
+    [entries, weekEnd],
+  );
   const initial = useMemo(() => {
-    const upToWeek = entries.filter((e) => e.ts <= weekEnd.getTime());
-    const latest = upToWeek[upToWeek.length - 1];
     const b = Number(latest?.value?.baseline);
     const c = Number(latest?.value?.current);
     return {
       baseline: Number.isFinite(b) ? String(b) : "",
       current: Number.isFinite(c) ? String(c) : "",
     };
-  }, [entries, weekEnd]);
+  }, [latest]);
 
-  const [draft, setDraft] = useSeededDraft(initial, beforeAfterKey);
+  const { draft, setDraft, dirty, discard, settle } = useStoredDraft({
+    goalId: goal?.id,
+    slot: windowSlot(weekStart),
+    initial,
+    keyOf: beforeAfterKey,
+  });
   const [error, setError] = useState(null);
-  const dirty = draft.baseline !== initial.baseline || draft.current !== initial.current;
   const baselineRef = useRef(null);
   const currentRef = useRef(null);
 
@@ -399,10 +417,14 @@ export function BeforeAfterEditor({ goal, weekStart, weekEnd, activeLabel, write
       setError("Both numbers are needed.");
       return { ok: false };
     }
-    const res = append({ baseline, current }, undefined, ts);
-    const failed = res && res.ok === false;
-    setError(failed ? (res.errors || []).join(", ") || "Invalid values." : null);
-    return { ok: !failed };
+    setError(null);
+    if (saving) return { ok: false };
+    const saved = saveEntry({ baseline, current }, {
+      ts: tsAfter(ts, latest),
+      failed: "Not saved. Your numbers are still here.",
+      onSaved: () => settle(draft, { baseline: String(baseline), current: String(current) }),
+    });
+    return { ok: true, saved };
   };
 
   // Focus the first number that's missing — that is the one the error means.
@@ -411,7 +433,7 @@ export function BeforeAfterEditor({ goal, weekStart, weekEnd, activeLabel, write
     (baselineOk ? currentRef : baselineRef).current?.focus();
   };
 
-  const hosted = useDraftFlush({ dirty, flush: save, focus: focusFirstInvalid });
+  const hosted = useDraftFlush({ dirty, flush: save, focus: focusFirstInvalid, discard });
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -429,13 +451,13 @@ export function BeforeAfterEditor({ goal, weekStart, weekEnd, activeLabel, write
         inputRef={currentRef}
       />
       {hosted ? (
-        dirty ? <span className="text-[11.5px] text-muted-fg">unsaved</span> : null
+        dirty && !saving ? <span className="text-[11.5px] text-muted-fg">not saved yet</span> : null
       ) : (
-        <Button size="sm" variant="ink" onClick={save} disabled={!dirty}>
+        <Button size="sm" variant="ink" onClick={save} disabled={!dirty || saving}>
           Save
         </Button>
       )}
-      {error ? <span className="basis-full text-[11.5px] text-peach-text">{error}</span> : null}
+      <SavedNote note={error ? { kind: "failed", text: error } : note} className="basis-full" />
     </div>
   );
 }
@@ -461,20 +483,13 @@ const SEVERITIES = [
   { id: "P4", label: "P4 · low" },
 ];
 
+const EMPTY_INCIDENT = Object.freeze({ severity: "P2", downtime: "", link: "" });
+const incidentKey = (d) => `${d.downtime}|${d.link}`;
+
 export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel, writeTs, periodWord }) {
-  const { entries, append, remove } = useGoalInputs(goal?.id);
-  // Remove by ENTRY (server id), never by ts — backfilled incidents in one
-  // window all share the window's midpoint timestamp. Undo re-appends the
-  // same value at the same ts.
-  const removeWithUndo = (e) => {
-    remove(e);
-    toast("Incident removed", {
-      action: {
-        label: "Undo",
-        onClick: () => append(e.value, e.note, e.ts),
-      },
-    });
-  };
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note, say, saving } = useSaveEntry(goal?.id);
+  const { listRef, fallbackRef, removeEntry } = useRemoval(goal?.id);
   const inWindow = useMemo(
     () =>
       (entries || []).filter(
@@ -500,9 +515,14 @@ export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel,
   const isCountMode = inferIncidentEditorMode(unit) === "count";
   const noun = isCountMode ? singularUnit(unit) : "incident";
 
-  const [severity, setSeverity] = useState("P2");
-  const [downtime, setDowntime] = useState("");
-  const [link, setLink] = useState("");
+  const { draft, setDraft, dirty, discard, settle } = useStoredDraft({
+    goalId: goal?.id,
+    slot: windowSlot(weekStart),
+    initial: EMPTY_INCIDENT,
+    keyOf: incidentKey,
+  });
+  const { severity, downtime, link } = draft;
+  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
 
   const trimmedDowntime = downtime.trim();
   const minutesValue =
@@ -514,10 +534,14 @@ export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel,
       : Number.isFinite(minutesValue) && minutesValue >= 0;
 
   const log = () => {
-    if (!canLog) return;
+    if (!canLog) {
+      say({ kind: "failed", text: "Add the minutes first." });
+      return { ok: false };
+    }
     const ts = writeTs ?? midWeekTs(activeLabel);
-    if (ts == null) return;
-    const res = append(
+    if (ts == null) return { ok: false };
+    if (saving) return { ok: false };
+    const saved = save(
       {
         severity,
         ...(Number.isFinite(minutesValue) && minutesValue >= 0
@@ -525,26 +549,31 @@ export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel,
           : {}),
         ...(link.trim() ? { link: link.trim() } : {}),
       },
-      undefined,
-      ts,
+      {
+        ts,
+        failed: "Not saved. What you typed is still here.",
+        onSaved: () => settle(draft, { ...EMPTY_INCIDENT, severity }),
+      },
     );
-    if (!reportAppend(res, noun)) return;
-    setDowntime("");
-    setLink("");
+    return { ok: true, saved };
   };
 
+  // A half-typed incident goes out with the host's Save. The Log button
+  // stays either way: one window can hold several.
+  useDraftFlush({ dirty, flush: log, focus: () => fallbackRef.current?.focus(), discard });
+
   return (
-    <div className="flex w-full max-w-[320px] flex-col gap-2">
+    <div className="flex w-full max-w-[420px] flex-col gap-2">
       <div className="flex items-baseline justify-between text-[11.5px] text-muted-fg">
         <span>
           {inWindow.length} {noun}
           {inWindow.length === 1 ? "" : "s"} {thisPeriod(periodWord)}
         </span>
-        {totalDowntime > 0 && <span>Σ {totalDowntime} min downtime</span>}
+        {totalDowntime > 0 && <span>{totalDowntime} min in total</span>}
       </div>
 
       {inWindow.length > 0 && (
-        <ul className="flex flex-col gap-1 rounded-[var(--radius-lg)] bg-card-alt p-1.5">
+        <ul ref={listRef} className="flex flex-col gap-1 rounded-[var(--radius-lg)] bg-card-alt p-1.5">
           {inWindow.map((e, i) => (
             <li
               key={e.id || `${e.ts}-${i}`}
@@ -564,54 +593,56 @@ export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel,
                   </a>
                 )}
               </span>
-              <button
-                type="button"
-                onClick={() => removeWithUndo(e)}
-                className="shrink-0 text-muted-fg hover:text-fg"
-                aria-label="Remove incident"
-                title="Remove incident"
-              >
-                <X size={12} />
-              </button>
+              {canRemoveEntries(goal?.id) ? (
+                <RemoveButton
+                  what={`the ${e.value.severity || ""} ${noun}${Number.isFinite(e.value.downtime) ? ` of ${e.value.downtime} min` : ""}`}
+                  onClick={() => removeEntry(e, capitalizeFirst(noun), i)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Select
-          value={severity}
-          onChange={(ev) => setSeverity(ev.target.value)}
-          tone="default"
-          size="sm"
-        >
-          {SEVERITIES.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.id}
-            </option>
-          ))}
-        </Select>
-        <Input
-          type="number"
-          min={0}
-          value={downtime}
-          onChange={(ev) => setDowntime(ev.target.value)}
-          placeholder={isCountMode ? "min (opt)" : "min"}
-          aria-label={
-            isCountMode
-              ? "Duration (optional, minutes)"
-              : "Downtime (minutes)"
-          }
-          className="h-9 w-16 px-2 text-[12.5px]"
-        />
-        <Input
-          type="url"
-          value={link}
-          onChange={(ev) => setLink(ev.target.value)}
-          placeholder="link (optional)"
-          className="h-9 min-w-0 flex-1 px-2 text-[12.5px]"
-        />
-        <Button size="sm" onClick={log} disabled={!canLog}>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Severity">
+          <Select
+            value={severity}
+            onChange={(ev) => set({ severity: ev.target.value })}
+            size="sm"
+            aria-label="Severity"
+            className="w-full"
+          >
+            {SEVERITIES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={isCountMode ? "Minutes (optional)" : "Minutes down"}>
+          <Input
+            ref={fallbackRef}
+            type="number"
+            min={0}
+            value={downtime}
+            onChange={(ev) => set({ downtime: ev.target.value })}
+            className="h-9 px-2 text-[12.5px]"
+          />
+        </Field>
+        <Field label="Link (optional)" className="col-span-2">
+          <Input
+            type="url"
+            value={link}
+            onChange={(ev) => set({ link: ev.target.value })}
+            placeholder="https://…"
+            className="h-9 px-2 text-[12.5px]"
+          />
+        </Field>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <SavedNote note={note} />
+        <Button size="sm" onClick={log} disabled={!canLog || saving}>
           Log
         </Button>
       </div>
@@ -634,7 +665,8 @@ export function IncidentLogEditor({ goal, spec, weekStart, weekEnd, activeLabel,
  */
 export function RecurringMilestoneEditor({ goal, spec, activeLabel, writeTs }) {
   // (periodWord is not needed here — the cadence word comes from the spec.)
-  const { entries, append } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note } = useSaveEntry(goal?.id);
   const { answers: contextAnswers } = useGoalContext(goal?.id);
   const cadence = spec.manual?.cadence || "quarterly";
 
@@ -648,13 +680,14 @@ export function RecurringMilestoneEditor({ goal, spec, activeLabel, writeTs }) {
   // Resolve identically to the Goals-page RecurringMilestoneWidget (shared
   // resolver: this period's entry → context answers → AI seed) so check-in and
   // Goals never disagree. An emptied period stays empty (no reseedOnEmpty).
-  const items = useMemo(() => {
-    const matching = (entries || []).filter(
-      (e) => e?.value?.periodKey === activePeriodKey,
-    );
-    const latest = matching[matching.length - 1];
-    return resolveMilestoneItems(latest?.value?.items, spec, contextAnswers);
-  }, [entries, activePeriodKey, spec, contextAnswers]);
+  const latest = useMemo(
+    () => (entries || []).filter((e) => e?.value?.periodKey === activePeriodKey).at(-1),
+    [entries, activePeriodKey],
+  );
+  const items = useMemo(
+    () => resolveMilestoneItems(latest?.value?.items, spec, contextAnswers),
+    [latest, spec, contextAnswers],
+  );
 
   const done = items.filter((i) => i.done).length;
   const total = items.length;
@@ -663,7 +696,7 @@ export function RecurringMilestoneEditor({ goal, spec, activeLabel, writeTs }) {
   const write = (next) => {
     const ts = writeTs ?? midWeekTs(activeLabel);
     if (ts == null) return;
-    append({ periodKey: activePeriodKey, items: next }, undefined, ts);
+    void save({ periodKey: activePeriodKey, items: next }, { ts: tsAfter(ts, latest) });
   };
   const toggle = (id) =>
     write(items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)));
@@ -693,6 +726,7 @@ export function RecurringMilestoneEditor({ goal, spec, activeLabel, writeTs }) {
               <button
                 type="button"
                 onClick={() => toggle(it.id)}
+                aria-pressed={Boolean(it.done)}
                 className={cn(
                   "flex w-fit items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-[12px] font-semibold transition-colors",
                   it.done ? "bg-mint text-mint-ink" : "bg-card-alt text-muted-fg hover:text-fg",
@@ -712,6 +746,7 @@ export function RecurringMilestoneEditor({ goal, spec, activeLabel, writeTs }) {
           ))
         )}
       </div>
+      <SavedNote note={note} />
     </div>
   );
 }
@@ -742,9 +777,10 @@ export function UnsupportedStub({ message }) {
 
 /* ─────────────────────── primitives ─────────────────────── */
 
-function StepButton({ onClick, children, primary, ...rest }) {
+function StepButton({ onClick, children, primary, ref, ...rest }) {
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className={cn(
@@ -790,8 +826,8 @@ function ValueChip({ value, unit, target, suffix }) {
   return (
     <div className={cn("flex items-baseline gap-1 rounded-[var(--radius-lg)] px-2.5 py-1.5", toneClass)}>
       <span className="text-[13px] font-extrabold tabular-nums">{display}</span>
-      {unit && <span className="text-[11px] opacity-80">{unit}</span>}
-      {suffix && <span className="text-[11px] opacity-70">/ {suffix}</span>}
+      {unit && <span className="text-[11px]">{unit}</span>}
+      {suffix && <span className="text-[11px]">/ {suffix}</span>}
     </div>
   );
 }

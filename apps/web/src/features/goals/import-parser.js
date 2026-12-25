@@ -1,4 +1,5 @@
-import * as XLSX from "xlsx";
+/** The spreadsheet reader is large and only an import needs it, so it loads with the first file. */
+const loadXlsx = () => import("xlsx");
 
 /**
  * Parsers for Zoho People "KRA / Goals" exports.
@@ -73,7 +74,7 @@ export function repairMojibake(s) {
  * and curly quote. Decode text files as UTF-8 ourselves when they are valid
  * UTF-8; binary workbooks (XLSX zip, legacy OLE XLS) go through unchanged.
  */
-function readWorkbook(buffer) {
+function readWorkbook(XLSX, buffer) {
   const head = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
   const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
@@ -199,9 +200,22 @@ export async function parseImportFile(file, { forceType } = {}) {
   const filename = file.name;
   const buffer = await file.arrayBuffer();
 
+  let XLSX;
+  try {
+    XLSX = await loadXlsx();
+  } catch {
+    return {
+      type: null,
+      detectedType: null,
+      rows: [],
+      filename,
+      warning: `${filename}: the spreadsheet reader didn't load. Check your connection and pick the file again.`,
+    };
+  }
+
   let workbook;
   try {
-    workbook = readWorkbook(buffer);
+    workbook = readWorkbook(XLSX, buffer);
   } catch (err) {
     return {
       type: null,

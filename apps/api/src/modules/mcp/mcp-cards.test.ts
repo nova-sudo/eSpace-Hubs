@@ -102,7 +102,8 @@ test("results carry their data as JSON text, with card info only in _meta", asyn
     assert.deepEqual(JSON.parse(content[1]!.text), {
       actions: [{ goalId: null, goalTitle: null, kind: "notifications", group: "other", message: "2 unread notifications." }],
       more: 0,
-      groups: { overdue: 0, due_soon: 0, other: 1 },
+      groups: { plan: 0, overdue: 0, due_soon: 0, other: 1 },
+      plan: null,
     });
     const info = (out._meta as Record<string, { canWrite: boolean; canWriteTeam: boolean; at: number }>)["espace-hubs/card"]!;
     assert.equal(info.canWrite, canWrite);

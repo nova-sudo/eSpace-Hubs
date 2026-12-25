@@ -42,6 +42,7 @@ export {
 } from "./live-readings-store";
 export { GoalTierBadge, GoalTierLadder } from "./goal-tier-ui";
 export { ManagerGradeAck } from "./manager-grade-ack";
+export { goalTarget } from "./goal-target";
 export { numericReadingFor, gradeNumericTier, latestSnapshotReading } from "./grade-numeric";
 // F9 — instant tier feedback.
 export { tierDelta } from "./tier-diff";

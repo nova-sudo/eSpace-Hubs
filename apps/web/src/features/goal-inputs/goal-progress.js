@@ -48,6 +48,7 @@ import {
   SPEC_KIND_META,
   SPEC_VARIANTS,
 } from "@espace-devhub/shared/goal-specs";
+import { isNotConnected } from "./connection";
 
 export {
   GOAL_STATUS,
@@ -252,16 +253,18 @@ export function loggedLine(logged) {
  * @param {number} [untracked] goals with no tracker that aren't in `goals`
  */
 export function unmeasuredLine(goals, untracked = 0) {
-  const n = { auto: 0, setup: 0, none: untracked || 0, notDue: 0 };
+  const n = { auto: 0, off: 0, setup: 0, none: untracked || 0, notDue: 0 };
   for (const g of goals || []) {
     if (!g || g.pct != null) continue;
     if (g.status === GOAL_STATUS.UNCLASSIFIED) n.none += 1;
     else if (g.status === GOAL_STATUS.NEEDS_SETUP) n.setup += 1;
+    else if (isNotConnected(g)) n.off += 1;
     else if (g.auto) n.auto += 1;
     else n.notDue += 1;
   }
   const parts = [
     n.auto && `${n.auto} auto-tracked`,
+    n.off && `${n.off} not connected`,
     n.setup && `${n.setup} waiting on setup`,
     n.none && `${n.none} without a tracker`,
     n.notDue && `${n.notDue} with nothing due yet`,

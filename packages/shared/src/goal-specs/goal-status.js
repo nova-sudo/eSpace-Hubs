@@ -26,10 +26,13 @@
  *                   "Gone quiet" is not a separate state: it is the reason
  *                   shown under Behind when 2+ due windows in a row are empty.
  *   Not logged      ready, nothing logged yet, and nothing overdue yet.
- *   On pace         everything due so far is logged (or settled).
+ *   Up to date      everything due so far is logged (or settled).
+ *
+ * Up to date is about the logging and says nothing of the target: how the
+ * number itself is doing is `goalPace`, shown beside the status.
  *
  * The CURRENT window is never "behind": the week isn't over. A goal whose
- * only gap is this week reads On pace — the Home queue may still ask for this
+ * only gap is this week reads Up to date — the Home queue may still ask for this
  * week's entry, but that is a chore, not a status.
  */
 
@@ -73,7 +76,7 @@ export const STATUS_META = Object.freeze({
     description: "No tracker yet, so this goal isn't in any percentage.",
   },
   [GOAL_STATUS.ON_PACE]: {
-    label: "On pace",
+    label: "Up to date",
     tone: "mint",
     description: "Everything due so far is logged.",
   },

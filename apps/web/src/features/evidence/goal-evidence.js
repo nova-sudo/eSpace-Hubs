@@ -14,9 +14,13 @@ import {
   unmeasuredLine,
   objectiveProgress,
   objectiveStatus,
+  splitNotConnected,
   statusMeta,
   weightedProgress,
 } from "@/features/goal-inputs";
+
+/** A date log's value: the day itself, not words. */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 const LINK_RE = /https?:\/\/\S+/;
 
@@ -59,8 +63,19 @@ export function extractEvidenceItems(entries, cutoff, cap = 5) {
   for (const e of list) {
     const ts = typeof e?.ts === "number" ? e.ts : null;
     if (ts == null || ts < cutoff) continue;
-    if (e.note) add(e.note, ts);
     const v = e.value;
+    if (typeof v === "string" && DAY_RE.test(v.trim())) {
+      // Filed under the day it is about; the note is what happened that day.
+      const day = Date.parse(v);
+      const note = typeof e.note === "string" ? e.note.trim() : "";
+      const key = `${day}:${note}`;
+      if (!Number.isNaN(day) && !seen.has(key)) {
+        seen.add(key);
+        out.push({ text: note || "Date logged", url: urlIn(note), ts: day });
+      }
+      continue;
+    }
+    if (e.note) add(e.note, ts);
     if (v && typeof v === "object") {
       // milestone / recurring-milestone checklist items with attached proof
       if (Array.isArray(v.items)) {
@@ -144,7 +159,7 @@ export function buildGoalEvidenceGroups(readings, untrackedGoals = []) {
   const untracked = (untrackedGoals || []).filter((goal) => goal && goal.kind !== "L1");
   const summary = {
     total: statuses.length,
-    counts: countStatuses(statuses.map((st) => st.status)),
+    counts: splitNotConnected(countStatuses(statuses.map((st) => st.status)), statuses),
     pct: weightedProgress(shelves.map((g) => ({ pct: g.pct, weight: g.l1?.weightage }))),
     logged: loggedTotals(statuses),
     unmeasured: unmeasuredLine(statuses, untracked.length),

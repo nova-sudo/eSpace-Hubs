@@ -12,6 +12,7 @@ import type { GoalL1, User } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { GoalTreeView, McpData } from "./data.js";
 import { checkReading, loggingGuide } from "./logging.js";
+import { rehearse } from "./rehearse.js";
 import { createMcpServer } from "./server.js";
 import type { McpPrincipal } from "./tokens.js";
 import { addGoal, checkContextKeys, evidenceId, newGoalId, updateGoal } from "./tree-edit.js";
@@ -96,6 +97,29 @@ test("checkReading enforces each tracker's value shape", () => {
   assert.throws(() => checkReading(loggingGuide({ widget: "MERGED_COUNT" }), 5), /automatically/);
 });
 
+test("a number sent as text is saved as a number, and nonsense is refused", () => {
+  const check = (widget: string, v: unknown) => checkReading(loggingGuide({ widget }), v);
+  assert.equal(check("SCALE", "3"), 3);
+  assert.equal(check("COUNTER", "2.5"), 2.5);
+  assert.equal(check("COUNTER", " 2 "), 2);
+  assert.deepEqual(check("BEFORE_AFTER", { baseline: "3", current: "5.5" }), { baseline: 3, current: 5.5 });
+  assert.deepEqual(check("BEFORE_AFTER", '{"baseline":3,"current":5}'), { baseline: 3, current: 5 });
+  assert.deepEqual(check("INCIDENT_LOG", { severity: "p2", downtime: "40" }), { severity: "P2", downtime: 40 });
+  assert.equal(check("FREE_TEXT", "3"), "3", "text stays text");
+  for (const v of ["2.5", "6", "3/5", "good", "", " ", "NaN", "Infinity", "1e1", null, true, [3]]) assert.throws(() => check("SCALE", v), String(v));
+  for (const v of ["0", "two", "2 hours", {}]) assert.throws(() => check("COUNTER", v), String(v));
+});
+
+test("what a person reads about logging never names a tool or a tracker's code", () => {
+  for (const spec of [null, { widget: "MERGED_COUNT" }, { widget: "SCORECARD" }, { widget: "COUNTER", untrackable: { reason: "x" } }]) {
+    const { loggable, reason } = loggingGuide(spec);
+    assert.equal(loggable, false);
+    assert.ok(reason);
+    assert.doesNotMatch(reason!, /_|record|[A-Z]{4,}/);
+  }
+  assert.equal(loggingGuide({ widget: "SCALE" }).reason, null);
+});
+
 test("checkContextKeys only accepts the spec's question ids", () => {
   const spec = { context: { questions: [{ id: "q1" }, { id: "q2" }] } };
   checkContextKeys(spec, ["q1"]);
@@ -178,6 +202,44 @@ const WRITE_TOOLS = [
   "answer_goal_context", "create_goal", "delete_goal", "fill_period", "import_goals", "log_evidence",
   "record_reading", "remove_tracker", "save_tracker", "update_checklist", "update_goal",
 ];
+
+test("a rehearsal runs the tool's own checks and saves nothing", async () => {
+  const saved: string[] = [];
+  const data = {
+    goalTree: async () => ({ l1s: base(), assigned: [], updatedAt: null }),
+    goalSpec: async (_p: McpPrincipal, id: string) => (id === "g1" ? { widget: "SCALE", context: { questions: [{ id: "team" }] } } : null),
+    guided: async () => ({ plan: { status: "active", goals: [{ goalId: "g1", tier: "achieved", actions: [{ id: "a1", title: "x", due: null, doneAt: null }] }] } }),
+  } as unknown as McpData;
+  const note = (name: string) => async () => { saved.push(name); return {} as never; };
+  const writes = Object.fromEntries(
+    ["editTree", "appendReading", "putContext", "replaceTree", "removeTracker", "tickPlanAction", "upsertEvidence"].map((n) => [n, note(n)]),
+  ) as unknown as McpWrites;
+  const who = principalWith(["goals:read", "goals:write"]);
+  const check = (name: string, args: Record<string, unknown>) =>
+    rehearse({ principal: who, data, writes, now: () => new Date("2026-12-21T10:00:00Z") }, name, args);
+
+  for (const [name, args] of [
+    ["record_reading", { goal_id: "g1", value: "3" }],
+    ["update_goal", { goal_id: "g1", title: "New" }],
+    ["delete_goal", { goal_id: "g1" }],
+    ["remove_tracker", { goal_id: "g1" }],
+    ["tick_plan_action", { action_id: "a1" }],
+    ["answer_goal_context", { goal_id: "g1", answers: { team: "Core" } }],
+  ] as const) assert.equal(await check(name, args), null, name);
+
+  for (const [name, args, why] of [
+    ["record_reading", { goal_id: "g1", value: "good" }, /from 1 to 5/],
+    ["record_reading", { goal_id: "nope", value: 3 }, /No goal/],
+    ["record_reading", { goal_id: "g1", value: 3, date: "2027-03-01" }, /future/],
+    ["record_reading", { goal_id: "g1" }, /value/],
+    ["update_goal", { goal_id: "g1" }, /Nothing to change/],
+    ["delete_goal", { goal_id: "nope" }, /No goal/],
+    ["tick_plan_action", { action_id: "gone" }, /isn't in the plan/],
+    ["answer_goal_context", { goal_id: "g1", answers: { nope: "x" } }, /Valid ids: team/],
+    ["import_goals", { objectives: [{ title: "O", goals: [{ title: "G" }] }] }, /archive_label/],
+  ] as const) assert.match((await check(name, args)) ?? "", why, `${name} ${JSON.stringify(args)}`);
+  assert.deepEqual(saved, []);
+});
 
 test("read-only tokens don't see write tools; read-write tokens do", async () => {
   const ro = await connect(["goals:read"]);

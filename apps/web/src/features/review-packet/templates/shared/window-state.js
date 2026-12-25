@@ -41,7 +41,32 @@ export function windowSummary(windows) {
   }
   const elapsed = complete + missed;
   const text = elapsed
-    ? `${complete} of ${elapsed} periods complete${missed ? `, ${missed} missed` : ""}`
+    ? `${complete} of ${elapsed} ${elapsed === 1 ? "period" : "periods"} complete${missed ? `, ${missed} missed` : ""}`
     : "No periods elapsed yet";
   return { complete, missed, elapsed, total: list.length, text };
+}
+
+export const WINDOW_WORD = Object.freeze({
+  complete: "logged",
+  missed: "missed",
+  current: "open now",
+  future: "to come",
+  before: "before tracking",
+  unknown: "no record",
+});
+
+/** The periods that have happened, or are open: what a journey is made of. */
+export function elapsedWindows(windows) {
+  const list = Array.isArray(windows) ? windows : [];
+  return list.filter((w) => !["future", "before"].includes(classifyWindow(w?.state)));
+}
+
+/** Goals with periods first (a journey opens on what moved), order kept otherwise. */
+export function journeyOrder(objectives) {
+  const has = (g) => elapsedWindows(g?.windows).length > 0;
+  const first = (list, test) => [...list.filter(test), ...list.filter((x) => !test(x))];
+  return first(
+    (objectives ?? []).map((o) => ({ ...o, goals: first(o.goals ?? [], has) })),
+    (o) => o.goals.some(has),
+  );
 }

@@ -33,7 +33,7 @@ test("every state has exactly one label, tint and description", () => {
   }
   assert.deepEqual(
     [...labels].sort(),
-    ["Auto-tracked", "Behind", "Exceeding", "Needs setup", "No tracker yet", "Not logged", "On pace"],
+    ["Auto-tracked", "Behind", "Exceeding", "Needs setup", "No tracker yet", "Not logged", "Up to date"],
   );
   assert.equal(STATUS_META[GOAL_STATUS.BEHIND].tone, "peach");
   assert.equal(STATUS_META[GOAL_STATUS.ON_PACE].tone, "mint");
@@ -54,7 +54,7 @@ test("auto goals read Auto-tracked unless graded", () => {
   assert.equal(goalStatus({ hasTracker: true, auto: true, tier: "role_model" }).status, GOAL_STATUS.EXCEEDING);
 });
 
-test("only this week unlogged is On pace, not Behind (the week isn't over)", () => {
+test("only this week unlogged is Up to date, not Behind (the week isn't over)", () => {
   const trackingStart = day("2026-09-14"); // W38
   const cycle = weekly({ trackingStart, entries: [entry("2026-09-15"), entry("2026-09-22")] });
   const s = goalStatus({ hasTracker: true, cycle, cadence: "weekly" });
@@ -108,7 +108,7 @@ test("a grade outranks the log: Exceeding wins, Not achieved reads Behind", () =
   assert.equal(na.reason, "Graded Not achieved");
 });
 
-test("non-windowed goals: data → On pace, none → Not logged", () => {
+test("non-windowed goals: data → Up to date, none → Not logged", () => {
   const pip = buildCycleWindows({ entries: [], cadence: null, now: NOW });
   assert.equal(goalStatus({ hasTracker: true, cycle: pip }).status, GOAL_STATUS.NOT_LOGGED);
   assert.equal(goalStatus({ hasTracker: true, cycle: pip, hasData: true }).status, GOAL_STATUS.ON_PACE);
@@ -154,5 +154,5 @@ test("an objective takes its worst MEASURED child", () => {
 test("countStatuses orders worst first and carries the shared labels", () => {
   const S = GOAL_STATUS;
   const c = countStatuses([S.ON_PACE, S.BEHIND, S.ON_PACE]);
-  assert.deepEqual(c.map((x) => [x.label, x.count]), [["Behind", 1], ["On pace", 2]]);
+  assert.deepEqual(c.map((x) => [x.label, x.count]), [["Behind", 1], ["Up to date", 2]]);
 });

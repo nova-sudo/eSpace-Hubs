@@ -4,11 +4,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge, Button, Card, Label } from "@/components/ui";
 import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
+import { displayedTier as tierOf, packetGoals } from "../packet-format";
 import { CountUp } from "./shared/count-up";
 import { useMotionPresets } from "./shared/motion";
+import { EvidenceList, GoalFacts, PacketSummary, PeriodStrip, StarredProof } from "./shared/packet-parts";
 import { TierChip } from "./shared/tier-chip";
 import { useDeckNav } from "./shared/use-deck-nav";
-import { windowTint } from "./shared/window-state";
 import { WeightRing } from "./shared/weight-ring";
 
 const TIER_STATS = [
@@ -25,12 +26,11 @@ const SLIDE = {
   exit: (d) => ({ opacity: 0, x: d * -40 }),
 };
 
-const fmt = (v) => (v == null || v === "" ? null : String(v));
-const tierOf = (g) => g.managerVerdict?.tier || g.verdict?.tier || null;
-
-function buildCards(objectives) {
+function buildCards({ objectives, summary, starred }) {
   const cards = [{ type: "cover" }];
+  if (summary) cards.push({ type: "words" });
   for (const o of objectives) for (const g of o.goals ?? []) cards.push({ type: "goal", objective: o, goal: g });
+  if (starred.length) cards.push({ type: "proof" });
   cards.push({ type: "summary" });
   return cards;
 }
@@ -38,9 +38,9 @@ function buildCards(objectives) {
 function Cover({ payload, objectives, goalCount, mode }) {
   const totals = payload?.totals ?? { byTier: {} };
   const s = payload?.submitter ?? {};
-  const sub = [s.level, s.department].filter(Boolean).join(" / ");
+  const sub = [s.level, s.department].filter(Boolean).join(" · ");
   return (
-    <div className="flex h-full flex-col justify-between gap-6">
+    <div className="flex flex-1 flex-col justify-between gap-6">
       <div className="flex flex-col gap-2">
         <Label caps>{payload?.range?.label ?? "Review packet"}</Label>
         <h2 className="break-words text-[28px] font-extrabold leading-tight text-fg @xl:text-[40px]">
@@ -51,7 +51,7 @@ function Cover({ payload, objectives, goalCount, mode }) {
           {objectives.length} {objectives.length === 1 ? "objective" : "objectives"}, {goalCount} {goalCount === 1 ? "goal" : "goals"}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+      {goalCount ? <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
         {TIER_STATS.map((t) => (
           <div key={t.key} className="rounded-[var(--radius-lg)] bg-card-alt px-4 py-3">
             <Badge tone={t.tone}>{t.label}</Badge>
@@ -60,7 +60,7 @@ function Cover({ payload, objectives, goalCount, mode }) {
             </p>
           </div>
         ))}
-      </div>
+      </div> : null}
       {mode === "preview" ? <Label>Open to flip through</Label> : null}
     </div>
   );
@@ -68,26 +68,16 @@ function Cover({ payload, objectives, goalCount, mode }) {
 
 function GoalCard({ objective, goal }) {
   const tier = tierOf(goal);
-  const reading = fmt(goal.reading);
-  const target = fmt(goal.target);
   const reasoning = goal.verdict?.reasoning;
-  const windows = goal.windows ?? [];
-  const evidence = goal.evidence ?? [];
+  const evidence = goal.evidence;
   const shown = evidence.slice(-3);
   const more = evidence.length - shown.length;
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Label>{objective.title}</Label>
         <h2 className="break-words text-[22px] font-extrabold leading-tight text-fg @xl:text-[30px]">{goal.title}</h2>
-        {reading || target ? (
-          <p className="text-[14px] text-muted-fg">
-            {reading ?? "No reading"}
-            {target ? <> <span aria-hidden="true">/</span> target {target}</> : null}
-          </p>
-        ) : goal.statusLabel ? (
-          <p className="text-[14px] text-muted-fg">{goal.statusLabel}</p>
-        ) : null}
+        <GoalFacts goal={goal} className="text-[14px]" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="origin-left scale-125 pl-1"><TierChip tier={tier} manager={!!goal.managerVerdict?.tier} standalone /></span>
@@ -100,40 +90,19 @@ function GoalCard({ objective, goal }) {
           {reasoning}
         </blockquote>
       ) : null}
-      {windows.length ? (
-        <div className="flex flex-wrap gap-1.5" role="list" aria-label="Windows">
-          {windows.map((w) => {
-            const label = `${w.label ?? w.key}: ${w.state ?? "unknown"}${w.verdict?.tier ? `, ${TIER_LABELS[w.verdict.tier] ?? w.verdict.tier}` : ""}`;
-            return (
-              <span key={w.key} role="listitem" aria-label={label} title={label}
-                className={`h-3 w-3 rounded-full ${windowTint(w.state).bg}`} />
-            );
-          })}
-        </div>
-      ) : null}
-      {shown.length ? (
-        <ul className="flex flex-col gap-1">
-          {shown.map((e, i) => (
-            <li key={`${e.at}-${i}`} className="break-words text-[12.5px] text-fg">
-              <span className="text-muted-fg">{e.at ? `${String(e.at).slice(0, 10)} - ` : ""}</span>
-              {e.link ? (
-                <a href={e.link} target="_blank" rel="noreferrer" className="underline underline-offset-2">{e.text || e.link}</a>
-              ) : e.text}
-            </li>
-          ))}
-          {more > 0 ? <li className="text-[12px] font-semibold text-muted-fg">+{more} more</li> : null}
-        </ul>
-      ) : null}
+      <PeriodStrip windows={goal.windows} />
+      <EvidenceList items={shown} />
+      {more > 0 ? <Label>and {more} more</Label> : null}
     </div>
   );
 }
 
 function Summary({ objectives, untracked, goalCount }) {
   return (
-    <div className="flex h-full flex-col gap-4">
-      <Label caps>Summary</Label>
+    <div className="flex flex-1 flex-col gap-4">
+      <Label caps>Where it stands</Label>
       {goalCount === 0 ? (
-        <p className="text-[14px] text-muted-fg">Nothing tracked yet.</p>
+        <p className="text-[14px] text-muted-fg">No goal readings were sent with this packet.</p>
       ) : (
         <ul className="grid gap-3 @xl:grid-cols-2">
           {objectives.map((o) => {
@@ -158,19 +127,20 @@ function Summary({ objectives, untracked, goalCount }) {
           })}
         </ul>
       )}
-      <p className="text-[13px] text-muted-fg">
-        {untracked.length} not yet tracked
-      </p>
+      {untracked.length ? (
+        <p className="text-[13px] text-muted-fg">
+          Not yet tracked: {untracked.map((u) => u.title).join(", ")}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 export function Deck({ payload, mode = "page" }) {
   const { reduced } = useMotionPresets();
-  const objectives = payload?.objectives ?? [];
-  const untracked = payload?.untracked ?? [];
-  const goalCount = objectives.reduce((n, o) => n + (o.goals?.length ?? 0), 0);
-  const cards = buildCards(objectives);
+  const { objectives, untracked } = payload;
+  const goalCount = packetGoals(payload).length;
+  const cards = buildCards(payload);
   const preview = mode === "preview";
   const { index, direction, next, prev, goTo } = useDeckNav(preview ? 1 : cards.length);
   const card = cards[preview ? 0 : index];
@@ -178,6 +148,8 @@ export function Deck({ payload, mode = "page" }) {
 
   const body =
     card.type === "cover" ? <Cover payload={payload} objectives={objectives} goalCount={goalCount} mode={mode} />
+    : card.type === "words" ? <PacketSummary text={payload.summary} />
+    : card.type === "proof" ? <StarredProof items={payload.starred} />
     : card.type === "goal" ? <GoalCard objective={card.objective} goal={card.goal} />
     : <Summary objectives={objectives} untracked={untracked} goalCount={goalCount} />;
 
@@ -187,7 +159,7 @@ export function Deck({ payload, mode = "page" }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 px-4 @xl:px-0" data-mode={mode}>
+    <div className="flex flex-col gap-3" data-mode={mode}>
       <div
         role="region"
         aria-roledescription="carousel"
@@ -211,7 +183,7 @@ export function Deck({ payload, mode = "page" }) {
             aria-roledescription="slide"
             aria-label={`Card ${(preview ? 0 : index) + 1} of ${total}`}
           >
-            <Card className="h-auto overflow-y-auto p-5 @xl:aspect-[16/10] @xl:max-h-[70vh] @xl:p-8">{body}</Card>
+            <Card className="flex flex-col p-5 @xl:min-h-[440px] @xl:p-8">{body}</Card>
           </motion.div>
         </AnimatePresence>
       </div>

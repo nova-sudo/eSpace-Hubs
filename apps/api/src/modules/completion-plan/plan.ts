@@ -77,15 +77,39 @@ export function planGoalsView(goals: readonly CompletionPlanGoal[], tree: GoalTr
 export const planVersion = (plan: StoredPlan | undefined): string | null =>
   plan ? createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 32) : null;
 
+const SCALE_KEYS = { achieved: "achieved", over_achieved: "overAchieved", role_model: "roleModel" } as const;
+
+/**
+ * Levels a tracker keeps only as numbers (`tierScale`), in words: "2 rounds or
+ * less". The same wording as the website's `tierRangeText`. A scorecard is
+ * graded on its parts, so numbers on one are not its levels (as in use-goal-tier.js).
+ */
+function scaleLevels(spec: Spec): PlanCandidate["targets"] {
+  const scale = spec.tierScale as { unit?: unknown; direction?: unknown; [key: string]: unknown } | null | undefined;
+  if (!scale || spec.widget === "SCORECARD") return [];
+  const unit = scale.unit === "%" ? "%" : scale.unit ? ` ${String(scale.unit)}` : "";
+  return PLAN_TIERS.flatMap((tier) => {
+    const at = scale[SCALE_KEYS[tier]];
+    if (typeof at !== "number" || !Number.isFinite(at)) return [];
+    return [{ tier, criterion: `${Math.round(at * 100) / 100}${unit} or ${scale.direction === "lower" ? "less" : "more"}` }];
+  });
+}
+
+/** The levels a tracker describes: the written ones, else the ones it keeps as numbers. */
+function levelsOf(spec: Spec | undefined): PlanCandidate["targets"] {
+  if (!spec) return [];
+  const written = (projectSpec(spec as Parameters<typeof projectSpec>[0])?.tiers ?? []).filter((t) => t.criterion?.trim());
+  return written.length > 0 ? written.map((t) => ({ tier: t.key, criterion: t.criterion })) : scaleLevels(spec);
+}
+
 /** Every goal, with the levels its tracker describes and the ones above its current tier. */
 function ladders(f: Pick<PlanFacts, "tree" | "health" | "specs">) {
   const tierOf = new Map(f.health.groups.flatMap((g) => g.goals).map((r) => [r.id, r.tier?.tier ?? null]));
   return allGoals(f.tree).map((goal) => {
-    const spec = f.specs.get(goal.id);
-    const levels = ((spec ? projectSpec(spec as Parameters<typeof projectSpec>[0])?.tiers : null) ?? []).filter((t) => t.criterion?.trim());
+    const levels = levelsOf(f.specs.get(goal.id));
     const current = (tierOf.get(goal.id) ?? null) as GoalTier | null;
     const rank = current ? TIER_ORDER.indexOf(current) : 0;
-    return { goal, current, levels, above: levels.filter((t) => TIER_ORDER.indexOf(t.key) > rank) };
+    return { goal, current, levels, above: levels.filter((t) => TIER_ORDER.indexOf(t.tier) > rank) };
   });
 }
 
@@ -96,7 +120,7 @@ export function planCandidates(f: Pick<PlanFacts, "tree" | "health" | "specs">):
     title: goal.title,
     dueDate: goal.dueDate || null,
     current,
-    targets: above.map((t) => ({ tier: t.key, criterion: t.criterion })),
+    targets: above,
   }));
 }
 
@@ -106,7 +130,7 @@ export function unplannableGoals(f: Pick<PlanFacts, "tree" | "health" | "specs">
     goalId: goal.id,
     title: goal.title,
     // Only "Not achieved" written down says nothing about how to do better.
-    reason: levels.some((t) => t.key !== "not_achieved") ? "top_tier" : "no_levels",
+    reason: levels.some((t) => t.tier !== "not_achieved") ? "top_tier" : "no_levels",
   }));
 }
 

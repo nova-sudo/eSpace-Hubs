@@ -4,12 +4,6 @@
  * Cmd+K command palette — single keyboard surface for navigation, actions,
  * and section jumps across the app.
  *
- * Why a palette and not more menu items?
- *   The header has 5 routes. The dashboard has 6 scroll-snap sections. The
- *   analyst has 3 modes. Integrations have 3 providers. Snapshots and
- *   evidence each have one-shot actions. That's ~20 jump targets — too
- *   many for header chips, perfect for a search-and-press surface.
- *
  * Mounting
  *   Mounted once inside `<AppShell>` (above the analyst overlay so it floats
  *   regardless of which slide is active). Listens for ⌘/Ctrl+K and `?`
@@ -18,7 +12,9 @@
  *
  * Action sources (registered via `commands.js` so adding a new one is one
  * line, not a fork through this file)
- *   - Static nav (routes, "open evidence", etc.)
+ *   - The hub's pages, as navigation names them
+ *   - Goals by title or code, and "Log …" for the ones logged by hand
+ *     (`goal-commands.js`), once something is typed
  *   - Section list (DOM-derived from `[data-section-id]` on `/`)
  *   - One-shot dashboard actions (snapshot now, export markdown)
  *   - Keyboard shortcut cheatsheet
@@ -43,7 +39,11 @@ import { Badge, Label, useFocusTrap } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useSnapshotNow, useSnapshots } from "@/features/snapshots";
 import { overviewPath, useActiveHub, useHubLink } from "@/features/hubs";
+import { searchPagesFor } from "@/components/shell/nav-items";
+import { leaveThen } from "@/lib/leave-guard";
 import { buildCommands } from "./commands";
+import { goalCommands } from "./goal-commands";
+import { LoadGoals } from "./load-goals";
 
 const PALETTE_OPEN_EVENT = "command-palette:open";
 
@@ -80,6 +80,7 @@ export function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlighted, setHighlighted] = useState(0);
+  const [goals, setGoals] = useState([]);
   const inputRef = useRef(null);
   const listRef = useRef(null);
   // Keep Tab inside the dialog while it's open (#239 pattern); the trap
@@ -148,9 +149,10 @@ export function CommandPalette() {
         link,
         toast,
         pages,
+        navPages: searchPagesFor(hub, pathname),
         overview,
       }),
-    [pathname, router, snapshotNow, snapshotsFetched, link, pages, overview],
+    [pathname, router, snapshotNow, snapshotsFetched, link, hub, pages, overview],
   );
 
   // Filtered + ranked. Ranking is deliberate-and-tiny: fuzzy by token match,
@@ -158,11 +160,21 @@ export function CommandPalette() {
   const filtered = useMemo(() => {
     if (!query.trim()) return commands;
     const tokens = query.toLowerCase().trim().split(/\s+/);
-    return commands.filter((c) => {
+    const open = (id, { log = false } = {}) =>
+      leaveThen(() => {
+        const page = link(`/goals/${encodeURIComponent(id)}`);
+        // Already there: only the hash changes, and the router doesn't announce that.
+        if (log && window.location.pathname === page) window.location.hash = "log";
+        else router.push(log ? `${page}#log` : page);
+      });
+    const found = commands.filter((c) => {
       const haystack = `${c.label} ${c.category} ${c.keywords?.join(" ") || ""}`.toLowerCase();
       return tokens.every((t) => haystack.includes(t));
     });
-  }, [commands, query]);
+    // Pages first, then goals, then the rest: a goal is looked for more often than a shortcut.
+    const pagesFound = found.filter((c) => c.category === "Go to");
+    return [...pagesFound, ...goalCommands({ goals, query, open }), ...found.filter((c) => !pagesFound.includes(c))];
+  }, [commands, query, goals, router, link]);
 
   // Group filtered items by category, preserving the first-seen order.
   const grouped = useMemo(() => {
@@ -242,13 +254,14 @@ export function CommandPalette() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label="Search"
       className="fixed inset-0 z-[100] flex items-start justify-center bg-scrim px-4 pt-[12vh]"
       onClick={(e) => {
         // Click on the backdrop (not the dialog) closes.
         if (e.target === e.currentTarget) close();
       }}
     >
+      {pages?.goals ? <LoadGoals onGoals={setGoals} /> : null}
       <div
         ref={trapRef}
         className="w-full max-w-[640px] overflow-hidden rounded-[var(--radius-xl)] bg-card"
@@ -265,8 +278,8 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to anywhere · search actions, sections, providers"
-            aria-label="Search commands"
+            placeholder={pages?.goals ? "Find a page, a goal or an action" : "Find a page or an action"}
+            aria-label="Search"
             role="combobox"
             aria-expanded="true"
             aria-controls="command-palette-listbox"

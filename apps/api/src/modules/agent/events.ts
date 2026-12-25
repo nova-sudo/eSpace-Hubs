@@ -43,7 +43,18 @@ export type AgentEvent =
     }
   | { type: "TOOL_CALL_ARGS"; toolCallId: string; delta: string }
   | { type: "TOOL_CALL_END"; toolCallId: string }
-  | { type: "TOOL_CALL_RESULT"; messageId: string; toolCallId: string; content: string; role: "tool" }
+  | {
+      type: "TOOL_CALL_RESULT";
+      messageId: string;
+      toolCallId: string;
+      content: string;
+      role: "tool";
+      /**
+       * After a change the person allowed: `failed` when it didn't go through,
+       * and why; `undo` when it saved an entry they can delete again. In words for them.
+       */
+      metadata?: { failed?: string; undo?: { goalId: string; entryId: string; what: string; goal: string } };
+    }
   | { type: "ACTIVITY_SNAPSHOT"; messageId: string; activityType: ActivityType; content: Record<string, unknown>; replace: true };
 
 /**

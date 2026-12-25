@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { X } from "lucide-react";
-import { Button, Checkbox, IconButton, Input, ItemEvidence, Label } from "@/components/ui";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button, Checkbox, Input, ItemEvidence, Label } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
 import { useGoalInputs } from "@/features/goal-inputs";
+import { RemoveButton, SavedNote, restoreItem, useRemoval, useSaveEntry } from "@/features/goal-editors";
 import { useGoalContext, resolveMilestoneItems } from "@/features/goal-context";
 
 /**
@@ -26,7 +26,9 @@ import { useGoalContext, resolveMilestoneItems } from "@/features/goal-context";
  * way to re-seed from the latest truths.
  */
 export function MilestoneWidget({ spec, goal, variant = "light", className, onRetry }) {
-  const { entries, latest, append } = useGoalInputs(goal?.id);
+  const { entries, latest } = useGoalInputs(goal?.id);
+  const { save, note, saving } = useSaveEntry(goal?.id);
+  const { listRef, fallbackRef, removed } = useRemoval(goal?.id);
   const { answers: contextAnswers } = useGoalContext(goal?.id);
   // One-time milestone: an emptied list re-seeds from the latest truths.
   const items = useMemo(
@@ -43,34 +45,47 @@ export function MilestoneWidget({ spec, goal, variant = "light", className, onRe
   const [draft, setDraft] = useState("");
   const promptCopy = spec.manual?.prompt || "Check off milestones";
 
+  // Undo comes later, from a toast: it works on the list as it is then.
+  const latestItems = useRef(items);
+  useLayoutEffect(() => {
+    latestItems.current = items;
+  });
+
+  function write(next, opts) {
+    return save({ items: next }, opts);
+  }
+
   function toggle(id) {
     const next = items.map((it) =>
       it.id === id ? { ...it, done: !it.done } : it,
     );
-    append({ items: next });
+    write(next);
   }
 
   function add() {
     const label = draft.trim();
-    if (!label) return;
+    if (!label || saving) return;
     const next = [
       ...items,
       { id: `m-${Date.now()}`, label, done: false },
     ];
-    append({ items: next });
-    setDraft("");
+    write(next, {
+      failed: "Not added. What you typed is still here.",
+      onSaved: () => setDraft((now) => (now === draft ? "" : now)),
+    });
   }
 
-  function remove(id) {
-    const next = items.filter((i) => i.id !== id);
-    append({ items: next });
+  function remove(item, index) {
+    const saving = write(items.filter((it) => it.id !== item.id));
+    const undo = () => void write(restoreItem(latestItems.current, item, index));
+    removed(`“${item.label}”`, index, undo, saving);
   }
 
   function setEvidence(id, text) {
     const next = items.map((it) =>
       it.id === id ? { ...it, evidence: text || undefined } : it,
     );
-    append({ items: next });
+    write(next);
   }
 
   return (
@@ -93,10 +108,10 @@ export function MilestoneWidget({ spec, goal, variant = "light", className, onRe
           <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
         </div>
         <Label>{promptCopy}</Label>
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-[13px]">
+        <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-[13px]">
           {items.length === 0 ? <li className="text-muted-fg">No milestones yet.</li> : null}
-          {items.map((it) => (
-            <li key={it.id} className="group flex flex-col gap-0.5">
+          {items.map((it, i) => (
+            <li key={it.id} className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
                 <Checkbox checked={!!it.done} onChange={() => toggle(it.id)} label={it.label || it.title || "milestone item"} />
                 <span
@@ -105,15 +120,7 @@ export function MilestoneWidget({ spec, goal, variant = "light", className, onRe
                 >
                   {it.label}
                 </span>
-                <IconButton
-                  label={`Remove ${it.label}`}
-                  size="sm"
-                  onCard
-                  className="opacity-0 transition-opacity group-hover:opacity-100"
-                  onClick={() => remove(it.id)}
-                >
-                  <X size={12} />
-                </IconButton>
+                <RemoveButton what={it.label} onClick={() => remove(it, i)} />
               </div>
               <div className="min-w-0 pl-[26px]">
                 <ItemEvidence value={it.evidence} variant="dark" onSave={(t) => setEvidence(it.id, t)} />
@@ -125,6 +132,7 @@ export function MilestoneWidget({ spec, goal, variant = "light", className, onRe
             below its intrinsic width on narrow tiles. Button stays `shrink-0`. */}
         <div className="flex min-w-0 items-center gap-1.5">
           <Input
+            ref={fallbackRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -134,12 +142,14 @@ export function MilestoneWidget({ spec, goal, variant = "light", className, onRe
               }
             }}
             placeholder="+ Add milestone"
+            aria-label="New milestone"
             className="min-w-0 flex-1"
           />
-          <Button size="sm" disabled={!draft.trim()} className="shrink-0" onClick={add}>
+          <Button size="sm" disabled={!draft.trim() || saving} className="shrink-0" onClick={add}>
             Add
           </Button>
         </div>
+        <SavedNote note={note} />
         {/* Footnote count */}
         <Label>
           {entries.length} revision{entries.length === 1 ? "" : "s"}

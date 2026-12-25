@@ -26,6 +26,7 @@ import {
   SEVERITY as SHARED_SEVERITY,
   isMeasurable as sharedIsMeasurable,
   isReplacedPlanEntry,
+  isScorecard,
   isSingleRecordWidget,
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
@@ -70,8 +71,10 @@ import {
   displayedVerdict,
   deriveStatus,
   goalReadiness,
+  locksByGoalId,
   specKindLabel,
   readingSource,
+  scorecardPartIds,
   sharedGoalStatus,
   type GoalPeriod,
   specVariant,
@@ -320,14 +323,7 @@ export async function computeGoalHealth(
         c.find(scope, { projection: { _id: 1, goalId: 1, "spec.approval": 1 } }).toArray(),
       ),
     ]);
-    const locksByGoal = new Map<string, Set<string>>();
-    for (const k of lockDoc?.keys ?? []) {
-      const i = k.indexOf("::");
-      if (i <= 0) continue;
-      const gid = k.slice(0, i);
-      if (!locksByGoal.has(gid)) locksByGoal.set(gid, new Set());
-      locksByGoal.get(gid)!.add(k.slice(i + 2));
-    }
+    const locksByGoal = locksByGoalId(lockDoc?.keys ?? []);
     const trackerStart = new Map<string, Date>();
     const earliest = (id: string, at: Date) => {
       const cur = trackerStart.get(id);
@@ -376,6 +372,11 @@ export async function computeGoalHealth(
     );
     const verdictMap = new Map(verdictDocs.map((v) => [v.goalId, v]));
     const activityMap = new Map(activity.map((a) => [a._id, a]));
+    const entryTsOf = (id: string, cadence: string | null) =>
+      (activityMap.get(id)?.tss ?? [])
+        .filter((t) => !isReplacedPlanEntry({ value: { periodKey: t.periodKey, values: {} } }, cadence))
+        .map((t) => (t.ts instanceof Date ? t.ts.getTime() : Number(t.ts)))
+        .filter((n) => Number.isFinite(n));
 
     const summary = {
       total: 0,
@@ -424,8 +425,12 @@ export async function computeGoalHealth(
         const answered = contextComplete(spec, answers);
         const readiness = goalReadiness(spec, answered);
         const variant = specVariant(spec);
-        const act = activityMap.get(l2.id) ?? null;
-        const entryCount = act?.count ?? 0;
+        // A scorecard's entries sit under its parts' ids, never its own.
+        const acts = (isScorecard(spec) ? scorecardPartIds(spec, l2.id) : [l2.id])
+          .map((id) => activityMap.get(id))
+          .filter((a) => a != null);
+        const entryCount = acts.reduce((n, a) => n + a.count, 0);
+        const lastEntryAt = acts.flatMap((a) => (a.lastTs ? [a.lastTs.toISOString()] : [])).sort().at(-1) ?? null;
         const legacyStatus = deriveStatus(readiness, variant, entryCount > 0);
         const judge = delegatedJudge(spec);
         const mv = managerVerdictMap.get(l2.id) ?? null;
@@ -434,15 +439,17 @@ export async function computeGoalHealth(
         const shared = sharedGoalStatus({
           spec,
           readiness,
-          entryTs: (act?.tss ?? [])
-            .filter((t) => !isReplacedPlanEntry({ value: { periodKey: t.periodKey, values: {} } }, specCadence(spec)))
-            .map((t) => (t.ts instanceof Date ? t.ts.getTime() : Number(t.ts)))
-            .filter((n) => Number.isFinite(n)),
+          entryTs: entryTsOf(l2.id, specCadence(spec)),
           lockedKeys: locksByGoal.get(l2.id) ?? new Set(),
           createdAt: trackerStart.get(l2.id) ?? null,
           hireDate,
           tier: shown ? (shown.source === "manager" ? shown.verdict.tier : shown.verdict.verdict.tier) : null,
           now,
+          parts: {
+            goalId: l2.id,
+            entryTs: (id) => entryTsOf(id, null),
+            lockedKeys: (id) => locksByGoal.get(id) ?? new Set(),
+          },
         });
         const status = shared.status;
         // Manager verdict wins over the AI cache wherever a tier shows.
@@ -476,10 +483,7 @@ export async function computeGoalHealth(
         if (legacyStatus === "tracking") summary.tracking += 1;
         if (judge === "manager") summary.delegatedToYou += 1;
         if (mv?.ack?.disagree) summary.openDisputes += 1;
-        if (act?.lastTs) {
-          const iso = act.lastTs.toISOString();
-          if (!summary.lastEntryAt || iso > summary.lastEntryAt) summary.lastEntryAt = iso;
-        }
+        if (lastEntryAt && (!summary.lastEntryAt || lastEntryAt > summary.lastEntryAt)) summary.lastEntryAt = lastEntryAt;
         if (!summary.worst || worstRank(status) < worstRank(summary.worst.status)) {
           summary.worst = {
             status,
@@ -512,7 +516,7 @@ export async function computeGoalHealth(
           variant,
           delegatedJudge: judge,
           entryCount,
-          lastActivityAt: act?.lastTs ? act.lastTs.toISOString() : null,
+          lastActivityAt: lastEntryAt,
           reading: readingMap.get(l2.id) ?? null,
           readingAsOf: readingMap.has(l2.id) ? readingAsOf : null,
           tier: tierOut,

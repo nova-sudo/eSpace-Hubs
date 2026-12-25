@@ -76,6 +76,11 @@ const USER_SCOPED_KEYS = Object.freeze([
   // Evidence review-narrative draft (#238) — a half-written review
   // summary is personal text; the next sign-in must not inherit it.
   "espace-devhub:evidence-narrative",
+  // Unsaved journal / incident text, and tracker proposals waiting for review.
+  "espace-devhub:goal-drafts",
+  "espace-devhub:tracker-proposals",
+  // Which goals' readings were refreshed in the background today, and for whom.
+  "espace-devhub:tracker-refresh",
 ]);
 
 /**

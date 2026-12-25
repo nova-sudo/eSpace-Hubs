@@ -9,7 +9,8 @@ import { cn } from "@/lib/cn";
  *
  *   gutter  16px phones · 40px from sm up (outside the content box)
  *   width   max-w-page → --page-max (1440px), centred
- *   rhythm  pt-7 top · pb-16 bottom
+ *   rhythm  pt-7 top · pb-16 bottom, more where the agent's logo stands in the
+ *           corner (`--page-end`, globals.css), so nothing ends up under it
  *
  * The shell header and footer use <PageWidth> — the same gutter + width
  * without the vertical rhythm — so page edges line up with the header's.
@@ -34,7 +35,7 @@ const GUTTERS =
 
 export function PageContainer({ as: Tag = "main", className, innerClassName, children, ...rest }) {
   return (
-    <Tag data-page-container="" className={cn("relative z-[2] pb-16 pt-7", GUTTERS, className)} {...rest}>
+    <Tag data-page-container="" className={cn("relative z-[2] pb-[var(--page-end,4rem)] pt-7", GUTTERS, className)} {...rest}>
       <div ref={setAnswerPlace} data-agent-place="" className="mx-auto w-full max-w-page pt-[var(--notes-top,0px)]">
         {/* First in the page, so first for the keyboard: the notes, then the pieces, then the page. */}
         <div data-notes-slot="" />

@@ -258,7 +258,7 @@ function ComponentRow({ component, data, score, loading, error, live, rubric, on
         <Label className="min-w-0 flex-1 truncate">{label}</Label>
         <span
           aria-hidden="true"
-          className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-fg opacity-0 transition-opacity group-hover:opacity-100"
+          className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-fg"
           title="Open the full widget view"
         >
           Expand <ArrowUpRight size={12} />

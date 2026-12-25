@@ -127,23 +127,42 @@ test("each submission has a one-line summary", () => {
   assert.equal(one("MILESTONE", { items: [{ id: "a", label: "A", done: true }, { id: "b", label: "B" }] }), "1 of 2 done");
 });
 
-test("a chart of what was logged has a point per period, with 0 for one nobody filled", () => {
+test("a chart of what was logged has a point per period, with a gap for one nobody filled", () => {
   const save = (day: string, key: string, values: object, evidence?: object) => at(day, { periodKey: key, values, evidence });
   const s = loggedSeries(plan, [
     save("2026-12-16", keys[2]!, { done: true, met: false, proof: "Sign-off mail" }),
     save("2026-12-03", keys[0]!, { done: true, proof: "Final report" }, { done: "log.xlsx" }),
     save("2026-12-02", keys[0]!, { done: false, proof: "Draft" }),
   ], NOW, [{ name: "logs.zip", periodKey: keys[0]! }])!;
-  assert.deepEqual(s.points.map((p) => p.value), [4, 0, 2]);
+  assert.deepEqual(s.points.map((p) => p.value), [4, null, 2]);
   assert.equal(s.measure, "Answers and files handed in");
   const counter = loggedSeries({ widget: "COUNTER", manual: { cadence: "weekly", unit: "merged PRs" } },
     [at("2026-12-17", 2), at("2026-12-03", 4), at("2026-12-02", 1)], Date.parse("2026-12-18T10:00:00Z"))!;
-  assert.deepEqual([counter.points.map((p) => p.value).slice(-3), counter.measure], [[5, 0, 2], "Merged PRs logged"]);
+  assert.deepEqual([counter.points.map((p) => p.value).slice(-3), counter.measure], [[5, null, 2], "Merged PRs logged"]);
 });
 
 test("a chart without periods counts by month, and nothing logged has no chart", () => {
   const s = loggedSeries({ widget: "FREE_TEXT" }, [at("2026-12-10", "c"), at("2026-10-08", "b"), at("2026-10-03", "a")], NOW)!;
-  assert.deepEqual(s.points, [{ label: "Oct", value: 2 }, { label: "Nov", value: 0 }, { label: "Dec", value: 1 }]);
+  assert.deepEqual(s.points, [{ label: "Oct", value: 2 }, { label: "Nov", value: null }, { label: "Dec", value: 1 }]);
   assert.equal(loggedSeries(plan, [], NOW), null);
   assert.equal(loggedSeries(null, [at("2026-12-10", 1)], NOW), null);
+});
+
+test("a saved day reads as a day, not as a timestamp", () => {
+  const only = (widget: string, value: unknown) => submissionsOf({ widget }, [at("2026-12-10", value)], NOW).list[0]!.items[0]!.text;
+  assert.equal(only("DATE_LOG", "2026-12-04T00:00:00.000Z"), "4 Dec 2026");
+  assert.equal(only("INCIDENT_LOG", { severity: "P2", downtime: 40, resolvedAt: "2026-12-04T10:20:00.000Z" }), "P2, 40 min down. Resolved 4 Dec 2026");
+  assert.equal(only("FREE_TEXT", "Shipped 2026-12-04 build"), "Shipped 2026-12-04 build");
+});
+
+test("a scorecard's submissions are its parts', each with the part's name", () => {
+  const spec = { widget: "SCORECARD", scorecard: { components: [
+    { label: "Reviews", widget: "COUNTER", manual: { cadence: "monthly", unit: "reviews" } },
+    { widget: "MERGED_COUNT" },
+    { label: "Mood", widget: "SCALE", manual: { cadence: "monthly" } },
+  ] } };
+  const part = (id: string, day: string, value: unknown) => ({ ...at(day, value), goalId: id });
+  const { list } = submissionsOf(spec, [part("g::sc0", "2026-12-10", 3), part("g::sc2", "2026-11-09", 4), part("g::sc0", "2026-11-05", 2)], NOW);
+  assert.deepEqual(list.map((s) => [s.title, s.label, s.total ?? s.items[0]!.text]), [["Reviews", "Dec", 3], ["Reviews", "Nov", 2], ["Mood", "Nov", "4 of 5"]]);
+  assert.equal(new Set(list.map((s) => s.key)).size, 3);
 });

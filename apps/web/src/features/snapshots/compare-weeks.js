@@ -36,16 +36,17 @@ export function weeksBetween(a, b) {
 
 /**
  * The two weeks to compare, older first. `picked` is what the person chose
- * (`{ from, to }`, either may be null or gone); the default is the latest
- * week against the one before it. Snapshots are newest first, as the store
- * keeps them.
+ * (`{ from, to }`, either may be null or gone); the default is the week at
+ * `start` (the latest) against the one before it. Snapshots are newest first,
+ * as the store keeps them.
  */
-export function resolvePair(snapshots, picked = {}) {
+export function resolvePair(snapshots, picked = {}, start = 0) {
   const list = Array.isArray(snapshots) ? snapshots : [];
   const at = (week) => (week ? list.findIndex((s) => s.week === week) : -1);
   if (list.length < 2) return { older: null, newer: list[0] ?? null, from: null, to: list[0]?.week ?? null, same: false };
   let to = at(picked.to);
   let from = at(picked.from);
+  if (to < 0 && from < 0) to = Math.min(start, list.length - 2);
   if (to < 0) to = from === 0 ? 1 : 0;
   if (from < 0) from = to + 1 < list.length ? to + 1 : to - 1;
   return {
@@ -55,6 +56,24 @@ export function resolvePair(snapshots, picked = {}) {
     to: list[to].week,
     same: from === to,
   };
+}
+
+/**
+ * Where the default pair starts: the latest two neighbours that share
+ * something to compare. A week saved a moment ago often holds nothing the
+ * week before it does, and a page of "Cannot compare" helps nobody.
+ * `strength(older, newer)` says how much a pair shares: 2 goals, 1 only
+ * headline numbers, 0 nothing.
+ */
+export function latestComparable(snapshots, strength) {
+  const list = Array.isArray(snapshots) ? snapshots : [];
+  let numbersOnly = -1;
+  for (let i = 0; i + 1 < list.length; i += 1) {
+    const s = strength(list[i + 1], list[i]);
+    if (s === 2) return i;
+    if (s === 1 && numbersOnly < 0) numbersOnly = i;
+  }
+  return Math.max(0, numbersOnly);
 }
 
 /**
@@ -279,7 +298,7 @@ export function readSide(snapshot, goalId, spec) {
       value: reading.cumulative,
       text: hasMinutes(reading, spec) ? `${round1(reading.cumulative)} min` : readingText(reading.cumulative, spec),
       tone: met === true ? "mint" : reading.onPace === true ? "sky" : met === false ? "peach" : "neutral",
-      standing: met === true ? "On target" : reading.onPace === true ? "On pace" : met === false ? "Below target" : null,
+      standing: met === true ? "On target" : reading.onPace === true ? "Up to date" : met === false ? "Below target" : null,
       reading,
     };
   }

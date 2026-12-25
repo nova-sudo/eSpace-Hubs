@@ -61,19 +61,23 @@ export function LinkageWidget({ spec, goal, variant = "light", className, onRetr
         >
           {pct != null ? `${pct}%` : null}
         </WidgetHeadline>
-        <div className="flex items-center gap-3 text-[12.5px] text-muted-fg">
-          <span>
-            linked: <strong className="text-fg">{linked}</strong>
-          </span>
-          <span className="text-dim-fg">·</span>
-          <span>
-            orphans: <strong className="text-fg">{loose}</strong>
-          </span>
-        </div>
-        {/* Simple linked/orphan track */}
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
-          <div className="bg-ink" style={{ width: `${pct ?? 0}%` }} />
-        </div>
+        {pct != null ? (
+          <>
+            <div className="flex items-center gap-3 text-[12.5px] text-muted-fg">
+              <span>
+                linked: <strong className="text-fg">{linked}</strong>
+              </span>
+              <span className="text-dim-fg">·</span>
+              <span>
+                orphans: <strong className="text-fg">{loose}</strong>
+              </span>
+            </div>
+            {/* Simple linked/orphan track */}
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-track">
+              <div className="bg-ink" style={{ width: `${pct}%` }} />
+            </div>
+          </>
+        ) : null}
         <ComplianceLine goalId={goal?.id} variant={variant} />
       </div>
     </WidgetShell>

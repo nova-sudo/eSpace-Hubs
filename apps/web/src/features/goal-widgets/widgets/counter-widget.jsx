@@ -1,35 +1,23 @@
 "use client";
 
-import { fmtTarget } from "@/lib/fmt";
 import { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button, IconButton, Input, Label } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
-import { SavedNote, useSavedFlash } from "../saved-note";
 import {
   buildCycleWindows,
   cadencePeriodWord,
   cadenceWindowLabel,
   composedCycleBounds,
-  computeCompliance,
+  readGoalEntries,
   thisPeriod,
   useGoalInputs,
 } from "@/features/goal-inputs";
+import { SavedNote, canRemoveEntries, useRemoval, useSaveEntry } from "@/features/goal-editors";
+import { aimWords, counterHistory, tidy } from "../counter-history";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const WEEKS = 8;
-
-/** "2+" for ≥ 2, "2 or fewer" for ≤ 2 — a target in words, no operators. */
-function aimWords(op, value) {
-  if (op === ">=") return `${value}+`;
-  if (op === "<=") return `${value} or fewer`;
-  return fmtTarget({ op, value });
-}
-
-/** Round to 2 dp so 0.1 + 0.2 reads 0.3. */
-function tidy(n) {
-  return Math.round(n * 100) / 100;
-}
 
 /** "Today" / "This week" / "This quarter" — the shared period words, capitalised. */
 function thisPeriodTitle(cadence) {
@@ -39,26 +27,12 @@ function thisPeriodTitle(cadence) {
 }
 
 /**
- * Manual "counter" widget — cadence-aware compliance display.
- *
- * Each click appends a timestamped entry to the goal-inputs store. The
- * widget headline now shows COMPLIANCE — the % of cadence windows that
- * met the target — instead of a lifetime sum that would lie about
- * weekly goals (e.g. "log 3h/week" reading "on target" forever after a
- * single 3-hour log).
- *
- * Compliance is computed with PARTIAL CREDIT for windows that came
- * close but missed: a week where the user logged 2/3 hours contributes
- * 0.67 instead of 0. So 9 perfect weeks + 1 week of 2 hours over a
- * 10-week tracking period = (9 + 0.67)/10 = 96.7%, which matches the
- * "I missed by a little, not by a lot" intuition.
- *
- * When there's no target on the spec, or the cadence isn't bucketable
- * (per-incident, milestone, continuous), we fall back to the lifetime
- * total — that surface still exists as a sub-line for context.
+ * Manual "counter" widget. The headline is what is logged in the period the
+ * buttons write into, next to its target; earlier periods get one line
+ * (counter-history.js) once there are any.
  */
 export function CounterWidget({ spec, goal, variant = "light", className, onRetry }) {
-  const { entries, append, remove } = useGoalInputs(goal?.id);
+  const { entries } = useGoalInputs(goal?.id);
 
   const total = useMemo(
     () =>
@@ -71,22 +45,15 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
 
   const cadence = spec.manual?.cadence || "weekly";
   const target = spec.manual?.target;
-  const compliance = useMemo(
-    () => computeCompliance(entries, target, cadence),
-    [entries, target, cadence],
-  );
-
   // The window the buttons write into — THIS week/month/quarter — so the
   // big number is what you've logged here, not a lifetime sum that never
   // resets. Non-bucketing cadences (per-incident, continuous) have no such
   // window and keep the lifetime total.
+  const cyc = useMemo(
+    () => buildCycleWindows({ entries, cadence, now: Date.now(), ...composedCycleBounds(spec) }),
+    [entries, cadence, spec],
+  );
   const current = useMemo(() => {
-    const cyc = buildCycleWindows({
-      entries,
-      cadence,
-      now: Date.now(),
-      ...composedCycleBounds(spec),
-    });
     if (cyc.mode === "pip" || cyc.currentIndex < 0) return null;
     const w = cyc.windows[cyc.currentIndex];
     const inWindow = entries.filter(
@@ -97,29 +64,43 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
       entries: inWindow,
       total: inWindow.reduce((s, e) => s + Number(e.value), 0),
     };
-  }, [entries, cadence, spec]);
+  }, [entries, cyc]);
 
   const weekly = useMemo(() => weeklyTotals(entries, WEEKS), [entries]);
   const maxW = Math.max(...weekly, 1);
   const promptCopy = spec.manual?.prompt || "Log a count";
   const unit = spec.manual?.unit || "";
+  // With no open period the big number is already the all-time total.
+  const history = current
+    ? counterHistory({ windows: cyc.windows, entries, target, unit, words: cadenceWindowLabel(cadence) })
+    : null;
   const bigNumber = current ? current.total : total;
   const windowWord = current ? `${thisPeriodTitle(cadence)} (${current.window.label})` : "All time";
   const targetText = target ? ` / ${aimWords(target.op, target.value)}` : "";
-  const [saved, flash] = useSavedFlash();
+  const { save, note, saving } = useSaveEntry(goal?.id);
+  const { fallbackRef, removeEntry } = useRemoval(goal?.id);
   const [typed, setTyped] = useState("");
-  // Confirm what the tap did: "Saved · W40 now 3 / 3+ h".
-  const confirmAdd = (n) => {
-    append(n);
-    const now = tidy((current ? current.total : total) + n);
-    const where = current ? `${current.window.label} now` : "Total now";
-    flash(`Saved · ${where} ${now}${targetText}${unit ? ` ${unit}` : ""}`);
+  // Confirm what the tap did, counted when the server has it: "Saved · W40
+  // now 3 / 3+ h".
+  const confirmAdd = (n, opts) => {
+    const w = current?.window;
+    void save(n, {
+      saved: () => {
+        const now = readGoalEntries(goal?.id)
+          .filter((e) => Number.isFinite(Number(e.value)) && (!w || (e.ts >= w.start && e.ts < w.end)))
+          .reduce((sum, e) => sum + Number(e.value), 0);
+        return `Saved · ${w ? `${w.label} now` : "Total now"} ${tidy(now)}${targetText}${unit ? ` ${unit}` : ""}`;
+      },
+      ...opts,
+    });
   };
   const addTyped = () => {
     const n = Number(String(typed).replace(",", "."));
     if (!Number.isFinite(n) || n <= 0) return;
-    confirmAdd(tidy(n));
-    setTyped("");
+    confirmAdd(tidy(n), {
+      failed: "Not saved. Your amount is still here.",
+      onSaved: () => setTyped((now) => (now === typed ? "" : now)),
+    });
   };
   // "−" removes the last entry logged in this window — a −1 entry would
   // still mark the window as logged (at 0), which isn't what undo means.
@@ -138,10 +119,7 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
 
   const undoLast = () => {
     if (!lastEntry) return;
-    remove(lastEntry);
-    const n = Number(lastEntry.value) || 0;
-    const now = tidy((current ? current.total : total) - n);
-    flash(`Removed ${tidy(n)} · ${current ? `${current.window.label} now` : "Total now"} ${now}`);
+    removeEntry(lastEntry, `+${tidy(Number(lastEntry.value) || 0)}`);
   };
 
   return (
@@ -154,14 +132,6 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
       className={className}
     >
       <div className="flex h-full flex-col justify-between gap-3">
-        <Headline
-          compliance={compliance}
-          total={total}
-          unit={unit}
-          target={target}
-          cadence={cadence}
-          hasWindow={Boolean(current)}
-        />
         <Label>{promptCopy}</Label>
         <WeeklyBars data={weekly} max={maxW} />
         <div className="flex items-center gap-2">
@@ -170,7 +140,7 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
             size="md"
             onCard
             onClick={undoLast}
-            disabled={!lastEntry}
+            disabled={!lastEntry || !canRemoveEntries(goal?.id)}
           >
             <Minus size={16} />
           </IconButton>
@@ -186,7 +156,7 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
               {unit ? <span className="text-[13px] text-muted-fg">{unit}</span> : null}
             </span>
           </div>
-          <IconButton label="Add one" size="md" onCard onClick={() => confirmAdd(1)}>
+          <IconButton ref={fallbackRef} label="Add one" size="md" onCard onClick={() => confirmAdd(1)}>
             <Plus size={16} />
           </IconButton>
           <IconButton label="Add five" size="md" onCard onClick={() => confirmAdd(5)}>
@@ -217,77 +187,15 @@ export function CounterWidget({ spec, goal, variant = "light", className, onRetr
             variant="soft"
             type="submit"
             className="shrink-0"
-            disabled={!(Number(String(typed).replace(",", ".")) > 0)}
+            disabled={saving || !(Number(String(typed).replace(",", ".")) > 0)}
           >
             Add
           </Button>
         </form>
-        <SavedNote message={saved} />
+        <SavedNote note={note} />
+        {history ? <p className="text-[12.5px] text-muted-fg">{history}</p> : null}
       </div>
     </WidgetShell>
-  );
-}
-
-/**
- * Headline — two modes:
- *
- *   1. compliance computed  →  big "X%" headline + sub:
- *      "M of N <cadence>s hit 3+ · Y <unit> logged in total"
- *   2. no target / unsupported cadence  →  fall back to lifetime total
- *      (the legacy display)
- */
-function Headline({ compliance, total, unit, target, cadence, hasWindow }) {
-  if (compliance) {
-    const [singular, plural] = cadenceWindowLabel(compliance.cadence);
-    const noun = compliance.totalWindows === 1 ? singular : plural;
-    return (
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline gap-2">
-          <div className="text-[30px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-fg sm:text-[36px]">
-            {compliance.pct}%
-          </div>
-          <span className="text-[13px] text-muted-fg">
-            on target
-            {compliance.partial ? " · partial cadence" : ""}
-          </span>
-        </div>
-        <div className="text-[12.5px] text-muted-fg">
-          {compliance.metWindows} of {compliance.totalWindows} {noun} hit{" "}
-          {aimWords(compliance.targetOp, compliance.targetValue)}
-          {unit ? ` ${unit}` : ""}
-          {" · "}
-          {tidy(total)} {unit ? `${unit} ` : ""}logged in total
-        </div>
-      </div>
-    );
-  }
-
-  // The counter below already shows this window's count in large type —
-  // a second big number (the lifetime sum) next to it reads as a
-  // contradiction. Keep the lifetime figure as a quiet caption instead.
-  if (hasWindow) {
-    return (
-      <div className="text-[12.5px] text-muted-fg">
-        {target ? `Aim for ${aimWords(target.op, target.value)}${unit ? ` ${unit}` : ""} per ${cadencePeriodWord(cadence)}` : "No target set"}
-        {" · "}
-        {tidy(total)} {unit ? `${unit} ` : ""}logged in total
-      </div>
-    );
-  }
-
-  // Legacy fallback — no target or non-bucketable cadence (per-incident /
-  // milestone / continuous). Lifetime sum is the right read here.
-  return (
-    <div className="flex items-baseline gap-2">
-      <div className="text-[30px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-fg sm:text-[36px]">
-        {tidy(total)}
-      </div>
-      <span className="text-[13px] text-muted-fg">
-        {unit || "total"}
-        {target ? ` · aim for ${aimWords(target.op, target.value)}` : ""}
-        {cadence ? ` · ${cadence}` : ""}
-      </span>
-    </div>
   );
 }
 
@@ -307,14 +215,19 @@ function weeklyTotals(entries, weeks) {
 function WeeklyBars({ data, max }) {
   const lastIdx = data.length - 1;
   return (
-    <div className="flex items-end gap-1" style={{ height: 28 }}>
+    <div
+      role="img"
+      aria-label={`Last ${data.length} weeks: ${data.map(tidy).join(", ")}`}
+      className="flex items-end gap-1"
+      style={{ height: 28 }}
+    >
       {data.map((v, i) => {
         const h = Math.max(2, (Math.abs(v) / max) * 26);
         const isLast = i === lastIdx;
         return (
           <span
             key={i}
-            className={`flex-1 rounded-t-[3px] ${isLast ? "bg-lav" : "bg-card-alt"}`}
+            className={`flex-1 rounded-t-[3px] ${isLast ? "bg-lav" : "bg-track"}`}
             style={{ height: h }}
           />
         );

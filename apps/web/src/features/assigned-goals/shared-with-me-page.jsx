@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Button, PageContainer, PageHeader } from "@/components/ui";
 import { DrillDownNav } from "@/components/shell/drill-down-nav";
-import { useActiveHub } from "@/features/hubs";
+import { hasAgentHome, useActiveHub } from "@/features/hubs";
 import { useSharedWithMe } from "./api";
 import { AssignedGoalProgress } from "./assigned-goal-progress";
 import { SharedGoalsList } from "./shared-goals-list";
@@ -49,13 +49,19 @@ export function SharedWithMePage({ goalId = null }) {
         subtitle={
           <>
             Goals your manager shared so you can see how the team is doing. Goals assigned to you to
-            fill in live on your{" "}
+            fill in are{" "}
             {hub?.pages?.goals ? (
-              <Link href={`/${hub.id}/goals`} className="font-bold text-fg underline-offset-2 hover:underline">
-                Goals page
-              </Link>
+              <>
+                on{" "}
+                <Link
+                  href={hasAgentHome(hub.id) ? `/${hub.id}` : `/${hub.id}/goals`}
+                  className="font-bold text-fg underline-offset-2 hover:underline"
+                >
+                  {hasAgentHome(hub.id) ? "Home" : "the Goals page"}
+                </Link>
+              </>
             ) : (
-              "Goals page"
+              "with your own goals"
             )}
             .
           </>

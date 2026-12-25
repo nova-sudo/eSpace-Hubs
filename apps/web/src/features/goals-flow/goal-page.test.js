@@ -22,7 +22,18 @@ test("a goal says how much is logged and how much is still to fill", () => {
   const cyc = weeks("filled", "filled", "owed", "current", "future");
   assert.equal(standsLine({ spec: {}, status: statusOf(cyc) }), "2 of 3 weeks logged. 1 still to fill.");
   assert.equal(toFillLine(cyc), "1 week to fill");
-  assert.equal(toFillLine(weeks("filled", "current")), "Nothing to fill right now");
+  const open = weeks("filled", "current");
+  assert.equal(toFillLine(open, { now: open.windows[1].end - 2 * DAY }), "W41 is open, 2 days left");
+  assert.equal(toFillLine(weeks("filled", "filled")), "Nothing to fill right now");
+  // The open period has an entry, but its number can still grow to the target.
+  const logged = { ...weeks("filled", "filled"), currentIndex: 1 };
+  const target = { have: 4, need: 6, short: 2, adds: true, verdict: "behind", unit: " sessions", daysLeft: 7 };
+  assert.equal(toFillLine(logged, { target }), "W41 is open: 2 more to reach 6");
+  assert.equal(toFillLine(logged, { target: { ...target, short: 0, verdict: "met" } }), "Nothing to fill right now");
+  assert.equal(toFillLine(logged, { target: { ...target, verdict: "over_limit" } }), "Nothing to fill right now");
+  assert.equal(toFillLine(logged, { target: { ...target, verdict: "missed" } }), "Nothing to fill right now");
+  assert.equal(toFillLine(logged, { target: { ...target, adds: false } }), "Nothing to fill right now");
+  assert.equal(toFillLine({ ...weeks("filled", "settled"), currentIndex: 1 }, { target }), "Nothing to fill right now");
   assert.equal(standsLine({ spec: {}, status: statusOf(weeks("current")) }), "Nothing due yet.");
 });
 
@@ -38,7 +49,7 @@ test("an auto-tracked goal reads its last snapshot, and never invents a number",
   const status = { status: GOAL_STATUS.AUTO, auto: true };
   const spec = { widget: "FIRST_PASS_RATE", tierScale: { unit: "%" } };
   assert.equal(standsLine({ spec, status }, { reading: { cumulative: 91.26, week: "W42" } }), "Last snapshot read 91.3% in W42. Nothing to log.");
-  assert.equal(standsLine({ spec, status }, { reading: { cumulative: null } }), "Measured from GitHub, GitLab or Jira. Nothing to log.");
+  assert.equal(standsLine({ spec, status }, { reading: { cumulative: null } }), "Measured from your connected tools. Nothing to log.");
   assert.equal(measuredLine(spec, null), "Read from your connected tools. You don't log anything.");
   assert.equal(measuredLine({ widget: "COMPOSED" }, "weekly"), "You log it yourself, once a week.");
 });
@@ -52,6 +63,35 @@ test("what stands out names the missed windows and the open one", () => {
   ]);
   const gap = weeks("owed", "filled", "owed");
   assert.match(noticedLines({ status: statusOf(gap), goal: {}, now })[0], /^2 ended with nothing logged, the first is W40/);
+});
+
+test("the number against the target is its own sentence, before the logging one", () => {
+  const cyc = weeks("filled", "filled");
+  const target = { line: "275 minutes, over the 120 limit", verdict: "over_limit", short: 155, unit: " minutes", adds: true };
+  const status = { ...statusOf(cyc), target };
+  assert.equal(standsLine({ spec: {}, status }), "275 minutes, over the 120 limit. 2 of 2 weeks logged.");
+  assert.equal(noticedLines({ status, goal: {} })[0], "That is 155 over, and it won't go down before the period ends.");
+  const behind = { ...status, target: { line: "x", verdict: "behind", short: 2, unit: " sessions", adds: true, daysLeft: 7 } };
+  assert.equal(noticedLines({ status: behind, goal: {} })[0], "2 more in 7 days reaches the target.");
+  const steps = { status: "on-pace", steps: { done: 2, total: 4 }, target: { line: "2 of 4 steps" } };
+  assert.equal(standsLine({ spec: {}, status: steps }), "2 of 4 steps.");
+});
+
+test("a goal whose tool isn't connected says what to connect", () => {
+  const status = { status: GOAL_STATUS.AUTO, auto: true, missing: { label: "GitHub", partial: false } };
+  const spec = { widget: "LINKAGE" };
+  assert.equal(standsLine({ spec, status }), "Connect GitHub to measure this goal.");
+  assert.equal(standsLine({ spec, status }, { reading: { cumulative: 90, week: "W51" } }), "Last snapshot read 90% in W51. Connect GitHub to keep reading this goal.");
+  assert.equal(measuredLine(spec, null, status.missing), "Read from GitHub once connected. You don't log anything.");
+});
+
+test("a period with only part of it filled says so", () => {
+  const cyc = weeks("filled", "filled");
+  cyc.currentIndex = 1;
+  const partly = new Map([["2026-W41", { done: 1, total: 3, unit: "items" }]]);
+  assert.equal(toFillLine(cyc, { partly }), "W41 is partly filled, 1 of 3 items");
+  assert.equal(standsLine({ spec: {}, status: { ...statusOf(cyc), partly } }), "2 of 2 weeks logged, 1 only partly filled.");
+  assert.equal(noticedLines({ status: { ...statusOf(cyc), partly }, goal: {} })[0], "W41 is partly filled, 1 of 3 items.");
 });
 
 test("weight and dates", () => {
@@ -101,8 +141,9 @@ test("old links to /goals still say where to go", () => {
   assert.deepEqual(at("goal=abc&view=board"), { goalId: "abc" });
   assert.deepEqual(at("from=checkin"), { owed: true });
   assert.deepEqual(at("view=timeline"), { view: "timeline" });
-  assert.deepEqual(at("view=focus"), {});
-  assert.deepEqual(at(""), {});
+  assert.deepEqual(at("view=map"), { home: true });
+  assert.deepEqual(at("view=focus"), { home: true });
+  assert.deepEqual(at(""), { view: "board" });
 });
 
 test("a share is a percentage even when its tracker names no unit, a count is not", () => {

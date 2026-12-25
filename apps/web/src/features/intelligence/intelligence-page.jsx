@@ -83,19 +83,19 @@ export function IntelligencePage() {
         : null;
   const needCount = queue?.length ?? 0;
   const crumb =
-    hasSpecs && !loading ? `Start here · ${needCount} of ${summary.total} need you` : "Goal intelligence";
+    hasSpecs && !loading ? `${needCount} of ${summary.total} goals need you` : "Your goals this year";
 
   const counts = statusCounts(groups, unclassifiedGoals.length);
   const progress = weightedProgressPercent(groups);
   const logged = loggedCheckIns(groups);
   const unmeasured = unmeasuredNote(groups, unclassifiedGoals.length);
-  // Same bucket the badges call "on pace" (+ exceeding) — auto-tracked goals
+  // Same bucket the badges call "up to date" (+ exceeding) — auto-tracked goals
   // have their own badge and aren't folded in any more.
   const onPaceCount = summary.onPace;
 
   return (
     <PageContainer>
-      <PageHeader crumb={crumb} title="One thing at a time." />
+      <PageHeader crumb={crumb} title="Overview" />
       {/* Overview · Reviews log · Snapshots (· Shared with me) — the home
           tab's drill-downs. Self-hides on hubs without any. */}
       <DrillDownNav />
@@ -174,7 +174,7 @@ export function IntelligencePage() {
               title="All objectives"
               right={
                 <span className="text-[13px] text-muted-fg">
-                  {summary.total} goal{summary.total === 1 ? "" : "s"} · {onPaceCount} on pace
+                  {summary.total} goal{summary.total === 1 ? "" : "s"} · {onPaceCount} up to date
                 </span>
               }
             >

@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button, PageContainer, PageHeader, SegmentedControl } from "@/components/ui";
 import { useSession } from "@/features/auth";
-import { useActiveHub, useHubLink } from "@/features/hubs";
+import { hasAgentHome, useActiveHub, useHubLink } from "@/features/hubs";
 import { NotificationPreferences } from "@/features/notifications";
 import { AiAssistantsPanel } from "@/features/ai-assistants";
 import {
@@ -86,14 +86,15 @@ const TAB_HEADERS = {
   goals: {
     crumb: "Settings · goals & setup",
     title: "Your goals.",
-    subtitle:
-      "Add the objectives and goals from your performance plan — import the sheet you were given, or type them in. Each goal then gets a tracker on the Goals page.",
+    // The goals map is the home page on some hubs and "Goals" on the others.
+    subtitle: (hub) =>
+      `Add the objectives and goals from your performance plan: import the sheet you were given, or type them in. You follow and log them on ${hasAgentHome(hub?.id) ? "Home" : "the Goals page"}.`,
   },
   integrations: {
-    crumb: "Settings · your tokens, your data",
-    title: "Your keys. Your terms.",
+    crumb: "Settings · integrations",
+    title: "Integrations.",
     subtitle:
-      "Provider tokens are encrypted at rest and only ever used to fetch your own data. Goals, check-ins, and grades are stored in your account so they follow you across devices. For goals you publish to GitHub, eSpace creates those issues with your GitHub account and reads them back (about hourly) to log closed periods. If you are a manager, a note or grade you choose to post to an issue is posted with your own GitHub account.",
+      "Connect the tools your goals read from. eSpace writes to GitHub only when you ask it to, and never to the others.",
   },
   "ai-assistants": {
     crumb: "Settings · AI assistants",
@@ -119,7 +120,7 @@ const TAB_HEADERS = {
   danger: {
     crumb: "Settings · danger zone",
     title: "Danger zone.",
-    subtitle: "Irreversible actions on your own data. Each one asks before it runs.",
+    subtitle: "These can't be undone. Each one asks before it runs.",
   },
 };
 
@@ -198,7 +199,7 @@ export function SettingsPage() {
       <PageHeader
         crumb={header.crumb}
         title={header.title}
-        subtitle={header.subtitle}
+        subtitle={typeof header.subtitle === "function" ? header.subtitle(activeHub) : header.subtitle}
         right={
           <Button as={Link} href={link("")} variant="ghost">
               <ArrowLeft size={15} />

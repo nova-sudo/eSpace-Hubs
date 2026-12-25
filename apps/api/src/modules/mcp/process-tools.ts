@@ -15,7 +15,7 @@ import { appOrigin } from "../../lib/app-url.js";
 import { effectiveCapabilities } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { cardMeta } from "./cards.js";
-import { mergePlanGoals, PLAN_LIMITS, PLAN_TIERS, planGoalsView } from "../completion-plan/plan.js";
+import { livePlan, mergePlanGoals, PLAN_LIMITS, PLAN_TIERS, planGoalsView } from "../completion-plan/plan.js";
 import { draftPlanGoals, loadPlanFacts } from "../completion-plan/service.js";
 import type { GoalTreeView, McpData } from "./data.js";
 import { PROCESS_IDS, STEP_IDS, TOOL_IDS, type ProcessId, type ProcessResult, type ToolId } from "./process-model.js";
@@ -176,12 +176,24 @@ export function registerProcessTools(
     {
       title: "Draft completion plan",
       description:
-        "Start the user's Goal Completion Plan: for each goal and the tier they want, draft actions with dates from what the goal's data says is missing. Kept as a draft until save_completion_plan. Goals already in the plan with the same tier keep their actions; goals left out leave the plan.",
-      inputSchema: { targets: z.array(z.object({ goal_id: goalId, tier })).min(1).max(PLAN_LIMITS.goals) },
+        "Start the user's Goal Completion Plan: for each goal and the tier they want, draft actions with dates from what the goal's data says is missing. Kept as a draft until save_completion_plan. Goals already in the plan with the same tier keep their actions; goals left out leave the plan. If the user already has an active plan, show them that one first (open_process, process plan) and suggest changes to it: a draft takes its place.",
+      inputSchema: {
+        targets: z.array(z.object({ goal_id: goalId, tier })).min(1).max(PLAN_LIMITS.goals),
+        replace_active: z.boolean().default(false).describe("true only when the user has an active plan and asked to start a new one in its place."),
+      },
       annotations: REPLACES,
     },
-    run("draft_completion_plan", async ({ targets }: { targets: Array<{ goal_id: string; tier: GoalTier }> }) => {
+    run("draft_completion_plan", async ({ targets, replace_active }: { targets: Array<{ goal_id: string; tier: GoalTier }>; replace_active: boolean }) => {
       const f = await facts();
+      const current = livePlan(f.guided, f.tree);
+      if (current?.status === "active" && !replace_active) {
+        const open = current.goals.flatMap((g) => g.actions).filter((a) => !a.doneAt).length;
+        throw new HttpError(
+          409,
+          "plan_active",
+          `The user already has an active plan with ${open} open ${open === 1 ? "action" : "actions"}. Read it with open_process (process: plan) and work from it. Pass replace_active: true only if they asked for a new plan in its place.`,
+        );
+      }
       const goals = await draftPlanGoals(data, principal, f, targets.map((t) => ({ goalId: t.goal_id, tier: t.tier })), "Use plan.candidates from open_process.");
       await need("saveGuided")(principal, { plan: { status: "draft", goals } });
       return planView(goals, f.tree, "draft");

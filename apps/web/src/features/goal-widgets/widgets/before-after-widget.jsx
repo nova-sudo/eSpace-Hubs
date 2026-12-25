@@ -1,10 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { Badge, Button, Input, Label } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
 import { useGoalInputs } from "@/features/goal-inputs";
+import {
+  SavedNote,
+  savedEntries,
+  useDraftFlush,
+  useSaveEntry,
+  useStoredDraft,
+} from "@/features/goal-editors";
+
+const pairKey = (d) => `${d.baseline}|${d.current}`;
+const text = (v) => (v != null && v !== "" ? String(v) : "");
+const number = (t) => (t.trim() !== "" && Number.isFinite(Number(t)) ? Number(t) : null);
 
 /**
  * Before / after snapshot. Two numbers: baseline (set once) and current
@@ -14,37 +25,40 @@ import { useGoalInputs } from "@/features/goal-inputs";
  * until both are set).
  */
 export function BeforeAfterWidget({ spec, goal, variant = "light", className, onRetry }) {
-  const { latest, append } = useGoalInputs(goal?.id);
-  const stored = latest?.value || {};
-  const [baseline, setBaseline] = useState("");
-  const [current, setCurrent] = useState("");
-
-  // Hydrate local inputs from the latest stored entry.
-  useEffect(() => {
-    setBaseline(
-      stored.baseline != null && stored.baseline !== "" ? String(stored.baseline) : "",
-    );
-    setCurrent(
-      stored.current != null && stored.current !== "" ? String(stored.current) : "",
-    );
-  }, [stored.baseline, stored.current]);
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note, saving } = useSaveEntry(goal?.id);
+  const stored = useMemo(() => savedEntries(entries).at(-1)?.value || {}, [entries]);
+  const { draft, setDraft, dirty, discard, settle } = useStoredDraft({
+    goalId: goal?.id,
+    initial: { baseline: text(stored.baseline), current: text(stored.current) },
+    keyOf: pairKey,
+  });
+  const { baseline, current } = draft;
+  const baselineRef = useRef(null);
 
   const delta =
     isFiniteNumber(stored.current) && isFiniteNumber(stored.baseline)
       ? stored.current - stored.baseline
       : null;
   const target = spec.manual?.target;
+  const unitWords = spec.manual?.unit ? ` (${spec.manual.unit})` : "";
   const goodDirection = !target || target.op === ">=" ? delta > 0 : delta < 0;
 
-  function save() {
-    const b = Number(baseline);
-    const c = Number(current);
-    if (!Number.isFinite(b) && !Number.isFinite(c)) return;
-    append({
-      baseline: Number.isFinite(b) ? b : stored.baseline ?? null,
-      current: Number.isFinite(c) ? c : stored.current ?? null,
+  // One number is enough to save: the baseline is often known months before
+  // there is anything to compare it with. A blank field keeps what was saved.
+  function submit() {
+    const b = number(baseline) ?? stored.baseline ?? null;
+    const c = number(current) ?? stored.current ?? null;
+    if (b == null && c == null) return { ok: false };
+    if (saving) return { ok: false };
+    const saved = save({ baseline: b, current: c }, {
+      failed: "Not saved. Your numbers are still here.",
+      onSaved: () => settle(draft, { baseline: text(b), current: text(c) }),
     });
+    return { ok: true, saved };
   }
+
+  useDraftFlush({ dirty, flush: submit, focus: () => baselineRef.current?.focus(), discard });
 
   return (
     <WidgetShell
@@ -75,23 +89,29 @@ export function BeforeAfterWidget({ spec, goal, variant = "light", className, on
             (the spinner-arrow chrome is non-zero). */}
         <div className="flex min-w-0 items-center gap-1.5">
           <Input
+            ref={baselineRef}
             type="number"
-            placeholder="baseline"
+            step="any"
+            placeholder="Baseline"
+            aria-label={`Baseline${unitWords}`}
             value={baseline}
-            onChange={(e) => setBaseline(e.target.value)}
+            onChange={(e) => setDraft((d) => ({ ...d, baseline: e.target.value }))}
             className="min-w-0 flex-1"
           />
           <Input
             type="number"
-            placeholder="current"
+            step="any"
+            placeholder="Current"
+            aria-label={`Current${unitWords}`}
             value={current}
-            onChange={(e) => setCurrent(e.target.value)}
+            onChange={(e) => setDraft((d) => ({ ...d, current: e.target.value }))}
             className="min-w-0 flex-1"
           />
-          <Button size="sm" className="shrink-0" onClick={save}>
+          <Button size="sm" className="shrink-0" onClick={submit} disabled={!dirty || saving}>
             Save
           </Button>
         </div>
+        <SavedNote note={note} />
       </div>
     </WidgetShell>
   );

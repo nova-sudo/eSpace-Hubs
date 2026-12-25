@@ -12,7 +12,6 @@
 import "./widgets/_register.jsx";
 
 export { GoalWidget } from "./goal-widget";
-export { GoalWidgetModal } from "./goal-widget-modal";
 export { ComposeWidgetModal } from "./compose-widget-modal";
 // The plan editor — the bigger view of a COMPOSED tracker's cycle and its
 // per-window content. The compose modal mounts it to review what the AI

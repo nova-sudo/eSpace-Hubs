@@ -52,16 +52,18 @@ export function PasswordResetRequestForm() {
       <AuthCard title="Check your inbox">
         <p className="mb-4 text-[13.5px] leading-[1.5] text-muted-fg">
           If <span className="font-bold text-fg">{email}</span> is registered,
-          we&apos;ve sent you a reset link. Open the link from the same
-          browser you signed in with. The link expires soon — request a
-          fresh one if it&apos;s already gone stale.
+          we&apos;ve sent you a reset link. It works once and expires soon.
         </p>
-        <div className="text-[13px] text-muted-fg">
-          Didn&apos;t get it? Double-check the address, then{" "}
+        <div className="text-[13px] leading-[1.5] text-muted-fg">
+          Didn&apos;t get it? Check your spam folder, then{" "}
+          <button type="button" onClick={() => setSubmitted(false)} className="link-target font-bold text-fg hover:underline">
+            send it again
+          </button>{" "}
+          or{" "}
           <Link href="/login" className="font-bold text-fg">
-            back to sign-in
-          </Link>{" "}
-          and try again.
+            go back to sign-in
+          </Link>
+          .
         </div>
       </AuthCard>
     );

@@ -129,7 +129,7 @@ export async function reclassifyOneGoal({ goal, contextAnswers, signal }) {
       throw new Error(aiErrorMessage(e, `The analyst couldn't start (${res.status}). Try again.`));
     }
     if (!res.body) {
-      throw new Error("Classifier returned an empty stream.");
+      throw new Error("The analyst sent nothing back. Try again.");
     }
 
     // Walk the stream until we see GOAL_CLASSIFIED (success) or
@@ -149,11 +149,11 @@ export async function reclassifyOneGoal({ goal, contextAnswers, signal }) {
         evt.payload?.goalId === goal.id
       ) {
         throw new Error(
-          aiErrorMessage(evt.payload?.error, "Classifier failed to produce a spec."),
+          aiErrorMessage(evt.payload?.error, "The analyst couldn't choose a tracker. Try again."),
         );
       }
     }
-    throw new Error("Classifier finished without producing a spec.");
+    throw new Error("The analyst finished without choosing a tracker. Try again.");
   } finally {
     endJob(jobId);
   }

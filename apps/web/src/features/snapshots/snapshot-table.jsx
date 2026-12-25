@@ -91,7 +91,7 @@ function Row({ snapshot: s, isFrom, isTo, onPick }) {
       </span>
       <span role="cell" className="whitespace-nowrap">
         {kind.auto || kind.partial ? (
-          <Badge tone="sky" title={kind.hint}>
+          <Badge tone={kind.partial ? "lav" : "sky"} title={kind.hint}>
             {kind.label}
           </Badge>
         ) : (

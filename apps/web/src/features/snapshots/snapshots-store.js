@@ -370,7 +370,7 @@ export async function updateSnapshotNote(week, note) {
  * Fires N delete requests in parallel — typical caps at ~60
  * snapshots per user so this is bounded. On any failure the local
  * cache reflects whatever the server-side deletes succeeded for,
- * then surfaces the first error.
+ * then surfaces the first error. Resolves to `{ ok, failed }`.
  */
 export async function clearSnapshots() {
   const prev = state.snapshots;
@@ -384,7 +384,7 @@ export async function clearSnapshots() {
     ),
   );
   const failed = results.filter((r) => !r.ok);
-  if (failed.length === 0) return;
+  if (failed.length === 0) return { ok: true, failed: 0 };
   // Some deletes failed — re-fetch from the server so local matches
   // what survived, and surface the first failure.
   // eslint-disable-next-line no-console
@@ -393,6 +393,7 @@ export async function clearSnapshots() {
   );
   setState({ error: failed[0].error });
   await fetchSnapshots();
+  return { ok: false, failed: failed.length };
 }
 
 /**

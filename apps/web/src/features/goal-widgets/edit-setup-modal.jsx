@@ -25,19 +25,23 @@
  * backdrop + ESC close.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { SpecSetupEditor } from "@/features/analyst";
 import { saveSpec } from "@/features/goal-specs";
-import { Button, IconButton, Label } from "@/components/ui";
+import { Button, IconButton, Label, useFocusTrap } from "@/components/ui";
+import { useConfirm } from "./use-confirm";
+import { useDialogEscape } from "./escape-stack";
 
 export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
   // Local working copy — edits don't touch the store until Save.
   const [draft, setDraft] = useState(spec);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
+  const trapRef = useFocusTrap(open && !!draft);
 
   // Re-seed the draft when the modal opens (or switches to a different
   // goal). Keyed on goalId — NOT the spec object — so a background SWR
@@ -57,27 +61,21 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
     () => open && draft != null && JSON.stringify(draft) !== JSON.stringify(spec),
     [open, draft, spec],
   );
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const requestClose = useCallback(() => {
+  const requestClose = async () => {
+    if (saving) return;
     if (
-      dirtyRef.current &&
-      typeof window !== "undefined" &&
-      !window.confirm("Discard your changes to this setup?")
+      dirty &&
+      !(await confirm({
+        title: "Discard your changes to this setup?",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+      }))
     ) {
       return;
     }
     onClose?.();
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") requestClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, requestClose]);
+  };
+  useDialogEscape(open && !!draft, requestClose);
 
   const goalTitle = useMemo(
     () => goal?.title || spec?.title || "this goal",
@@ -87,9 +85,10 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
   if (!open || !draft) return null;
   if (typeof document === "undefined") return null;
 
-  function handleSave() {
+  async function handleSave() {
     if (saving) return;
     setSaving(true);
+    setError(null);
     // Plain save (NOT replace): same widget kind, so preserving any
     // locked tiers is correct — the user only touched targets / weights.
     const result = saveSpec(draft);
@@ -100,6 +99,12 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
       );
       return;
     }
+    if (!(await result.persisted)) {
+      setSaving(false);
+      setError("Couldn't save the setup to the server. Your changes are still here, try again in a moment.");
+      return;
+    }
+    setSaving(false);
     // Deliberately NO clearGoalEntries / clearGoalLocks here — an edit
     // keeps the same widget, so the goal's logged history is still valid.
     toast.success("Setup updated.");
@@ -120,6 +125,7 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
       className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim p-5"
     >
       <div
+        ref={trapRef}
         className="flex max-h-[86vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[var(--radius-xl)] bg-card"
         style={{ boxShadow: "var(--shadow-float)" }}
       >
@@ -157,7 +163,7 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
           ) : null}
 
           {error ? (
-            <div className="mt-3 text-[13px] leading-[1.45] text-peach-text">{error}</div>
+            <div role="alert" className="mt-3 text-[13px] leading-[1.45] text-peach-text">{error}</div>
           ) : null}
         </div>
 
@@ -171,6 +177,7 @@ export function EditSetupModal({ open, onClose, spec, goal, onSaved }) {
           </Button>
         </div>
       </div>
+      {confirmDialog}
     </div>,
     document.body,
   );

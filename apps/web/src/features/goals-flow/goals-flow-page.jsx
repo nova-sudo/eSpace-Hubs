@@ -20,7 +20,7 @@
  * picking a goal opens its own page.
  *
  * All three views are projections of ONE derived list (`goal-status.js`), so
- * a goal can't read "behind" in one and "on pace" in another. The page owns
+ * a goal can't read "behind" in one and "up to date" in another. The page owns
  * filtering, selection, keyboard navigation and announcements; it never owns
  * widget content — the Focus detail mounts the app's own `<GoalWidget>` and
  * `<GoalTierLadder>`.
@@ -56,6 +56,7 @@ import { GoalsSummary, ObjectiveTiles } from "./goals-overview";
 import { FocusView } from "./focus-view";
 import { TimelineView } from "./timeline-view";
 import { BoardView } from "./board-view";
+import { GoalsViewSwitch } from "./goals-view-switch";
 import { goalPath, useGoalRows } from "./use-goal-rows";
 import { useGoalsView } from "./use-goals-view";
 
@@ -66,13 +67,6 @@ const DENSITY_OPTIONS = [
 
 const VIEW_OPTIONS = [
   { value: "focus", label: "Focus" },
-  { value: "timeline", label: "Timeline" },
-  { value: "board", label: "Board" },
-];
-
-/** Beside the map (hubs with the agent home), the focus view is the goal's own page. */
-const MAP_VIEW_OPTIONS = [
-  { value: "map", label: "Map" },
   { value: "timeline", label: "Timeline" },
   { value: "board", label: "Board" },
 ];
@@ -235,11 +229,6 @@ export function GoalsFlowPage({ mapView = null }) {
   }
 
   function changeView(next) {
-    if (mapView) {
-      if (next === "map") router.push(link(""));
-      else router.replace(`${pathname}?view=${next}`, { scroll: false });
-      return;
-    }
     setView(next);
     setAnnouncement(
       `${VIEW_OPTIONS.find((o) => o.value === next)?.label || next} view`,
@@ -352,7 +341,7 @@ export function GoalsFlowPage({ mapView = null }) {
                 {ghostCount > 0 ? (
                   <Button variant="tint" tone="lav" size="sm" onClick={openAnalyst}>
                     <Sparkles size={13} />
-                    Classify {ghostCount}
+                    Set up {ghostCount === 1 ? "tracker" : `${ghostCount} trackers`}
                   </Button>
                 ) : null}
                 <Button
@@ -425,6 +414,7 @@ export function GoalsFlowPage({ mapView = null }) {
           </Card>
         ) : (
           <div className="flex flex-col gap-4">
+            {mapView ? <GoalsViewSwitch view={view} className="self-start" /> : null}
             <div data-fly>
               <GoalsSummary weighted={weighted} logged={logged} unmeasured={unmeasured} counts={counts} />
             </div>
@@ -442,12 +432,9 @@ export function GoalsFlowPage({ mapView = null }) {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <SegmentedControl ariaLabel="Goals view"
-                    options={mapView ? MAP_VIEW_OPTIONS : VIEW_OPTIONS}
-                    value={view}
-                    onChange={changeView}
-                    size="sm"
-                  />
+                  {mapView ? null : (
+                    <SegmentedControl ariaLabel="Goals view" options={VIEW_OPTIONS} value={view} onChange={changeView} size="sm" />
+                  )}
                   {activeObjectiveId ? (
                     <Button
                       variant="soft"

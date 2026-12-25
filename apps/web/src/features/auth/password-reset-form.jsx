@@ -21,7 +21,7 @@
  * consistent surface.
  *
  * Errors surfaced from the API:
- *   invalid_token   → "Reset link is invalid or expired."
+ *   invalid_token   → the "This link doesn't work" screen (link-token.js)
  *   validation_*    → field-level message
  *   rate_limited    → "Too many attempts on this network…"
  *   network_error   → generic "couldn't reach the server"
@@ -33,6 +33,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { apiPost } from "@/lib/api-client";
 import { Button, Field, Input } from "@/components/ui";
 import { AuthCard, AuthError } from "./auth-card.jsx";
+import { isDeadLink, looksComplete } from "./link-token.js";
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -46,17 +47,27 @@ export function PasswordResetForm() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState(null);
+  const [refused, setRefused] = useState(false);
 
-  if (!token) {
+  if (refused || !looksComplete(token)) {
     return (
-      <AuthCard title="Missing reset token">
-        <p className="mb-5 text-[13.5px] leading-[1.5] text-muted-fg">
-          Your reset link is incomplete. Open it again from the email you
-          received, or request a new link.
-        </p>
-        <Link href="/forgot-password" className="text-[13px] font-bold text-fg">
-          Request a new link
-        </Link>
+      <AuthCard
+        title="This link doesn't work"
+        lead={
+          refused
+            ? "Reset links work once and only for a short time, and a newer one replaces the older ones. We can send you a new link."
+            : "Part of the link is missing. Mail apps sometimes cut long links. Open it again from the email, or get a new one."
+        }
+      >
+        <Button as={Link} href="/forgot-password" size="lg" className="w-full">
+          Send me a new link
+        </Button>
+        <div className="mt-6 text-center text-[13px] text-muted-fg">
+          Remembered your password?{" "}
+          <Link href="/login" className="font-bold text-fg">
+            Back to sign-in
+          </Link>
+        </div>
       </AuthCard>
     );
   }
@@ -80,6 +91,10 @@ export function PasswordResetForm() {
     const r = await apiPost("/auth/password/reset", { token, password });
     setSubmitting(false);
     if (!r.ok) {
+      if (isDeadLink(r.error)) {
+        setRefused(true);
+        return;
+      }
       setError(humanise(r.error));
       return;
     }
@@ -93,7 +108,7 @@ export function PasswordResetForm() {
     return (
       <AuthCard
         title="Password updated"
-        lead="Every device was signed out. Taking you to sign-in — use your new password to continue."
+        lead="Every device was signed out. Taking you to sign-in, where you use your new password."
       >
         <div className="text-[13px] text-muted-fg">
           Not redirected?{" "}
@@ -108,7 +123,7 @@ export function PasswordResetForm() {
   return (
     <AuthCard
       title="New password"
-      lead="Choose a new password. For safety this signs you out everywhere — you'll sign in again with the new password right after."
+      lead="Choose a new password. For safety this signs you out everywhere, and you sign in again with the new password."
     >
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <Field label="New password">
@@ -153,8 +168,6 @@ export function PasswordResetForm() {
 
 function humanise(err) {
   if (!err) return "Something went wrong. Try again.";
-  if (err.code === "invalid_token")
-    return "Reset link is invalid or expired. Request a fresh one.";
   if (err.code === "rate_limited")
     return "Too many attempts on this network. Wait a few minutes and try again.";
   if (err.code === "validation_error")

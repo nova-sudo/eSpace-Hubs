@@ -3,9 +3,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Download, FileText, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Button, Card, IconButton, Label, SegmentedControl, Select } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, IconButton, Label, SegmentedControl, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { appendGoals, replaceGoals } from "./goals-store";
+import { useGoals } from "./use-goals";
 import {
   applyOrphanAssignments,
   mergeImport,
@@ -35,6 +36,8 @@ export function GoalsImport({ onClose }) {
   const [mode, setMode] = useState("append"); // "replace" | "append"
   const [working, setWorking] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [askReplace, setAskReplace] = useState(false);
+  const { total } = useGoals();
 
   const handleFiles = useCallback(async (files) => {
     if (!files || files.length === 0) return;
@@ -136,34 +139,25 @@ export function GoalsImport({ onClose }) {
     if (!parsed?.tree || committing) return;
     const orphans = parsed.stats.l2Unmatched;
     const orphanNote =
-      orphans > 0 ? ` · ${orphans} orphan${orphans === 1 ? "" : "s"} skipped` : "";
+      orphans > 0 ? `. ${count(orphans, "goal")} left out` : "";
     setCommitting(true);
     try {
       if (mode === "replace") {
-        if (
-          !confirm(
-            "Replace all existing goals with the imported tree?\n\n" +
-              "Your current goals are archived (see Past cycles), but their trackers, " +
-              "logged readings and grades won't carry over to the new tree. There is no undo.",
-          )
-        ) {
-          return;
-        }
         // Wait for the PUT: a toast before it resolves claimed an import
         // that a 409 or a network error could still throw away.
         const res = await replaceGoals(parsed.tree);
         if (!res?.ok) {
           toast.error("Import didn't save", {
-            description: res?.error?.message || "The server didn't respond — nothing changed.",
+            description: res?.error?.message || "The server didn't respond. Nothing changed.",
           });
           return;
         }
-        toast.success(`Imported ${parsed.stats.l1Count} L1 · ${parsed.stats.l2Matched} L2${orphanNote}`);
+        toast.success(`Imported ${count(parsed.stats.l1Count, "objective")} and ${count(parsed.stats.l2Matched, "goal")}${orphanNote}`);
       } else {
         const res = await appendGoals(parsed.tree);
         if (!res?.ok) {
           toast.error("Import didn't save", {
-            description: res?.error?.message || "The server didn't respond — nothing changed.",
+            description: res?.error?.message || "The server didn't respond. Nothing changed.",
           });
           return;
         }
@@ -172,14 +166,14 @@ export function GoalsImport({ onClose }) {
         if (res.added.length === 0) {
           toast.error(
             dupes > 0
-              ? `Nothing added — ${dupes} L1${dupes === 1 ? "" : "s"} already exist${dupes === 1 ? "s" : ""} with the same code.`
+              ? `Nothing added: you already have ${count(dupes, "objective")} with the same code.`
               : "Nothing to add.",
           );
           return;
         }
         toast.success(
-          `Added ${res.added.length} L1 · ${addedL2} L2${orphanNote}` +
-            (dupes > 0 ? ` · ${dupes} duplicate L1${dupes === 1 ? "" : "s"} skipped (same code)` : ""),
+          `Added ${count(res.added.length, "objective")} and ${count(addedL2, "goal")}${orphanNote}` +
+            (dupes > 0 ? `. ${count(dupes, "objective")} you already have skipped (same code)` : ""),
         );
       }
       onClose?.();
@@ -196,9 +190,9 @@ export function GoalsImport({ onClose }) {
           <p className="mt-1 max-w-xl text-[13px] leading-[1.55] text-muted-fg">
             Drop the L1 View <code className="font-mono text-fg">.csv</code>{" "}
             and the L2 View <code className="font-mono text-fg">.xls</code>{" "}
-            you exported from Zoho People → Performance. We&apos;ll auto-detect
-            which is which — and you can flip a file&apos;s level if the
-            detection gets it wrong — then link each L2 to its parent L1 by
+            you exported from Zoho People → Performance. In Zoho, L1 is an
+            objective and L2 is a goal under it. We work out which file is
+            which (you can correct it) and match each goal to its objective by
             title.
           </p>
         </div>
@@ -262,27 +256,41 @@ export function GoalsImport({ onClose }) {
               <ModeSwitch mode={mode} onChange={setMode} />
               <span className="text-[11.5px] leading-[1.4] text-muted-fg">
                 {mode === "replace"
-                  ? "Archives the current tree; trackers and readings won't carry over. No undo."
-                  : "Adds these L1s to your tree; L1s with a code you already have are skipped."}
+                  ? "Your current goals move to Past cycles. Their trackers and readings don't carry over."
+                  : "Adds these objectives to yours. Ones with a code you already have are skipped."}
               </span>
             </div>
             <div className="flex gap-2">
               <Button variant="soft" size="sm" onClick={clearAll} disabled={committing}>
                 Clear
               </Button>
-              <Button size="sm" onClick={() => void commit()} disabled={committing}>
+              <Button size="sm" onClick={() => (mode === "replace" && total.l1s > 0 ? setAskReplace(true) : void commit())} disabled={committing}>
                 <Upload size={14} />
                 {committing
                   ? "Saving…"
-                  : `${mode === "replace" ? "Replace & import" : "Append"} ${parsed.stats.l1Count} L1`}
+                  : `${mode === "replace" ? "Replace with" : "Add"} ${count(parsed.stats.l1Count, "objective")}`}
               </Button>
             </div>
           </div>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={askReplace}
+        title="Replace your goals with this import?"
+        body={`Your ${count(total.l1s, "objective")} and ${count(total.l2s, "goal")} move to Past cycles, where you can still read them. Their trackers, readings and grades don't carry over. This can't be undone.`}
+        confirmLabel="Replace goals"
+        onClose={() => setAskReplace(false)}
+        onConfirm={() => {
+          setAskReplace(false);
+          void commit();
+        }}
+      />
     </Card>
   );
 }
+
+const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 function DropZone({ onDropFiles, onClick, disabled }) {
   const [over, setOver] = useState(false);
@@ -328,21 +336,21 @@ function FileList({ files, disabled, onFlip, onRemove }) {
       {files.map((f) => (
         <li
           key={f.id}
-          className="flex items-center gap-2 rounded-[var(--radius-lg)] bg-card-alt px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] bg-card-alt px-3 py-2"
         >
           <FileText size={14} className="shrink-0 text-fg" />
-          <span className="min-w-0 flex-1 truncate text-[12.5px]" title={f.filename}>
+          <span className="min-w-[140px] flex-1 truncate text-[12.5px]" title={f.filename}>
             {f.filename}
           </span>
           <Badge tone={f.detectedType ? "neutral" : "lemon"}>
-            {f.detectedType ? `Detected ${f.detectedType.toUpperCase()}` : "Unrecognized"}
+            {f.detectedType ? `Looks like ${f.detectedType === "l1" ? "objectives" : "goals"}` : "Not recognized"}
           </Badge>
           <div className={disabled ? "pointer-events-none opacity-50" : undefined}>
             <SegmentedControl as="radiogroup" ariaLabel={`Import ${f.filename} as`}
               size="sm"
               options={[
-                { value: "l1", label: "L1" },
-                { value: "l2", label: "L2" },
+                { value: "l1", label: "Objectives" },
+                { value: "l2", label: "Goals" },
               ]}
               value={f.chosenType}
               onChange={(v) => onFlip(f.id, v)}
@@ -363,8 +371,8 @@ function ModeSwitch({ mode, onChange }) {
       size="sm"
       onCard
       options={[
-        { value: "replace", label: "Replace existing" },
-        { value: "append", label: "Append" },
+        { value: "replace", label: "Replace mine" },
+        { value: "append", label: "Add to mine" },
       ]}
       value={mode}
       onChange={onChange}
@@ -379,13 +387,13 @@ function Preview({ parsed, baseOrphans, assignments, onAssign, l1Options }) {
   const { tree, stats } = parsed;
   return (
     <div className="mt-4 rounded-[var(--radius-lg)] bg-card-alt p-4">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Label>Preview</Label>
-        <div className="flex gap-2">
-          <Badge tone="lav">{stats.l1Count} L1</Badge>
-          <Badge tone="mint">{stats.l2Matched} L2 matched</Badge>
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="lav">{count(stats.l1Count, "objective")}</Badge>
+          <Badge tone="mint">{count(stats.l2Matched, "goal")} matched</Badge>
           {stats.l2Unmatched > 0 ? (
-            <Badge tone="lemon">{stats.l2Unmatched} orphaned</Badge>
+            <Badge tone="lemon">{stats.l2Unmatched} without an objective</Badge>
           ) : null}
         </div>
       </div>
@@ -404,14 +412,13 @@ function Preview({ parsed, baseOrphans, assignments, onAssign, l1Options }) {
                   ) : null}
                   <span className="text-[12.5px] font-medium">
                     {l1.weightage > 0 ? `${l1.weightage}% · ` : ""}
-                    {l1.title || "(no title)"}
+                    {l1.title || "Untitled"}
                   </span>
                 </div>
               </div>
             </div>
             <div className="ml-5 text-[11.5px] text-muted-fg">
-              └ {l1.l2s.length} L2{" "}
-              {l1.l2s.length === 1 ? "child" : "children"} mapped
+              {count(l1.l2s.length, "goal")}
             </div>
           </li>
         ))}
@@ -420,13 +427,11 @@ function Preview({ parsed, baseOrphans, assignments, onAssign, l1Options }) {
       {baseOrphans.length > 0 ? (
         <Card tone="lemon" radius="lg" className="mt-3">
           <Label className="mb-1 text-lemon-ink">
-            {baseOrphans.length} L2{" "}
-            {baseOrphans.length === 1 ? "row" : "rows"} couldn&apos;t find a
-            parent L1
+            {count(baseOrphans.length, "goal")} without a matching objective
           </Label>
           <p className="mb-2 text-[11.5px] leading-[1.4] text-lemon-ink">
-            Assign each row to an L1 below, or leave it out. Rows left out
-            will NOT be imported.
+            Choose an objective for each one. Goals you leave out are not
+            imported.
           </p>
           <ul className="flex flex-col gap-1.5">
             {baseOrphans.map((l2) => (
@@ -438,19 +443,19 @@ function Preview({ parsed, baseOrphans, assignments, onAssign, l1Options }) {
                   {l2.code ? (
                     <span className="mr-1.5 font-mono text-[11px] font-bold">{l2.code}</span>
                   ) : null}
-                  {l2.title || "(no title)"}
+                  {l2.title || "Untitled"}
                 </span>
                 <Select
                   size="sm"
-                  aria-label={`Parent L1 for ${l2.title || l2.code || "row"}`}
+                  aria-label={`Objective for ${l2.title || l2.code || "row"}`}
                   value={assignments[l2.id] || ""}
                   onChange={(e) => onAssign(l2.id, e.target.value)}
                 >
-                  <option value="">— leave out —</option>
+                  <option value="">Leave out</option>
                   {l1Options.map((l1) => (
                     <option key={l1.id} value={l1.id}>
                       {l1.code ? `${l1.code} ` : ""}
-                      {l1.title || "(no title)"}
+                      {l1.title || "Untitled"}
                     </option>
                   ))}
                 </Select>
