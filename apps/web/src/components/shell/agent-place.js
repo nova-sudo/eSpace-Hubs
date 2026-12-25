@@ -23,9 +23,13 @@ export function piecesPlace({ pieces, onPage, canRearrange, wide }) {
   return wide ? "layer" : "dock";
 }
 
-/** What Esc does next: give the page back, then close the dock. */
-export function escapeStep({ open, showing }) {
+/** Whether the dock stays, with the logo in it: something is on the page, or the notes are. */
+export const dockHas = ({ showing, notes }) => showing || notes;
+
+/** What Esc does next: give the page back, then close the dock, or tuck it beside notes. */
+export function escapeStep({ open, showing, notes = false }) {
   if (showing) return "restore";
+  if (notes) return "tuck";
   return open ? "close" : null;
 }
 
@@ -35,3 +39,44 @@ export function logoState({ page, running, listening }) {
   if (running || page === "loading") return "work";
   return page === "error" ? "error" : "rest";
 }
+
+/**
+ * What the dock's Keep can do with the waiting move, or null without one.
+ * `ready` once the plan it moves in was read, unless the page says why it
+ * can't be saved now (`blocked`, a line for the person).
+ */
+export function keepState(suggestion, blocked) {
+  if (!suggestion) return null;
+  return { ready: suggestion.from !== undefined && !blocked, saving: suggestion.status === "saving", line: blocked };
+}
+
+/** What the dock was last opened for: a question, or the agent waiting for a yes or no, unless a note asks for that. */
+export const dockMoment = (turn, notes = false) => `${turn?.id ?? ""}${turn?.status === "waiting" && !notes ? " waiting" : ""}`;
+
+/**
+ * Whether the dock is only a small bar, because the person went on to use the
+ * page under it. `tuckedAt` is the moment they did (dockMoment), or null: a
+ * new moment opens the dock again.
+ */
+export const isTucked = ({ showing, listening = false, tuckedAt, now }) => showing && !listening && tuckedAt === now;
+
+/**
+ * Whether the person scrolled, from what a scroller was (`{ top, height }`, or
+ * undefined when it wasn't seen yet) and is now. A page that changes size as an
+ * answer settles on it scrolls too, and that says nothing about the person.
+ */
+export const scrolledByHand = (was, now) => Boolean(was) && was.height === now.height && was.top !== now.top;
+
+/** Once the moment has passed the dock isn't tucked again when it comes back, as after a yes or no. */
+export const stillTucked = (tuckedAt, now) => (tuckedAt === now ? tuckedAt : null);
+
+/**
+ * Whether the person is writing, so a scroll must not take the field away. On
+ * touch the focus alone says so: the keyboard coming up scrolls the page.
+ */
+export const writing = ({ focused, draft, touch }) => focused && (touch || draft.trim() !== "");
+
+const BAR_LABELS = { running: "Working…", waiting: "Needs your answer", error: "Something went wrong" };
+
+/** What the tucked bar's button says about the exchange behind it. Beside notes there is only the input. */
+export const barLabel = (turn, notes = false) => (turn && !notes ? (BAR_LABELS[turn.status] ?? "Show answer") : "Ask");

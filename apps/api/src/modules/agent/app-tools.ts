@@ -128,6 +128,7 @@ export function appTools(hub: string | undefined): AppTool[] {
       title: "Rearranging the page",
       description:
         "Rearrange the page around the user's own goals: bring up to 2 goals forward and up to 3 pieces beside them. " +
+        "actions names the plan actions the answer is about (up to 8): the Plan page keeps them in view and folds the rest. " +
         "plan_action shows one action of their completion plan (ids from open_process, process plan); add move_to to suggest another date, " +
         "which the user keeps or undoes. weekly_trend shows a goal's saved weeks; mark_week points at one. " +
         "Each call describes everything that should be on the page: what you leave out goes away. " +

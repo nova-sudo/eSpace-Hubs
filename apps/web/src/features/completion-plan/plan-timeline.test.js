@@ -116,3 +116,14 @@ test("the bar is full only when everything is done", () => {
   assert.equal(filled(100, 100), 24);
   assert.deepEqual(progressBlocks(0, 0), []);
 });
+
+test("a move leaves an outline on its old day, which is not an action", () => {
+  const at = (due, today = TODAY, goals = []) => buildTimeline(goals, today, { ghost: { id: "m", title: "Do m", due } }).filter((r) => r.ghost);
+  assert.deepEqual(["2026-11-12", null, TODAY, "2026-12-31"].map((d) => at(d).map((r) => r.key)), [["2026-11-12"], ["none"], ["today"], ["end"]]);
+  const [earlier] = at("2026-09-02");
+  assert.deepEqual([earlier.key, earlier.note, earlier.late, earlier.actions], ["earlier", "Sep 2", 0, []]);
+  const [shared] = at("2026-11-08", TODAY, [goal(act("a", "2026-11-08", true))]);
+  assert.deepEqual([shared.actions.map((a) => a.id), shared.done], [["a"], true]);
+  const keys = buildTimeline([goal(act("a", "2026-11-11"), act("b", "2026-11-13"))], TODAY, { ghost: { id: "m", title: "Do m", due: "2026-11-12" } }).map((r) => r.key);
+  assert.deepEqual(keys, ["today", "2026-11-11", "2026-11-12", "2026-11-13", "end"]);
+});

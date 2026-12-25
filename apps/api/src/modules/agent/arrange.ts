@@ -28,6 +28,11 @@ const piece = z.discriminatedUnion("kind", [
 
 export const arrangeSchema = z.object({
   focus: z.array(id).max(2).default([]).describe("Goals to bring forward, by id."),
+  actions: z
+    .array(id)
+    .max(8)
+    .default([])
+    .describe("Actions of the completion plan the answer is about, by id: the Plan page keeps these in view and folds the rest."),
   pieces: z.array(piece).max(3).default([]),
   keep_cards: z.boolean().default(false).describe("Keep the cards earlier answers put on the page."),
 });
@@ -62,14 +67,26 @@ export function arrangeFacts(tree: GoalTreeView, guided: GuidedView, snapshots: 
   };
 }
 
+function actionProblem(actionId: string, { plan }: ArrangeFacts): string | null {
+  if (!plan) return "The user has no saved completion plan. Say so and offer to open the Plan page.";
+  if (plan.status === "draft") return "Their completion plan is still a draft. Say so and offer to open the Plan page to save it.";
+  const action = plan.actions.get(actionId);
+  if (!action) return `There is no action with the id "${actionId}" in their plan. Read the plan with open_process.`;
+  return action.done ? "That action is already done." : null;
+}
+
 /** What is wrong with it, in words the agent can act on, or null. */
 export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: string): string | null {
-  if (a.focus.length === 0 && a.pieces.length === 0) return "Name at least one goal in focus or one entry in pieces.";
+  if (a.focus.length + a.actions.length + a.pieces.length === 0) return "Name at least one goal in focus, one action, or one entry in pieces.";
   const goals = [...a.focus, ...a.pieces.flatMap((p) => (p.kind === "weekly_trend" ? [p.goal_id] : []))];
   const unknown = goals.find((g) => !facts.goalIds.has(g));
   if (unknown) return `The user has no goal with the id "${unknown}". Look it up with list_goals.`;
   if (a.pieces.filter((p) => p.kind === "plan_action" && p.move_to).length > 1) return "Only one action can have move_to at a time.";
 
+  for (const actionId of a.actions) {
+    const wrong = actionProblem(actionId, facts);
+    if (wrong) return wrong;
+  }
   for (const p of a.pieces) {
     if (p.kind === "weekly_trend") {
       if (p.mark_week && !facts.weeks.get(p.goal_id)?.has(p.mark_week)) {
@@ -77,13 +94,11 @@ export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: str
       }
       continue;
     }
-    if (!facts.plan) return "The user has no saved completion plan. Say so and offer to open the Plan page.";
-    if (facts.plan.status === "draft") return "Their completion plan is still a draft. Say so and offer to open the Plan page to save it.";
-    const action = facts.plan.actions.get(p.action_id);
-    if (!action) return `There is no action with the id "${p.action_id}" in their plan. Read the plan with open_process.`;
-    if (action.done) return "That action is already done.";
+    const wrong = actionProblem(p.action_id, facts);
+    if (wrong) return wrong;
+    const due = facts.plan?.actions.get(p.action_id)?.due;
     if (p.move_to && p.move_to < today) return `move_to can't be before today (${today}).`;
-    if (p.move_to && p.move_to === action.due) return `That action is already due on ${action.due}. Suggest another date, or leave move_to out.`;
+    if (p.move_to && p.move_to === due) return `That action is already due on ${due}. Suggest another date, or leave move_to out.`;
   }
   return null;
 }

@@ -7,9 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useFlyIn, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useBlocksKeep, useFlyIn, useOffersArrangement, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
-import { setMovedFrom } from "@/lib/arrangement";
+import { dropMove, getArrangement, isShowing, revealPage, setMovedFrom } from "@/lib/arrangement";
 import { findAction, withMove } from "./move-action";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
@@ -19,6 +19,7 @@ import { timelineSummary } from "./plan-timeline";
 import { DONE_TOGGLE, PlanTimeline } from "./plan-timeline-view";
 import { needsLevels, planView } from "./plan-view";
 import { useCompletionPlan } from "./use-completion-plan";
+import { goalDue, useGoal } from "./use-goal";
 import { usePlanTicks } from "./use-plan-ticks";
 
 const TITLE = "Your plan to close the cycle";
@@ -50,13 +51,28 @@ export function CompletionPlanPage() {
   }, [editing]);
   const ticks = usePlanTicks({ goals: page?.goals ?? [], onTicked: ticked, reload });
   // A move the agent suggested, brought along by "Open in Plan".
-  const { suggestion } = useArrangement();
-  const moving = findAction(ticks.goals, suggestion?.actionId)?.action;
+  const arrangement = useArrangement();
+  const { suggestion } = arrangement;
+  const found = findAction(ticks.goals, suggestion?.actionId);
+  const moving = found?.action;
+  const lastDay = goalDue(useGoal(found?.goal.goalId).goal);
   const move = moving && !moving.done ? suggestion : null;
   const movingFrom = moving ? (moving.due ?? null) : undefined;
   useEffect(() => {
     if (move && move.from === undefined) setMovedFrom(movingFrom);
   }, [move, movingFrom]);
+  // The timeline folds around an answer; with the editor open there is none.
+  useOffersArrangement(view === "checklist" && !editing);
+  // Saving the move would make these edits out of date.
+  useBlocksKeep(held ? "Save or cancel your changes first" : null);
+  const change = () => {
+    if (isShowing(getArrangement())) revealPage();
+    setChanging(true);
+  };
+  const tick = (id, done) => {
+    if (move?.actionId === id) dropMove();
+    ticks.tick(id, done);
+  };
   const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
   if (view === "loading") {
     return (
@@ -69,7 +85,7 @@ export function CompletionPlanPage() {
   const left = timelineSummary(ticks.goals, dayOf());
   return (
     // The agent's logo sits in the bottom-left corner: nothing may end under it.
-    <PageContainer className="pb-[130px]">
+    <PageContainer className="pb-[max(130px,calc(var(--dock-space,0px)+24px))]">
       <div ref={flyRef}>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div data-fly="" className="min-w-0">
@@ -86,7 +102,7 @@ export function CompletionPlanPage() {
                   {hideDone ? `Show done (${left.done})` : "Hide done"}
                 </Button>
               ) : null}
-              <Button ref={changeRef} size="lg" disabled={ticks.saving} onClick={() => setChanging(true)}>Change plan</Button>
+              <Button ref={changeRef} size="lg" disabled={ticks.saving} onClick={change}>Change plan</Button>
             </div>
           ) : null}
         </header>
@@ -114,7 +130,15 @@ export function CompletionPlanPage() {
               onCancel={view === "checklist" ? stop : null}
             />
           ) : view === "checklist" ? (
-            <PlanTimeline goals={withMove(ticks.goals, move)} move={move} hideDone={hideDone} onTick={ticks.tick} />
+            <PlanTimeline
+              goals={withMove(ticks.goals, move)}
+              arrangement={arrangement}
+              move={move}
+              ghost={move ? { id: moving.id, title: moving.title, due: movingFrom } : null}
+              late={Boolean(move && lastDay && move.to > lastDay)}
+              hideDone={hideDone}
+              onTick={tick}
+            />
           ) : view === "error" ? (
             <PlanError error={error} refreshing={refreshing} reload={reload} />
           ) : (

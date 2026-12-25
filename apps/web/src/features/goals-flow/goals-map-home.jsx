@@ -11,7 +11,9 @@
  * to it. On a narrow screen the same cards become a list under the logo.
  *
  * When the agent has something to show, the same goals are rearranged around
- * it (arranged-home.jsx) and the map comes back as it was left.
+ * it (arranged-home.jsx) and the map comes back as it was left. The questions
+ * and replies stand beside either one as sticky notes, drawn by the agent's
+ * feature; this page only gives them their room.
  *
  * Every card opens something: an objective narrows the map to itself, a goal
  * opens its own page (`/goals/<id>`). Timeline and Board are still at
@@ -21,21 +23,21 @@
  * goals, → opens it and ← goes to its objective.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import "@/features/goal-widgets";
-import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useOffersArrangement, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useOffersArrangement, useOffersNotes, usePageStatus } from "@/components/ui";
 import { LOGO_RAISE } from "@/lib/agent-presence";
-import { hasPieces } from "@/lib/arrangement";
+import { getNotesRenderer, hasPieces } from "@/lib/arrangement";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useHubLink } from "@/features/hubs";
 import { GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
 import { ArrangedHome } from "./arranged-home";
 import { GoalCard, ObjectiveCard } from "./map-cards";
-import { elbow, layoutGoalsMap, rootStart } from "./map-layout";
+import { MAP_MIN_WIDTH, elbow, layoutGoalsMap, rootStart } from "./map-layout";
 import { MapToolbar } from "./map-toolbar";
 import { goalPath, useGoalRows } from "./use-goal-rows";
 import { useStage } from "./use-stage";
@@ -49,6 +51,11 @@ const CAPTION = 58;
 const AFTER_CAPTION = 118;
 /** More flying boxes than this is noise, so then only objectives fly. */
 const MAX_FLY = 28;
+
+const NO_ROOM = { left: 0, right: 0, top: 0 };
+const sameRoom = (a, b) => a.left === b.left && a.right === b.right && a.top === b.top;
+/** The narrowest an arrangement may get beside the notes. */
+const ARRANGED_MIN = 640;
 
 const DOTS = {
   backgroundImage: "radial-gradient(var(--track) 1.2px, transparent 1.2px)",
@@ -65,12 +72,12 @@ export function GoalsMapHome() {
 }
 
 /** The dotted canvas under the header. `min-h` keeps short screens usable. */
-function Stage({ stageRef, children, className = "", ...rest }) {
+function Stage({ stageRef, children, className = "", padTop = 0, ...rest }) {
   return (
     <main
       ref={stageRef}
       className={`relative min-h-[calc(100dvh-var(--header-height))] ${className}`}
-      style={DOTS}
+      style={padTop ? { ...DOTS, paddingTop: padTop } : DOTS}
       {...rest}
     >
       <h1 className="sr-only">Your goals</h1>
@@ -157,7 +164,16 @@ function GoalsMap({ data }) {
   const link = useHubLink();
   const router = useRouter();
   const analyst = useAnalystOptional();
-  const [stageRef, stage] = useStage();
+  const [stageRef, whole] = useStage();
+  // What the sticky notes take: the sides, or a strip on top.
+  const [room, setRoom] = useState(NO_ROOM);
+  const hasNotes = room !== NO_ROOM;
+  // The stage without the notes: the map's own window.
+  const stage = useMemo(() => {
+    if (!whole) return null;
+    const width = whole.width - room.left - room.right;
+    return { width, height: whole.height - room.top, cx: width / 2, cy: whole.cy - room.top };
+  }, [whole, room]);
   const [scrollTop, setScrollTop] = useState(0);
   const [objectiveId, setObjectiveId] = useState(null);
   const [announcement, setAnnouncement] = useState("");
@@ -177,14 +193,20 @@ function GoalsMap({ data }) {
             objectives: rows.map((r) => ({ id: r.l1.id, goalIds: r.l2s.map((x) => x.goal.id) })),
             width: stage.width,
             height: stage.height - BAR,
-            padBottom: hasL2s ? 24 : 110,
+            // Under the note about missing goals, or the dock that stays beside the notes.
+            padBottom: hasL2s && !hasNotes ? 24 : 110,
           })
         : null,
-    [rows, stage, hasL2s],
+    [rows, stage, hasL2s, hasNotes],
   );
   const flyRef = useFlyIn(Boolean(map));
-  useOffersArrangement(Boolean(map) && hasL2s);
-  const arranged = Boolean(map) && hasL2s && hasPieces(arrangement);
+  const rearranges = Boolean(map) && hasL2s;
+  useOffersArrangement(rearranges);
+  useOffersNotes(rearranges);
+  const Notes = getNotesRenderer();
+  const onRoom = useCallback((r) => setRoom((old) => (sameRoom(old, r) ? old : sameRoom(NO_ROOM, r) ? NO_ROOM : r)), []);
+  const arranged = rearranges && hasPieces(arrangement);
+  const arrangedStage = useMemo(() => whole && { width: whole.width, height: whole.height - room.top }, [whole, room]);
 
   const year = new Date().getFullYear();
 
@@ -243,6 +265,10 @@ function GoalsMap({ data }) {
     </Note>
   ) : null;
 
+  const fixed = arranged || map?.mode === "map";
+  // The arrangement scrolls over the whole width and leaves the sides free itself.
+  const sides = arranged ? NO_ROOM : room;
+
   return (
     <>
       <span aria-live="polite" className="sr-only">
@@ -250,33 +276,39 @@ function GoalsMap({ data }) {
       </span>
       <Stage
         stageRef={stageRef}
-        className={arranged || map?.mode === "map" ? "h-[calc(100dvh-var(--header-height))] overflow-hidden" : ""}
+        className={fixed ? "h-[calc(100dvh-var(--header-height))] overflow-hidden" : ""}
+        padTop={fixed ? 0 : room.top}
         onKeyDown={onKeyDown}
       >
-        <div ref={flyRef}>
+        <div ref={flyRef} className={fixed ? "absolute bottom-0" : "relative"} style={fixed ? { top: room.top, left: sides.left, right: sides.right } : undefined}>
           {arranged ? (
-            <ArrangedHome treeRows={treeRows} arrangement={arrangement} stage={stage} link={link} memory={memory} />
+            <ArrangedHome treeRows={treeRows} arrangement={arrangement} stage={arrangedStage} room={room} link={link} memory={memory} />
           ) : map?.mode === "map" ? (
             <>
               <div className="absolute inset-x-0 top-0 z-[3] px-4 pt-3 sm:px-6">{toolbar}</div>
               <MapScroller top={scrollTop} onScroll={setScrollTop}>
-                <MapCanvas {...body} memory={memory} centre={{ x: stage.cx, y: stage.cy - BAR + scrollTop }} />
+                <MapCanvas {...body} memory={memory} at={`map ${room.left} ${room.right}`} centre={{ x: stage.cx, y: stage.cy - BAR + scrollTop }} />
               </MapScroller>
               {note ? <div className="absolute bottom-6 left-6 z-[3] max-w-[calc(100%-48px)]">{note}</div> : null}
             </>
           ) : map ? (
-            <MapList {...body} memory={memory} pageScroll={pageScroll} toolbar={toolbar} note={note} />
+            <MapList {...body} memory={memory} pageScroll={pageScroll} toolbar={toolbar} note={note} hasNotes={hasNotes} />
           ) : null}
+          {/* The logo is in the dock beside notes: on the map the caption takes its place, over a list nothing does. */}
+          {arranged || (hasNotes && !fixed) ? null : (
+            <Caption
+              stage={stage}
+              raise={hasNotes ? CAPTION + 22 : 0}
+              title={hasL2s ? `Your ${year} goals` : `Your ${year} objectives`}
+              line={
+                hasL2s
+                  ? `One tile per objective.${hasNotes ? "" : " Tap me to ask."}`
+                  : `${treeRows.length} objective${treeRows.length === 1 ? "" : "s"}, no goals under them.`
+              }
+            />
+          )}
         </div>
-        {arranged ? null : <Caption
-          stage={stage}
-          title={hasL2s ? `Your ${year} goals` : `Your ${year} objectives`}
-          line={
-            hasL2s
-              ? "One tile per objective. Tap me to ask."
-              : `${treeRows.length} objective${treeRows.length === 1 ? "" : "s"}, no goals under them.`
-          }
-        />}
+        {Notes && rearranges ? <Notes stage={whole} min={arranged ? ARRANGED_MIN : MAP_MIN_WIDTH} onRoom={onRoom} /> : null}
       </Stage>
     </>
   );
@@ -310,8 +342,9 @@ function Note({ children }) {
   );
 }
 
-function MapCanvas({ rows, map, active, link, onToggle, fly, centre, memory }) {
-  const travel = useTravel(memory, "map");
+/** `at` changes when the notes move the map over. */
+function MapCanvas({ rows, map, active, link, onToggle, fly, centre, memory, at }) {
+  const travel = useTravel(memory, at);
   const behind = useMemo(() => {
     const out = new Set();
     for (const r of rows) {
@@ -379,7 +412,7 @@ function MapCanvas({ rows, map, active, link, onToggle, fly, centre, memory }) {
  * The map on a narrow screen: the controls above the logo, the same cards in a
  * list under it. The page scrolls, and the logo steps into the corner then.
  */
-function MapList({ rows, active, link, onToggle, fly, stage, toolbar, note, memory, pageScroll }) {
+function MapList({ rows, active, link, onToggle, fly, stage, toolbar, note, memory, pageScroll, hasNotes }) {
   // Before the travel is measured: the page goes back to where it was read.
   useLayoutEffect(() => {
     if (pageScroll.current) window.scrollTo(0, pageScroll.current);
@@ -391,8 +424,8 @@ function MapList({ rows, active, link, onToggle, fly, stage, toolbar, note, memo
   }, [pageScroll]);
   const travel = useTravel(memory, "list");
   return (
-    <div ref={travel} className="px-4 pb-[130px] pt-4 sm:px-6">
-      <div style={{ minHeight: stage.cy + AFTER_CAPTION - 16 }}>{toolbar}</div>
+    <div ref={travel} className="px-4 pb-[max(130px,var(--dock-space,0px))] pt-4 sm:px-6">
+      <div className={hasNotes ? "pb-4" : undefined} style={hasNotes ? undefined : { minHeight: stage.cy + AFTER_CAPTION - 16 }}>{toolbar}</div>
       <div className="flex flex-col gap-6">
         {note}
         {rows.map((row) => (

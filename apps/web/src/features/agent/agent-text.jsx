@@ -5,6 +5,8 @@
  * cards.
  */
 
+import { cn } from "@/lib/cn";
+
 function inline(text) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((piece, i) => {
     if (/^\*\*[^*]+\*\*$/.test(piece)) return <strong key={i} className="font-bold">{piece.slice(2, -2)}</strong>;
@@ -32,9 +34,9 @@ export function textBlocks(text) {
   return blocks;
 }
 
-export function AgentText({ text }) {
+export function AgentText({ text, className }) {
   return (
-    <div className="flex flex-col gap-3 text-[16px] leading-[1.6] text-fg [overflow-wrap:anywhere]">
+    <div className={cn("flex flex-col gap-3 text-[16px] leading-[1.6] text-fg [overflow-wrap:anywhere]", className)}>
       {textBlocks(text).map((b, i) =>
         b.list ? (
           <ul key={i} className="flex list-disc flex-col gap-1.5 pl-5">

@@ -179,10 +179,36 @@ export function replayTurn(turn) {
   }, EMPTY);
 }
 
+const unfinished = (turn) => turn?.status === "running" || turn?.status === "waiting";
+
+/** The turns that have a note on Home: all but the ones the person closed. */
+export const openNotes = (c) => c.turns.filter((t) => !c.closed?.includes(t.id));
+
+/** Take a finished turn's note off the page. The conversation the agent reads stays whole. */
+export const closeNote = (c, id) =>
+  c.turns.some((t) => t.id === id && !unfinished(t)) ? { ...c, closed: [...(c.closed ?? []), id] } : c;
+
+/** It put something on the page. */
+export const bringsPage = (turn) => turn.parts.some((p) => p.kind === "arrange" || isCard(p));
+
+/** Answered, with nothing for the page to show. */
+export const onlyWords = (turn) => turn?.status === "done" && !bringsPage(turn);
+
+/** What pressing a note does: "pick", "unpick" or nothing. `showing`: something is on the page. */
+export function pressNote(turn, { shownId, locked, showing }) {
+  if (turn.id !== shownId) return locked ? null : "pick";
+  // The page may have been left or cleared since it was picked.
+  if (bringsPage(turn)) return showing ? null : "pick";
+  return locked ? null : "unpick";
+}
+
+/** An earlier answer can't take the page while one is coming or needs the person. */
+export const canPick = (turns) => !unfinished(turns.at(-1));
+
 /** The exchange the dock shows: the one asked for, else one that still needs the person or is still coming. */
 export function shownExchange(turns, id) {
   const last = turns.at(-1);
-  return turns.find((t) => t.id === id) ?? (last?.status === "running" || last?.status === "waiting" ? last : null);
+  return turns.find((t) => t.id === id) ?? (unfinished(last) ? last : null);
 }
 
 /**

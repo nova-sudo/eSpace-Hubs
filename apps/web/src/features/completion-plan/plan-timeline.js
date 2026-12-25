@@ -34,7 +34,8 @@ export function relativeDay(day, today) {
 
 const sentence = (text) => text[0].toUpperCase() + text.slice(1);
 
-function spanLabel(from, to, today) {
+/** "Nov 12", "Jan 10 – 16" or "Nov 29 – Dec 5". */
+export function spanLabel(from, to, today) {
   if (from === to) return dayLabel(from, today);
   // "Jan 10 – 16" in one month, "Nov 29 – Dec 5" across two.
   if (from.slice(0, 7) !== to.slice(0, 7)) return `${dayLabel(from, today)} – ${dayLabel(to, today)}`;
@@ -67,11 +68,16 @@ function rowOf(due, today, end) {
  * Row: `{ key, kind, label, note, actions, late, done }`, where `kind` is
  * past · today · ahead · none · end · after, `late` counts late actions and
  * `done` says every action in it is done.
+ *
+ * `ghost` (`{ id, title, due }`) is an action a suggested move takes away from
+ * `due`: that day's row is there and has `ghost: { id, title }`, outside `actions`.
  */
-export function buildTimeline(goals, today, { hideDone = false } = {}) {
+export function buildTimeline(goals, today, { hideDone = false, ghost = null } = {}) {
   const end = cycleEnd(today);
   const all = groupActions(goals, today).flatMap((g) => g.actions.map((a) => ({ ...a, group: g.key })));
-  const actions = all.filter((a) => !hideDone || !a.done);
+  // Placed like an action, then taken out of its row again.
+  const left = ghost ? [{ ...ghost, ghost: true }] : [];
+  const actions = [...all.filter((a) => !hideDone || !a.done), ...left];
   const dated = actions.filter((a) => a.due).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
 
   const rows = new Map();
@@ -95,11 +101,16 @@ export function buildTimeline(goals, today, { hideDone = false } = {}) {
     ...(undated.length > 0 ? [{ key: "none", kind: "none", label: "No date", note: "Any time", actions: undated }] : []),
     ...(lastDay ? [] : [{ key: "end", kind: "end", label: dayLabel(end, today), note: "The cycle closes", actions: on(end) }]),
     ...of("after"),
-  ].map((r) => ({
-    ...r,
-    late: r.actions.filter((a) => a.group === "late").length,
-    done: r.actions.length > 0 && r.actions.every((a) => a.done),
-  }));
+  ].map(({ actions: placed, ...r }) => {
+    const own = placed.filter((a) => !a.ghost);
+    return {
+      ...r,
+      actions: own,
+      ...(own.length < placed.length ? { ghost: { id: ghost.id, title: ghost.title } } : {}),
+      late: own.filter((a) => a.group === "late").length,
+      done: own.length > 0 && own.every((a) => a.done),
+    };
+  });
 }
 
 /** What is left, for the counters, and the one action to do next (late first, undated last). */

@@ -59,3 +59,26 @@ test("in one column the goal is short, so what the agent brought shows above the
   const r = layoutArrangement({ width: 390, height: 728, goalIds: ["a"], focus: ["a"], pieces: [{ key: "p", goalId: "a" }], heights: { p: 260 }, padBottom: 200 });
   assert.ok(r.rects.p.y < 280);
 });
+
+const NOTES = { left: 272, right: 272 };
+
+test("the middle stays clear of the notes, and is one column only by the window's width", () => {
+  for (const [focus, pieces] of [[["a"], [{ key: "p", goalId: "a" }]], [["a", "b"], []], [[], [{ key: "p", goalId: null }]]]) {
+    const l = run({ width: 1440, focus, pieces, room: NOTES });
+    assert.equal(l.mode, "columns");
+    for (const r of [...Object.values(l.rects), l.more?.rect].filter(Boolean)) assert.ok(r.x >= 272 && r.x + r.w <= 1440 - 272);
+  }
+});
+
+test("a goal stands above its piece where they are too narrow side by side", () => {
+  const l = run({ width: 1200, focus: ["a"], pieces: [{ key: "p", goalId: "a" }], room: NOTES });
+  assert.equal(l.rects.p.x, l.rects["g:a"].x);
+  assert.ok(l.rects.p.y >= l.rects["g:a"].y + l.rects["g:a"].h);
+  assert.deepEqual(l.links, []);
+});
+
+test("notes on one side only move the middle over", () => {
+  const l = run({ width: 1440, focus: ["a"], room: { left: 272, right: 0 } });
+  const r = l.rects["g:a"];
+  assert.equal(r.x + r.w / 2, 272 + (1440 - 272) / 2);
+});

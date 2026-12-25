@@ -9,7 +9,6 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Badge, Button, Loader, PieceCard, PieceNote, useArrangement, usePieceLink } from "@/components/ui";
-import { useGoals } from "@/features/goals";
 import { useHubLink } from "@/features/hubs";
 import { setMovedFrom } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
@@ -17,15 +16,9 @@ import { findAction, movedLine, pieceDates } from "./move-action";
 import { dayOf } from "./plan-editor";
 import { dayLabel, relativeDay } from "./plan-timeline";
 import { useCompletionPlan } from "./use-completion-plan";
+import { goalDue, useGoal } from "./use-goal";
 
 const SOURCE = "From your plan";
-
-/** The goal's own due date, as a day. */
-function useGoalDue(goalId) {
-  const { allGoals } = useGoals();
-  const goal = (allGoals?.l1s ?? []).flatMap((l1) => l1.l2s ?? []).find((g) => g.id === goalId);
-  return goal?.dueDate ? String(goal.dueDate).slice(0, 10) : null;
-}
 
 export function PlanActionPiece({ actionId, onGoal }) {
   const planHref = useHubLink()("/plan");
@@ -34,7 +27,7 @@ export function PlanActionPiece({ actionId, onGoal }) {
   const { suggestion } = useArrangement();
   const found = findAction(data?.goals, actionId);
   const goalId = found?.goal.goalId ?? null;
-  const goalDue = useGoalDue(goalId);
+  const lastDay = goalDue(useGoal(goalId).goal);
   const move = suggestion?.actionId === actionId && found && !found.action.done ? suggestion : null;
   const due = found ? (found.action.due ?? null) : undefined;
 
@@ -77,7 +70,7 @@ export function PlanActionPiece({ actionId, onGoal }) {
       notes={
         <>
           {move ? <Badge tone="sky">{movedLine(move.from === undefined ? due : move.from, today)}</Badge> : null}
-          {move && goalDue && move.to > goalDue ? <Badge tone="lemon">After the goal&apos;s due date</Badge> : null}
+          {move && lastDay && move.to > lastDay ? <Badge tone="lemon">After the goal&apos;s due date</Badge> : null}
           {found.action.done ? <Badge tone="mint">Done</Badge> : null}
         </>
       }

@@ -7,10 +7,16 @@ import {
   carrySuggestion,
   getArrangement,
   getCanRearrange,
+  getDrawsNotes,
+  getKeepBlocked,
   revealPage,
   setCanRearrange,
+  setDrawsNotes,
+  setKeepBlocked,
   subscribeArrangement,
   subscribeCanRearrange,
+  subscribeDrawsNotes,
+  subscribeKeepBlocked,
 } from "@/lib/arrangement";
 
 /** What the agent has put on the page (lib/arrangement.js). */
@@ -25,6 +31,28 @@ export function useOffersArrangement(on = true) {
     setCanRearrange(on);
     return () => setCanRearrange(false);
   }, [on]);
+}
+
+/** Does the page on screen draw the questions and replies as notes? */
+export const useDrawsNotes = () => useSyncExternalStore(subscribeDrawsNotes, getDrawsNotes, () => false);
+
+/** While mounted and `on`, this page draws them, and the dock leaves them out. */
+export function useOffersNotes(on = true) {
+  useEffect(() => {
+    setDrawsNotes(on);
+    return () => setDrawsNotes(false);
+  }, [on]);
+}
+
+/** Why Keep is off on this page, or null. */
+export const useKeepBlocked = () => useSyncExternalStore(subscribeKeepBlocked, getKeepBlocked, () => null);
+
+/** While mounted with a `line`, a suggested move can't be saved, and the dock says the line. */
+export function useBlocksKeep(line) {
+  useEffect(() => {
+    setKeepBlocked(line);
+    return () => setKeepBlocked(null);
+  }, [line]);
 }
 
 /**

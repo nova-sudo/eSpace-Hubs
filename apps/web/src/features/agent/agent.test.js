@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, currentStep, emptyConversation, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, pressNote, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
@@ -142,6 +142,11 @@ test("an earlier answer comes back without offering its move again", () => {
   assert.deepEqual([s.focus, s.pieces.map((p) => p.key), s.suggestion], [["g1"], ["plan:a1", "card:v1"], null]);
 });
 
+test("an earlier answer brings its plan actions back, also one from before there were any", () => {
+  const replay = (content) => replayTurn(lastTurn(play(asked(), [shown("arrange", content)]))).actions;
+  assert.deepEqual([replay({ ...ARR, actions: ["a1"] }), replay(ARR)], [["a1"], []]);
+});
+
 test("the next run says what is showing", () => {
   const input = runInput(asked(), { runId: "r", hub: "dev", showing: "In focus: g1" });
   assert.deepEqual(input.context.at(-1), { description: "What the page is showing now", value: "In focus: g1" });
@@ -159,4 +164,44 @@ test("the dock shows the exchange asked for, or one that isn't finished", () => 
   assert.equal(shownExchange([t("a", "done"), t("b", "done")], null), null);
   assert.equal(shownExchange([t("a", "done"), t("b", "waiting")], null).id, "b");
   assert.equal(shownExchange([], null), null);
+});
+
+test("closing a note takes it off the page and changes nothing the agent is sent", () => {
+  let c = startTurn(emptyConversation("t"), { id: "a", text: "One" });
+  c = applyEvent(c, { type: "RUN_FINISHED" });
+  const ask = (x) => runInput(x, { runId: "r", hub: "dev", timeZone: "UTC" });
+  const closed = closeNote(c, "a");
+  assert.deepEqual(openNotes(closed), []);
+  assert.deepEqual(ask(closed), ask(c));
+  const next = startTurn(closed, { id: "b", text: "Two" });
+  assert.deepEqual(openNotes(next).map((t) => t.id), ["b"]);
+  assert.deepEqual(openNotes(closeNote(next, "b")).map((t) => t.id), ["b"], "still running");
+  const { closed: _gone, ...old } = c;
+  assert.deepEqual(openNotes(old).map((t) => t.id), ["a"], "saved before notes could be closed");
+});
+
+test("no other note can be picked while one is running or needs the person", () => {
+  const can = (status) => canPick([{ id: "a", status: "done" }, { id: "b", status }]);
+  assert.deepEqual(["running", "waiting", "done", "stopped", "error"].map(can), [false, false, true, true, true]);
+  assert.equal(canPick([]), true);
+});
+
+test("an answer is only words when it put nothing on the page and has ended", () => {
+  const t = (status, ...kinds) => ({ status, parts: kinds.map((kind) => ({ kind })) });
+  assert.equal(onlyWords(t("done", "step", "text", "choices")), true);
+  assert.deepEqual([t("done", "arrange"), t("done", "view"), t("done", "mcp-apps"), t("running", "text"), t("error", "text"), undefined].map(onlyWords), [false, false, false, false, false, false]);
+});
+
+test("pressing a note picks it, brings back what it lost, or puts a note in words away", () => {
+  const goal = { id: "a", status: "done", parts: [{ kind: "arrange" }] };
+  const words = { id: "b", status: "done", parts: [{ kind: "text" }] };
+  const press = (turn, over) => pressNote(turn, { shownId: turn.id, locked: false, showing: false, ...over });
+  assert.equal(press(goal, { shownId: null }), "pick");
+  assert.equal(press(goal, { shownId: "b", locked: true }), null);
+  assert.equal(press(goal), "pick", "left Home and came back: its goal is gone");
+  assert.equal(press({ ...goal, status: "running" }, { locked: true }), "pick");
+  assert.equal(press(goal, { showing: true }), null);
+  assert.equal(press(words), "unpick");
+  assert.equal(press(words, { showing: true }), "unpick", "a used card of an earlier answer stays");
+  assert.equal(press({ ...words, status: "waiting" }, { locked: true }), null);
 });

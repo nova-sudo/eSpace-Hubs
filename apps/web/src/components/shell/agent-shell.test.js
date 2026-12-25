@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { escapeStep, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockHas, dockMoment, escapeStep, barLabel, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -65,4 +65,68 @@ test("Esc restores the page first and closes the dock second", () => {
 test("the logo stands in the dock while something is showing", () => {
   assert.equal(logoPlace({ onHome: true, showing: true }), "dock");
   assert.equal(logoPlace({ onHome: false, showing: true }), "dock");
+});
+
+test("Keep waits for the plan to be read, and for unsaved edits to be settled", () => {
+  const move = { actionId: "a1", to: "2026-12-30", from: "2026-12-23", status: "waiting" };
+  const line = "Save or cancel your changes first";
+  assert.equal(keepState(null, line), null);
+  assert.deepEqual(keepState(move, null), { ready: true, saving: false, line: null });
+  assert.equal(keepState({ ...move, from: undefined }, null).ready, false);
+  assert.deepEqual(keepState(move, line), { ready: false, saving: false, line });
+  assert.equal(keepState({ ...move, status: "saving" }, null).saving, true);
+});
+
+test("the dock makes way once the page is used, until there is something new to answer", () => {
+  const asked = { id: "t1", status: "running" };
+  const at = dockMoment(asked);
+  const now = (turn, more) => isTucked({ showing: true, tuckedAt: at, now: dockMoment(turn), ...more });
+  assert.equal(now(asked), true);
+  assert.equal(now({ ...asked, status: "done" }), true, "the answer ending doesn't cover the page again");
+  assert.equal(now({ ...asked, status: "waiting" }), false, "it needs a yes or no");
+  assert.equal(now({ id: "t2", status: "running" }), false, "a new question");
+  assert.equal(now(asked, { showing: false }), false);
+  assert.equal(now(asked, { listening: true }), false);
+  assert.equal(isTucked({ showing: true, tuckedAt: null, now: at }), false);
+});
+
+test("a scroll is the person's only when the page itself didn't change size", () => {
+  assert.equal(scrolledByHand(undefined, { top: 40, height: 2000 }), false, "nothing to compare with yet");
+  assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 90, height: 2000 }), true);
+  assert.equal(scrolledByHand({ top: 900, height: 2000 }, { top: 300, height: 1200 }), false, "the page got shorter under it");
+  assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 40, height: 2000 }), false);
+});
+
+test("answering an approval leaves the dock open, though it was tucked before", () => {
+  let tuckedAt = dockMoment({ id: "t1", status: "running" });
+  const seen = ["running", "waiting", "running", "done"].map((status) => {
+    const now = dockMoment({ id: "t1", status });
+    tuckedAt = stillTucked(tuckedAt, now);
+    return isTucked({ showing: true, tuckedAt, now });
+  });
+  assert.deepEqual(seen, [true, false, false, false]);
+});
+
+test("the bar says when something needs the person", () => {
+  const label = (status) => barLabel(status && { id: "t1", status });
+  assert.deepEqual(["done", "running", "waiting", "error", null].map(label), ["Show answer", "Working…", "Needs your answer", "Something went wrong", "Ask"]);
+});
+
+test("scrolling doesn't take the field away from someone writing in it", () => {
+  assert.equal(writing({ focused: true, draft: "And what about", touch: false }), true);
+  assert.equal(writing({ focused: true, draft: "", touch: false }), false, "the field keeps the focus after a question");
+  assert.equal(writing({ focused: true, draft: "", touch: true }), true, "the keyboard coming up scrolls the page");
+  assert.equal(writing({ focused: false, draft: "And", touch: true }), false);
+});
+
+test("with notes on Home the dock stays, and Esc tucks it once the page is back", () => {
+  assert.equal(dockHas({ showing: false, notes: true }), true);
+  assert.equal(dockHas({ showing: false, notes: false }), false);
+  assert.equal(escapeStep({ open: true, showing: true, notes: true }), "restore");
+  assert.equal(escapeStep({ open: true, showing: false, notes: true }), "tuck");
+  const waiting = { id: "t", status: "waiting" };
+  assert.equal(barLabel(waiting, true), "Ask");
+  assert.equal(barLabel(waiting, false), "Needs your answer");
+  // The note asks for the yes or no, so the dock has no reason to come back for it.
+  assert.equal(dockMoment(waiting, true), dockMoment({ id: "t", status: "running" }, true));
 });

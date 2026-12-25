@@ -504,6 +504,14 @@ em.accent {
 /* The dock that opens out of it. `transform-origin` is set to the logo's place as it opens and closes. */
 .agent-dock { position: fixed; z-index: 30; inset-inline: 12px; bottom: 24px; margin-inline: auto; max-width: 720px; box-shadow: var(--shadow-float); transform: scale(0.06); opacity: 0; visibility: hidden; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out, border-color 200ms, visibility 0s 420ms; }
 .agent-dock[data-open="true"] { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+/* The person is using the page: only the logo and what can be done with the answer. */
+.agent-dock[data-tucked="true"] { width: fit-content; max-width: calc(100% - 24px); }
+@media (min-width: 640px) { .agent-dock[data-tucked="true"] { padding: 8px; } }
+/* Beside notes it stays clear of both sides from 1200px. */
+.agent-dock[data-notes="true"] { max-width: 640px; }
+.agent-dock[data-notes="true"][data-tucked="true"] { max-width: calc(100% - 24px); }
+/* A sticky note: its own tint in both themes, so everything in it takes that tint's ink. */
+.agent-note { --fg: var(--note-ink); --muted-fg: var(--note-ink); --ink: var(--note-ink); --ink-on: white; --peach-text: var(--peach-ink); --card: color-mix(in srgb, white 72%, var(--note)); --card-alt: var(--card); --line: color-mix(in srgb, var(--note-ink) 16%, transparent); background: var(--note); color: var(--note-ink); color-scheme: light; }
 /* The one exchange in it: as tall as what was said, up to the room there is. */
 .agent-exchange { max-height: clamp(150px, calc(100dvh - 380px), 600px); }
 .agent-scrim { position: fixed; z-index: 29; inset: var(--header-height) 0 0; backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }

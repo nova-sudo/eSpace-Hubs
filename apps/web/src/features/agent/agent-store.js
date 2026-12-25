@@ -8,12 +8,15 @@
 
 import { useSyncExternalStore } from "react";
 import { apiPost } from "@/lib/api-client";
-import { applyArrangement, clearArrangement, clearNotice, describeShowing, getArrangement } from "@/lib/arrangement";
+import { afterWords, applyArrangement, clearArrangement, clearNotice, describeShowing, getArrangement, getDrawsNotes } from "@/lib/arrangement";
 import {
   applyEvent,
   arrangeFromEvent,
+  closeNote,
   continueTurn,
   emptyConversation,
+  onlyWords,
+  replayTurn,
   failTurn,
   runInput,
   startTurn,
@@ -21,7 +24,7 @@ import {
 } from "./conversation";
 import { pageContext } from "./page-context";
 import { readEventStream } from "./event-stream";
-import { conversationOnPage, showExchange } from "./presence-flags";
+import { conversationOnPage, showExchange, shownExchangeId } from "./presence-flags";
 
 const KEY = "espace-devhub:agent";
 const EMPTY = emptyConversation("");
@@ -113,6 +116,8 @@ async function run(hub, resume) {
       if (!conversationOnPage()) applyArrangement((s) => arrangeFromEvent(s, turnId, event));
     });
     if (mine() && get().turns.at(-1)?.status === "running") set(failTurn(get(), CUT_OFF));
+    // The page shows what the picked note is about, and this one is only words.
+    if (mine() && getDrawsNotes() && onlyWords(get().turns.at(-1))) applyArrangement(afterWords);
   } catch {
     if (mine()) set(failTurn(get(), OFFLINE));
   } finally {
@@ -144,6 +149,20 @@ export function stop() {
   running?.abort();
   running = null;
   set(stopTurn(get()));
+  save();
+}
+
+/** Show an earlier answer again, with what it put on the page. A move that was waiting is dropped, and the dock says so. */
+export function pickTurn(turn) {
+  const waiting = getArrangement().suggestion;
+  showExchange(turn.id);
+  applyArrangement(() => ({ ...replayTurn(turn), notice: waiting?.status === "waiting" ? { dropped: waiting.to } : null }));
+}
+
+/** Take an answer's note off Home. */
+export function closeTurnNote(id) {
+  set(closeNote(get(), id));
+  if (shownExchangeId() === id) showExchange(null);
   save();
 }
 

@@ -37,7 +37,8 @@ export { resolveLiveState, relativeAgo, asOfLabel, clockTime, absoluteTime } fro
 export { ProgressSummary } from "./progress-summary";
 export { LivingLogo } from "./living-logo";
 export { Aurora, BlockLoader, PageLoading } from "./page-loading";
+export { Flown } from "./flown";
 export { useFlyIn } from "./use-fly-in";
 export { usePageStatus, useReportedPageStatus, useLogoRaised, useReportedLogoRaised } from "./use-page-status";
-export { useArrangement, useCanRearrange, useOffersArrangement, usePieceLink } from "./use-arrangement";
+export { useArrangement, useBlocksKeep, useCanRearrange, useDrawsNotes, useKeepBlocked, useOffersArrangement, useOffersNotes, usePieceLink } from "./use-arrangement";
 export { PieceCard, PieceNote } from "./piece-card";

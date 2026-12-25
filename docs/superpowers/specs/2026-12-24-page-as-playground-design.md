@@ -256,8 +256,10 @@ browser draws it from the app's own data → Keep → PUT /completion-plan
 
 1. **Home:** everything above. One release, because removing the split and adding
    the arrangement depend on each other.
-2. **More pieces:** a period's form, submissions and pull requests.
-3. **Other pages**, one at a time: Plan, a goal's page, Evidence, Snapshots. Each
+2. **Plan:** its timeline folds around the answer
+   ([design](2026-12-24-plan-page-playground-design.md)).
+3. **More pieces:** a period's form, submissions and pull requests.
+4. **Other pages**, one at a time: a goal's page, Evidence, Snapshots. Each
    gets a short design of its own, mainly for where pieces go on a long page.
 
 ## Left to the builder

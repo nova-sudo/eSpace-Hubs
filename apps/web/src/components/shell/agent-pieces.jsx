@@ -6,13 +6,12 @@
  * lib/arrangement.js for the renderer set here. They load when first needed.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
-import { PieceCard, PieceNote, Loader } from "@/components/ui";
-import { CardPiece } from "@/features/agent";
-import { setPieceRenderer } from "@/lib/arrangement";
+import { Flown, Loader, PieceCard, PieceNote } from "@/components/ui";
+import { AgentNotes, CardPiece } from "@/features/agent";
+import { piecesElsewhere, setNotesRenderer, setPieceRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
-import { flyParts } from "@/lib/fly-out";
 
 const loading = (source) =>
   function PieceLoading() {
@@ -43,24 +42,12 @@ export function AgentPiece({ piece, onGoal }) {
 }
 
 setPieceRenderer(AgentPiece);
-
-/** Comes out of the logo, like every part of a page. */
-function Flown({ children, className }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    flyParts(ref.current, 1);
-  }, []);
-  return (
-    <div ref={ref} className={className}>
-      <div data-fly="" className="rounded-[var(--radius-xl)]">
-        {children}
-      </div>
-    </div>
-  );
-}
+setNotesRenderer(AgentNotes);
 
 /** Goals in focus, then the pieces, for a page that can't give them a place of its own. */
-export function PieceList({ arrangement: { focus, pieces } }) {
+export function PieceList({ arrangement }) {
+  const { focus } = arrangement;
+  const pieces = useMemo(() => piecesElsewhere(arrangement), [arrangement]);
   return (
     // Side by side as on Home where there is room: goals left, pieces right.
     <div className={cn("flex flex-col gap-5", focus.length && pieces.length && "min-[1100px]:grid min-[1100px]:grid-cols-[35fr_65fr] min-[1100px]:items-start")}>
