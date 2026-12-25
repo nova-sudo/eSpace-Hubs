@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, pressNote, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
+import { noteTint, tintOf } from "./note-tint.js";
 import { modesFor } from "./agent-modes.js";
 import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
+import { ownTitle } from "./view-titles.js";
 import { readEventStream } from "./event-stream.js";
 
 const play = (c, events) => events.reduce(applyEvent, c);
@@ -180,6 +182,11 @@ test("closing a note takes it off the page and changes nothing the agent is sent
   assert.deepEqual(openNotes(old).map((t) => t.id), ["a"], "saved before notes could be closed");
 });
 
+test("a note's colour is calm for an answer, and only says so when it needs the person or failed", () => {
+  assert.deepEqual([0, 1, 2, 3].map(tintOf), ["sky", "mint", "lav", "sky"]);
+  assert.deepEqual(["running", "done", "stopped", "waiting", "error"].map((s) => noteTint(s, "mint")), ["mint", "mint", "mint", "lemon", "peach"]);
+});
+
 test("no other note can be picked while one is running or needs the person", () => {
   const can = (status) => canPick([{ id: "a", status: "done" }, { id: "b", status }]);
   assert.deepEqual(["running", "waiting", "done", "stopped", "error"].map(can), [false, false, true, true, true]);
@@ -210,4 +217,13 @@ test("a page linked twice in one answer is one link, with the last reason", () =
   const link = (id, page) => ({ id, kind: "page", content: { page, reason: id } });
   const parts = [link("a", "plan"), { id: "b", kind: "text", text: "Next" }, link("c", "evidence"), link("d", "plan")];
   assert.deepEqual(shownParts(parts).map((p) => p.id), ["b", "c", "d"]);
+});
+
+test("a view's title isn't printed again over its parts", () => {
+  const view = "Reviews given per month";
+  assert.equal(ownTitle("Reviews given per month", view), null);
+  assert.equal(ownTitle(" reviews given per month. ", view), null);
+  assert.equal(ownTitle("By repository", view), "By repository");
+  assert.equal(ownTitle("تقدم الأسبوع", "تقدم الشهر"), "تقدم الأسبوع");
+  assert.equal(ownTitle(undefined, view), null);
 });

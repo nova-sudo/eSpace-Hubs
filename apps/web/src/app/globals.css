@@ -512,6 +512,9 @@ em.accent {
 .agent-dock[data-notes="true"][data-tucked="true"] { max-width: calc(100% - 24px); }
 /* A sticky note: its own tint in both themes, so everything in it takes that tint's ink. */
 .agent-note { --fg: var(--note-ink); --muted-fg: var(--note-ink); --ink: var(--note-ink); --ink-on: white; --peach-text: var(--peach-ink); --card: color-mix(in srgb, white 72%, var(--note)); --card-alt: var(--card); --line: color-mix(in srgb, var(--note-ink) 16%, transparent); background: var(--note); color: var(--note-ink); color-scheme: light; }
+/* Reached with the keyboard: a thin line in the note's own colour and a soft glow that hugs it. */
+.agent-note { --note-line: color-mix(in srgb, var(--note-ink) 60%, var(--note)); }
+.agent-note:has([data-note-pick]:focus-visible) { box-shadow: 0 0 0 1.5px var(--note-line), 0 0 0 5px color-mix(in srgb, var(--note-line) 35%, transparent); }
 /* The one exchange in it: as tall as what was said, up to the room there is. */
 .agent-exchange { max-height: clamp(150px, calc(100dvh - 380px), 600px); }
 /* While the agent's notes or pieces are on a page: its end stays clear of the dock, and a page that

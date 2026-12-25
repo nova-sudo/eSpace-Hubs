@@ -33,7 +33,7 @@ export function AgentPiece({ piece, onGoal }) {
     case "plan_action":
       return <PlanActionPiece actionId={piece.actionId} onGoal={onGoal} />;
     case "weekly_trend":
-      return <WeeklyTrendPiece goalId={piece.goalId} markWeek={piece.markWeek} />;
+      return <WeeklyTrendPiece goalId={piece.goalId} markWeek={piece.markWeek} onGoal={onGoal} />;
     case "card":
       return <CardPiece piece={piece} />;
     default:

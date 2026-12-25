@@ -20,6 +20,7 @@ import { flyParts } from "@/lib/fly-out";
 import { closeTurnNote, pickTurn, useConversation } from "./agent-store";
 import { bringsPage, canPick, openNotes, pressNote, shownExchange, spokenText } from "./conversation";
 import { Note, tintOf } from "./note";
+import { noteTint } from "./note-tint";
 import { NOTE_W, notesLayout } from "./notes-layout";
 import { showExchange, shownExchangeId, useShownExchangeId } from "./presence-flags";
 import { useAgent } from "./use-agent";
@@ -138,7 +139,7 @@ export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
   // One that is still coming, or waits for the person, stays in sight.
   const putAway =
     onPutAway && !locked ? (
-      <Button variant="ghost" size="sm" onClick={onPutAway}>
+      <Button variant="ghost" size="sm" className="max-sm:h-[44px]" onClick={onPutAway}>
         Put away
       </Button>
     ) : null;
@@ -154,7 +155,7 @@ export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
           data-agent-notes=""
           className={strip ? "pointer-events-auto fixed inset-x-0 top-[calc(var(--header-height)+var(--notes-down,0px))] z-[4] isolate bg-bg px-4 pb-3 pt-1 sm:px-6" : "pointer-events-none absolute inset-0 z-[4] isolate"}
         >
-          <ol aria-label="Your questions" className={cn(strip && "flex flex-col gap-2.5", listing && "max-h-[60dvh] overflow-y-auto overscroll-contain")}>
+          <ol aria-label="Your questions" className={cn(strip && "flex flex-col gap-2.5", listing && "-m-1.5 max-h-[60dvh] p-1.5 overflow-y-auto overscroll-contain")}>
             {notes.map((t, i) => {
               const picked = t.id === shown?.id;
               return (
@@ -180,7 +181,7 @@ export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
           {strip ? (
             <div className={cn("flex items-center gap-2 empty:hidden", (shown || listing) && "mt-2.5")}>
               {shown && notes.length === 1 ? null : (
-                <Button variant="soft" size="sm" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
+                <Button variant="soft" size="sm" aria-expanded={listing} className="max-sm:h-[44px]" onClick={() => setListing((v) => !v)}>
                   {listing ? "Hide notes" : count(notes.length)}
                 </Button>
               )}
@@ -203,14 +204,14 @@ export function NotesTab({ onOpen }) {
   const conversation = useConversation();
   const notes = openNotes(conversation);
   if (notes.length === 0) return null;
-  const tints = notes.slice(-3).map((t) => tintOf(conversation.turns.indexOf(t)));
+  const tints = notes.slice(-3).map((t) => noteTint(t.status, tintOf(conversation.turns.indexOf(t))));
   return (
     <button
       type="button"
       data-notes-tab=""
       aria-label={`Show your ${count(notes.length)}`}
       onClick={onOpen}
-      className="fixed bottom-[34px] left-[94px] z-[5] flex h-[40px] items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-bold leading-none text-fg shadow-[var(--shadow-float)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-auto sm:left-0 sm:top-[calc(var(--header-height)+40px)] sm:h-auto sm:w-[28px] sm:flex-col sm:gap-2.5 sm:rounded-l-none sm:rounded-r-[12px] sm:px-0 sm:py-3 sm:text-[12.5px]"
+      className="fixed bottom-[32px] left-[94px] z-[5] flex h-[44px] items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-bold leading-none text-fg shadow-[var(--shadow-float)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-auto sm:left-0 sm:top-[calc(var(--header-height)+40px)] sm:h-auto sm:w-[28px] sm:flex-col sm:gap-2.5 sm:rounded-l-none sm:rounded-r-[12px] sm:px-0 sm:py-3 sm:text-[12.5px]"
     >
       <span aria-hidden="true" className="flex gap-1 sm:flex-col">
         {tints.map((tint, i) => (

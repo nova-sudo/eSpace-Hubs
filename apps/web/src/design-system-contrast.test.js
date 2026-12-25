@@ -175,6 +175,22 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+test("the line around a focused sticky note is visible on the page in both themes", () => {
+  // `.agent-note` mixes it from the note's own tint, so every tint has to pass.
+  const share = Number(CSS.match(/--note-line: color-mix\(in srgb, var\(--note-ink\) (\d+)%, var\(--note\)\)/)?.[1]) / 100;
+  assert.ok(share > 0, "--note-line should be mixed from --note-ink and --note");
+  const part = (hex, i) => parseInt(hex.trim().slice(1 + i * 2, 3 + i * 2), 16);
+  for (const theme of ["light", "dark"]) {
+    for (const tint of TINTS) {
+      const t = THEMES[theme];
+      const mixed = [0, 1, 2].map((i) => Math.round(part(t[`${tint}-ink`], i) * share + part(t[tint], i) * (1 - share)));
+      const line = `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+      const got = ratio(line, t.bg);
+      assert.ok(got >= NON_TEXT, `${theme}: the ${tint} line is ${got.toFixed(2)}:1 on --bg`);
+    }
+  }
+});
+
 test("light: each tint TEXT token is the tint INK (one colour per state in light)", () => {
   for (const tint of TINTS) {
     assert.equal(THEMES.light[`${tint}-text`], THEMES.light[`${tint}-ink`], `--${tint}-text should equal --${tint}-ink in light`);

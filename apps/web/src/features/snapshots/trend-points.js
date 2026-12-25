@@ -58,3 +58,19 @@ export function trendPoints({ snapshots, goalId, spec, markWeek = null }) {
   const target = sides.findLast((s) => Number.isFinite(s.reading?.target?.value))?.reading.target ?? null;
   return { points, readings: points.filter((p) => p.value !== null).length, target };
 }
+
+/**
+ * Why there is no line to draw, and where to go about it: `next` is
+ * "snapshots" to save a week, "goal" to see what it is measured from. Null
+ * when there is a trend. `saved` counts every snapshot, not only these points.
+ */
+export function emptyTrend({ points, readings }, saved) {
+  if (readings >= 2) return null;
+  if (readings === 1) {
+    const p = points.find((x) => x.value !== null);
+    return { text: `One reading so far: ${p.text} in ${p.week.split("-")[0]}. The next one starts the trend.`, next: "snapshots" };
+  }
+  if (saved === 0) return { text: "A trend needs two saved weeks.", next: "snapshots" };
+  const which = saved === 1 ? "Your one saved week has no number" : `None of your ${saved > points.length ? "last " : ""}${points.length} saved weeks has a number`;
+  return { text: `${which} for this goal. Check what it is measured from.`, next: "goal" };
+}

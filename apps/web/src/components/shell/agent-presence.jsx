@@ -266,6 +266,11 @@ function Presence({ home }) {
   useEffect(() => {
     if (asks && !(wide && window.innerHeight >= 760)) fold();
   }, [asks, wide, fold]);
+  // On a phone the open box would lie over the action whose date it suggests; its bar has Undo and Keep.
+  const suggests = notes && Boolean(suggestion);
+  useEffect(() => {
+    if (suggests && window.innerWidth < 640) fold();
+  }, [suggests, fold]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);

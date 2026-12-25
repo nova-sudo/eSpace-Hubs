@@ -11,18 +11,19 @@ import { cn } from "@/lib/cn";
 import { AgentText } from "./agent-text";
 import { spokenText } from "./conversation";
 import { Asks } from "./exchange";
+import { noteTint } from "./note-tint";
 import { NOTE_H } from "./notes-layout";
 
-const TINTS = ["lemon", "mint", "sky", "lav", "peach"];
-/** The five in turn. They mean nothing. */
-export const tintOf = (index) => TINTS[index % TINTS.length];
+export { tintOf } from "./note-tint";
 
 const LINES = { error: "Something went wrong.", stopped: "Stopped.", running: "Working…" };
 
 /** The first lines of a note that isn't picked. */
 const preview = (turn) => (turn.status === "error" ? LINES.error : spokenText(turn) || LINES[turn.status] || "The answer is on the page.");
 
+/** `tint` is the colour it has as an answer; one that needs the person or failed shows that instead. */
 export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, onClose, onSay, onAnswer, onRetry }) {
+  const tone = noteTint(turn.status, tint);
   const busy = turn.status === "running" || turn.status === "waiting";
   const words = turn.parts.filter((p) => p.kind === "text" && p.text);
   return (
@@ -31,7 +32,7 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
         "agent-note relative flex flex-col gap-1.5 overflow-hidden rounded-[var(--radius-lg)] p-3 shadow-[var(--shadow-card)]",
         picked && "outline-2 -outline-offset-2 outline-ink",
       )}
-      style={{ "--note": `var(--${tint})`, "--note-ink": `var(--${tint}-ink)`, maxHeight: picked ? maxHeight : NOTE_H }}
+      style={{ "--note": `var(--${tone})`, "--note-ink": `var(--${tone}-ink)`, maxHeight: picked ? maxHeight : NOTE_H }}
     >
       <div className="flex shrink-0 items-start gap-1.5">
         <button
@@ -41,7 +42,7 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
           aria-disabled={(locked && !picked) || undefined}
           onClick={onPick}
           className={cn(
-            "min-w-0 flex-1 text-left text-[13px] font-bold leading-[1.35] outline-none [overflow-wrap:anywhere] focus-visible:underline",
+            "min-w-0 flex-1 text-left text-[13px] font-bold leading-[1.35] outline-none [overflow-wrap:anywhere]",
             // The whole note is the button until it is picked.
             !picked && "after:absolute after:inset-0 after:content-['']",
             locked && !picked && "cursor-default",
@@ -56,7 +57,7 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
             aria-label={`Close note: ${turn.text}`}
             title="Close note"
             onClick={onClose}
-            className="relative z-[1] -mr-1.5 -mt-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-card focus-visible:outline-2 focus-visible:outline-ink"
+            className="relative z-[1] -mr-1.5 -mt-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-card max-sm:-mb-2 max-sm:-mr-3 max-sm:-mt-3 max-sm:h-[44px] max-sm:w-[44px] focus-visible:outline-2 focus-visible:outline-ink"
           >
             <X size={14} aria-hidden="true" />
           </button>
