@@ -258,6 +258,27 @@
     "result": {
       "actions": [
         {
+          "goalId": "g2",
+          "goalTitle": "Cut incident recovery time below thirty minutes on every production service, including the ones owned by partner teams",
+          "kind": "plan",
+          "group": "plan",
+          "actionId": "a1",
+          "actionTitle": "Write the restore runbook",
+          "due": "2026-12-18",
+          "late": true,
+          "message": "Late by 5 days."
+        },
+        {
+          "goalId": "g6",
+          "goalTitle": "Monthly security review",
+          "kind": "plan",
+          "group": "plan",
+          "actionId": "a2",
+          "actionTitle": "Run the December review",
+          "due": "2026-12-28",
+          "message": "Due in 5 days."
+        },
+        {
           "goalId": "g1",
           "goalTitle": "Raise merged PR throughput",
           "kind": "status",
@@ -274,22 +295,6 @@
           "message": "Exceeding. 1 week missing",
           "status": "exceeding",
           "missing": 1
-        },
-        {
-          "goalId": "g3",
-          "goalTitle": "Personal development plan",
-          "kind": "due",
-          "group": "due_soon",
-          "message": "Everything is logged. Due in 8 days.",
-          "nothingLeft": true
-        },
-        {
-          "goalId": "g4",
-          "goalTitle": "First-pass review rate",
-          "kind": "due",
-          "group": "due_soon",
-          "message": "Due in 8 days.",
-          "automatic": true
         },
         {
           "goalId": "g5",
@@ -326,8 +331,15 @@
       "more": 0,
       "groups": {
         "overdue": 2,
-        "due_soon": 2,
-        "other": 4
+        "due_soon": 0,
+        "other": 4,
+        "plan": 2
+      },
+      "plan": {
+        "status": "active",
+        "done": 3,
+        "open": 4,
+        "late": 1
       }
     }
   },
@@ -595,21 +607,14 @@
           "kind": "due",
           "group": "due_soon",
           "message": "Due in 8 days."
-        },
-        {
-          "goalId": "g4",
-          "goalTitle": "First-pass review rate",
-          "kind": "due",
-          "group": "due_soon",
-          "message": "Due in 8 days.",
-          "automatic": true
         }
       ],
       "more": 0,
       "groups": {
         "overdue": 0,
-        "due_soon": 2,
-        "other": 0
+        "due_soon": 1,
+        "other": 0,
+        "plan": 0
       }
     }
   },
@@ -883,7 +888,8 @@
       "groups": {
         "overdue": 0,
         "due_soon": 0,
-        "other": 1
+        "other": 1,
+        "plan": 0
       }
     }
   },
@@ -1149,7 +1155,8 @@
       "groups": {
         "overdue": 0,
         "due_soon": 0,
-        "other": 0
+        "other": 0,
+        "plan": 0
       }
     }
   },

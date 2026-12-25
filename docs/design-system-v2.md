@@ -33,7 +33,8 @@ explicitly named as such.
 | `--card-alt` | `#f7f7f8` | `#202024` | `bg-card-alt` | inset panels, soft buttons, resting inputs, chips on a card |
 | `--fg` | `#18181b` | `#f4f4f5` | `text-fg` | primary text |
 | `--muted-fg` | `#6d6d76` | `#a1a1aa` | `text-muted-fg` | secondary text, labels (4.66:1 on the canvas — AA) |
-| `--dim-fg` | `#8a8a93` | `#6b6b74` | `text-dim-fg` | placeholders (`placeholder:`), disabled text, decorative separators (`·`, a "—" no-value) ONLY. ≥ 3:1 on every surface, below the 4.5:1 body-text bar — never for text a reader has to read (the guard test enforces it) |
+| `--dim-fg` | `#8a8a93` | `#6b6b74` | `text-dim-fg` | disabled text and decorative separators (`·`, a "—" no-value) ONLY. ≥ 3:1 on every surface, below the 4.5:1 body-text bar — never for text a reader has to read (the guard test enforces it) |
+| `--placeholder-fg` | `#6f6f78` | `#8f8f99` | applied to every `::placeholder` in `globals.css` | the example text in an empty field. It is read, so ≥ 4.5:1 on every surface. A field needs no `placeholder:` class |
 | `--line` | `rgba(24,24,27,.07)` | `rgba(255,255,255,.08)` | `border-line` | dividers INSIDE cards only |
 | `--field-line` | `#8a8a93` | `#6b6b74` | `border-field-line` | the resting 1px boundary of an input / select / textarea (≥ 3:1 on bg, card and the card-alt fill) |
 | `--track` | `#d4d4d8` | `#3f3f46` | `bg-track` | the EMPTY part of a progress bar / fill strip / ring (≈ 1.5:1 on a card; filled part is ink, ≥ 3:1 against it) |
@@ -106,7 +107,7 @@ usage must be removed.
 
 | Role | Size / weight / tracking | Class recipe |
 |---|---|---|
-| Display (page title) | 40px / 800 / -0.03em / lh 1.05 | `text-[40px] font-extrabold tracking-[-0.03em] leading-[1.05]` |
+| Display (page title) | 28px / 800 / -0.03em / lh 1.15 | `text-[28px] font-extrabold tracking-[-0.03em] leading-[1.15]` |
 | Big numeral | 44–56px / 800 / -0.04em / lh 1 / tabular | `text-[56px] font-extrabold tracking-[-0.04em] leading-none tabular-nums` |
 | Section title | 18px / 700 / -0.01em | `text-[18px] font-bold tracking-[-0.01em]` |
 | Card title | 15px / 700 / lh 1.3 | `text-[15px] font-bold leading-[1.3]` |
@@ -173,7 +174,7 @@ inline in the feature and note it in your report.
 | `Stat` | `label`, `value`, `unit`, `delta`, `deltaInvert`, `sub`, `size` = md (44px) · lg (56px) | Numeral in Manrope 800 tabular. Delta renders as a mint/peach `Badge`. |
 | `Delta` | `value`, `invert` | Renders as a mint (good) / peach (bad) / neutral `Badge` with `+`/`−` sign. No arrows. |
 | `PageHeader` | `crumb`, `title`, `subtitle`, `right` | Crumb = Label. Title = Display recipe. `italicWord` is accepted and ignored. Optional GSAP reveal kept. |
-| `PageContainer` / `PageWidth` | `as`, `className`, `innerClassName` | The one page width (`max-w-page` = `--page-max`, 1440px) + gutter. `PageContainer` adds `pt-7 pb-16` and is every page's root; `PageWidth` is the header/footer/banner variant. |
+| `PageContainer` / `PageWidth` | `as`, `className`, `innerClassName` | The one page width (`max-w-page` = `--page-max`, 1440px) + gutter. `PageContainer` adds `pt-7 pb-16` (100px at the bottom, `--page-end`, where the agent's logo stands in the corner) and is every page's root; `PageWidth` is the header/footer/banner variant. |
 | `Section` | `title`, `right`, `children`, `className` | Section-title recipe with `mb-3.5`. No rule line. `num` is accepted and ignored. |
 | `SegmentedControl` | `options: [{value,label,count?}]`, `value`, `onChange`, `size` = sm · md, `onCard`, `as` = `tablist` (default) · `radiogroup`, `ariaLabel`, `controls` (panel id or `value => id`), `idBase` | Pill track in `bg-card` (or `bg-card-alt` on a card), active item = ink pill. `tablist` for view switchers (tab + aria-selected), `radiogroup` for filters / settings / one-of-N (radio + aria-checked). Both: roving tabindex, ←/→/Home/End. Always pass `ariaLabel`. Overflow scrolls with a fade on the hidden edge(s); the active option is scrolled into view. |
 | `FilterChip` | `label`, `value`, `icon`, `onClick`, `active`, `count` | 40px pill: `Label: Value ▾`. |
@@ -228,7 +229,7 @@ every transition, animation and smooth scroll globally.
 ## 5. Patterns
 
 **Page header.** Every page opens with `PageHeader`, first thing inside
-`PageContainer`: crumb (Label) → Display title (40px) → optional subtitle
+`PageContainer`: crumb (Label) → Display title (28px) → optional subtitle
 (14.5px muted, max-w 70ch) on the left; actions (FilterChips, a
 SegmentedControl, primary Button, a ghost "back" Button on a drill-in page)
 on the right, bottom-aligned. No hand-rolled `<h1>`. A page with a sub-nav
@@ -254,7 +255,7 @@ Progress bars: ink fill on a `bg-track` track. Labels in 11.5px
 `text-muted-fg` under it.
 
 **Buttons.** One ink button per view. Secondary actions are `soft`.
-Destructive actions are `danger` (peach tint), never red-outlined.
+Destructive actions are `danger` (solid peach ink, peach text), never red-outlined.
 
 **Empty state.** Inside a white card: 15px 700 title, 13px muted body,
 one soft or ink button. No dashed border.
@@ -282,7 +283,7 @@ labels printed on the bar (11px 700). No dot fields, no dither.
 | `bg-accent-dim`, `text-accent`, `border-accent`, `var(--accent)` | `bg-card-alt` for surfaces; `text-fg` for links (700 weight); `bg-lav text-lav-ink` for AI/highlight; `bg-ink` for the primary |
 | `text-good` / `text-warn` / `text-bad` as text colors | a Badge, or `text-mint-ink` / `text-lemon-ink` / `text-peach-ink` ONLY on a matching tint surface. On a plain surface (inline error, destructive menu item, dot) use `text-peach-text` / `bg-peach-text` etc. |
 | `text-{tint}-ink` / `bg-{tint}-ink` on `bg-card` / `bg-bg` / `bg-card-alt` | `text-{tint}-text` / `bg-{tint}-text` |
-| `text-dim-fg` on readable text (hints, timestamps, empty-state copy, axis labels) | `text-muted-fg`. Dim is for `placeholder:`, disabled and decorative separators only |
+| `text-dim-fg` on readable text (hints, timestamps, empty-state copy, axis labels) | `text-muted-fg`. Dim is for disabled text and decorative separators only |
 | `bg-fg/40` backdrop | `bg-scrim` |
 | `bg-card-alt` as an empty progress track | `bg-track` |
 | `rounded-md`, `rounded-[4px]`, `rounded-[6px]`, `rounded-lg` (8px) | `rounded-[var(--radius-md)]` or larger |
@@ -327,7 +328,7 @@ aria-hidden glyphs, dimmed cells, plus a short per-file allow-list), and on
 a `{text,bg,fill,…}-<tint>-ink` with no `bg-<tint>` / `tone="<tint>"`
 surface on the same element or within the 16 lines above.
 `src/design-system-contrast.test.js` computes every text pair (fg,
-muted-fg, each `-text` on bg / card / card-alt; each `-ink` on its tint)
+muted-fg, each `-text` and placeholder-fg on bg / card / card-alt; each `-ink` on its tint)
 at ≥ 4.5:1 and field-line / dim-fg / track at their non-text bars, in both
 themes. Run it with:
 

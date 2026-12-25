@@ -2,24 +2,34 @@
 
 /**
  * Submissions — the main Evidence view: one column per goal, side by side,
- * each with what was sent for its periods and when. The counter on top is
+ * each with what was sent for its periods and when, the ones that need the
+ * person first. Where they stack, the rest are folded. The counter on top is
  * also the filter. Data comes in as props (submissions-model.js); nothing
  * here fetches.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { GoalColumn } from "./goal-column";
+import { GoalFold } from "./goal-fold";
 import { SubmissionDialog } from "./submission-dialog";
-import { TIMING, countPeriods, goalColumns, periodDates, stripPeriods } from "./submissions-model";
+import { GOAL_GROUPS, TIMING, countPeriods, goalColumns, periodDates, stripPeriods } from "./submissions-model";
 
 /** Columns past this arrive with their neighbours, not on their own flight. */
 const MAX_FLY = 18;
 
+/** A short list is read whole. */
+const MIN_TO_FOLD = 4;
+
+const FOLDS = [
+  { group: GOAL_GROUPS.DONE, label: "Up to date" },
+  { group: GOAL_GROUPS.AUTO, label: "Read automatically" },
+];
+
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function SubmissionsView({ model, readings, objectives, goalHref, starredIds, onStar }) {
+export function SubmissionsView({ model, readings, objectives, goalHref, connectHref, starredIds, onStar }) {
   const [objectiveId, setObjectiveId] = useState("");
   const [show, setShow] = useState("all");
   // undefined: not touched yet, so the newest submission stands open.
@@ -28,7 +38,10 @@ export function SubmissionsView({ model, readings, objectives, goalHref, starred
 
   const rowById = useMemo(() => new Map(readings.filter((r) => r.level === "L2").map((r) => [r.goal.id, r])), [readings]);
   const goals = objectiveId ? model.goals.filter((g) => g.objectiveId === objectiveId) : model.goals;
-  const columns = goalColumns(goals, show).filter((c) => rowById.has(c.goal.id));
+  const columns = goalColumns(goals, show, (id) => ({ status: rowById.get(id)?.status?.status, verdict: rowById.get(id)?.target?.verdict })).filter((c) => rowById.has(c.goal.id));
+  // Stacked cards only: a filter names its goals, so nothing folds then.
+  const [unfolded, setUnfolded] = useState({});
+  const folds = show === "all" && goals.length > MIN_TO_FOLD;
   const openId = picked === undefined ? columns[0]?.rows.find((p) => p.submission)?.id : picked;
   const detail = detailId ? model.goals.flatMap((g) => g.periods).find((p) => p.id === detailId) : null;
   const [scroller, wide] = useOverflowsX(columns.length);
@@ -76,22 +89,37 @@ export function SubmissionsView({ model, readings, objectives, goalHref, starred
             wide && "lg:-mx-[var(--notes-gap,2.5rem)] lg:-mt-1 lg:overflow-x-auto lg:px-[var(--notes-gap,2.5rem)] lg:pb-5 lg:pt-1",
           )}
         >
-          {columns.map(({ goal, rows }, i) => (
-            <GoalColumn
-              key={goal.id}
-              row={rowById.get(goal.id)}
-              goal={goal}
-              rows={rows}
-              filtered={show !== "all"}
-              href={goalHref(goal.id)}
-              openId={openId}
-              onOpen={setPicked}
-              onDetail={setDetailId}
-              starredIds={starredIds}
-              onStar={onStar}
-              fly={i < MAX_FLY}
-            />
-          ))}
+          {columns.map(({ goal, rows, group }, i) => {
+            const fold = folds && columns[i - 1]?.group !== group ? FOLDS.find((f) => f.group === group) : null;
+            const folded = folds && group !== GOAL_GROUPS.ATTENTION && !unfolded[group];
+            return (
+              <Fragment key={goal.id}>
+                {fold ? (
+                  <GoalFold
+                    label={fold.label}
+                    count={columns.filter((c) => c.group === group).length}
+                    open={!folded}
+                    onToggle={() => setUnfolded((u) => ({ ...u, [group]: !u[group] }))}
+                  />
+                ) : null}
+                <GoalColumn
+                  row={rowById.get(goal.id)}
+                  goal={goal}
+                  rows={rows}
+                  filtered={show !== "all"}
+                  href={goalHref(goal.id)}
+                  connectHref={connectHref}
+                  openId={openId}
+                  onOpen={setPicked}
+                  onDetail={setDetailId}
+                  starredIds={starredIds}
+                  onStar={onStar}
+                  fly={i < MAX_FLY && !folded}
+                  className={folded ? "max-lg:hidden" : undefined}
+                />
+              </Fragment>
+            );
+          })}
         </div>
       )}
 

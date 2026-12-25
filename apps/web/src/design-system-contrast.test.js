@@ -149,12 +149,19 @@ for (const theme of ["light", "dark"]) {
     }
   });
 
+  test(`${theme}: a placeholder can be read on every surface`, () => {
+    for (const surface of SURFACES) {
+      check(theme, "placeholder-fg", surface, BODY_TEXT, "placeholder");
+    }
+    assert.match(CSS, /\n::placeholder \{\s*color: var\(--placeholder-fg\);/, "every field should use it");
+  });
+
   test(`${theme}: dim-fg clears the non-text bar but stays below body text`, () => {
-    // --dim-fg is for placeholders, disabled text and decorative separators.
+    // --dim-fg is for disabled text and decorative separators.
     // 3:1 so those are still perceivable; NOT 4.5:1, so the guard test keeps
     // it off readable copy (design-system-guard.test.js).
     for (const surface of SURFACES) {
-      check(theme, "dim-fg", surface, NON_TEXT, "placeholder / disabled / separator");
+      check(theme, "dim-fg", surface, NON_TEXT, "disabled / separator");
       const got = ratio(THEMES[theme]["dim-fg"], THEMES[theme][surface]);
       assert.ok(
         got < BODY_TEXT,

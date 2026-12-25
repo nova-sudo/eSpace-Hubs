@@ -17,7 +17,7 @@ import { ProgressSummary } from "@/components/ui";
 import { loggedLine } from "@/features/goal-inputs";
 
 const HELP =
-  "Of the check-ins that were due so far, how many you logged (or marked as nothing to report), with each objective counting by its weight. Weeks before a tracker existed and weeks still to come are never counted. On pace means everything due is logged.";
+  "Of the check-ins that were due so far, how many you logged (or marked as nothing to report), with each objective counting by its weight. Weeks before a tracker existed and weeks still to come are never counted. Up to date means everything due is logged; whether the target is met is said separately on each goal.";
 
 /**
  * @param {object} props

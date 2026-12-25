@@ -57,6 +57,15 @@ test("every goal hangs off its own objective and every objective off the logo", 
   assert.deepEqual(links.map((l) => l.key), ["root:o0", "goal:g0-0", "goal:g0-1", "root:o1", "goal:g1-0"]);
 });
 
+test("larger text gets taller cards that still don't overlap", () => {
+  const at = (grow) => layoutGoalsMap({ objectives: tree(3, 2, 4), width: 1280, height: 700, grow });
+  const [plain, large] = [at(0), at(40)];
+  assert.equal(large.compact, true);
+  assert.equal(large.cards[1].h, layoutGoalsMap({ objectives: tree(9, 9), width: 1280, height: 700 }).cards[1].h + 40);
+  assert.ok(large.height > plain.height);
+  for (const a of large.cards) for (const b of large.cards) assert.ok(a === b || !overlap(a, b));
+});
+
 test("a narrow stage gets the list", () => {
   assert.equal(layoutGoalsMap({ objectives: tree(1), width: MAP_MIN_WIDTH - 1, height: 700 }).mode, "list");
   assert.equal(layoutGoalsMap({ objectives: tree(1), width: undefined, height: 700 }).mode, "list");

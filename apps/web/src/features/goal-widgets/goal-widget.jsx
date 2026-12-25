@@ -33,6 +33,7 @@ import { UntrackableCard } from "./state-shells/untrackable-card";
 import { ContextCollector } from "./state-shells/context-collector";
 import { ComposeWidgetModal } from "./compose-widget-modal";
 import { EditSetupModal } from "./edit-setup-modal";
+import { useConfirm } from "./use-confirm";
 import { EditPlanModal } from "./plan-editor/edit-plan-modal";
 import { useIsContextComplete, readContextFor } from "@/features/goal-context";
 import { saveSpec, specShapeChanged } from "@/features/goal-specs";
@@ -102,6 +103,7 @@ function GoalWidgetBody({
   const [editPlanOpen, setEditPlanOpen] = useState(false);
   // "Publish to GitHub…" — one issue per period of a COMPOSED tracker.
   const [publishOpen, setPublishOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const { isConnected } = useIntegrations();
   const githubConnected = isConnected("github");
 
@@ -399,8 +401,11 @@ function GoalWidgetBody({
       if (
         wipes &&
         n > 0 &&
-        typeof window !== "undefined" &&
-        !window.confirm(`This replaces the tracker and deletes ${n} logged ${n === 1 ? "entry" : "entries"}. Continue?`)
+        !(await confirm({
+          title: "Replace this tracker?",
+          body: `Its ${n} logged ${n === 1 ? "entry" : "entries"} will be deleted.`,
+          confirmLabel: "Replace",
+        }))
       ) {
         return;
       }
@@ -450,6 +455,7 @@ function GoalWidgetBody({
       {editSetupModal}
       {editPlanModal}
       {publishDialog}
+      {confirmDialog}
     </>
   );
 }

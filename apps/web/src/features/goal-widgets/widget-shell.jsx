@@ -31,8 +31,11 @@ import { SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
 import { useIsContextComplete } from "@/features/goal-context";
 import { CadenceStepper } from "./cadence-stepper";
 import { isGoalReady } from "./readiness";
-import { ProvenanceChip, isPartial } from "./provenance-chip";
+import { ProvenanceChip } from "./provenance-chip";
+import { isPartial } from "./provenance-text";
 import { AssignedStatusChip } from "./assigned-status-chip";
+import { useConfirm } from "./use-confirm";
+import { menuKey } from "./menu-keys";
 
 export function WidgetShell({
   spec,
@@ -60,6 +63,7 @@ export function WidgetShell({
   const [reanalyzing, setReanalyzing] = useState(false);
   // Set by <CadenceStepper> while a PAST window is open for backfill.
   const [editingWindow, setEditingWindow] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   // Optional user-controls injected by <GoalWidget>. Null handlers skip
   // rendering — widgets rendered outside the resolver (e.g. tests) still
   // work unchanged.
@@ -218,17 +222,15 @@ export function WidgetShell({
                   ? {
                       key: "delegate",
                       label: "Delegate…",
-                      onClick: () => {
+                      onClick: async () => {
                         // One click used to hand the goal to "someone else"
                         // and hide the tracker with no way to know why.
-                        if (
-                          typeof window === "undefined" ||
-                          window.confirm(
-                            "Mark this goal as judged by someone else? Its tracker is hidden and you stop logging on it. You can take it back with “Self-track” later.",
-                          )
-                        ) {
-                          onMarkDelegated();
-                        }
+                        const yes = await confirm({
+                          title: "Mark this goal as judged by someone else?",
+                          body: "Its tracker is hidden and you stop logging on it. You can take it back with “Self-track” later.",
+                          confirmLabel: "Delegate",
+                        });
+                        if (yes) onMarkDelegated();
                       },
                     }
                   : null,
@@ -248,6 +250,7 @@ export function WidgetShell({
           {spec.reasoning}
         </div>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }
@@ -291,36 +294,62 @@ function sentence(text) {
 }
 
 /**
- * A "More" disclosure holding the secondary footer actions. Plain buttons in
- * a popover — closes on outside click, Escape, or after picking an item.
- * Renders nothing when there are no items.
+ * The "More" menu holding the secondary footer actions. Arrow keys, Home and
+ * End move through it, Escape and Tab close it, and focus goes back to the
+ * button. An item that can't be used stays reachable, so its reason can be
+ * read. Renders nothing when there are no items.
  */
 function MoreMenu({ items }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+  const startAt = useRef(0);
+  const itemsNow = () => Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? []);
+
   useEffect(() => {
     if (!open) return undefined;
+    itemsNow().at(startAt.current)?.focus();
     const onDown = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
     };
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
+
   if (!items || items.length === 0) return null;
+
+  const show = (at) => {
+    startAt.current = at;
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+  const onMenuKey = (e) => {
+    const list = itemsNow();
+    const move = menuKey(e.key, list.indexOf(document.activeElement), list.length);
+    if (move == null) return;
+    // Tab closes and then moves on as usual, from the button.
+    if (e.key !== "Tab") e.preventDefault();
+    if (move === "close") close();
+    else list[move]?.focus();
+  };
+
   return (
     <div ref={ref} className="relative">
       <Button
+        ref={buttonRef}
         type="button"
         variant="ghost"
         size="sm"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? setOpen(false) : show(0))}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          e.preventDefault();
+          show(e.key === "ArrowDown" ? 0 : -1);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -329,7 +358,10 @@ function MoreMenu({ items }) {
       </Button>
       {open ? (
         <div
+          ref={menuRef}
           role="menu"
+          aria-label="More actions"
+          onKeyDown={onMenuKey}
           className="absolute bottom-full left-0 z-20 mb-1 flex min-w-[190px] flex-col gap-0.5 rounded-[var(--radius-lg)] bg-card p-1.5"
           style={{ boxShadow: "var(--shadow-float)" }}
         >
@@ -338,17 +370,22 @@ function MoreMenu({ items }) {
               key={it.key}
               type="button"
               role="menuitem"
-              disabled={it.disabled || undefined}
+              tabIndex={-1}
               aria-disabled={it.disabled || undefined}
               title={it.title}
               onClick={() => {
                 if (it.disabled) return;
-                setOpen(false);
+                // Focus the button first: a dialog the item opens gives
+                // focus back to whatever had it.
+                close();
                 it.onClick?.();
               }}
-              className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-fg hover:bg-card-alt focus-visible:bg-card-alt focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+              className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-fg hover:bg-card-alt focus-visible:bg-card-alt aria-disabled:cursor-not-allowed aria-disabled:text-muted-fg aria-disabled:hover:bg-transparent"
             >
               {it.label}
+              {it.disabled && it.title ? (
+                <span className="block text-[11.5px] font-medium">{it.title}</span>
+              ) : null}
             </button>
           ))}
         </div>

@@ -25,7 +25,11 @@ import {
   buildCycleWindows,
   composedCycleBounds,
   goalStatus,
+  isScorecard,
   isSingleRecordWidget,
+  scorecardPartId,
+  scorecardParts,
+  scorecardStatus,
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
 
@@ -91,7 +95,7 @@ export function contextComplete(
  */
 export function goalReadiness(spec: Spec | null, ctxComplete: boolean): Readiness {
   if (!spec) return "unclassified";
-  if (spec.untrackable === true) return "untrackable";
+  if (spec.untrackable) return "untrackable";
   // Approval flow — this mirror had drifted from the web gate: a
   // pending/rejected BYO tracker read "ready" on the manager's board.
   const approvalStatus = asObj(spec.approval)?.status;
@@ -180,13 +184,6 @@ export function deriveStatus(
 
 // ─── the shared status model ─────────────────────────────────────────
 
-/**
- * One goal's status in the SAME vocabulary the dev sees on Home, Goals and
- * Evidence — `goalStatus` from the shared package over the same cadence
- * windows (`buildCycleWindows` with the goal's settle locks and tracking
- * start). The server used to stop at "tracking", which showed a manager a
- * slipping goal as green while the dev's own Home said "Behind".
- */
 /** What an automatic goal's saved readings measure, or null for a manual one. */
 export function readingSource(
   spec: Spec | null,
@@ -230,6 +227,32 @@ export interface SharedGoalStatus {
   periods: GoalPeriod[] | null;
 }
 
+/** The ids a scorecard's parts keep their entries under. */
+export function scorecardPartIds(spec: Spec | null, goalId: string): string[] {
+  const parts = asObj(spec?.scorecard)?.components;
+  return Array.isArray(parts) ? parts.map((_, i) => scorecardPartId(goalId, i)) : [];
+}
+
+/** Settle locks (`<goalId>::<window>`) per goal; a scorecard part's under the part's own id. */
+export function locksByGoalId(keys: string[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const k of keys) {
+    const m = /^(.+?(?:::sc\d+)?)::(.+)$/.exec(k);
+    if (!m) continue;
+    if (!out.has(m[1])) out.set(m[1], new Set());
+    out.get(m[1])!.add(m[2]);
+  }
+  return out;
+}
+
+/**
+ * One goal's status in the SAME vocabulary the dev sees on Home, Goals and
+ * Evidence — `goalStatus` from the shared package over the same cadence
+ * windows (`buildCycleWindows` with the goal's settle locks and tracking
+ * start). The server used to stop at "tracking", which showed a manager a
+ * slipping goal as green while the dev's own Home said "Behind". A scorecard's status
+ * comes from its parts, by the shared `scorecardStatus` the dev's pages use.
+ */
 export function sharedGoalStatus(args: {
   spec: Spec | null;
   readiness: Readiness;
@@ -243,22 +266,40 @@ export function sharedGoalStatus(args: {
   /** The displayed tier — the manager's verdict over the AI's. */
   tier: string | null;
   now?: number;
+  /** Reads a scorecard's parts, which keep their entries and locks under their own ids. */
+  parts?: {
+    goalId: string;
+    entryTs: (partId: string) => number[];
+    lockedKeys: (partId: string) => Set<string>;
+  };
 }): SharedGoalStatus {
   const { spec, readiness } = args;
   const now = args.now ?? Date.now();
   const variant = specVariant(spec);
   const auto =
     variant === SPEC_VARIANTS.AUTO && (spec as { kind?: unknown } | null)?.kind !== SPEC_VARIANTS.HYBRID;
+  const stamped = {
+    ...spec,
+    createdAt: args.createdAt ? args.createdAt.toISOString() : undefined,
+    hireDate: args.hireDate ? args.hireDate.toISOString() : undefined,
+  };
+  if (args.parts && readiness === "ready" && isScorecard(spec)) {
+    const { goalId, entryTs, lockedKeys } = args.parts;
+    const s = scorecardStatus(
+      scorecardParts(stamped, goalId, {
+        readEntries: (id) => entryTs(id).map((ts) => ({ ts })),
+        lockedKeysFor: lockedKeys,
+        now,
+      }),
+      { tier: args.tier },
+    );
+    return { status: s.status, label: s.label, tone: s.tone, reason: s.reason, quiet: s.quiet, logged: s.logged, periods: null };
+  }
   let cycle: unknown = null;
   let cadence: string | null = null;
   if (spec && readiness === "ready" && !auto) {
     const widget = typeof spec.widget === "string" ? spec.widget : "";
     cadence = isSingleRecordWidget(widget) ? null : specCadence(spec);
-    const stamped = {
-      ...spec,
-      createdAt: args.createdAt ? args.createdAt.toISOString() : undefined,
-      hireDate: args.hireDate ? args.hireDate.toISOString() : undefined,
-    };
     cycle = buildCycleWindows({
       entries: args.entryTs.map((ts) => ({ ts })),
       cadence,

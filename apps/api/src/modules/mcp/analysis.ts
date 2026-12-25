@@ -8,6 +8,8 @@
 import { GOAL_STATUS, goalWeightsOff, isReplacedPlanEntry, planGradingText, specCadence, sumWeights } from "@espace-devhub/shared/goal-specs";
 import type { GoalCycleReportRow, GoalL1, GoalTier } from "../../db/types.js";
 import type { GoalDetail, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
+import { againstTarget, isLimit, numericTarget, manualUnit, withUnit, type TargetStanding } from "./standing.js";
+import type { SavedReadings } from "./timeline.js";
 import { isDelegated } from "./views.js";
 
 export const TIER_ORDER: readonly GoalTier[] = [
@@ -29,13 +31,73 @@ const tierRank = (t: string | null | undefined): number =>
 
 // ─── gap to next tier ────────────────────────────────────────────────
 
-export function gapToNextTier(detail: GoalDetail) {
+const SCALE_KEYS: Partial<Record<GoalTier, string>> = { achieved: "achieved", over_achieved: "overAchieved", role_model: "roleModel" };
+
+/** The number a tier starts at, when the tracker keeps one. The target is the first level's. */
+function tierNumber(spec: Record<string, unknown> | null, tier: GoalTier): number | null {
+  const at = Number((spec?.tierScale as Record<string, unknown> | null | undefined)?.[SCALE_KEYS[tier] ?? ""] ?? NaN);
+  if (Number.isFinite(at)) return at;
+  return tier === "achieved" ? (numericTarget(spec)?.value ?? null) : null;
+}
+
+/** Levels a tracker keeps only as numbers, in words, as completion-plan/plan.ts writes them. */
+function scaleLadder(spec: Record<string, unknown> | null) {
+  const scale = spec?.tierScale as { direction?: unknown } | null | undefined;
+  if (!scale || spec?.widget === "SCORECARD") return [];
+  return TIER_ORDER.flatMap((key) => {
+    const at = key === "not_achieved" ? null : tierNumber(spec, key);
+    return at === null ? [] : [{ key, criterion: `${withUnit(at, manualUnit(spec))} or ${scale.direction === "lower" ? "less" : "more"}` }];
+  });
+}
+
+export interface TierDistance {
+  have: number;
+  need: number;
+  /** What is still missing (or over a limit); 0 once the number is there. */
+  left: number;
+  /** How much of the way it is, 0 to 1. */
+  share: number;
+  /** "4 of 6 sessions, 2 to go." */
+  text: string;
+}
+
+/** How far the goal's number is from a tier, or null when that tier isn't a number. */
+function distanceTo(tier: GoalTier, spec: Record<string, unknown> | null, pace: TargetStanding | null): TierDistance | null {
+  const need = tierNumber(spec, tier);
+  if (!pace || need === null) return null;
+  const { have, op, unit } = pace;
+  const limit = isLimit(op);
+  const left = Math.max(0, Math.round((limit ? have - need : need - have) * 10) / 10);
+  const share = left === 0 ? 1 : limit ? need / have : Math.max(0, have / need);
+  const number = againstTarget(have, { op, value: need }, unit, pace.span !== null);
+  return {
+    have, need, left, share: Math.round(share * 100) / 100,
+    text: left === 0 ? `${number}, there already.` : `${number}, ${limit ? `${withUnit(left, unit)} too much` : `${withUnit(left, unit)} to go`}.`,
+  };
+}
+
+const SPAN_NAME: Record<NonNullable<TargetStanding["span"]>, string> = {
+  cycle: "So far", week: "This week", "two weeks": "These two weeks", month: "This month", quarter: "This quarter", year: "This year", period: "This period",
+};
+
+/**
+ * `saved`: an automatic goal's saved weeks, which `detail` doesn't hold.
+ * `number`: the goal's number against its target. With it, the gap is the one
+ * every other tool and the website state; without it, the latest period's.
+ */
+export function gapToNextTier(
+  detail: GoalDetail,
+  saved: SavedReadings | null = null,
+  number?: { spec: Record<string, unknown> | null; pace: TargetStanding | null },
+) {
   const decided = detail.manager
     ? { tier: detail.manager.tier, by: "manager" as const, at: detail.manager.gradedAt }
     : detail.ai
       ? { tier: detail.ai.tier, by: "ai" as const, at: detail.ai.gradedAt }
       : null;
-  const ladder = (detail.spec?.tiers ?? []).filter((t) => t.criterion && t.criterion.trim());
+  const written = (detail.spec?.tiers ?? []).filter((t) => t.criterion && t.criterion.trim());
+  const ladder = written.length > 0 ? written : scaleLadder(number?.spec ?? null);
+  const pace = number?.pace ?? null;
   const windows = (detail.windows ?? []).slice(0, 4);
   const base = {
     goal: { id: detail.goal.id, title: detail.goal.title },
@@ -43,6 +105,10 @@ export function gapToNextTier(detail: GoalDetail) {
     target: detail.spec?.target ?? null,
     recentWindows: windows,
     entryCount: detail.entryCount,
+    /** What the weekly snapshots hold, oldest first, for a goal measured from connected tools. */
+    savedReadings: saved,
+    /** The number against its target, in the same words as get_goal. Null when the goal has no such number. */
+    pace,
     /** Measured from GitHub, GitLab, Jira or CI: nothing to log by hand. */
     automatic: Boolean(detail.spec?.source),
   };
@@ -53,7 +119,7 @@ export function gapToNextTier(detail: GoalDetail) {
       hasLadder: false,
       nextTier: null,
       message:
-        "This goal has no tier criteria yet. Set up its tracker on the Goals page (or run analyze_goals) so each tier says what it takes.",
+        "This goal has no tier criteria yet. Set up its tracker on the Goals page so each tier says what it takes.",
     };
   }
 
@@ -73,7 +139,15 @@ export function gapToNextTier(detail: GoalDetail) {
   const latest = windows[0] ?? null;
   const t = detail.spec?.target ?? null;
   let numericGap: { window: string; logged: number; target: number; remaining: number; unit: string | null } | null = null;
-  if (latest && t && latest.total !== null && (t.op === ">=" || t.op === ">")) {
+  if (pace && !isLimit(pace.op)) {
+    numericGap = {
+      window: pace.span ? SPAN_NAME[pace.span] : (saved?.weeks.at(-1)?.week.split("-")[0] ?? "Now"),
+      logged: pace.have,
+      target: pace.need,
+      remaining: Math.max(0, Math.round((pace.need - pace.have) * 100) / 100),
+      unit: pace.unit || null,
+    };
+  } else if (!number && latest && t && latest.total !== null && (t.op === ">=" || t.op === ">")) {
     numericGap = {
       window: latest.label,
       logged: latest.total,
@@ -89,12 +163,68 @@ export function gapToNextTier(detail: GoalDetail) {
     ladder: ladder.map((x) => ({ tier: x.key, label: TIER_LABEL[x.key], criterion: x.criterion })),
     nextTier: next ? { tier: next.key, label: TIER_LABEL[next.key], criterion: next.criterion } : null,
     numericGap,
+    /** How far the number is from the next tier itself; null when that tier is described in words only. */
+    toNextTier: next ? distanceTo(next.key, number?.spec ?? null, pace) : null,
     message: !decided
-      ? "Not graded yet. Compare the readings with the next tier's criterion, or run grade_goal_tier."
+      ? "Not graded yet. Compare the readings with the next tier's criterion."
       : next
         ? `At ${TIER_LABEL[decided.tier]}. ${TIER_LABEL[next.key]} needs: ${next.criterion}`
         : "No higher tier is defined for this goal.",
   };
+}
+
+type Gap = ReturnType<typeof gapToNextTier>;
+
+/**
+ * Every goal by how close it is to its next tier: the ones whose number is
+ * there already, then by how much of the way they are. A tier that is only
+ * words can't be measured, so those goals come last and say so.
+ */
+export function closestToNextTier(gaps: readonly Gap[]) {
+  const rows = gaps.flatMap((g) => {
+    if (!g.nextTier) return [];
+    const distance = ("toNextTier" in g && g.toNextTier) || null;
+    return [{
+      id: g.goal.id, title: g.goal.title, currentTier: g.currentTier?.label ?? null,
+      nextTier: g.nextTier.label, criterion: g.nextTier.criterion,
+      pace: g.pace?.text ?? null, automatic: g.automatic, distance,
+    }];
+  });
+  rows.sort((a, b) => (b.distance?.share ?? -1) - (a.distance?.share ?? -1));
+  return {
+    goals: rows,
+    atTop: gaps.filter((g) => g.hasLadder && !g.nextTier).map((g) => g.goal.title),
+    noTiers: gaps.filter((g) => !g.hasLadder).map((g) => ({ id: g.goal.id, title: g.goal.title, pace: g.pace?.text ?? null })),
+  };
+}
+
+export function gapText(g: Gap): string {
+  return [
+    `${g.goal.title}: ${g.currentTier ? `${g.currentTier.label}, graded by ${g.currentTier.decidedBy === "ai" ? "AI" : "the manager"}` : "not graded yet"}.`,
+    g.nextTier ? `Next, ${g.nextTier.label}: ${g.nextTier.criterion}` : g.message,
+    g.pace?.text,
+    "toNextTier" in g && g.toNextTier && g.nextTier?.tier !== "achieved" && `To ${g.nextTier?.label}: ${g.toNextTier.text}`,
+    g.savedReadings?.note,
+    g.savedReadings && g.savedReadings.weeks.length > 1 &&
+      `By week: ${g.savedReadings.weeks.slice(-13).map((w) => `${w.week.split("-")[0]} ${w.text}`).join(", ")}.`,
+  ].filter(Boolean).join("\n");
+}
+
+export function closestText({ goals, atTop, noTiers }: ReturnType<typeof closestToNextTier>): string {
+  const line = (g: (typeof goals)[number]) =>
+    `- ${g.title}: ${g.currentTier ?? "not graded yet"}, next ${g.nextTier}. ${g.distance ? g.distance.text : "No number to measure it by."} Needs: ${g.criterion}`;
+  const measured = goals.filter((g) => g.distance);
+  const words = goals.filter((g) => !g.distance);
+  const held = noTiers.filter((g) => g.pace);
+  const bare = noTiers.filter((g) => !g.pace);
+  return [
+    goals.length === 0 ? "No goal has a higher tier to reach." : null,
+    measured.length > 0 && ["Closest first, by the goal's own number:", ...measured.map(line)].join("\n"),
+    words.length > 0 && ["Described in words, so not ranked:", ...words.map(line)].join("\n"),
+    atTop.length > 0 && `At the top or with no higher tier: ${atTop.join(", ")}.`,
+    held.length > 0 && ["A target but no tiers, so only how it stands against the target:", ...held.map((g) => `- ${g.title}: ${g.pace}`)].join("\n"),
+    bare.length > 0 && `No tier criteria yet: ${bare.map((g) => g.title).join(", ")}.`,
+  ].filter(Boolean).join("\n");
 }
 
 // ─── plan check ──────────────────────────────────────────────────────
@@ -168,7 +298,7 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
       if (s && (s.status === GOAL_STATUS.UNCLASSIFIED || s.status === GOAL_STATUS.NEEDS_SETUP)) {
         at(
           s.status === GOAL_STATUS.UNCLASSIFIED
-            ? "No tracker yet, so progress isn't measured. Run analyze_goals or set it up on the Goals page."
+            ? "No tracker yet, so progress isn't measured. Set one up on the Goals page."
             : `Tracker needs setup${s.reason ? `: ${s.reason}` : "."}`,
           "fix",
           "tracker",

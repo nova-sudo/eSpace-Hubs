@@ -21,6 +21,7 @@ import {
   Button,
   Card,
   Checkbox,
+  ConfirmDialog,
   Field,
   IconButton,
   Input,
@@ -84,6 +85,7 @@ export function AiAssistantsPanel() {
   const [creating, setCreating] = useState(false);
   const [fresh, setFresh] = useState(null); // one-time plaintext token
   const [revokingId, setRevokingId] = useState(null);
+  const [asking, setAsking] = useState(null); // { title, body, confirmLabel, run }
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -102,10 +104,6 @@ export function AiAssistantsPanel() {
   }
 
   async function handleRevoke(t) {
-    const ok = window.confirm(
-      `Revoke "${t.name}"? Any assistant using it loses access right away.`,
-    );
-    if (!ok) return;
     setRevokingId(t.id);
     const r = await revoke(t.id);
     setRevokingId(null);
@@ -117,8 +115,6 @@ export function AiAssistantsPanel() {
   }
 
   async function handleDisconnect(c) {
-    const ok = window.confirm(`Disconnect ${c.clientName}? It loses access right away.`);
-    if (!ok) return;
     setDisconnectingId(c.id);
     const r = await disconnect(c.id);
     setDisconnectingId(null);
@@ -128,6 +124,21 @@ export function AiAssistantsPanel() {
     }
     toast.success(`${c.clientName} disconnected.`);
   }
+
+  const askRevoke = (t) =>
+    setAsking({
+      title: `Revoke “${t.name}”?`,
+      body: "Any assistant using this token loses access right away. This can't be undone, but you can create a new token.",
+      confirmLabel: "Revoke token",
+      run: () => handleRevoke(t),
+    });
+  const askDisconnect = (c) =>
+    setAsking({
+      title: `Disconnect ${c.clientName}?`,
+      body: "It loses access to your eSpace Hubs data right away. You can connect it again from the assistant.",
+      confirmLabel: "Disconnect",
+      run: () => handleDisconnect(c),
+    });
 
   const token = fresh || undefined;
 
@@ -154,7 +165,7 @@ export function AiAssistantsPanel() {
           connections={connections}
           error={connError}
           busyId={disconnectingId}
-          onDisconnect={handleDisconnect}
+          onDisconnect={askDisconnect}
         />
       </Section>
 
@@ -226,8 +237,20 @@ export function AiAssistantsPanel() {
       </Section>
 
       <Section title="Active tokens">
-        <TokenList tokens={tokens} error={error} revokingId={revokingId} onRevoke={handleRevoke} />
+        <TokenList tokens={tokens} error={error} revokingId={revokingId} onRevoke={askRevoke} />
       </Section>
+
+      <ConfirmDialog
+        open={asking !== null}
+        title={asking?.title}
+        body={asking?.body}
+        confirmLabel={asking?.confirmLabel}
+        onClose={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          void asking.run();
+        }}
+      />
     </div>
   );
 }

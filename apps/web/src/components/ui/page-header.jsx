@@ -3,7 +3,7 @@
 import { Label } from "./label";
 
 /**
- * Page header: crumb → Display title → optional subtitle on the left;
+ * Page header: crumb → page title (28px, as on every page) → optional subtitle on the left;
  * `right` (actions) bottom-aligned on the right. `italicWord` is accepted
  * for back-compat and ignored — the redesign has no accent-word treatment.
  *
@@ -22,7 +22,7 @@ export function PageHeader({ crumb, title, italicWord: _italicWord, subtitle, ri
           </div>
         ) : null}
         <h1
-          className="ui-reveal mt-3.5 text-[40px] font-extrabold tracking-[-0.03em] leading-[1.05] text-fg"
+          className="ui-reveal mt-2 text-[28px] font-extrabold tracking-[-0.03em] leading-[1.15] text-fg"
           style={{ textWrap: "balance", ...delay(1) }}
         >
           {title}

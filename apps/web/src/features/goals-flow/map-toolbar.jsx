@@ -2,15 +2,16 @@
 
 /**
  * The one row of controls over the map: how the cycle stands (opens the full
- * summary), the objective the map is narrowed to, and goals still to classify.
+ * summary), the objective the map is narrowed to, and goals still to classify, and the same goals in the other two views.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import { loggedLine } from "@/features/goal-inputs";
+import { isMeasurable, loggedLine } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
 import { GoalsSummary } from "./goals-overview";
+import { GoalsViewSwitch } from "./goals-view-switch";
 
 export function MapToolbar({
   summary,
@@ -32,16 +33,17 @@ export function MapToolbar({
         </Button>
       ) : null}
       {ghostCount > 0 ? (
-        <Button variant="tint" tone="lav" size="sm" onClick={onClassify} className="shrink-0 lg:ml-auto">
+        <Button variant="tint" tone="lav" size="sm" onClick={onClassify} className="shrink-0">
           <Sparkles size={13} />
-          Classify {ghostCount}
+          {ghostCount === 1 ? "Set up 1 tracker" : `Set up ${ghostCount} trackers`}
         </Button>
       ) : null}
+      <GoalsViewSwitch view="map" className="lg:ml-auto" />
     </div>
   );
 }
 
-/** "72% logged so far"; opens the whole summary card under it. */
+/** "72% of what was due is logged, 9 goals not in it"; opens the whole summary card under it. */
 function SummaryChip({ summary }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -62,17 +64,19 @@ function SummaryChip({ summary }) {
   }, [open]);
   const { weighted, logged, unmeasured, counts } = summary;
   const line = loggedLine(logged);
+  const out = counts.filter((c) => !isMeasurable(c.status) || c.status === "not-connected").reduce((n, c) => n + c.count, 0);
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex h-9 max-w-full items-center gap-2 rounded-[var(--radius-pill)] bg-card px-4 text-[13px] text-muted-fg transition-colors hover:bg-card-alt"
+        className="flex min-h-9 max-w-full items-center gap-2 rounded-[18px] bg-card px-4 py-1.5 text-left text-[13px] text-muted-fg transition-colors hover:bg-card-alt"
       >
-        <span className="font-extrabold tabular-nums text-fg">{weighted == null ? "—" : `${weighted}%`}</span>
-        <span className="truncate" title={line || undefined}>
-          {weighted == null ? "nothing due yet" : "logged so far"}
+        {weighted == null ? null : <span className="font-extrabold tabular-nums text-fg">{weighted}%</span>}
+        <span className="min-w-0" title={line || undefined}>
+          {weighted == null ? "Nothing due yet" : "of what was due is logged"}
+          {out > 0 ? `, ${out} ${out === 1 ? "goal" : "goals"} not in it` : ""}
         </span>
         <ChevronDown size={13} aria-hidden="true" className={cn("shrink-0 transition-transform", open && "rotate-180")} />
       </button>

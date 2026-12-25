@@ -92,7 +92,7 @@ export function LabelMultiPicker({ value, onChange, onBlur }) {
             <button key={label} type="button" onClick={() => toggle(label)} title={`Remove ${label}`} className="inline-flex">
               <Badge tone="lav">
                 {label}
-                {countFor.has(label) ? <span className="opacity-70">· {countFor.get(label)}</span> : null}
+                {countFor.has(label) ? <span>· {countFor.get(label)}</span> : null}
                 <X size={11} />
               </Badge>
             </button>

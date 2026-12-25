@@ -11,13 +11,13 @@
 
 import {
   GOAL_STATUS,
-  STATUS_META,
   loggedTotals,
   unmeasuredLine,
   objectiveProgress,
-  objectiveStatus,
+  objectiveBadge,
   weightedProgress,
   countStatuses,
+  splitNotConnected,
   windowCellTitle,
 } from "@/features/goal-inputs";
 
@@ -69,12 +69,11 @@ export function unmeasuredNote(groups, unclassified = 0) {
 
 /**
  * An objective's chip: its weakest MEASURED child (the same rule on every
- * surface — goal-inputs `objectiveStatus`).
+ * surface — goal-inputs `objectiveBadge`).
  * @returns {{ label: string, tone: string } | null}
  */
 export function worstChildStatus(cards) {
-  const key = objectiveStatus((cards || []).map((c) => statusOf(c)));
-  return key ? { label: STATUS_META[key].label, tone: STATUS_META[key].tone } : null;
+  return objectiveBadge((cards || []).map((c) => c.status));
 }
 
 /**
@@ -84,9 +83,10 @@ export function worstChildStatus(cards) {
  * count is passed in from useGoalWidgetItems().
  */
 export function statusCounts(groups, unclassified = 0) {
-  const statuses = (groups || []).flatMap((g) => (g.cards || []).map((c) => statusOf(c)));
+  const cards = (groups || []).flatMap((g) => g.cards || []);
+  const statuses = cards.map((c) => statusOf(c));
   for (let i = 0; i < (unclassified || 0); i += 1) statuses.push(GOAL_STATUS.UNCLASSIFIED);
-  return countStatuses(statuses);
+  return splitNotConnected(countStatuses(statuses), cards.map((c) => c.status));
 }
 
 /**

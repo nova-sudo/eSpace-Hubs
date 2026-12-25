@@ -6,25 +6,28 @@
  */
 
 const BAR = {
-  dev: ["home", "plan", "evidence", "snapshots"],
+  dev: ["home", "goals", "plan", "evidence", "snapshots"],
   manager: ["home", "dashboard", "approvals", "delegated", "tierpolicies", "sharedgoals"],
 };
 const LEFT_OUT = { dev: ["reviews"] };
 
-/** The goals live on the dev hub's home, so a goal's own page keeps Home lit. */
-const UNDER_HOME = { dev: ["goals"] };
-
 /** A phone has room for this many icons; the ones after them fold into the menu there. */
 export const BAR_ON_PHONE = 4;
 
-/** `pages` is `navItemsFor(hub, pathname)`. */
+/**
+ * `pages` is `searchPagesFor(hub, pathname)`. A current page without an icon of
+ * its own takes the last place in the bar while it is open (`extra`), so the
+ * bar always says where you are.
+ */
 export function agentNavFor(pages, hubId) {
-  const slots = BAR[hubId] ?? pages.map((p) => p.slot).filter((s) => s !== "settings");
-  const under = pages.some((p) => p.active && UNDER_HOME[hubId]?.includes(p.slot));
+  const listed = pages.filter((p) => p.slot !== "notifications");
+  const slots = BAR[hubId] ?? listed.map((p) => p.slot).filter((s) => s !== "settings");
   const bar = slots
     .map((slot) => pages.find((p) => p.slot === slot))
     .filter(Boolean)
-    .map((p, i) => ({ ...p, active: p.active || (p.slot === "home" && under), folds: i >= BAR_ON_PHONE }));
-  const menu = pages.filter((p) => !slots.includes(p.slot) && !LEFT_OUT[hubId]?.includes(p.slot));
-  return { bar, menu: [...bar.filter((p) => p.folds), ...menu] };
+    .map((p, i) => ({ ...p, folds: i >= BAR_ON_PHONE }));
+  const menu = listed.filter((p) => !slots.includes(p.slot) && !LEFT_OUT[hubId]?.includes(p.slot));
+  const current = pages.find((p) => p.active && !slots.includes(p.slot));
+  const extra = current && !bar.some((p) => p.active) ? [{ ...current, folds: false, extra: true }] : [];
+  return { bar: [...bar, ...extra], menu: [...bar.filter((p) => p.folds), ...menu] };
 }

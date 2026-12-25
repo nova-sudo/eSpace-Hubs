@@ -27,11 +27,14 @@
      tokens are the source of truth, not the ramp. Guarded by
      src/design-system-contrast.test.js. */
   --muted-fg: #6d6d76;
-  /* Tertiary: placeholders, disabled text, decorative separators ONLY —
+  /* Tertiary: disabled text and decorative separators ONLY —
      3.11:1 on --bg, 3.42:1 on --card, 3.20:1 on --card-alt. That clears the
      3:1 non-text bar (WCAG 1.4.11) but NOT the 4.5:1 body-text bar, so it is
      never used for text a reader has to read — use --muted-fg for that. */
   --dim-fg: #8a8a93;
+  /* The example text in an empty field. It is read, so it clears 4.5:1 on
+     every surface: 4.53:1 on --bg, 4.98:1 on --card, 4.65:1 on --card-alt. */
+  --placeholder-fg: #6f6f78;
   --line: rgba(24, 24, 27, 0.07);
   /* Resting boundary of a form field (input / select / textarea). Inputs are
      the one exception to "borderless" — WCAG 1.4.11 wants a 3:1 boundary.
@@ -111,6 +114,7 @@
   --fg: #f4f4f5;
   --muted-fg: #a1a1aa;
   --dim-fg: #6b6b74;
+  --placeholder-fg: #8f8f99;
   --line: rgba(255, 255, 255, 0.08);
   --field-line: #6b6b74;
   --track: #3f3f46;
@@ -136,6 +140,7 @@
     --fg: #f4f4f5;
     --muted-fg: #a1a1aa;
     --dim-fg: #6b6b74;
+    --placeholder-fg: #8f8f99;
     --line: rgba(255, 255, 255, 0.08);
     --field-line: #6b6b74;
     --track: #3f3f46;
@@ -296,6 +301,13 @@
   align-items: center;
   min-height: 24px;
   padding-block: 2px;
+}
+
+/* One placeholder colour. Unlayered on purpose, so it also wins over the
+   `placeholder:text-dim-fg` utilities that fields still carry. */
+::placeholder {
+  color: var(--placeholder-fg);
+  opacity: 1;
 }
 
 select {
@@ -492,6 +504,9 @@ em.accent {
 .agent-logo { position: fixed; z-index: 31; left: 50%; top: calc(50% + 30px); width: 96px; height: 96px; border-radius: 32%; translate: -50% -50%; scale: 1; cursor: pointer; transition: left 700ms cubic-bezier(0.16, 1, 0.3, 1), top 700ms cubic-bezier(0.16, 1, 0.3, 1), scale 700ms cubic-bezier(0.16, 1, 0.3, 1); }
 .agent-logo[data-place="center"][data-raised="true"] { top: calc(50% + 30px - 150px); }
 .agent-logo[data-place="corner"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
+/* In the corner it is 60px, 24px from both edges: a page and the footer end clear of it. */
+:root:has(.agent-logo) { --page-end: 100px; }
+:root:has(.agent-logo) .shell-footer { justify-content: flex-end; gap: 1rem; }
 /* In the dock's left slot; the shell measures where that is. */
 .agent-logo[data-place="dock"] { left: var(--logo-x, 54px); top: var(--logo-y, calc(100% - 54px)); scale: 0.48; }
 .agent-logo > span { transition: scale 300ms cubic-bezier(0.16, 1, 0.3, 1); }

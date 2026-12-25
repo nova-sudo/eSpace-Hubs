@@ -179,7 +179,7 @@ function NestedCadenceLevel({
       {period.prompt ? (
         <Label>
           {period.prompt}
-          {autoCount > 0 ? <span className="opacity-85"> · {autoCount} read {autoCount === 1 ? "itself" : "themselves"} from your repos</span> : null}
+          {autoCount > 0 ? <span> · {autoCount} read {autoCount === 1 ? "itself" : "themselves"} from your repos</span> : null}
         </Label>
       ) : null}
       {/* This sub-window's own brief — same treatment as the top level, so a
@@ -340,7 +340,7 @@ export function ComposedWidget({ spec, goal, variant = "light", className, onRet
         ) : null}
         <Label>
           {promptCopy}
-          {autoCount > 0 ? <span className="opacity-85"> · {autoCount} read {autoCount === 1 ? "itself" : "themselves"} from your repos</span> : null}
+          {autoCount > 0 ? <span> · {autoCount} read {autoCount === 1 ? "itself" : "themselves"} from your repos</span> : null}
         </Label>
         {/* What THIS window is for, per the source document. Collapsed by
             default — the form below is still the widget's job. */}

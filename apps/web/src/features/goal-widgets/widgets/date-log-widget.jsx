@@ -1,34 +1,61 @@
 "use client";
 
 import { fmtTarget, plural } from "@/lib/fmt";
-import { useState } from "react";
-import { X } from "lucide-react";
-import { Button, IconButton, Input, Label } from "@/components/ui";
+import { useMemo, useState } from "react";
+import { Button, Input, Label } from "@/components/ui";
 import { WidgetShell } from "../widget-shell";
 import { useGoalInputs } from "@/features/goal-inputs";
-import { fullDate } from "@/lib/date";
-import { SavedNote, useSavedFlash } from "../saved-note";
+import {
+  RemoveButton,
+  SavedNote,
+  canRemoveEntries,
+  dayEntry,
+  dayLabel,
+  dayOfEntry,
+  todayDay,
+  useRemoval,
+  useSaveEntry,
+} from "@/features/goal-editors";
 
 /**
- * "Date log" — pin a date (past or future) against an optional note.
+ * "Date log" — a day something happened, with an optional note.
  * Example goals: "Publish 2 tech-talks this year". Each talk is a date-entry.
+ *
+ * An entry is filed under its own day, so it fills the period it happened in
+ * (see goal-editors/entry-day.js). Entries logged before that rule still
+ * count for the day they were typed on, here and everywhere else; the list
+ * shows and sorts them by the day they are about.
  */
 export function DateLogWidget({ spec, goal, variant = "light", className, onRetry }) {
-  const { entries, append, remove } = useGoalInputs(goal?.id);
-  const [date, setDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note: status, say, saving } = useSaveEntry(goal?.id);
+  const { listRef, fallbackRef, removeEntry } = useRemoval(goal?.id);
+  const [date, setDate] = useState(() => todayDay());
   const [note, setNote] = useState("");
-  const [saved, flash] = useSavedFlash();
 
   function logEntry() {
-    if (!date) return;
-    const t = new Date(date);
-    if (Number.isNaN(t.getTime())) return;
-    append(t.toISOString(), note || undefined);
-    setNote("");
-    flash(`Saved · ${fullDate(t.toISOString())} · ${plural(entries.length + 1, "entry", "entries")} logged`);
+    const entry = dayEntry(date, { taken: entries.map((e) => e.ts) });
+    if (entry.error) {
+      say({ kind: "failed", text: entry.error });
+      fallbackRef.current?.focus();
+      return;
+    }
+    void save(entry.value, {
+      ts: entry.ts,
+      note: note.trim() || undefined,
+      saved: `Saved · ${dayLabel(date)}`,
+      failed: "Not saved. What you typed is still here.",
+      onSaved: () => setNote((now) => (now === note ? "" : now)),
+    });
   }
+
+  const rows = useMemo(
+    () =>
+      entries
+        .map((entry) => ({ entry, day: dayOfEntry(entry) }))
+        .sort((a, b) => b.day.localeCompare(a.day) || b.entry.ts - a.entry.ts),
+    [entries],
+  );
 
   const target = spec.manual?.target;
   const reachedTarget =
@@ -55,47 +82,47 @@ export function DateLogWidget({ spec, goal, variant = "light", className, onRetr
           </span>
         </div>
         <Label>{spec.manual?.prompt || "Log dated events"}</Label>
-        {/* Input row.
-            Native <input type="date"> has a chunky intrinsic width
-            (~150px in Chrome) and the <input> "note" wants to grow.
-            Without `min-w-0` on this flex row AND `min-w-0` on each
-            shrinkable child, the row pushes wider than the card and the
-            tile clips. The button stays `shrink-0` so it always shows. */}
-        <div className="flex min-w-0 items-center gap-1.5">
+        {/* Wraps rather than squeezes: a date field has a wide minimum, and
+            on a phone the note got what was left. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Input
+            ref={fallbackRef}
             type="date"
             value={date}
+            max={todayDay()}
             onChange={(e) => setDate(e.target.value)}
-            className="min-w-0 flex-1"
+            aria-label="Date it happened"
+            className="min-w-[150px] flex-1 basis-[150px]"
           />
           <Input
-            placeholder="note (optional)"
+            placeholder="Note (optional)"
             value={note}
+            maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            className="min-w-0 flex-1"
+            aria-label="Note (optional)"
+            className="min-w-[150px] flex-[2] basis-[150px]"
           />
-          <Button size="sm" className="shrink-0" onClick={logEntry}>
+          <Button size="sm" className="shrink-0" onClick={logEntry} disabled={saving}>
             Log
           </Button>
         </div>
-        <SavedNote message={saved} />
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1 text-[13px]">
-          {entries.slice().reverse().map((e) => (
+        <SavedNote note={status} />
+        <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1 text-[13px]">
+          {rows.map(({ entry: e, day }, i) => (
             <li
-              key={e.ts}
-              className="group flex items-center gap-2 rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5"
+              key={e.id || `${e.ts}-${i}`}
+              className="flex items-center gap-2 rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5"
             >
-              <span className="shrink-0 font-bold text-fg">{fullDate(e.value)}</span>
-              <span className="flex-1 truncate text-muted-fg">{e.note || "—"}</span>
-              <IconButton
-                label="Remove"
-                size="sm"
-                onCard
-                className="opacity-0 transition-opacity group-hover:opacity-100"
-                onClick={() => remove(e.ts)}
-              >
-                <X size={14} />
-              </IconButton>
+              <span className="shrink-0 font-bold text-fg">{dayLabel(day)}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-fg" title={e.note || undefined}>
+                {e.note || "No note"}
+              </span>
+              {canRemoveEntries(goal?.id) ? (
+                <RemoveButton
+                  what={`the entry of ${dayLabel(day)}${e.note ? `, ${e.note}` : ""}`}
+                  onClick={() => removeEntry(e, "Entry", i)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

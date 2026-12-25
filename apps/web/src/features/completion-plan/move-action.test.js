@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyMove, keepMove, movedLine, pieceDates, withMove } from "./move-action.js";
+import { applyMove, keepMove, movedLine, notMovedLine, pieceDates, withMove } from "./move-action.js";
 
 const page = (over = {}) => ({ status: "active", version: "v2", goals: [{ goalId: "g1", title: "Restore", tier: "achieved", actions: [
   { id: "a1", title: "Write the runbook", due: "2026-11-26", done: false, ...over }, { id: "a2", title: "Run a drill", due: "2026-12-10", done: false }] }] });
@@ -63,6 +63,20 @@ test("every refusal says why, and a second look at a refused save names today's 
   const load = async () => ({ ok: true, data: page(reads++ ? { due: "2026-12-01" } : {}) });
   const r = await keepMove(move, { load, save: async () => ({ ok: false, error: { code: "plan_changed" } }) });
   assert.equal(r.line, "Your plan changed since I looked. This action is now due Dec 1.");
+});
+
+test("a date picked on the card follows the same rules, and can be taken away", async () => {
+  let sent;
+  const load = async () => ({ ok: true, data: page() });
+  const save = async (goals) => { sent = goals; return { ok: true, data: {} }; };
+  assert.equal((await keepMove({ ...move, to: null }, { load, save })).status, "kept");
+  assert.equal(sent[0].actions[0].due, null);
+  const line = async (over) => notMovedLine(await keepMove(move, { load: async () => ({ ok: true, data: page(over) }), save }), "2026-11-24");
+  assert.match(await line({ due: "2026-12-01" }), /now due Dec 1/);
+  assert.match(await line({ due: null }), /date was removed/);
+  assert.match(await line({ done: true }), /marked done/);
+  assert.match(notMovedLine(await keepMove(move, { load: async () => ({ ok: false }), save }), "2026-11-24"), /Couldn't save/);
+  assert.match(notMovedLine(await keepMove(move, { load, save: async () => ({ ok: false, error: { code: "plan_changed" } }) }), "2026-11-24"), /nothing was saved/);
 });
 
 test("done actions and undated ones don't take a column", () => {

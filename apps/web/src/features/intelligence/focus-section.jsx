@@ -10,20 +10,18 @@
  * "you're behind on this" — because a second goal explained at hero size
  * stops being a priority and starts being a list.
  *
- * ONE fill modal for the whole block, owned here (not by the hero): logging
- * the first entry re-derives the queue, the hero re-keys to the next goal,
- * and a modal owned by the hero vanished mid-task. The open card is held by
- * value, so it survives the queue reordering underneath it.
+ * Every one of them opens the goal's own page, where the work is.
  *
  * Presentation only; each card is pre-derived upstream.
  */
 
-import { useState } from "react";
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui";
-import { readinessShortLabel, GoalWidgetModal, GOAL_READINESS } from "@/features/goal-widgets";
+import { readinessShortLabel, GOAL_READINESS } from "@/features/goal-widgets";
 import { specCadence } from "@/features/goal-specs";
-import { cadenceWindowLabel, GOAL_STATUS } from "@/features/goal-inputs";
+import { cadenceWindowLabel, GOAL_STATUS, goalPath } from "@/features/goal-inputs";
+import { useHubLink } from "@/features/hubs";
 import { cn } from "@/lib/cn";
 import { FocusHero } from "./focus-hero";
 
@@ -57,8 +55,8 @@ export function queueRowLine(card) {
     return cadence ? `Not logged · ${capitalize(cadence)}` : "Not logged";
   }
   if (tier === "not_achieved") return "Graded Not achieved";
-  // On pace, but this period still wants its entry — a chore, not a slip.
-  if (health?.needsFill) return `${status?.label ?? "On pace"} · this ${periodNoun} not logged yet`;
+  // Up to date, but this period still wants its entry — a chore, not a slip.
+  if (health?.needsFill) return `${status?.label ?? "Up to date"} · this ${periodNoun} not logged yet`;
   return status?.label ?? "Needs attention";
 }
 
@@ -69,10 +67,8 @@ export function queueRowLine(card) {
  * nothing else needs the user the hero simply takes the full width.
  */
 export function FocusSection({ queue, total, aside = null }) {
-  // The card whose widget is open in the modal — held by value so a queue
-  // reorder (the usual result of filling it) can't close it under the user.
-  const [active, setActive] = useState(null);
-
+  const link = useHubLink();
+  const hrefOf = (card) => link(goalPath(card.goal.id));
   const hasQueue = Array.isArray(queue) && queue.length > 0;
   const [lead, ...rest] = hasQueue ? queue : [];
   return (
@@ -80,38 +76,27 @@ export function FocusSection({ queue, total, aside = null }) {
       <div className="flex flex-col gap-2.5 xl:flex-row xl:items-start xl:gap-4">
         <div className="min-w-0 xl:flex-[3]">
           {hasQueue ? (
-            <FocusHero key={lead.goal.id} card={lead} onOpen={() => setActive(lead)} />
+            <FocusHero key={lead.goal.id} card={lead} href={hrefOf(lead)} />
           ) : (
             <AllCaughtUp total={total} />
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-2.5 empty:hidden xl:flex-[2]">
           {rest.map((card) => (
-            <QueueRow key={card.goal.id} card={card} onOpen={() => setActive(card)} />
+            <QueueRow key={card.goal.id} card={card} href={hrefOf(card)} />
           ))}
           {aside}
         </div>
       </div>
-
-      {hasQueue ? (
-        <GoalWidgetModal
-          open={!!active}
-          onClose={() => setActive(null)}
-          spec={active?.spec}
-          goal={active?.goal}
-        />
-      ) : null}
     </>
   );
 }
 
-/** A queue row opens the same in-place modal the hero does — no detour to /goals. */
-function QueueRow({ card, onOpen }) {
+function QueueRow({ card, href }) {
   const tone = queueRowTone(card);
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Link
+      href={href}
       className={cn(
         "flex w-full items-center gap-3 rounded-[var(--radius-lg)] px-4 py-3 text-left transition-opacity hover:opacity-90",
         tone === "peach" ? "bg-peach text-peach-ink" : "bg-lemon text-lemon-ink",
@@ -124,7 +109,7 @@ function QueueRow({ card, onOpen }) {
         <span className="text-[12px] font-semibold">{queueRowLine(card)}</span>
       </span>
       <ChevronRight size={15} className="shrink-0 opacity-70" aria-hidden="true" />
-    </button>
+    </Link>
   );
 }
 

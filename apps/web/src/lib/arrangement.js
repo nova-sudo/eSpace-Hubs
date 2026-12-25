@@ -12,13 +12,17 @@
 /** More than this and the oldest gives way. */
 const MAX_PIECES = 3;
 
-/** `suggestion.from`: undefined until the plan was read, null when the action had no date. */
-export const EMPTY = { focus: [], actions: [], pieces: [], suggestion: null, notice: null, used: [] };
+/**
+ * `turnId`: the answer that put it there. `keepsFrom`: the answer that was
+ * asked to keep what earlier ones had put there.
+ * `suggestion.from`: undefined until the plan was read, null when the action had no date.
+ */
+export const EMPTY = { turnId: null, keepsFrom: null, focus: [], actions: [], pieces: [], suggestion: null, notice: null, used: [] };
 
-function appPiece(p) {
+function appPiece(p, turnId) {
   return p.kind === "plan_action"
-    ? { key: `plan:${p.action_id}`, kind: p.kind, actionId: p.action_id }
-    : { key: `trend:${p.goal_id}`, kind: p.kind, goalId: p.goal_id, markWeek: p.mark_week ?? null };
+    ? { key: `plan:${p.action_id}`, kind: p.kind, turnId, actionId: p.action_id }
+    : { key: `trend:${p.goal_id}`, kind: p.kind, turnId, goalId: p.goal_id, markWeek: p.mark_week ?? null };
 }
 
 const byKey = (pieces) => [...new Map(pieces.map((p) => [p.key, p])).values()];
@@ -35,7 +39,10 @@ function fit(pieces, stays) {
  * the person has used them.
  */
 export function arrange(state, { turnId, content }) {
-  const own = byKey(content.pieces.map(appPiece));
+  const actions = content.actions ?? [];
+  // Only asked to keep what is there: nothing moves, and what this answer brings joins it.
+  if (content.keep_cards && content.focus.length + actions.length + content.pieces.length === 0) return { ...state, keepsFrom: turnId };
+  const own = byKey(content.pieces.map((p) => appPiece(p, turnId)));
   const cards = state.pieces.filter(
     (p) => p.kind === "card" && (content.keep_cards || p.turnId === turnId || state.used.includes(p.key)),
   );
@@ -44,9 +51,10 @@ export function arrange(state, { turnId, content }) {
   const sameAction = Boolean(moving && old?.actionId === moving.action_id);
   return {
     ...state,
+    turnId,
+    keepsFrom: content.keep_cards ? turnId : null,
     focus: [...new Set(content.focus)],
-    // Answers from before there were any are still in the tab's history.
-    actions: [...new Set(content.actions ?? [])],
+    actions: [...new Set(actions)],
     pieces: fit([...own, ...cards], (p) => p.kind !== "card" || state.used.includes(p.key)),
     suggestion: moving
       ? { actionId: moving.action_id, to: moving.move_to, from: sameAction ? old.from : undefined, status: "waiting" }
@@ -56,15 +64,24 @@ export function arrange(state, { turnId, content }) {
   };
 }
 
-/** An answer brought a card: it joins what is showing. */
-export function addCard(state, { turnId, part }) {
+/**
+ * An answer brought a card. The first thing an answer brings takes the place
+ * of what earlier ones showed; only a card the person has used and a move that
+ * waits for them stay. What the same answer brings after that joins it.
+ */
+export function addCard(before, { turnId, part }) {
   const card = { key: `card:${part.id}`, kind: "card", turnId, part };
+  const waiting = before.suggestion && `plan:${before.suggestion.actionId}`;
+  const joins = before.turnId === turnId || before.keepsFrom === turnId;
+  const state = joins
+    ? before
+    : { ...before, focus: [], actions: [], pieces: before.pieces.filter((p) => p.key === waiting || before.used.includes(p.key)) };
   if (state.pieces.some((p) => p.key === card.key)) {
     return { ...state, pieces: state.pieces.map((p) => (p.key === card.key ? card : p)) };
   }
-  const waiting = state.suggestion && `plan:${state.suggestion.actionId}`;
   return {
     ...state,
+    turnId,
     pieces: fit([...state.pieces, card], (p) => p.key === card.key || p.key === waiting || state.used.includes(p.key)),
   };
 }
@@ -76,15 +93,18 @@ export const isShowing = (state) => hasPieces(state) || Boolean(state.suggestion
  * The pieces for a page without the plan's timeline: the named actions join as
  * plan pieces while there is room. Before the cards, which must not move.
  */
-export function piecesElsewhere({ actions, pieces }) {
+export function piecesElsewhere({ turnId, actions, pieces }) {
   const has = new Set(pieces.map((p) => p.key));
   const more = actions
-    .map((actionId) => ({ key: `plan:${actionId}`, kind: "plan_action", actionId }))
+    .map((actionId) => ({ key: `plan:${actionId}`, kind: "plan_action", turnId, actionId }))
     .filter((p) => !has.has(p.key))
     .slice(0, Math.max(0, MAX_PIECES - pieces.length));
   if (more.length === 0) return pieces;
   return [...pieces.filter((p) => p.kind !== "card"), ...more, ...pieces.filter((p) => p.kind === "card")];
 }
+
+/** The key of the first piece the newest answer brought: what the page scrolls to. Null when it brought none. */
+export const firstOfAnswer = (state) => piecesElsewhere(state).find((p) => p.turnId === state.turnId)?.key ?? null;
 
 /**
  * An answer that was only words has nothing for the page, so what an earlier
@@ -107,7 +127,7 @@ export function describeShowing(state) {
     else lines.push(`A card${p.part.content?.title ? `: ${p.part.content.title}` : ""}.`);
   }
   if (state.suggestion) {
-    lines.push(`Moving action ${state.suggestion.actionId} to ${state.suggestion.to} is suggested and not saved: it waits for the user's Keep or Undo.`);
+    lines.push(`Moving action ${state.suggestion.actionId} to ${state.suggestion.to} is suggested and not saved: it waits for the user's Keep or Undo, beside the message box.`);
   }
   return lines.join(" ");
 }

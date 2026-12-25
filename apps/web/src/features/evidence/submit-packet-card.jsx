@@ -2,7 +2,9 @@
 
 /** "Submit for review": pick a template, freeze the document, open the last one. */
 
+import Link from "next/link";
 import { Button, Card } from "@/components/ui";
+import { fullDate } from "@/lib/date";
 import { TemplatePicker } from "@/features/review-packet";
 
 export function SubmitPacketCard({
@@ -15,6 +17,8 @@ export function SubmitPacketCard({
   submitting,
   onSubmit,
   onView,
+  earlier = [],
+  packetHref,
 }) {
   return (
     <Card data-fly tone="sky" className="flex flex-col gap-3">
@@ -22,7 +26,7 @@ export function SubmitPacketCard({
       <p className="text-[13px] leading-[1.5] opacity-85">
         Freezes the document as it stands into a review packet{" "}
         {managerName ? `${managerName} reads` : "your manager reads"}. Resubmitting creates a
-        newer version.
+        newer version and keeps this one.
       </p>
       {manager === null && !lastPacket?.hasManager ? (
         <p className="text-[12.5px] leading-[1.5] opacity-85">
@@ -60,6 +64,21 @@ export function SubmitPacketCard({
             ? ` · ${lastPacket.managerName || managerName || "your manager"} can see it`
             : " · no manager assigned yet"}
         </div>
+      ) : null}
+      {earlier.length ? (
+        <details className="text-[12.5px]">
+          <summary className="cursor-pointer select-none font-bold">Earlier packets ({earlier.length})</summary>
+          <ul className="m-0 mt-1.5 flex list-none flex-col p-0">
+            {earlier.map((p) => (
+              <li key={p.id}>
+                <Link href={packetHref(p.id)} className="link-target text-inherit underline underline-offset-2">
+                  {fullDate(p.submittedAt)}
+                  {p.goalCount != null ? `, ${p.goalCount} ${p.goalCount === 1 ? "goal" : "goals"}` : ""}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
     </Card>
   );

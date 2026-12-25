@@ -10,6 +10,7 @@ import {
   goalDirection,
   metricValue,
   readingText,
+  latestComparable,
   resolvePair,
   weekName,
   weeksBetween,
@@ -69,6 +70,18 @@ test("a pair reads older to newer whichever way it was picked, and a lost pick f
   assert.equal(resolvePair(list, { from: "W03-2026", to: null }).same, false);
   assert.equal(resolvePair(list, { from: null, to: "W01-2026" }).same, false);
   assert.equal(resolvePair(list, { from: "W01-2026", to: "W01-2026" }).same, true);
+});
+
+test("the page opens on the latest two weeks that can be compared", () => {
+  const list = ["W04-2026", "W03-2026", "W02-2026", "W01-2026"].map((w) => snap(w));
+  const shares = (map) => (older, newer) => map[`${older.week}>${newer.week}`] ?? 0;
+  assert.equal(latestComparable(list, shares({ "W02-2026>W03-2026": 2, "W01-2026>W02-2026": 2 })), 1);
+  assert.equal(latestComparable(list, shares({ "W03-2026>W04-2026": 1, "W01-2026>W02-2026": 2 })), 2, "goals beat numbers");
+  assert.equal(latestComparable(list, shares({ "W02-2026>W03-2026": 1 })), 1);
+  assert.equal(latestComparable(list, () => 0), 0, "nothing to compare: the latest two");
+  const p = resolvePair(list, {}, 1);
+  assert.deepEqual([p.from, p.to], ["W02-2026", "W03-2026"]);
+  assert.equal(resolvePair(list, { from: "W02-2026", to: "W04-2026" }, 1).to, "W04-2026", "a pick wins");
 });
 
 test("one saved week, or none, has no pair", () => {

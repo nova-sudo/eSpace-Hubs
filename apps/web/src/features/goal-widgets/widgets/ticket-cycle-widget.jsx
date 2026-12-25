@@ -76,7 +76,7 @@ export function TicketCycleWidget({
           skeleton="w-[3.5ch]"
           after={
             <>
-              <span className="text-[13px] text-muted-fg">median</span>
+              {median != null ? <span className="text-[13px] text-muted-fg">median</span> : null}
               {meets != null ? (
                 <Badge tone={meets ? "mint" : "peach"} className="ml-auto">
                   {meets ? "On target" : "Over target"}
@@ -89,14 +89,18 @@ export function TicketCycleWidget({
         </WidgetHeadline>
 
         {/* Histogram — same visual idiom as TURNAROUND, wider day bins. */}
-        <Bars data={histogram.map((b) => ({ n: b.n, label: b.label }))} height={56} />
-        <div className="flex gap-[3px]">
-          {histogram.map((b) => (
-            <span key={b.label} className="flex-1 text-center text-[11px] text-muted-fg">
-              {b.label}
-            </span>
-          ))}
-        </div>
+        {median != null ? (
+          <>
+            <Bars data={histogram.map((b) => ({ n: b.n, label: b.label }))} height={56} />
+            <div className="flex gap-[3px]">
+              {histogram.map((b) => (
+                <span key={b.label} className="flex-1 text-center text-[11px] text-muted-fg">
+                  {b.label}
+                </span>
+              ))}
+            </div>
+          </>
+        ) : null}
 
         {/* Sample-size hint when low signal so the median isn't taken at
             face value (a single fast-resolved ticket would otherwise read
@@ -104,7 +108,7 @@ export function TicketCycleWidget({
         {!error && !isLoading && resolvedCount > 0 && resolvedCount < 5 ? (
           <Label>low signal · {resolvedCount} resolved in window</Label>
         ) : null}
-        {!error && !live.pending && data && resolvedCount === 0 ? (
+        {!error && !live.pending && provenance?.sample === 0 ? (
           <Label>no resolved tickets {windowLabel}</Label>
         ) : null}
 

@@ -58,8 +58,7 @@ const QUICK_PICKS = ["Engineering", "QA", "Platform", "DevOps", "Frontend"];
 /**
  * The real chain the user is walking, not a bar that's always full:
  * Security (TOTP, already done to be here) → Profile → optional
- * Companion (Crealogix) → Approval (self-signups only; invited users
- * are already `active`).
+ * Companion (Crealogix) → Your goals, which a dev sets up from Home.
  */
 function StepChain({ steps, current }) {
   return (
@@ -152,6 +151,8 @@ export function OnboardingPage() {
     "Security",
     "Profile",
     ...(requiresCompanion ? ["Companion"] : []),
+    // Not on this page: it says that Home goes on from here (goals-flow/first-steps).
+    ...(user?.roles?.includes("dev") ? ["Your goals"] : []),
   ];
   const currentStep = step === "companion" ? 2 : 1;
 

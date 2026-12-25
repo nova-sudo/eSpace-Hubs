@@ -10,7 +10,7 @@
  * phone width (the page itself never overflows) and is plain links with
  * `aria-current="page"` on the active one.
  *
- * Rendered by the home page (Intelligence) and by each drill-down page. It
+ * Rendered by Overview and by each drill-down page. It
  * self-hides when the active hub has no drill-downs, or when the current
  * route is neither the home nor one of the drill-downs (e.g. the manager
  * hub, where "Shared with me" has its own header pill).
@@ -21,6 +21,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { overviewPath, useActiveHub, useHubLink } from "@/features/hubs";
 import { isNavHidden } from "./nav-visibility";
+import { pageName } from "./page-names";
 
 /**
  * Drill-down slots, in display order. A slot only shows when the active
@@ -30,9 +31,9 @@ import { isNavHidden } from "./nav-visibility";
  * home pill lit on a drill-down.
  */
 export const DRILL_DOWNS = [
-  { slot: "reviews", label: "Reviews log", path: "/reviews" },
-  { slot: "snapshots", label: "Snapshots", path: "/snapshots" },
-  { slot: "sharedgoals", label: "Shared with me", path: "/shared-goals", hiddenNavOnly: true },
+  { slot: "reviews", label: pageName("reviews"), path: "/reviews" },
+  { slot: "snapshots", label: pageName("snapshots"), path: "/snapshots" },
+  { slot: "sharedgoals", label: pageName("sharedgoals"), path: "/shared-goals", hiddenNavOnly: true },
 ];
 
 /** The drill-downs this hub surfaces in the sub-nav (unprefixed paths). */
@@ -61,7 +62,7 @@ export function DrillDownNav({ className }) {
   if (!onHome && !onDrill) return null;
 
   const items = [
-    { key: "overview", label: "Overview", href: homeHref, active: onHome },
+    { key: "overview", label: pageName("dashboard", hub.id), href: homeHref, active: onHome },
     ...drills.map((d) => ({ key: d.slot, label: d.label, href: d.href, active: isAt(pathname, d.href) })),
   ];
 
@@ -70,10 +71,10 @@ export function DrillDownNav({ className }) {
     // the page; it bleeds into the page gutter on phones so the last pill
     // can scroll fully into view.
     <nav
-      aria-label="Intelligence sections"
+      aria-label={`${pageName("dashboard", hub.id)} pages`}
       // Placement is fixed here, not per page: tucked directly under the
       // PageHeader (-mt-2 against its mb-7), the same on every page.
-      className={cn("-mx-4 -mt-2 mb-7 max-w-[100vw] overflow-x-auto px-4 sm:mx-0 sm:px-0", className)}
+      className={cn("-mx-4 -mt-2 mb-7 max-w-[100vw] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0", className)}
     >
       <ul className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-card p-1">
         {items.map((it) => (

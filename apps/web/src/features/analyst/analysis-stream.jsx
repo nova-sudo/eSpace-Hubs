@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { ANALYSIS } from "./ai/analysis-events";
+import { foldEvents, secondsSince } from "./analysis-fold";
 import { SPEC_KIND_META } from "@/features/goal-specs";
 import { aiErrorMessage } from "./ai-error-copy";
 
@@ -15,8 +15,7 @@ import { aiErrorMessage } from "./ai-error-copy";
  *   - accumulated reasoning chunks
  *   - terminal state: classified | failed
  *
- * Autoscrolls as new events arrive and renders a summary header ("X/Y
- * classified · N widgets live") at the top so the user always sees the
+ * Autoscrolls as new events arrive and renders a summary header ("X / Y") at the top so the user always sees the
  * run's overall progress without having to scroll.
  */
 export function AnalysisStream({
@@ -56,13 +55,13 @@ export function AnalysisStream({
       <StreamState
         title={`${unclassifiedCount} ${unclassifiedCount === 1 ? "goal still needs" : "goals still need"} a tracker`}
         body="The analyst reads each one and picks how to measure it."
-        action={onClassify ? `Classify ${unclassifiedCount} ${unclassifiedCount === 1 ? "goal" : "goals"}` : null}
+        action={onClassify ? `Set up ${unclassifiedCount} ${unclassifiedCount === 1 ? "tracker" : "trackers"}` : null}
         onAction={onClassify}
       />
     ) : (
       <StreamState
         title="Every goal has a tracker."
-        body="Re-analyze from the left rail when your goals change."
+        body="Analyze them again when your goals change."
       />
     );
   }
@@ -88,58 +87,21 @@ export function AnalysisStream({
     </div>
   );
 }
-function foldEvents(events) {
-  let totalGoals = 0;
-  let startedAt = null;
-  const blocks = new Map();
 
-  for (const evt of events) {
-    if (evt.type === ANALYSIS.START) {
-      totalGoals = evt.payload?.totalGoals || 0;
-      startedAt = evt.payload?.startedAt || Date.now();
-    } else if (evt.type === ANALYSIS.GOAL_STARTED) {
-      blocks.set(evt.payload.goalId, {
-        goalId: evt.payload.goalId,
-        title: evt.payload.title,
-        parentL1: evt.payload.parentL1,
-        reasoning: "",
-        state: "reading",
-        spec: null,
-        error: null,
-        startedAt: Date.now(),
-      });
-    } else if (evt.type === ANALYSIS.GOAL_REASONING) {
-      const b = blocks.get(evt.payload.goalId);
-      if (b) {
-        b.reasoning += evt.payload.chunk || "";
-        b.state = "reasoning";
-      }
-    } else if (evt.type === ANALYSIS.GOAL_CLASSIFIED) {
-      const b = blocks.get(evt.payload.goalId);
-      if (b) {
-        b.state = "classified";
-        b.spec = evt.payload.spec;
-      }
-    } else if (evt.type === ANALYSIS.GOAL_FAILED) {
-      const b = blocks.get(evt.payload.goalId);
-      if (b) {
-        b.state = "failed";
-        b.error = evt.payload.error;
-      }
-    }
-  }
-
-  const goalBlocks = [...blocks.values()];
-  const classified = goalBlocks.filter((b) => b.state === "classified").length;
-  const failed = goalBlocks.filter((b) => b.state === "failed").length;
-  const summary = { totalGoals, classified, failed, inFlight: goalBlocks.length };
-
-  return { summary, goalBlocks, startedAt };
+/** Ticks by itself: a goal can take many seconds to send its first word. */
+function useSecondsSince(startedAt, running) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  return secondsSince(startedAt, now);
 }
 
 function SummaryStrip({ summary, phase, error, startedAt, onSwitchToGrid }) {
-  const elapsed = startedAt ? Math.max(0, Date.now() - startedAt) : 0;
-  const elapsedSec = Math.floor(elapsed / 1000);
+  const elapsedSec = useSecondsSince(startedAt, phase === "running");
   const phaseLabel =
     phase === "running"
       ? "Analyzing goals"
@@ -252,10 +214,10 @@ function StreamCaret() {
 }
 
 function StatusBadge({ state, widgetLabel }) {
-  if (state === "classified") return <Badge tone="mint">{widgetLabel || "Classified"}</Badge>;
+  if (state === "classified") return <Badge tone="mint">{widgetLabel || "Tracker ready"}</Badge>;
   if (state === "failed") return <Badge tone="peach">Failed</Badge>;
   if (state === "reading") return <Badge tone="neutral">Reading…</Badge>;
-  return <Badge tone="lemon">Classifying…</Badge>;
+  return <Badge tone="lemon">Choosing a tracker…</Badge>;
 }
 
 function StreamState({ title, body, action, onAction, tone }) {
@@ -296,7 +258,7 @@ function stripJsonFences(text) {
   // reader doesn't see a noisy dump.
   const trimmed = text.trim();
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-    return `(classification payload · ${trimmed.length} chars)`;
+    return "The analyst chose a tracker.";
   }
   return text;
 }

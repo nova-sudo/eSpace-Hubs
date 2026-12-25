@@ -30,3 +30,9 @@ export {
   useDraftFlush,
   useDraftRegistry,
 } from "./draft-flush-context.jsx";
+export { useStoredDraft, windowSlot } from "./use-stored-draft";
+export { savedEntries, useSaveEntry } from "./use-save-entry";
+export { SavedNote } from "./saved-note";
+export { RemoveButton, canRemoveEntries, useRemoval } from "./remove-entry";
+export { dayEntry, dayLabel, dayOfEntry, todayDay, tsAfter } from "./entry-day";
+export { restoreItem } from "./checklist-items";

@@ -60,8 +60,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGoalInputs } from "@/features/goal-inputs";
+import { SavedNote, tsAfter, useSaveEntry } from "@/features/goal-editors";
 import { Badge, Button, Input, Select, Checkbox, Label, LiveValue } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { useConfirm } from "../use-confirm";
 import {
   FIELD_KIND_HINT,
   TARGET_OP_LABEL,
@@ -154,7 +156,9 @@ function sourceSentence(field, resolved) {
 }
 
 export function ComposedFields({ goalId, fields, periodKey = null, periodPath = null, writeTs = null, variant: _variant = "light", showHeadline = true }) {
-  const { entries, append, remove } = useGoalInputs(goalId);
+  const { entries, remove } = useGoalInputs(goalId);
+  const { save, note, saving } = useSaveEntry(goalId);
+  const { confirm, confirmDialog } = useConfirm();
   const list = Array.isArray(fields) ? fields : [];
 
   // Every entry written against THIS period — the latest is the record the
@@ -168,10 +172,18 @@ export function ComposedFields({ goalId, fields, periodKey = null, periodPath = 
     );
   }, [entries, periodKey]);
 
+  // The last save the server refused. The store takes its row back, and the
+  // form showed the older record, without what was just typed.
+  const [unsaved, setUnsaved] = useState(null); // null | { goalId, periodKey, payload }
+  const pending =
+    unsaved && unsaved.goalId === goalId && unsaved.periodKey === periodKey ? unsaved.payload : null;
+  const lastWrite = useRef(0);
+
   const record = useMemo(() => {
+    if (pending) return pending;
     const latest = periodEntries[periodEntries.length - 1];
     return latest?.value && typeof latest.value === "object" ? latest.value : {};
-  }, [periodEntries]);
+  }, [periodEntries, pending]);
 
   const values = record.values && typeof record.values === "object" ? record.values : {};
   const evidence = record.evidence && typeof record.evidence === "object" ? record.evidence : {};
@@ -230,29 +242,43 @@ export function ComposedFields({ goalId, fields, periodKey = null, periodPath = 
     // when backfilling a past window from the stepper). Without this, append
     // defaults to Date.now() and a backfilled quarter lands in the CURRENT
     // window — so the stepper never marks that past period filled.
-    append(payload, undefined, writeTs ?? undefined);
+    void send(payload);
+  }
+  async function send(payload) {
+    const mine = ++lastWrite.current;
+    const res = await save(payload, {
+      ts: writeTs == null ? undefined : tsAfter(writeTs, periodEntries.at(-1)),
+      failed: "Not saved. Your answers are still here.",
+      onSaved: () => {
+        if (mine === lastWrite.current) setUnsaved(null);
+      },
+    });
+    // A later save carries this one's answers, so only the last one counts.
+    if (res.error && mine === lastWrite.current) setUnsaved({ goalId, periodKey, payload });
   }
   function setValue(id, v) {
     const next = { ...values, [id]: v };
     // A blur with nothing typed anywhere must not mint a record: any entry
     // in a window marks it logged, so a stray keystroke that was deleted
     // again would otherwise log the window forever.
-    if (periodEntries.length === 0 && !anyValue(next, list) && !anyValue(evidence, null)) return;
+    if (periodEntries.length === 0 && !anyValue(next, list) && !anyValue(evidence, null)) {
+      setUnsaved(null);
+      return;
+    }
     write(next, evidence);
   }
   /** Delete every entry logged against this period — "un-log" the window. */
-  function clearWindow() {
+  async function clearWindow() {
     if (periodEntries.length === 0) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(
-        `Clear this window? Its ${periodEntries.length} saved ${periodEntries.length === 1 ? "record" : "records"} will be deleted and it will no longer count as logged.`,
-      )
-    ) {
-      return;
-    }
+    const yes = await confirm({
+      title: "Clear this window?",
+      body: `Its ${periodEntries.length} saved ${periodEntries.length === 1 ? "record" : "records"} will be deleted and it will no longer count as logged.`,
+      confirmLabel: "Clear",
+    });
+    if (!yes) return;
     for (const e of periodEntries) remove(e);
     setLiveAuto({});
+    setUnsaved(null);
   }
   function setEvidence(id, text) {
     const ne = { ...evidence };
@@ -358,7 +384,7 @@ export function ComposedFields({ goalId, fields, periodKey = null, periodPath = 
               type="button"
               onClick={() => setValue(f.id, Math.max(0, n - 1))}
               className="h-7 w-7 shrink-0 rounded-[var(--radius-md)] bg-card-alt text-[13px] font-bold text-fg"
-              aria-label={`decrease ${f.label}`}
+              aria-label={`Decrease ${f.label}`}
             >
               −
             </button>
@@ -370,7 +396,7 @@ export function ComposedFields({ goalId, fields, periodKey = null, periodPath = 
               type="button"
               onClick={() => setValue(f.id, n + 1)}
               className="h-7 w-7 shrink-0 rounded-[var(--radius-md)] bg-card-alt text-[13px] font-bold text-fg"
-              aria-label={`increase ${f.label}`}
+              aria-label={`Increase ${f.label}`}
             >
               +
             </button>
@@ -543,6 +569,15 @@ export function ComposedFields({ goalId, fields, periodKey = null, periodPath = 
           />
         ),
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <SavedNote note={note} />
+        {pending ? (
+          <Button size="sm" variant="soft" disabled={saving} onClick={() => void send(pending)}>
+            Try again
+          </Button>
+        ) : null}
+      </div>
+      {confirmDialog}
     </div>
   );
 }

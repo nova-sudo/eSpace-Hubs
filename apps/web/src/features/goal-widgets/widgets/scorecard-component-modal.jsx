@@ -3,8 +3,11 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { IconButton, Label } from "@/components/ui";
+import { IconButton, Label, useFocusTrap } from "@/components/ui";
+import { DraftFlushProvider, useDraftRegistry } from "@/features/goal-editors";
 import { GoalWidget } from "../goal-widget";
+import { useConfirm } from "../use-confirm";
+import { useDialogEscape } from "../escape-stack";
 import {
   buildSubSpec,
   seedRubricContextIfNeeded,
@@ -75,15 +78,25 @@ export function ScorecardComponentModal({
     seedRubricContextIfNeeded(subGoalId, component);
   }, [open, subGoalId, component]);
 
-  // ESC closes — bind globally for the duration the modal is open.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") onClose?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const trapRef = useFocusTrap(open && !!component);
+  const { confirm, confirmDialog } = useConfirm();
+  // Guard only: the widget keeps its own Log button, but closing sees a
+  // typed entry and asks first.
+  const drafts = useDraftRegistry();
+  const requestClose = async () => {
+    if (drafts.anyDirty()) {
+      const yes = await confirm({
+        title: "Discard what you typed?",
+        body: "This entry hasn't been saved.",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+      });
+      if (!yes) return;
+      drafts.discardAll();
+    }
+    onClose?.();
+  };
+  useDialogEscape(open && !!component, requestClose);
 
   if (!open || !component) return null;
   if (typeof document === "undefined") return null;
@@ -102,12 +115,13 @@ export function ScorecardComponentModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${syntheticSpec.title} — full view`}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-scrim px-4 py-6"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim px-4 py-6"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div
+        ref={trapRef}
         className="flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[var(--radius-xl)] bg-card"
         onClick={(e) => e.stopPropagation()}
         style={{ boxShadow: "var(--shadow-float)" }}
@@ -115,7 +129,7 @@ export function ScorecardComponentModal({
         <ModalHeader
           label={syntheticSpec.title}
           parentTitle={parentGoal?.title || parentSpec?.title}
-          onClose={onClose}
+          onClose={requestClose}
         />
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {/* Route through GoalWidget rather than rendering the widget
@@ -125,27 +139,30 @@ export function ScorecardComponentModal({
               through the same "define rubric" flow the standalone
               widget uses. State lives under the synthetic goalId so
               the SCORECARD's aggregate sees the edits immediately. */}
-          <GoalWidget
-            spec={syntheticSpec}
-            goal={syntheticGoal}
-            variant="dark"
-            onRetry={null}
-            // This widget is SYNTHETIC — its goalId is `${parent}::sc${i}`,
-            // not a real goal. Re-analyze / build-your-own / edit-setup /
-            // delegate would all persist a bogus top-level spec under that
-            // synthetic id (and never touch the real scorecard component).
-            // Suppress them here; component setup is edited via the parent
-            // SCORECARD tile's "edit setup" chip. "edit truths" stays so
-            // CODE_RUBRIC criteria remain editable in this modal.
-            controlsOverride={{
-              onReanalyze: null,
-              onComposeOwn: null,
-              onEditSetup: null,
-              onMarkDelegated: null,
-            }}
-          />
+          <DraftFlushProvider registry={drafts} hosting={false}>
+            <GoalWidget
+              spec={syntheticSpec}
+              goal={syntheticGoal}
+              variant="dark"
+              onRetry={null}
+              // This widget is SYNTHETIC — its goalId is `${parent}::sc${i}`,
+              // not a real goal. Re-analyze / build-your-own / edit-setup /
+              // delegate would all persist a bogus top-level spec under that
+              // synthetic id (and never touch the real scorecard component).
+              // Suppress them here; component setup is edited via the parent
+              // SCORECARD tile's "edit setup" chip. "edit truths" stays so
+              // CODE_RUBRIC criteria remain editable in this modal.
+              controlsOverride={{
+                onReanalyze: null,
+                onComposeOwn: null,
+                onEditSetup: null,
+                onMarkDelegated: null,
+              }}
+            />
+          </DraftFlushProvider>
         </div>
       </div>
+      {confirmDialog}
     </div>,
     document.body,
   );

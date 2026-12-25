@@ -14,6 +14,7 @@ import type { ResolvedNotificationPrefs } from "../../lib/notifications.js";
 import type { McpData, RawEntry } from "./data.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import { createMcpServer } from "./server.js";
+import { rehearse } from "./rehearse.js";
 import { entryInWords } from "./submissions.js";
 import type { McpPrincipal } from "./tokens.js";
 import type { McpWrites } from "./writes.js";
@@ -31,13 +32,13 @@ const PLAN = {
   },
 };
 
-async function connect(options: { scopes?: McpScope[]; role?: string } = {}) {
+async function connect(options: { scopes?: McpScope[]; role?: string; source?: string } = {}) {
   const calls: Array<[string, unknown]> = [];
   const role = options.role ?? "manager";
   let prefs: ResolvedNotificationPrefs = { muted: ["goal_stale"], email: true };
   let note = "Shipped the API";
   let entries = [
-    { id: "e2", goalId: "count", ts: new Date("2027-02-10T10:00:00Z"), value: 30, note: "typo", source: "manual" },
+    { id: "e2", goalId: "count", ts: new Date("2027-02-10T10:00:00Z"), value: 30, note: "typo", source: options.source ?? "manual" },
     { id: "e1", goalId: "count", ts: new Date("2027-02-03T10:00:00Z"), value: 3, note: "", source: "mcp" },
   ] as unknown as RawEntry[];
   const data = {
@@ -101,7 +102,8 @@ async function connect(options: { scopes?: McpScope[]; role?: string } = {}) {
     return { error: r.isError ? text : null, body: (r.isError ? {} : JSON.parse(text)) as Record<string, any> };
   };
   const names = (await client.listTools()).tools.map((t) => t.name);
-  return { call, calls, names };
+  const refused = (name: string, args: Record<string, unknown>) => rehearse({ principal, data, writes, manager, now: () => NOW }, name, args);
+  return { call, calls, names, refused };
 }
 
 test("a read-only connection can look but not change", async () => {
@@ -130,6 +132,12 @@ test("an entry is found, deleted, and told back in words", async () => {
   assert.match((await call("delete_entry", { goal_id: "count", entry_id: "e2" })).error!, /No entry with that id/);
   assert.match((await call("delete_entry", { goal_id: "nope", entry_id: "e1" })).error!, /No goal/);
   assert.equal((await call("list_entries", { goal_id: "asg_1" })).body.canDelete, false);
+});
+
+test("an entry that came from GitHub stays", async () => {
+  const { call, calls } = await connect({ source: "github" });
+  assert.match((await call("delete_entry", { goal_id: "count", entry_id: "e2" })).error!, /came from a closed GitHub issue/);
+  assert.deepEqual(calls, []);
 });
 
 test("a snapshot note is added under the old one, and replaces it only when asked", async () => {
@@ -184,4 +192,16 @@ test("the rest answers with what it did", async () => {
   assert.equal((await call("my_review_packets")).body.packets.length, 1);
   assert.equal((await call("list_shared_goals")).body.goals[0].people, 3);
   assert.deepEqual((await call("archive_shared_goal", { shared_goal_id: "s1" })).body, { archived: true, title: "Security", people: 3 });
+});
+
+test("the check before a confirmation knows the manager's tools, and saves nothing", async () => {
+  const { refused, calls } = await connect();
+  assert.equal(await refused("add_report_note", { user_id: "u1", note: "Great demo" }), null);
+  assert.equal(await refused("update_report_note", { user_id: "u1", note_id: "n1", note: "New" }), null);
+  assert.equal(await refused("delete_report_note", { user_id: "u1", note_id: "n1" }), null);
+  assert.equal(await refused("archive_shared_goal", { shared_goal_id: "s1" }), null);
+  assert.match((await refused("delete_report_note", { user_id: "u1", note_id: "zz" }))!, /No note/);
+  assert.match((await refused("archive_shared_goal", { shared_goal_id: "zz" }))!, /No shared goal/);
+  assert.equal(await refused("delete_entry", { goal_id: "count", entry_id: "e2" }), null);
+  assert.deepEqual(calls, []);
 });

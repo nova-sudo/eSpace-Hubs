@@ -281,12 +281,13 @@ async function disconnectRemote(providerId, prev) {
  * Wipe every connection. Optimistic local clear, then delete each row on
  * the server. Lists from the server first so connections made on another
  * device (not in our local map) are also removed; falls back to the
- * locally-known ids if the list call fails. Fire-and-forget.
+ * locally-known ids if the list call fails. Resolves to `{ ok }`; when a
+ * delete failed, the connections that are left are read back.
  */
 export function disconnectAll() {
   const prev = state.byProvider;
   setState({ byProvider: {}, error: null });
-  void disconnectAllRemote(prev);
+  return disconnectAllRemote(prev);
 }
 
 async function disconnectAllRemote(prev) {
@@ -297,14 +298,17 @@ async function disconnectAllRemote(prev) {
       .map((i) => i.providerId)
       .filter(Boolean);
   } else {
-    if (isAuthError(list.error)) return;
+    if (isAuthError(list.error)) return { ok: false };
     ids = Object.keys(prev || {});
   }
-  await Promise.all(
+  const results = await Promise.all(
     ids.map((id) =>
       apiDelete(`/integrations/${encodeURIComponent(id)}`).catch(() => null),
     ),
   );
+  const ok = results.every((r) => r?.ok || r?.error?.code === "not_found");
+  if (!ok) await fetchIntegrations();
+  return { ok };
 }
 
 /* ─────────────────────── write helpers ─────────────────────── */

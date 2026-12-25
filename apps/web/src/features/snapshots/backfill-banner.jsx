@@ -27,11 +27,11 @@ export function BackfillBanner() {
               ? `Building week ${progress.done} of ${progress.total}…`
               : preparing
                 ? "Reading your PR history…"
-                : `${missingWeeks} week${missingWeeks === 1 ? "" : "s"} of check-ins missing — backfill to complete your year-to-date record`}
+                : `${missingWeeks} week${missingWeeks === 1 ? "" : "s"} of this year ${missingWeeks === 1 ? "has" : "have"} no snapshot. Fill them in from your connected tools.`}
           </span>
         </div>
         <Button size="sm" variant="soft" onClick={() => run()} disabled={isRunning}>
-          {isRunning ? "Running…" : "Backfill"}
+          {isRunning ? "Running…" : "Fill in"}
         </Button>
       </Card>
     </PageWidth>

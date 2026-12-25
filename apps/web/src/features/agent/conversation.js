@@ -37,6 +37,13 @@ const changeCall = (c, toolCallId, change) => ({
 
 const toolMessage = (id, toolCallId, content) => ({ id, role: "tool", toolCallId, content });
 
+/**
+ * What the person did in cards and on the page since they last wrote. It goes
+ * with the next message and only with that one (`turn.did`): told again later,
+ * it would read as something they just did.
+ */
+const newNotes = (c) => Object.values(c.notes).slice(-10);
+
 /** The person said something. An approval still waiting is answered with "no". */
 export function startTurn(c, { id, text, voice = false, intent = null }) {
   const turn = lastTurn(c);
@@ -44,15 +51,19 @@ export function startTurn(c, { id, text, voice = false, intent = null }) {
     toolMessage(`skip:${i.toolCallId}`, i.toolCallId, "Not run: the user moved on without confirming."),
   );
   const base = skipped.length ? updateTurn(c, { status: "done", interrupts: [] }) : c;
+  // A question that failed may never have reached the agent, so its notes go again.
+  const unsent = turn?.status === "error" ? (turn.did ?? []) : [];
   return {
     ...base,
-    turns: [...base.turns, { id, text, voice, intent, status: "running", parts: [], interrupts: [], error: null }],
+    notes: {},
+    turns: [...base.turns, { id, text, voice, intent, did: [...unsent, ...newNotes(c)], status: "running", parts: [], interrupts: [], error: null }],
     messages: [...base.messages, ...skipped, { id, role: "user", content: text }],
   };
 }
 
 /** The same turn goes on: after an approval, or a retry. */
-export const continueTurn = (c) => updateTurn(c, { status: "running", interrupts: [], error: null });
+export const continueTurn = (c) =>
+  updateTurn({ ...c, notes: {} }, { status: "running", interrupts: [], error: null, did: [...(lastTurn(c).did ?? []), ...newNotes(c)] });
 
 export const stopTurn = (c) => (lastTurn(c)?.status === "running" ? updateTurn(c, { status: "stopped" }) : c);
 
@@ -90,7 +101,9 @@ export function applyEvent(c, e) {
       return updatePart(
         { ...c, messages: [...c.messages, toolMessage(e.messageId, e.toolCallId, e.content)] },
         e.toolCallId,
-        () => ({ done: true }),
+        // A change they allowed that wasn't made: the step says so itself, whatever the agent goes on to say.
+        // One it can take back keeps what Undo would delete.
+        () => ({ done: true, ...(e.metadata?.failed ? { failed: e.metadata.failed } : {}), ...(e.metadata?.undo ? { undo: e.metadata.undo } : {}) }),
       );
     case "ACTIVITY_SNAPSHOT": {
       const part = { id: e.messageId, kind: e.activityType, content: e.content };
@@ -117,7 +130,7 @@ const GIST_CHARS = 1500;
 export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showing }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
   const intent = lastTurn(c)?.intent;
-  const notes = Object.values(c.notes).slice(-10).map((value) => ({ description: "The user did this in a card you showed", value }));
+  const notes = (lastTurn(c)?.did ?? []).map((value) => ({ description: "The user did this in the app just before this message", value }));
   const context = [
     ...notes,
     ...(intent ? [{ description: "How the user's last message was meant", value: intent }] : []),
@@ -141,11 +154,38 @@ export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showin
   };
 }
 
+const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
+
+/** A list item ends like a sentence, so items don't run into each other. */
+function asSentence(line) {
+  const said = line.replace(BULLET, "").trim();
+  return BULLET.test(line) && !/[.!?:;]$/.test(said) ? `${said}.` : said;
+}
+
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+/** From this share of its words said again later, a text is a repeat. */
+const REPEAT = 0.7;
+
+function saysAgain(later, earlier) {
+  const [a, b] = [wordsOf(earlier), wordsOf(later)];
+  const missing = [...a].filter((w) => !b.has(w));
+  // A number that isn't said again is news.
+  return missing.length <= a.size * (1 - REPEAT) && !missing.some((w) => /\p{N}/u.test(w));
+}
+
+/**
+ * What the agent says in an answer. It sometimes writes a line, looks
+ * something up and then writes the same line again: only the later one stays.
+ */
+export function saidParts(parts) {
+  const said = parts.filter((p) => p.kind === "text" && p.text);
+  return said.filter((p, i) => !said.slice(i + 1).some((later) => saysAgain(later.text, p.text)));
+}
+
 /** What is read aloud after a spoken question: the turn's text, without markup. */
 export function spokenText(turn) {
-  return turn.parts
-    .filter((p) => p.kind === "text")
-    .map((p) => p.text)
+  return saidParts(turn.parts)
+    .map((p) => p.text.split("\n").map(asSentence).filter(Boolean).join(" "))
     .concat(turn.parts.filter((p) => p.kind === "choices" && p.content.question).map((p) => p.content.question))
     .join(" ")
     .replace(/[*_`#]/g, "")
@@ -188,6 +228,12 @@ export const openNotes = (c) => c.turns.filter((t) => !c.closed?.includes(t.id))
 export const closeNote = (c, id) =>
   c.turns.some((t) => t.id === id && !unfinished(t)) ? { ...c, closed: [...(c.closed ?? []), id] } : c;
 
+/** The person took a saved entry back: its step says so, on whichever turn it is. */
+export const markUndone = (c, partId) => ({
+  ...c,
+  turns: c.turns.map((t) => ({ ...t, parts: t.parts.map((p) => (p.id === partId && p.undo ? { ...p, undo: { ...p.undo, done: true } } : p)) })),
+});
+
 /** It put something on the page. */
 export const bringsPage = (turn) => turn.parts.some((p) => p.kind === "arrange" || isCard(p));
 
@@ -220,8 +266,10 @@ export function shownExchange(turns, id) {
 export function shownParts(parts) {
   const shown = [];
   const links = new Map(parts.filter((p) => p.kind === "page").map((p) => [p.content.page, p]));
+  const said = new Set(saidParts(parts));
   for (const part of parts) {
-    if (part.kind === "step") continue;
+    if (part.kind === "step" && !part.failed && !part.undo) continue;
+    if (part.kind === "text" && part.text && !said.has(part)) continue;
     if (part.kind === "page" && links.get(part.content.page) !== part) continue;
     let at = shown.length;
     if (part.kind === "text") while (at > 0 && isCard(shown[at - 1])) at--;

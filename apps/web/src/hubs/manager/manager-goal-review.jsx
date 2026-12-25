@@ -486,9 +486,9 @@ export function ManagerGoalReview({
             </div>
           ) : (
             <PanelNote>
-              Nothing logged against this goal yet. An AUTO goal reads itself
-              from the provider instead — its number lives in the review
-              packet.
+              {spec?.widget === "SCORECARD"
+                ? "This goal adds up several parts. What was logged for each part isn't listed here; the status and count above include it."
+                : "Nothing logged against this goal yet. An AUTO goal reads itself from the provider instead — its number lives in the review packet."}
             </PanelNote>
           )}
         </section>

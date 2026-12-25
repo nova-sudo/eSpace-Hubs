@@ -18,62 +18,19 @@
 
 import { leaveThen } from "@/lib/leave-guard";
 
-// `slot` is the hub page slot the route needs — a route the active hub
-// doesn't expose (the manager hub has no /goals, /evidence, /reviews) is
-// left out instead of bouncing the user back to the hub home.
-const ROUTES = [
-  {
-    label: "Home",
-    path: "/",
-    slot: "dashboard",
-    keywords: ["intelligence", "dashboard", "home", "main", "metrics", "performance", "team", "overview"],
-  },
-  {
-    label: "Overview",
-    path: "/overview",
-    slot: "dashboard",
-    agentHome: true,
-    keywords: ["intelligence", "dashboard", "metrics", "performance", "team"],
-  },
-  {
-    label: "Goals",
-    path: "/goals",
-    slot: "goals",
-    // The flow map IS the Goals page now (the /goals-v2 preview route only
-    // redirects here), so its old preview-only keywords ride along.
-    keywords: ["objectives", "tracking", "ai", "tree", "flow", "map", "canvas"],
-  },
-  {
-    label: "Plan",
-    path: "/plan",
-    slot: "plan",
-    keywords: ["completion", "actions", "tier", "target", "todo", "next"],
-  },
-  {
-    label: "Evidence",
-    path: "/evidence",
-    slot: "evidence",
-    keywords: ["export", "review", "packet", "markdown", "pdf"],
-  },
-  { label: "Settings", path: "/settings", slot: "settings", keywords: ["integrations", "tokens"] },
-  // Utility / drill-down routes — searchable but not header-pinned.
-  { label: "Reviews log", path: "/reviews", slot: "reviews", keywords: ["pr", "ttfr", "comments"] },
-  {
-    label: "Snapshots",
-    path: "/snapshots",
-    slot: "snapshots",
-    keywords: ["history", "weekly", "trend"],
-  },
-  // Exposed on every hub, but hidden from the dev/qa nav bar — the palette
-  // (and the home page's drill-down sub-nav) are how a dev gets back to a
-  // goal that was shared with them once the notification is gone.
-  {
-    label: "Shared with me",
-    path: "/shared-goals",
-    slot: "sharedgoals",
-    keywords: ["shared", "assigned", "team", "manager", "analytics"],
-  },
-];
+/** Other words people type for a page. Its name is the navigation's (shell/page-names.js). */
+const PAGE_KEYWORDS = {
+  home: ["home", "main", "map"],
+  dashboard: ["dashboard", "metrics", "performance"],
+  goals: ["objectives", "tracking", "map", "board", "timeline"],
+  plan: ["completion", "actions", "tier", "target", "todo", "next"],
+  evidence: ["export", "review", "packet", "markdown", "pdf"],
+  settings: ["integrations", "tokens", "account", "import"],
+  reviews: ["pr", "ttfr", "comments"],
+  snapshots: ["history", "weekly", "trend"],
+  sharedgoals: ["shared", "assigned", "team", "manager", "analytics"],
+  notifications: ["inbox", "bell", "messages"],
+};
 
 /**
  * Each section node carries `data-section-id`; we read those directly so
@@ -84,7 +41,7 @@ const ROUTES = [
  * idiom, and the numbers never appeared on the page).
  */
 const SECTION_LABELS = {
-  // Intelligence (home)
+  // Overview
   "sec-summary": { label: "Year so far" },
   "sec-focus": { label: "Needs you first" },
   "sec-objectives": { label: "All objectives" },
@@ -128,6 +85,8 @@ export function buildCommands(ctx) {
     link,
     toast,
     pages,
+    // Every page of the hub: `{ slot, label, href }`.
+    navPages = [],
     // Path of the hub's dashboard: "" or, where the hub opens on the agent, "/overview".
     overview = "",
   } = ctx;
@@ -135,26 +94,19 @@ export function buildCommands(ctx) {
   const cmds = [];
 
   // ── Navigation ─────────────────────────────────────────────────────
-  // Each route is hub-relative — the `link()` helper supplied by the
-  // palette host prepends the active hub's id (e.g. "/dev/goals").
-  // The pathname comparison uses the resolved hub-prefixed path so
-  // we skip the route the user is already on.
-  ROUTES.forEach((r) => {
-    // `pages` is the active hub's slot map; unknown (still loading) → show all.
-    if (pages && r.slot && !pages[r.slot]) return;
-    if (r.agentHome && !overview) return;
-    const target = link ? link(r.path) : r.path;
-    if (target === pathname) return; // skip current route
+  // The hub's own pages, as navigation names them; the open one is left out.
+  navPages.forEach((page) => {
+    if (page.href === pathname) return;
     cmds.push({
-      id: `nav:${r.path}`,
+      id: `nav:${page.slot}`,
       category: "Go to",
-      label: r.label,
-      keywords: r.keywords,
-      run: () => leaveThen(() => router.push(target)),
+      label: page.label,
+      keywords: PAGE_KEYWORDS[page.slot],
+      run: () => leaveThen(() => router.push(page.href)),
     });
   });
 
-  // ── Tab sections (only when on Performance or Goals — they own the
+  // ── Tab sections (only when on Overview or Goals — they own the
   //    scroll-shell and have data-section-id elements in the DOM).
   //    pathname is now hub-prefixed (e.g. /dev or /dev/goals); compare
   //    against the resolved link() targets.
@@ -221,11 +173,11 @@ export function buildCommands(ctx) {
   const cheatsheet = [
     { keys: ["⌘", "K"], desc: "Open this palette" },
     { keys: ["?"], desc: "Open this palette to shortcuts" },
-    { keys: ["1", "…", "9"], desc: "Jump to section N (Intelligence / Goals)" },
-    { keys: ["j"], desc: "Next section (on the dashboard or Goals)" },
-    { keys: ["k"], desc: "Previous section (on the dashboard or Goals)" },
+    { keys: ["1", "…", "9"], desc: "Jump to section N (on Overview or Goals)" },
+    { keys: ["j"], desc: "Next section (on Overview or Goals)" },
+    { keys: ["k"], desc: "Previous section (on Overview or Goals)" },
     { keys: ["g", "p"], desc: "Go home" },
-    { keys: ["g", "d"], desc: "Go to the dashboard" },
+    { keys: ["g", "d"], desc: "Go to Overview" },
     { keys: ["g", "g"], desc: "Go to Goals" },
     { keys: ["g", "e"], desc: "Go to Evidence" },
     { keys: ["g", "t"], desc: "Go to Settings" },

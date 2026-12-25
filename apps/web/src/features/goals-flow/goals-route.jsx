@@ -5,10 +5,10 @@
  *
  * On a hub whose home is the goals map, the map lives at the hub's root, so
  * this address keeps the two views the map can't draw (`?view=timeline`,
- * `?view=board`) and forwards everything older links point at:
+ * `?view=board`, the one it opens on) and forwards everything older links point at:
  *   ?goal=<id>      → that goal's page
  *   ?from=checkin   → the first goal that owes a period
- *   nothing         → home
+ *   ?view=map       → home
  * Any other hub (QA) keeps the Goals page as it was.
  */
 

@@ -7,7 +7,7 @@ import { ToolView, useCard } from "../lib/card.js";
 import { TIERS, TierBadge, useDates, type Tier } from "../lib/goals.js";
 import { can } from "../lib/host.js";
 import { PeriodGrid, TierSteps, TimelineBar, daysLeftText } from "../lib/timeline.js";
-import { Badge, Button, Card, Footer, Header, Message, Meter, Row, Rows, Section, Stat, Stats } from "../lib/ui.js";
+import { Badge, Button, Card, Footer, Header, Message, Meter, Row, Rows, Section, Stat, Stats, type Tone } from "../lib/ui.js";
 import { GoalForms } from "./form.js";
 import { Submissions } from "./submissions.js";
 
@@ -153,8 +153,17 @@ function Level({ tiers, current }: { tiers: Parameters<typeof Ladder>[0]["tiers"
 
 const periodAt = (t: Timeline | undefined) => t?.periods?.find((p) => p.start <= t.today && t.today <= p.end);
 
-/** The newest logged period against the target, named for its period. */
+/** The goal's number against its target. Results from before that was sent show the newest period instead. */
 function TargetMeter({ d }: { d: GoalData }) {
+  const pace = d.timeline?.target;
+  if (pace) {
+    return (
+      <Section title="Against the target" right={<Badge tone={pace.tone as Tone}>{pace.label}</Badge>}>
+        <p>{pace.text.slice(pace.label.length + 2)}</p>
+        {pace.op === ">=" && <Meter value={pace.have} max={pace.need} label="The number against its target" />}
+      </Section>
+    );
+  }
   const target = d.spec?.target;
   const latest = d.windows?.[0];
   if (!latest || latest.total === null || !target || (target.op !== ">=" && target.op !== ">")) return null;

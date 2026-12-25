@@ -36,7 +36,7 @@ export function EvidenceDialog({ open, title, onClose, children, wide = false })
         className={
           wide
             ? "fixed left-1/2 top-1/2 z-[71] flex max-h-[85vh] w-[min(820px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-xl)] bg-card p-6"
-            : "fixed left-1/2 top-1/2 z-[71] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-xl)] bg-card p-6"
+            : "fixed left-1/2 top-1/2 z-[71] max-h-[85dvh] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-xl)] bg-card p-6"
         }
         style={{ boxShadow: "var(--shadow-float)" }}
       >

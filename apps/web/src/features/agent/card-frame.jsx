@@ -30,7 +30,8 @@ function loadCard(name) {
 /** The composer behind some tools can think for minutes; the default 20s is for pages. */
 const TOOL_TIMEOUT_MS = 5 * 60 * 1000;
 
-async function callTool(name, args) {
+/** Call a tool because the person pressed something. */
+export async function callTool(name, args) {
   const r = await apiPost("/agent/tools/call", { name, arguments: args }, { signal: AbortSignal.timeout(TOOL_TIMEOUT_MS) });
   // A card doesn't say whether its button read or saved, so both reload the page's data.
   announceAgentChange();

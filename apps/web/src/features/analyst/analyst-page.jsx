@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { Button, IconButton, Label, Badge, useFocusTrap } from "@/components/ui";
+import { Button, IconButton, Label, Badge, useConfirm, useFocusTrap } from "@/components/ui";
 import { ComposeWidgetModal, GoalWidgetsGrid, useGoalWidgetItems } from "@/features/goal-widgets";
 import { useHubLink } from "@/features/hubs";
 import { useAnalyst, ANALYST_MODES } from "./analyst-provider";
@@ -37,7 +37,6 @@ export function AnalystPage() {
     inProgress,
     start,
     abort,
-    reset,
     pendingSpecs,
     pendingCount,
     commitSpec,
@@ -49,24 +48,25 @@ export function AnalystPage() {
     pendingCommitImpactAll,
   } = useClassifyGoals();
 
-  // Auto-switch to analysis while running; flip to review when a run finishes
-  // with pending specs to vet. If nothing's pending (all failed) stay on
-  // analysis so the failure list + retry are visible.
+  // Show the analysis while it runs, and the review once: when it ends with
+  // proposals, or when the analyst opens on an analysis whose proposals still
+  // wait. After that the tabs are the person's. With nothing pending (all
+  // failed) it stays on the analysis, where the failures and Retry are.
+  const seen = useRef({ open: false, phase });
   useEffect(() => {
-    if (phase === "running" && mode !== ANALYST_MODES.ANALYSIS) {
-      setMode(ANALYST_MODES.ANALYSIS);
+    const was = seen.current;
+    seen.current = { open, phase };
+    if (phase === "running") {
+      if (mode !== ANALYST_MODES.ANALYSIS) setMode(ANALYST_MODES.ANALYSIS);
+    } else if (pendingCount > 0 && mode !== ANALYST_MODES.CHAT) {
+      const ended = was.phase === "running" && phase === "complete";
+      if (ended || (open && !was.open && mode === ANALYST_MODES.ANALYSIS)) setMode(ANALYST_MODES.REVIEW);
     }
-    if (
-      phase === "complete" &&
-      pendingCount > 0 &&
-      (mode === ANALYST_MODES.ANALYSIS || mode === ANALYST_MODES.WIDGETS)
-    ) {
-      setMode(ANALYST_MODES.REVIEW);
-    }
-  }, [phase, mode, pendingCount, setMode]);
+  }, [open, phase, mode, pendingCount, setMode]);
+
+  const { confirm, confirmDialog } = useConfirm();
 
   function handleAnalyzeAll() {
-    reset();
     setMode(ANALYST_MODES.ANALYSIS);
     start();
   }
@@ -75,22 +75,20 @@ export function AnalystPage() {
   // proposals land in the Review buffer and only replace a tracker when the
   // user saves that card — so an aborted or failed run leaves everything as
   // it was, instead of a goals page with no trackers at all.
-  function handleReAnalyzeAll() {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(
-        "Re-analyze every goal? Your current trackers stay in place until you save the new proposals from the Review tab.",
-      )
-    )
-      return;
-    reset();
+  async function handleReAnalyzeAll() {
+    const yes = await confirm({
+      title: "Re-analyze every goal?",
+      body: "Your current trackers stay in place until you save the new proposals from the Review tab.",
+      confirmLabel: "Re-analyze all",
+      variant: "ink",
+    });
+    if (!yes) return;
     setMode(ANALYST_MODES.ANALYSIS);
     start();
   }
 
   function handleReAnalyzeGoal(goal) {
     setMode(ANALYST_MODES.ANALYSIS);
-    reset();
     start([
       {
         id: goal.id,
@@ -122,7 +120,6 @@ export function AnalystPage() {
     const want = new Set(ids);
     const subset = flattenGoalsForClassification(goals).filter((g) => want.has(g.id));
     if (subset.length === 0) return;
-    reset();
     setMode(ANALYST_MODES.ANALYSIS);
     start(subset);
   }
@@ -172,6 +169,7 @@ export function AnalystPage() {
         transitionDelay: open ? "0s, 0s" : "0s, 320ms",
       }}
     >
+      {confirmDialog}
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-10">
         <h1 id="analyst-dialog-title" className="text-[18px] font-bold tracking-[-0.01em] text-fg">
           Analyst
@@ -313,7 +311,7 @@ function AnalystSidebar({
         <>
           {unclassifiedCount > 0 ? (
             <Button variant="ink" size="sm" onClick={onAnalyzeRemaining}>
-              Classify remaining {unclassifiedCount}
+              Set up {unclassifiedCount} {unclassifiedCount === 1 ? "tracker" : "trackers"}
             </Button>
           ) : null}
           <Button variant={unclassifiedCount > 0 ? "soft" : "ink"} size="sm" onClick={onReAnalyzeAll}>
@@ -324,7 +322,7 @@ function AnalystSidebar({
 
       <div className="flex flex-col gap-1">
         <div className="text-[12px] text-muted-fg">
-          Classified <span className="font-bold text-fg">{classified}</span>
+          With a tracker <span className="font-bold text-fg">{classified}</span>
         </div>
         <div className="text-[12px] text-muted-fg">
           Last run <span className="font-bold text-fg">{lastRun}</span>
@@ -383,7 +381,7 @@ function WidgetsMode({
     return (
       <Launch
         title="Add goals first"
-        body="Add your L1/L2 performance goals in Settings (by hand or from a Zoho export), then come back here to let the analyst classify them into trackers."
+        body="Add your L1/L2 performance goals in Settings (by hand or from a Zoho export), then come back here and the analyst will suggest a tracker for each."
         ctaLabel="Add or import goals"
         ctaHref="/settings?tab=goals"
       />
@@ -393,8 +391,8 @@ function WidgetsMode({
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
         <Launch
-          title="Classify your goals"
-          body="The analyst reads your L2 goals and assigns each a tracker — automatic where your code hosts can measure it, manual where you self-report. You review everything before it lands. Only want some of them analyzed? Pick them below. Already have a plan for one? Use Build my own instead of waiting on the classifier."
+          title="Set up your trackers"
+          body="The analyst reads your L2 goals and assigns each a tracker: automatic where your code hosts can measure it, manual where you log it yourself. You review everything before it lands. Only want some of them analyzed? Pick them below. Already know how to track one? Use Build my own."
           ctaLabel="Analyze my goals"
           onCta={onAnalyzeAll}
           showSteps

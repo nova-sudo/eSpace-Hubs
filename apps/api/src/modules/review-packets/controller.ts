@@ -83,7 +83,7 @@ export async function submitReviewPacketHandler(
             ...(body.markdown ? { markdown: body.markdown } : {}),
             goals: body.goals,
             goalCount: body.goalCount,
-            starredCount: 0,
+            starredCount: body.starredCount,
           }
         : {
             // v1 rows stay as they always were — no `version` field.
@@ -275,7 +275,37 @@ export async function getReviewPacketHandler(
       });
     }
 
+    // The other versions of the same document, so the page can list them and
+    // say what changed. Whoever may read one of a person's packets may read
+    // them all (packetAccess looks at the person, not the packet). An admin's
+    // read is audited packet by packet, so an admin gets only the one asked for.
+    const versions = access === "admin" ? [] : await col
+      .find(
+        { orgId: session.orgId, userId: row.userId },
+        { projection: { submittedAt: 1, goalCount: 1, template: 1 }, sort: { submittedAt: -1 }, limit: MAX_VERSIONS },
+      )
+      .toArray();
+    const at = versions.findIndex((v) => v._id.equals(row._id));
+    const before = at >= 0 ? versions[at + 1] : undefined;
+    const previous = before
+      ? await col.findOne({ _id: before._id }, { projection: { submittedAt: 1, goals: 1 } })
+      : null;
+
     res.json({
+      access,
+      versions: versions.map((v) => ({
+        id: v._id.toHexString(),
+        submittedAt: v.submittedAt.toISOString(),
+        goalCount: v.goalCount,
+        template: v.template ?? null,
+      })),
+      previous: previous
+        ? {
+            id: previous._id.toHexString(),
+            submittedAt: previous.submittedAt.toISOString(),
+            goals: previous.goals ?? [],
+          }
+        : null,
       packet: {
         id: row._id.toHexString(),
         version: row.version ?? 1,

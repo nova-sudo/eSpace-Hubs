@@ -53,7 +53,7 @@ export function ReviewPrepChecklist() {
       // of ten used to read as done.
       done: totalGoals > 0 && trackedCount === totalGoals,
       href: link("/goals"),
-      actionLabel: "Classify",
+      actionLabel: "Set up",
     },
   ];
   // Only hubs that actually expose the snapshots slot get the step —

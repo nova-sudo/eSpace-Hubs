@@ -31,7 +31,7 @@
               "code": "",
               "title": "Personal development plan",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": {
                 "tier": "achieved",
                 "source": "ai",
@@ -57,7 +57,18 @@
                   "end": "2026-12-12"
                 }
               ],
-              "reading": null
+              "reading": null,
+              "target": {
+                "have": 4,
+                "need": 6,
+                "op": ">=",
+                "unit": "sessions",
+                "verdict": "behind",
+                "label": "Behind target",
+                "tone": "lemon",
+                "span": "quarter",
+                "text": "Behind target: 4 of 6 sessions."
+              }
             },
             {
               "id": "g2",
@@ -494,7 +505,7 @@
               "code": "",
               "title": "Personal development plan",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": {
                 "tier": "achieved",
                 "source": "ai",
@@ -1279,7 +1290,7 @@
               "code": "",
               "title": "Monthly security review",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": null,
               "reason": null,
               "cadence": "monthly",
@@ -1965,7 +1976,7 @@
               "code": "",
               "title": "Personal development plan",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": {
                 "tier": "achieved",
                 "source": "ai",
@@ -2091,7 +2102,7 @@
               "code": "",
               "title": "Dates the wrong way round",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": null,
               "reason": null,
               "cadence": null,
@@ -2500,7 +2511,7 @@
               "code": "",
               "title": "Cut incident recovery time below thirty minutes on every production service",
               "status": "on-pace",
-              "statusLabel": "on-pace",
+              "statusLabel": "Up to date",
               "reason": "Everything due is logged",
               "cadence": "weekly",
               "entries": 3,
@@ -2668,7 +2679,7 @@
               "code": "",
               "title": "Personal development plan",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": {
                 "tier": "achieved",
                 "source": "ai",

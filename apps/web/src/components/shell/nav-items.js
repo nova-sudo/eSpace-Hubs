@@ -1,5 +1,5 @@
 /**
- * Slot → nav label + subpath, shared by the header and the agent's page links.
+ * Slot → subpath, shared by the header and the agent's page links.
  * The active hub's `pages` map decides which slots actually appear
  * (slots not in `hub.pages` are silently hidden).
  *
@@ -8,13 +8,14 @@
  *   Dashboard · Hubs · Users · Audit · Settings
  *
  * Adding a slot to a hub now means: register it in the shared hub
- * registry (`pages.<slot>`) + add a route file + add an entry here
- * (or below in DEFAULT_LABELS if it needs a label).
+ * registry (`pages.<slot>`) + add a route file + add an entry here and its
+ * name in page-names.js.
  */
 
 import { hasAgentHome, overviewPath } from "@/features/hubs";
-import { drillDownsFor } from "./drill-down-nav";
+import { DRILL_DOWNS, drillDownsFor } from "./drill-down-nav";
 import { isNavHidden, TAB_ALIASES } from "./nav-visibility";
+import { pageName } from "./page-names";
 
 const NAV_ITEMS = [
   // The subpath is the hub root, or /overview where the hub opens on the agent.
@@ -39,39 +40,6 @@ const NAV_ITEMS = [
   { slot: "settings", subpath: "/settings" },
 ];
 
-/**
- * Default labels per slot. Hub-specific overrides live in
- * HUB_SLOT_LABEL_OVERRIDES below — Dev's dashboard reads as
- * "Intelligence"; admin's reads as "Overview"; everyone else falls
- * back to "Dashboard".
- */
-const DEFAULT_LABELS = {
-  dashboard: "Dashboard",
-  goals: "Goals",
-  plan: "Plan",
-  evidence: "Evidence",
-  "hub-config": "Hubs",
-  users: "Users",
-  orgchart: "Org chart",
-  audit: "Audit",
-  settings: "Settings",
-  employees: "Employees",
-  delegated: "Delegated",
-  approvals: "Approvals",
-  tierpolicies: "Goals & policies",
-  sharedgoals: "Shared with me",
-};
-
-const HUB_SLOT_LABEL_OVERRIDES = {
-  dev: { dashboard: "Intelligence" },
-  // Same names as the admin section rail (admin-shell.jsx) — one name per place.
-  admin: { dashboard: "Overview", users: "Members", "hub-config": "Hubs & pages", audit: "Audit log" },
-  qa: { dashboard: "Overview" },
-  manager: { dashboard: "Team" },
-};
-
-const labelFor = (slot, hubId) => HUB_SLOT_LABEL_OVERRIDES[hubId]?.[slot] ?? DEFAULT_LABELS[slot] ?? slot;
-
 const within = (pathname, href) => pathname === href || Boolean(pathname?.startsWith(`${href}/`));
 
 /**
@@ -87,16 +55,17 @@ export function navItemsFor(hub, pathname) {
 
   const items = NAV_ITEMS.flatMap(({ slot, subpath }) => {
     if (hub && (!hub.pages[slot] || isNavHidden(hub.id, slot))) return [];
-    const label = labelFor(slot, hub?.id);
+    const label = pageName(slot, hub?.id);
+    const aliases = (TAB_ALIASES[hub?.id]?.[slot] ?? []).map((p) => `${prefix}${p}`);
     if (slot !== "dashboard") {
       const href = `${prefix}${subpath}`;
-      return [{ slot, label, href, active: Boolean(pathname?.startsWith(href)) }];
+      return [{ slot, label, href, active: [href, ...aliases].some((u) => within(pathname, u)) }];
     }
     // The home tab stays lit on its drill-downs (Reviews log, Snapshots) so a
     // user two clicks deep still sees which tab they're in. In the agent's
     // menu the drill-downs have rows of their own.
     const href = `${prefix}${overviewPath(hub?.id)}` || "/";
-    const under = [...(agent ? [] : drills.map((d) => d.href)), ...(TAB_ALIASES[hub?.id]?.dashboard ?? []).map((p) => `${prefix}${p}`)];
+    const under = [...(agent ? [] : drills.map((d) => d.href)), ...aliases];
     return [{ slot, label, href, active: pathname === href || under.some((u) => within(pathname, u)) }];
   });
   if (!agent) return items;
@@ -106,16 +75,34 @@ export function navItemsFor(hub, pathname) {
     .map((d) => ({ ...d, active: within(pathname, d.href) }));
   const settings = items.filter((i) => i.slot === "settings");
   return [
-    { slot: "home", label: "Home", href: prefix, active: pathname === prefix },
+    { slot: "home", label: pageName("home"), href: prefix, active: pathname === prefix },
     ...items.filter((i) => i.slot !== "settings"),
     ...extra,
     ...settings,
   ];
 }
 
+const inbox = (hub, pathname) => {
+  const href = `/${hub.id}/notifications`;
+  return { slot: "notifications", label: pageName("notifications"), href, active: within(pathname, href) };
+};
+
+/** Every page search may open: the ones navigation names, the drill-downs a hub has no row for, and the inbox. */
+export function searchPagesFor(hub, pathname) {
+  if (!hub) return [];
+  const pages = navItemsFor(hub, pathname);
+  const drills = DRILL_DOWNS.filter((d) => hub.pages?.[d.slot] && !pages.some((p) => p.slot === d.slot)).map((d) => ({
+    slot: d.slot,
+    label: d.label,
+    href: `/${hub.id}${d.path}`,
+    active: within(pathname, `/${hub.id}${d.path}`),
+  }));
+  return [...pages, ...drills, inbox(hub, pathname)];
+}
+
 /** `{ label, href }` of one page the agent named, or null when this hub hasn't got it. */
 export function pageFor(hub, slot) {
   if (!hub) return null;
-  if (slot === "notifications") return { label: "Notifications", href: `/${hub.id}/notifications` };
+  if (slot === "notifications") return inbox(hub, null);
   return navItemsFor(hub, null).find((i) => i.slot === slot) ?? null;
 }

@@ -1,0 +1,174 @@
+[
+  {
+    "title": "Two goals",
+    "result": {
+      "goals": [
+        {
+          "id": "g1",
+          "title": "Deliver 12 knowledge-sharing sessions",
+          "value": "4 sessions",
+          "target": "at least 12 sessions",
+          "progress": "4 of 12 sessions",
+          "pace": {
+            "verdict": "behind",
+            "label": "Behind target",
+            "tone": "lemon"
+          },
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": {
+            "done": 9,
+            "missing": 1,
+            "total": 12
+          },
+          "automatic": false,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": null
+        },
+        {
+          "id": "g2",
+          "title": "Keep downtime under two hours a quarter",
+          "value": "275 minutes",
+          "target": "at most 120 minutes",
+          "progress": "275 minutes, limit 120",
+          "pace": {
+            "verdict": "behind",
+            "label": "Over the limit",
+            "tone": "peach"
+          },
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": {
+            "done": 4,
+            "missing": 0,
+            "total": 4
+          },
+          "automatic": false,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": {
+            "key": "not_achieved",
+            "label": "x",
+            "by": "ai"
+          }
+        }
+      ],
+      "sameUnit": false,
+      "note": "These goals don't count the same thing, so their numbers can't be compared with each other. Their pace and tier can."
+    }
+  },
+  {
+    "title": "Four goals",
+    "result": {
+      "goals": [
+        {
+          "id": "g1",
+          "title": "Deliver 12 knowledge-sharing sessions",
+          "value": "4 sessions",
+          "target": "at least 12 sessions",
+          "progress": "4 of 12 sessions",
+          "pace": {
+            "verdict": "behind",
+            "label": "Behind target",
+            "tone": "lemon"
+          },
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": {
+            "done": 9,
+            "missing": 1,
+            "total": 12
+          },
+          "automatic": false,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": null
+        },
+        {
+          "id": "g2",
+          "title": "Keep downtime under two hours a quarter",
+          "value": "275 minutes",
+          "target": "at most 120 minutes",
+          "progress": "275 minutes, limit 120",
+          "pace": {
+            "verdict": "behind",
+            "label": "Over the limit",
+            "tone": "peach"
+          },
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": {
+            "done": 4,
+            "missing": 0,
+            "total": 4
+          },
+          "automatic": false,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": {
+            "key": "not_achieved",
+            "label": "x",
+            "by": "ai"
+          }
+        },
+        {
+          "id": "g3",
+          "title": "Keep the CI build pass rate at 90% or more",
+          "value": "90%",
+          "target": "at least 90%",
+          "progress": "90%, target 90%",
+          "pace": {
+            "verdict": "behind",
+            "label": "Target met",
+            "tone": "mint"
+          },
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": null,
+          "automatic": true,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": {
+            "key": "achieved",
+            "label": "x",
+            "by": "ai"
+          }
+        },
+        {
+          "id": "g4",
+          "title": "Write a learning journal every week",
+          "value": null,
+          "target": null,
+          "progress": null,
+          "pace": null,
+          "status": {
+            "key": "on-pace",
+            "label": "Up to date"
+          },
+          "logged": {
+            "done": 40,
+            "missing": 3,
+            "total": 51
+          },
+          "automatic": false,
+          "dueDate": "2026-12-31",
+          "daysLeft": 6,
+          "tier": null
+        }
+      ],
+      "sameUnit": false,
+      "note": "These goals don't count the same thing, so their numbers can't be compared with each other. Their pace and tier can."
+    }
+  }
+]

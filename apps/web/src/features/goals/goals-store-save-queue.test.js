@@ -8,7 +8,7 @@ import {
   isGoalsSaveInFlight,
   resetGoals,
   updateL1,
-  addL1,
+  appendGoals,
   flushGoalsOnPageHide,
 } from "./goals-store.js";
 
@@ -117,7 +117,7 @@ test("a structural change after a pending edit rides the same queue", async () =
     const first = flushPendingGoalsSave();
     await tick();
     updateL1("l1", { title: "Edited twice" });
-    addL1(); // flushes the pending edit, then queues the add — one follow-up save
+    void appendGoals({ l1s: [{ title: "Imported" }] }); // flushes the pending edit, then queues the add: one follow-up save
     await tick();
     assert.equal(server.puts.length, 1);
 

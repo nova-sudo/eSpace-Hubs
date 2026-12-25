@@ -5,13 +5,7 @@
  * queue[0] from useGoalHealth (severity-sorted, worst first): a status badge,
  * the primary signal, the cadence fill strip, then EITHER the grader's
  * reasoning (for a Not-achieved goal) or a fill nudge, and a primary action
- * that opens the goal's widget in a MODAL — the ContextCollector for a
- * needs-setup goal, or the widget body + cadence stepper to fill/backfill
- * missing periods — so the user acts without leaving the page.
- *
- * The modal itself is owned by <FocusSection> (`onOpen`): this component
- * remounts whenever the queue reorders, and a modal owned here disappeared
- * the moment the user logged the first entry.
+ * that opens the goal's own page, where its forms and setup are.
  *
  * There is no pager any more: the rest of the queue sits underneath as
  * one-line rows, which beats stepping through heroes one at a time to find
@@ -20,13 +14,15 @@
  * Presentation only — data comes pre-derived on the card.
  */
 
+import Link from "next/link";
 import { Badge, Button, Card, FillStrip, FreshnessNote, InsightRow, Label, LiveValue } from "@/components/ui";
 import { SPEC_KIND_META, SPEC_VARIANTS, specCadence } from "@/features/goal-specs";
-import { cadenceWindowLabel, composedCycleBounds, GOAL_STATUS } from "@/features/goal-inputs";
+import { cadenceWindowLabel, composedCycleBounds, CONNECT_PATH, GOAL_STATUS } from "@/features/goal-inputs";
 import { readinessLabel, GOAL_READINESS } from "@/features/goal-widgets";
 import { currentWindowKey } from "@/features/goal-locks";
 import { ASSIGNED_GROUP_LABEL } from "@/features/assigned-goals";
 import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
+import { useHubLink } from "@/features/hubs";
 import { skipWindow } from "./skip-window";
 import { cadenceCells } from "./progress";
 import { fmtTarget, opLabel } from "@/lib/fmt";
@@ -62,7 +58,9 @@ function heroSignal(health, status, auto) {
       sub: `${
         auto.value == null
           ? "tracked automatically from your activity"
-          : auto.lastKnown || auto.status?.error || auto.status?.rateLimitedUntil
+          : auto.fromSnapshot
+            ? "in the last snapshot"
+            : auto.lastKnown || auto.status?.error || auto.status?.rateLimitedUntil
             ? "from your activity"
             : "live from your activity"
       }${targetText}`,
@@ -85,7 +83,8 @@ function statusChip(health, status) {
   return { tone: status?.tone ?? "neutral", label: status?.label ?? "No tracker yet" };
 }
 
-export function FocusHero({ card, onOpen }) {
+export function FocusHero({ card, href }) {
+  const link = useHubLink();
   const { goal, spec, health, status, l1, tier, tierReasoning } = card;
   const needsSetup = status?.status === GOAL_STATUS.NEEDS_SETUP;
   const sentBack = health?.readiness === GOAL_READINESS.REJECTED;
@@ -102,7 +101,7 @@ export function FocusHero({ card, onOpen }) {
   // AUTO goals are measured from provider data, never logged by hand: the
   // hero shows their live reading and offers no fill / skip.
   const isAuto = SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO;
-  const autoHeadline = useAutoHeadline(isAuto ? spec : null);
+  const autoHeadline = useAutoHeadline(isAuto ? spec : null, card.reading);
   const signal = heroSignal(health, status, isAuto && !needsSetup ? autoHeadline : null);
 
   const cadence = specCadence(spec);
@@ -129,12 +128,7 @@ export function FocusHero({ card, onOpen }) {
 
   let insight;
   if (notAchieved && tierReasoning) {
-    // The modal opens on the widget (fill view), not scrolled to the tier
-    // ladder — so the action says where it goes, not what it explains.
-    // An AUTO goal's primary button already says "Open goal" — don't repeat it.
-    insight = isAuto
-      ? { text: tierReasoning }
-      : { text: tierReasoning, action: { label: "Open goal", onClick: onOpen } };
+    insight = { text: tierReasoning };
   } else if (sentBack) {
     insight = { text: readinessLabel(health?.readiness) };
   } else if (needsSetup) {
@@ -142,16 +136,21 @@ export function FocusHero({ card, onOpen }) {
   } else if (notAchieved) {
     insight = { text: "Graded “Not achieved” — log more, or open it to see what it takes to reach the next tier." };
   } else if (isAuto && status?.status === GOAL_STATUS.NOT_LOGGED) {
-    // A scorecard: worked out for the user, from parts that aren't in yet.
-    insight = { text: "This score adds up other readings, and none is in yet. Open it to fill the parts that need you." };
+    // A scorecard: added up from its parts, and none of the user's is in yet.
+    const names = (status.parts || []).filter((p) => !p.auto).map((p) => p.label);
+    insight = { text: `Nothing is logged yet on the parts you fill: ${names.join(", ")}.` };
+  } else if (status?.parts && status.reason) {
+    insight = { text: `${status.reason}.` };
+  } else if (status?.missing) {
+    insight = { text: `Nothing reads this goal until you connect ${status.missing.label}.` };
   } else if (isAuto) {
     insight = { text: "Tracked automatically from your connected tools — there's nothing to log by hand." };
   } else if (status?.status === GOAL_STATUS.BEHIND) {
-    insight = { text: "This goal is slipping the most right now. Logging what's missing brings it back on pace." };
+    insight = { text: "This goal is slipping the most right now. Logging what's missing brings it up to date." };
   } else if (status?.status === GOAL_STATUS.NOT_LOGGED) {
     insight = { text: "Nothing is logged here yet. The first entry gets it started." };
   } else {
-    insight = { text: `You're on pace. This ${periodNoun}'s entry is still open — log it when you have it.` };
+    insight = { text: `This ${periodNoun}'s entry is still open. Log it when you have it.` };
   }
 
   const primaryLabel = sentBack
@@ -164,10 +163,11 @@ export function FocusHero({ card, onOpen }) {
 
   return (
     <Card padding={28} className="flex flex-col gap-5">
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <Badge dot tone={chip.tone}>
           {chip.label}
         </Badge>
+        {status?.target ? <Badge tone={status.target.tone}>{status.target.label}</Badge> : null}
         <Label>{context}</Label>
       </div>
 
@@ -178,6 +178,7 @@ export function FocusHero({ card, onOpen }) {
         >
           {goal?.title || spec?.title || "Untitled goal"}
         </h2>
+        {status?.target ? <div className="mt-1 text-[14px] font-semibold text-fg">{status.target.line}</div> : null}
         {sub ? <div className="mt-1 text-[13.5px] text-muted-fg">{sub}</div> : null}
       </div>
 
@@ -238,23 +239,28 @@ export function FocusHero({ card, onOpen }) {
       </div>
       ) : null}
 
-      <InsightRow tone="lav" action={insight.action}>
+      <InsightRow tone="lav">
         {insight.text}
       </InsightRow>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" arrow onClick={onOpen}>
+        <Button as={Link} href={href} size="lg" arrow>
           {primaryLabel}
         </Button>
+        {status?.missing ? (
+          <Button as={Link} href={link(CONNECT_PATH)} variant="soft" size="lg">
+            Connect {status.missing.label}
+          </Button>
+        ) : null}
 
         {canSkip ? (
           // This is NOT a snooze: it marks the period as done with no entry
-          // and counts it as on pace. The label and tooltip say so.
+          // and counts it as up to date. The label and tooltip say so.
           <Button
             variant="soft"
             size="lg"
             onClick={() => skipWindow(goal, windowKey)}
-            title={`Marks this ${periodNoun} as done with nothing to log. It counts as on pace and won't come back — undo from the toast, or reopen the period from the goal's stepper.`}
+            title={`Marks this ${periodNoun} as done with nothing to log. It counts as up to date and won't come back — undo from the toast, or reopen the period from the goal's stepper.`}
           >
             Nothing to report this {periodNoun}
           </Button>

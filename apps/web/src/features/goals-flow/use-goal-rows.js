@@ -4,14 +4,15 @@
  * Everything the goal surfaces derive from the stores, once: the goal tree as
  * rows (`{ l1, l2s: [{ goal, spec, status, invalidSpec, reading }], rollup }`)
  * and the whole-cycle numbers. The map, the timeline/board page and the goal
- * page all read this, so a goal can't be "behind" on one and "on pace" on
- * another.
+ * page all read this, so a goal can't be "behind" on one and "up to date"
+ * on another.
  */
 
 import { useMemo, useSyncExternalStore } from "react";
 import { useGoals } from "@/features/goals";
 import { useGoalWidgetItems } from "@/features/goal-widgets";
-import { fetchInputs, getInputsState, loggedTotals, unmeasuredLine, useAllGoalInputs } from "@/features/goal-inputs";
+import { fetchInputs, getInputsState, goalPath, loggedTotals, unmeasuredLine, useAllGoalInputs, useConnectedProviders } from "@/features/goal-inputs";
+import { useAllGoalContext } from "@/features/goal-context";
 import { useGoalLocks } from "@/features/goal-locks";
 import { useSnapshots } from "@/features/snapshots";
 import {
@@ -57,6 +58,9 @@ export function useGoalRows() {
     if (!inputs.fetched) fetchInputs();
   };
   const locksTick = useGoalLocks();
+  // Setup answers decide "Needs setup": without this tick a goal kept the
+  // status it had before its answers arrived.
+  const contextTick = useAllGoalContext();
   const tiersTick = useSyncExternalStore(subscribeGoalTiers, getGoalTiersSnapshot, getGoalTiersServerSnapshot);
   const managerTick = useSyncExternalStore(
     subscribeManagerVerdicts,
@@ -69,6 +73,7 @@ export function useGoalRows() {
     getGoalLiveReadingsServerSnapshot,
   );
   const { snapshots } = useSnapshots();
+  const connected = useConnectedProviders();
 
   // Merge in unclassified ("ghost") L2s next to their classified siblings —
   // `useGoalWidgetItems().groupedItems` only includes goals that already
@@ -118,7 +123,7 @@ export function useGoalRows() {
                 ...(assignedRoot ? { parentL1Title: ASSIGNED_GROUP_LABEL } : {}),
               },
               reading,
-              status: goalStatusFor(it.goal.id, it.spec, reading),
+              status: goalStatusFor(it.goal.id, it.spec, reading, { connected, dueDate: it.goal.dueDate }),
             };
           });
         const l1 = assignedRoot ? { ...g.l1, title: ASSIGNED_GROUP_LABEL } : g.l1;
@@ -126,7 +131,7 @@ export function useGoalRows() {
       }),
     // The status reads live stores; the ticks are what make this honest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mergedGroups, inputsTick, locksTick, tiersTick, managerTick, liveTick, snapshots],
+    [mergedGroups, inputsTick, locksTick, contextTick, tiersTick, managerTick, liveTick, snapshots, connected],
   );
 
   /** `rows` in tree order, plus the objectives with no goal under them yet:
@@ -178,5 +183,4 @@ export function useGoalRows() {
   };
 }
 
-/** The goal itself has a page: `/[hub]/goals/<id>`. */
-export const goalPath = (goalId) => `/goals/${encodeURIComponent(goalId)}`;
+export { goalPath };

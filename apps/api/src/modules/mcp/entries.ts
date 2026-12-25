@@ -21,6 +21,7 @@ import {
 } from "@espace-devhub/shared/goal-specs";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { RawEntry } from "./data.js";
+import { toNumber } from "./logging.js";
 
 type Obj = Record<string, unknown>;
 const asObj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
@@ -359,14 +360,19 @@ function checkFieldValue(f: FormField, value: unknown): unknown {
   switch (f.kind) {
     case "checkbox":
       if (typeof value === "boolean") return value;
+      if (value === "true" || value === "false") return value === "true";
       throw bad("true or false");
     case "counter":
-    case "number":
-      if (typeof value === "number" && Number.isFinite(value)) return value;
+    case "number": {
+      const n = toNumber(value);
+      if (n !== null) return n;
       throw bad("a number");
-    case "scale":
-      if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5) return value;
+    }
+    case "scale": {
+      const n = toNumber(value);
+      if (n !== null && Number.isInteger(n) && n >= 1 && n <= 5) return n;
       throw bad("a whole number from 1 to 5");
+    }
     case "date":
       if (typeof value === "string" && DAY_RE.test(value.trim())) return value.trim();
       throw bad("a date as YYYY-MM-DD");

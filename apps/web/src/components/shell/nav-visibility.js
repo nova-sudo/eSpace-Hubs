@@ -25,6 +25,9 @@ export const HUB_HIDDEN_NAV_SLOTS = Object.freeze({
  * board lives under /employees/:userId but is reached from Team.
  */
 export const TAB_ALIASES = Object.freeze({
+  // A review packet is made on Evidence and opened from there.
+  dev: { evidence: ["/packets"] },
+  qa: { evidence: ["/packets"] },
   manager: { dashboard: ["/employees"] },
 });
 

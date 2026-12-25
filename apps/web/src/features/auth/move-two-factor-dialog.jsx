@@ -25,6 +25,7 @@ import { apiPost } from "@/lib/api-client";
 import {
   Button,
   Card,
+  ConfirmDialog,
   Field,
   IconButton,
   Input,
@@ -65,7 +66,7 @@ export function MoveTwoFactorDialog({ open, onClose, email, onMoved }) {
 
   // Escape / backdrop / X go through requestClose: no-op mid-request, and
   // a confirm before dropping backup codes that were never saved.
-  const { requestClose, snapshot, isCurrent } = useCodesDialogClose({
+  const { requestClose, leave, snapshot, isCurrent } = useCodesDialogClose({
     open,
     onClose,
     submitting,
@@ -341,6 +342,7 @@ export function MoveTwoFactorDialog({ open, onClose, email, onMoved }) {
           </div>
         )}
       </div>
+      <ConfirmDialog {...leave} />
     </>,
     document.body,
   );

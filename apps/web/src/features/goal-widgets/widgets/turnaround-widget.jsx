@@ -53,7 +53,7 @@ export function TurnaroundWidget({ spec, goal, variant = "light", className, onR
           skeleton="w-[3.5ch]"
           after={
             <>
-              <span className="text-[13px] text-muted-fg">median</span>
+              {median != null ? <span className="text-[13px] text-muted-fg">median</span> : null}
               {meets != null ? (
                 <Badge tone={meets ? "mint" : "peach"} className="ml-auto">
                   {meets ? "On target" : "Over target"}
@@ -64,14 +64,18 @@ export function TurnaroundWidget({ spec, goal, variant = "light", className, onR
         >
           {median != null ? fmtDays(median) : null}
         </WidgetHeadline>
-        <Bars data={histogram.map((b) => ({ n: b.n, label: b.label }))} height={56} />
-        <div className="flex gap-[3px]">
-          {histogram.map((b) => (
-            <span key={b.label} className="flex-1 text-center text-[11px] text-muted-fg">
-              {b.label}
-            </span>
-          ))}
-        </div>
+        {median != null ? (
+          <>
+            <Bars data={histogram.map((b) => ({ n: b.n, label: b.label }))} height={56} />
+            <div className="flex gap-[3px]">
+              {histogram.map((b) => (
+                <span key={b.label} className="flex-1 text-center text-[11px] text-muted-fg">
+                  {b.label}
+                </span>
+              ))}
+            </div>
+          </>
+        ) : null}
         <ComplianceLine goalId={goal?.id} variant={variant} />
       </div>
     </WidgetShell>

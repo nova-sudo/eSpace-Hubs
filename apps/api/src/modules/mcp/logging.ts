@@ -46,7 +46,10 @@ export interface LoggingGuide {
   unit: string | null;
   cadence: string | null;
   contextQuestions: Array<{ id: string; prompt: string; kind: string; options?: string[] }>;
+  /** How to log it, for the assistant: names tools and argument shapes. Never shown to a person. */
   note: string;
+  /** Why there is nothing to log by hand, in words for the person; null when there is. */
+  reason: string | null;
 }
 
 type Spec = Record<string, unknown> | null;
@@ -67,16 +70,20 @@ export function loggingGuide(spec: Spec): LoggingGuide {
   const logWith =
     variant === "auto" || untrackable || !widget ? null : loggable ? "record_reading" : other;
 
+  let reason: string | null = null;
+  if (!widget) reason = "This goal has no tracker yet. Set one up on the Goals page.";
+  else if (variant === "auto") reason = "Tracked automatically from your connected tools. Nothing to log.";
+  else if (untrackable) reason = "This goal can't be tracked with numbers or entries, so there is nothing to log.";
+  else if (!other && !valueShape) reason = "Fill this one in on the Goals page.";
+
   let note: string;
-  if (!widget) note = "This goal has no tracker yet. Set one up on the Goals page.";
-  else if (variant === "auto") note = "Tracked automatically from your connected tools. Nothing to log.";
+  if (reason) note = reason;
   else if (other) {
     note =
       widget === "COMPOSED"
         ? "A plan: call get_period to see what this period asks for, then fill_period to save values and evidence."
         : "A checklist: call update_checklist to tick, untick, add or remove items.";
-  } else if (!valueShape) note = `${widget} trackers are logged on the Goals page.`;
-  else if (valueShape === "amount") note = "Log the amount to add (a number) with record_reading; entries are summed.";
+  } else if (valueShape === "amount") note = "Log the amount to add (a number) with record_reading; entries are summed.";
   else if (valueShape === "scale") note = "Log a whole number from 1 to 5 with record_reading.";
   else if (valueShape === "text") note = "Log a short text entry with record_reading.";
   else if (valueShape === "date") note = "Log the day it happened (YYYY-MM-DD) with record_reading; each entry is one occurrence.";
@@ -104,7 +111,27 @@ export function loggingGuide(spec: Spec): LoggingGuide {
         ...(Array.isArray(q.options) ? { options: q.options.filter((o): o is string => typeof o === "string") } : {}),
       })),
     note,
+    reason,
   };
+}
+
+/** A plain number, also when it was sent as text ("3", "2.5"); null for anything else. */
+export function toNumber(value: unknown): number | null {
+  const n = typeof value === "string" && /^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(value.trim()) ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+
+/** An object, also when it was sent as its JSON text. */
+function toObject(value: unknown): Record<string, unknown> | null {
+  let v = value;
+  if (typeof v === "string" && v.trim().startsWith("{")) {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
 /** Throw a 400 unless `value` fits the goal's tracker. Returns the value to store. */
@@ -116,25 +143,24 @@ export function checkReading(
     throw new HttpError(400, "not_loggable", guide.note);
   }
   switch (guide.valueShape) {
-    case "amount":
-      if (typeof value === "number" && Number.isFinite(value) && value !== 0) return value;
+    case "amount": {
+      const n = toNumber(value);
+      if (n !== null && n !== 0) return n;
       throw new HttpError(400, "validation_error", "This goal takes the amount to add, a non-zero number.");
-    case "scale":
-      if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5) return value;
+    }
+    case "scale": {
+      const n = toNumber(value);
+      if (n !== null && Number.isInteger(n) && n >= 1 && n <= 5) return n;
       throw new HttpError(400, "validation_error", "This goal takes a whole number from 1 to 5.");
+    }
     case "text":
       if (typeof value === "string" && value.trim() && value.length <= 8_000) return value.trim();
       throw new HttpError(400, "validation_error", "This goal takes a short text entry.");
     case "before_after": {
-      const v = value as { baseline?: unknown; current?: unknown } | null;
-      if (
-        v && typeof v === "object" &&
-        typeof v.baseline === "number" && Number.isFinite(v.baseline) &&
-        typeof v.current === "number" && Number.isFinite(v.current)
-      ) {
-        return { baseline: v.baseline, current: v.current };
-      }
-      throw new HttpError(400, "validation_error", "This goal takes { baseline, current } numbers.");
+      const v = toObject(value);
+      const [baseline, current] = [toNumber(v?.baseline), toNumber(v?.current)];
+      if (baseline !== null && current !== null) return { baseline, current };
+      throw new HttpError(400, "validation_error", "This goal takes two numbers: before (baseline) and now (current).");
     }
     case "date": {
       if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
@@ -152,22 +178,20 @@ const ISO_INSTANT = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.
 
 function checkIncident(value: unknown): Record<string, unknown> {
   const bad = (msg: string) => new HttpError(400, "validation_error", msg);
-  const v = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  const v = toObject(value);
   if (!v) throw bad('This goal takes an incident object: { severity: "P1"-"P4", ... } or { deliverables: n }.');
   if (v.severity === undefined) {
-    if (typeof v.deliverables === "number" && Number.isInteger(v.deliverables) && v.deliverables >= 0) {
-      return { deliverables: v.deliverables };
-    }
+    const n = toNumber(v.deliverables);
+    if (n !== null && Number.isInteger(n) && n >= 0) return { deliverables: n };
     throw bad("Pass severity (P1-P4) for an incident, or deliverables (a whole number) for the period's count.");
   }
   const severity = typeof v.severity === "string" ? v.severity.trim().toUpperCase() : "";
   if (!(SEVERITIES as readonly string[]).includes(severity)) throw bad("severity must be P1, P2, P3 or P4.");
   const out: Record<string, unknown> = { severity };
   if (v.downtime !== undefined) {
-    if (typeof v.downtime !== "number" || !Number.isFinite(v.downtime) || v.downtime < 0) {
-      throw bad("downtime is minutes, a number of 0 or more.");
-    }
-    out.downtime = v.downtime;
+    const downtime = toNumber(v.downtime);
+    if (downtime === null || downtime < 0) throw bad("downtime is minutes, a number of 0 or more.");
+    out.downtime = downtime;
   }
   for (const k of ["rca", "action"] as const) {
     if (v[k] === undefined) continue;

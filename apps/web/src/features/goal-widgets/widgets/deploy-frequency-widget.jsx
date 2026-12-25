@@ -32,7 +32,9 @@ export function DeployFrequencyWidget({
   const ds = useDataSource(spec.source);
   const { data, isLoading, error, windowLabel, provenance } = ds;
   const needsScope = data?.needsScope === true;
-  const count = data?.count ?? null;
+  // The metric counts 0 before anything was read. Only a fetched 0 is a
+  // reading; without this a goal with no CI connected was "Below target".
+  const count = provenance?.sample != null ? data?.count ?? null : null;
   const trend = data?.trend || [];
   const target = spec.source?.target;
   const hit = target && count != null ? evalTarget(count, target) : null;
@@ -75,7 +77,7 @@ export function DeployFrequencyWidget({
           </WidgetHeadline>
           {trend.length >= 2 ? (
             <LineSpark data={trend} color="var(--ink)" height={40} strokeWidth={2} fillOpacity={0.16} showDots />
-          ) : (
+          ) : count == null ? null : (
             <div className="text-[12.5px] text-muted-fg">Trend builds after 2+ weeks of deploys.</div>
           )}
         </div>

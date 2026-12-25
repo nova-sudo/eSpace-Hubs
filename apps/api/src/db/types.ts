@@ -608,6 +608,10 @@ export interface PacketGoal {
   reading?: string | null;
   statusLabel?: string | null;
   statusReason?: string | null;
+  /** The shared status key behind `statusLabel`. Absent on older packets. */
+  status?: string | null;
+  /** How far the goal is from its target, apart from whether it is logged. */
+  targetResult?: { label: string; tone: string; line: string | null } | null;
   tiers?: PacketTierLadder | null;
   cadenceTiers?: PacketTierLadder | null;
   verdict?: {
@@ -646,6 +650,9 @@ export interface ReviewPacketPayload {
   };
   objectives: PacketObjective[];
   untracked: { id: string; title: string; l1Title: string }[];
+  /** What the person wrote about the period, and the work they starred. */
+  summary?: string | null;
+  starred?: { ref: string; title: string; date: string; impact: string }[];
   totals: {
     goals: number;
     tracked: number;

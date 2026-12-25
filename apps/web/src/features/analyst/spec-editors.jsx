@@ -21,7 +21,7 @@
  *     single-widget spec). The edit-setup modal uses this.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Select, Checkbox, Input, Label } from "@/components/ui";
 import { SPEC_KIND_META, SPEC_VARIANTS, ALL_SPEC_KINDS } from "@/features/goal-specs";
 import {
@@ -79,6 +79,7 @@ export function RepoPicker({ value, options, onChange }) {
         <Select
           tone="default"
           size="sm"
+          aria-label="Repo scope"
           value={value || ""}
           onChange={(e) => onChange(e.target.value || null)}
         >
@@ -92,6 +93,7 @@ export function RepoPicker({ value, options, onChange }) {
       ) : (
         <Input
           type="text"
+          aria-label="Repo scope"
           value={value || ""}
           onChange={(e) => onChange(e.target.value.trim() || null)}
           placeholder="owner/name (leave empty for all)"
@@ -101,6 +103,7 @@ export function RepoPicker({ value, options, onChange }) {
       {value ? (
         <button
           type="button"
+          aria-label="Clear repo scope"
           onClick={() => onChange(null)}
           className="text-[12px] font-bold text-fg"
           title="Drop the repo filter — count across every connected repo."
@@ -185,6 +188,7 @@ export function LabelsPicker({ value, mode, options, assisted, onChange, onChang
         ))}
         <Input
           type="text"
+          aria-label="Add a label"
           placeholder="type a label, press Enter"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -223,6 +227,7 @@ export function TicketTypePicker({ value, mode, options, onChange, onChangeMode 
           <button
             key={t}
             type="button"
+            aria-pressed={on}
             onClick={() => {
               const next = on ? current.filter((x) => x !== t) : [...current, t];
               onChange(next.length > 0 ? next.join(", ") : null);
@@ -237,6 +242,7 @@ export function TicketTypePicker({ value, mode, options, onChange, onChangeMode 
       })}
       <Input
         type="text"
+        aria-label="Add a ticket type"
         placeholder="other type, Enter"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -316,6 +322,7 @@ export function JobPicker({ value, options, onChange }) {
         <Select
           tone="default"
           size="sm"
+          aria-label="Job scope"
           value={value || ""}
           onChange={(e) => onChange(e.target.value || null)}
         >
@@ -329,6 +336,7 @@ export function JobPicker({ value, options, onChange }) {
       ) : (
         <Input
           type="text"
+          aria-label="Job scope"
           value={value || ""}
           onChange={(e) => onChange(e.target.value.trim() || null)}
           placeholder="job-name"
@@ -338,6 +346,7 @@ export function JobPicker({ value, options, onChange }) {
       {value ? (
         <button
           type="button"
+          aria-label="Clear job scope"
           onClick={() => onChange(null)}
           className="text-[12px] font-bold text-fg"
           title="Drop the job filter — widget will show 'needs scope' until you pick a job."
@@ -485,6 +494,9 @@ export function ComponentEditorRow({
     onPatch(patch);
   }
 
+  // Every component has the same fields, so each name says which one.
+  const name = component.label || SPEC_KIND_META[component.widget]?.label || `component ${index + 1}`;
+
   function setTarget(op, value) {
     const numeric = Number(value);
     const t = Number.isFinite(numeric) && value !== "" ? { op, value: numeric } : null;
@@ -504,12 +516,14 @@ export function ComponentEditorRow({
           value={component.label || ""}
           onChange={(e) => onPatch({ label: e.target.value.slice(0, 24) })}
           placeholder="label"
+          aria-label={`Label of component ${index + 1}`}
           className="h-8 flex-1 min-w-[120px]"
         />
         <button
           type="button"
           onClick={onRemove}
           disabled={!canRemove}
+          aria-label={`Remove ${name}`}
           className="text-[12px] font-bold text-fg disabled:opacity-30"
           title={
             canRemove
@@ -521,7 +535,13 @@ export function ComponentEditorRow({
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select tone="default" size="sm" value={component.widget} onChange={(e) => setWidget(e.target.value)}>
+        <Select
+          tone="default"
+          size="sm"
+          value={component.widget}
+          onChange={(e) => setWidget(e.target.value)}
+          aria-label={`Tracker for ${name}`}
+        >
           {SCORECARD_COMPONENT_WIDGETS.map((k) => (
             <option key={k} value={k}>
               {SPEC_KIND_META[k]?.label || k}
@@ -534,16 +554,18 @@ export function ComponentEditorRow({
             type="number"
             min={0}
             max={100}
+            aria-label={`Weight of ${name}, percent`}
             value={component.weight ?? 0}
             onChange={(e) => onPatch({ weight: Number(e.target.value) || 0 })}
             className="h-8 w-16 text-right"
           />
         </label>
-        <label className="flex items-center gap-1.5 text-[12px] text-muted-fg">
+        <div role="group" aria-label={`Target of ${name}`} className="flex items-center gap-1.5 text-[12px] text-muted-fg">
           Target
           <Select
             tone="default"
             size="sm"
+            aria-label="Target rule"
             value={target?.op || ">="}
             onChange={(e) => setTarget(e.target.value, target?.value ?? "")}
           >
@@ -553,12 +575,13 @@ export function ComponentEditorRow({
           </Select>
           <Input
             type="number"
+            aria-label="Target value"
             value={target?.value ?? ""}
             onChange={(e) => setTarget(target?.op || ">=", e.target.value)}
             placeholder="value"
             className="h-8 w-20 text-right"
           />
-        </label>
+        </div>
       </div>
       {supportsRepoScope ? (
         <RepoPicker value={currentRepo} options={repoOptions} onChange={onChangeRepo} />
@@ -595,6 +618,13 @@ export function ComponentEditorRow({
   );
 }
 
+function toCriteria(text) {
+  return text
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 /**
  * Inline criteria editor used by CODE_RUBRIC scorecard components.
  * One criterion per line; a "first-review only" toggle flips the
@@ -606,19 +636,21 @@ export function RubricCriteriaEditor({
   onPatchCriteria,
   onToggleFirstReviewOnly,
 }) {
-  const text = (criteria || []).join("\n");
+  // What was typed, spaces and new lines included. The saved list is trimmed,
+  // so showing that back ate every space and Enter as it was pressed.
+  const saved = (criteria || []).join("\n");
+  const [text, setText] = useState(saved);
+  if (toCriteria(text).join("\n") !== saved) setText(saved);
   return (
     <div className="flex flex-col gap-1.5 border-t border-line pt-2">
       <Label>Rubric criteria — one per line</Label>
       <textarea
         rows={3}
+        aria-label="Rubric criteria, one per line"
         value={text}
         onChange={(e) => {
-          const items = e.target.value
-            .split(/\r?\n/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-          onPatchCriteria(items);
+          setText(e.target.value);
+          onPatchCriteria(toCriteria(e.target.value));
         }}
         placeholder={"meaningful tests\nno any types\nall branches handled"}
         className="w-full resize-y rounded-[var(--radius-md)] bg-card-alt px-2.5 py-2 text-[13px] text-fg border border-field-line outline-none focus:ring-2 focus:ring-ink"
@@ -764,6 +796,7 @@ export function TargetEditor({ spec, onChange }) {
         <Select
           tone="default"
           size="sm"
+          aria-label="Target rule"
           value={target?.op || ">="}
           onChange={(e) => setTarget(e.target.value, target?.value ?? "")}
         >
@@ -773,6 +806,7 @@ export function TargetEditor({ spec, onChange }) {
         </Select>
         <Input
           type="number"
+          aria-label={`Target value${unit ? ` (${unit})` : ""}`}
           value={target?.value ?? ""}
           onChange={(e) => setTarget(target?.op || ">=", e.target.value)}
           placeholder="value"

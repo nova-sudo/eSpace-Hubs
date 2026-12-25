@@ -18,7 +18,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { Badge, Card, IconButton, TileState } from "@/components/ui";
+import { Badge, Card, ConfirmDialog, IconButton, TileState } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { apiDelete, apiGet } from "@/lib/api-client";
 
@@ -26,6 +26,7 @@ export function DevicesList() {
   const [devices, setDevices] = useState(null); // null = loading
   const [error, setError] = useState(null);
   const [revokingId, setRevokingId] = useState(null);
+  const [asking, setAsking] = useState(null); // the device waiting for a yes
 
   const refresh = async () => {
     setError(null);
@@ -43,10 +44,7 @@ export function DevicesList() {
   }, []);
 
   async function handleRevoke(d) {
-    const ok = window.confirm(
-      `Revoke ${d.name}? The companion app on that machine will need to be re-paired before it can route traffic again.`,
-    );
-    if (!ok) return;
+    setAsking(null);
     setRevokingId(d.id);
     const r = await apiDelete(`/companion/devices/${d.id}`);
     setRevokingId(null);
@@ -100,13 +98,21 @@ export function DevicesList() {
           <IconButton
             label={revokingId === d.id ? "Revoking…" : `Revoke ${d.name}`}
             onCard
-            onClick={() => handleRevoke(d)}
+            onClick={() => setAsking(d)}
             disabled={revokingId === d.id}
           >
             <Trash2 size={15} />
           </IconButton>
         </div>
       ))}
+      <ConfirmDialog
+        open={!!asking}
+        title={`Revoke ${asking?.name ?? "this device"}?`}
+        body="The companion app on that machine has to be paired again before it can route traffic."
+        confirmLabel="Revoke"
+        onConfirm={() => handleRevoke(asking)}
+        onClose={() => setAsking(null)}
+      />
     </Card>
   );
 }

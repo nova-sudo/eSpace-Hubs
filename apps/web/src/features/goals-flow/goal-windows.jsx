@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui";
-import { periodWords, windowCellTitle } from "@/features/goal-inputs";
+import { partlyWords, periodWords, windowCellTitle } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
 import { tierColor, windowTier } from "./flow-row-meta";
 
@@ -28,7 +28,7 @@ const CELL = {
 
 const shortLabel = (label) => String(label || "").replace(/^Week /, "W");
 
-export function GoalWindows({ goalId, cyc, fillable, openKeys, onPick }) {
+export function GoalWindows({ goalId, cyc, partly, fillable, openKeys, onPick }) {
   const [showEarlier, setShowEarlier] = useState(false);
   const all = cyc?.windows || [];
   if (all.length === 0) return null;
@@ -49,14 +49,15 @@ export function GoalWindows({ goalId, cyc, fillable, openKeys, onPick }) {
       >
         {cells.map(({ w, now }) => {
           const line = tierColor(windowTier(goalId, w.key));
+          const part = partly?.get(w.key);
           const open = openKeys.has(w.key);
           const props = {
-            title: windowCellTitle(w, w.state, now),
+            title: part ? `${w.label} · ${partlyWords(part)}${now ? " · now" : ""}` : windowCellTitle(w, w.state, now),
             className: cn(
               "relative flex items-center justify-center overflow-hidden font-extrabold tabular-nums",
               small ? "h-6 rounded-[6px] text-[11px]" : "h-11 rounded-[var(--radius-lg)] text-[12.5px]",
-              CELL[w.state] || CELL.future,
-              now ? "outline outline-2 outline-offset-2 outline-ink" : "",
+              part ? "bg-lemon text-lemon-ink" : CELL[w.state] || CELL.future,
+              now ? "outline outline-2 outline-offset-2 outline-ink" : open ? "opacity-100 ring-2 ring-inset ring-ink" : "",
             ),
           };
           const inner = (

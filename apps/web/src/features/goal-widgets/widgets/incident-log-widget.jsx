@@ -1,12 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { X } from "lucide-react";
-import { toast } from "sonner";
-import { Badge, Button, IconButton, Input, Label, Select } from "@/components/ui";
+import { Badge, Button, Checkbox, Field, Input, Label, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { WidgetShell } from "../widget-shell";
-import { useGoalInputs } from "@/features/goal-inputs";
+import { cadencePeriodWord, thisPeriod, useGoalInputs } from "@/features/goal-inputs";
+import {
+  RemoveButton,
+  SavedNote,
+  canRemoveEntries,
+  useDraftFlush,
+  useRemoval,
+  useSaveEntry,
+  useStoredDraft,
+} from "@/features/goal-editors";
 import { fullDate } from "@/lib/date";
 import {
   SEVERITY_LEVELS,
@@ -17,6 +24,22 @@ import {
   summarizeDefects,
   defectRatePct,
 } from "@/lib/defects";
+
+const EMPTY = Object.freeze({
+  severity: "P2",
+  downtime: "",
+  rca: "",
+  action: "",
+  preventiveClosed: false,
+  // The two instants that make "write-up within N hours" arithmetic instead of
+  // a judgement about whether prose exists. Both optional: a log that predates
+  // them stays valid, and a missing instant is reported as unmeasured rather
+  // than as a missed deadline.
+  resolvedAt: "",
+  writeUpAt: "",
+});
+/** What counts as typed: a severity on its own isn't something to lose. */
+const typedKey = (d) => [d.downtime, d.rca, d.action, d.resolvedAt, d.writeUpAt].join("|");
 
 /**
  * Incident / defect log — one entry per SLA-affecting event or escaped defect.
@@ -52,26 +75,16 @@ export function IncidentLogWidget({
   className,
   onRetry,
 }) {
-  const { entries, append, remove } = useGoalInputs(goal?.id);
-  // Remove by ENTRY (server id) — backfilled incidents share a timestamp, so
-  // a ts-keyed remove could delete the wrong one. Undo re-appends it.
-  const removeWithUndo = (e) => {
-    remove(e);
-    toast("Entry removed", {
-      action: { label: "Undo", onClick: () => append(e.value, e.note, e.ts) },
-    });
-  };
-  const [severity, setSeverity] = useState("P2");
-  const [downtime, setDowntime] = useState("");
-  const [rca, setRca] = useState("");
-  const [action, setAction] = useState("");
-  const [preventiveClosed, setPreventiveClosed] = useState(false);
-  // The two instants that make "write-up within N hours" arithmetic instead of
-  // a judgement about whether prose exists. Both optional: a log that predates
-  // them stays valid, and a missing instant is reported as unmeasured rather
-  // than as a missed deadline.
-  const [resolvedAt, setResolvedAt] = useState("");
-  const [writeUpAt, setWriteUpAt] = useState("");
+  const { entries } = useGoalInputs(goal?.id);
+  const { save, note, say, saving } = useSaveEntry(goal?.id);
+  const { listRef, fallbackRef, removeEntry } = useRemoval(goal?.id);
+  const { draft, setDraft, dirty, discard, settle } = useStoredDraft({
+    goalId: goal?.id,
+    initial: EMPTY,
+    keyOf: typedKey,
+  });
+  const { severity, downtime, rca, action, preventiveClosed, resolvedAt, writeUpAt } = draft;
+  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
 
   const target = spec.manual?.target;
   const period = target?.period || spec.manual?.cadence;
@@ -117,10 +130,14 @@ export function IncidentLogWidget({
       : Number.isFinite(minutesValue) && minutesValue >= 0;
 
   function logIncident() {
-    if (!minutesValid) return;
+    if (!minutesValid) {
+      say({ kind: "failed", text: "Add the minutes first." });
+      return { ok: false };
+    }
+    if (saving) return { ok: false };
     const trimmedRca = rca.trim();
     const trimmedAction = action.trim();
-    append({
+    const value = {
       severity,
       ...(Number.isFinite(minutesValue) && minutesValue >= 0
         ? { downtime: minutesValue }
@@ -132,14 +149,15 @@ export function IncidentLogWidget({
         : {}),
       ...(resolvedAt ? { resolvedAt: new Date(resolvedAt).toISOString() } : {}),
       ...(writeUpAt ? { writeUpAt: new Date(writeUpAt).toISOString() } : {}),
+    };
+    const saved = save(value, {
+      failed: "Not saved. What you typed is still here.",
+      onSaved: () => settle(draft, EMPTY),
     });
-    setDowntime("");
-    setRca("");
-    setAction("");
-    setPreventiveClosed(false);
-    setResolvedAt("");
-    setWriteUpAt("");
+    return { ok: true, saved };
   }
+
+  useDraftFlush({ dirty, flush: logIncident, focus: () => fallbackRef.current?.focus(), discard });
 
   const shellLabel = isCountMode
     ? `${capitalize(pluralUnit(unit))} · ${totals.count}`
@@ -176,7 +194,7 @@ export function IncidentLogWidget({
             key={`deliverables-${goal?.id}-${deliverables ?? ""}`}
             deliverables={deliverables}
             period={period}
-            onCommit={(n) => append({ deliverables: n })}
+            onCommit={(n) => void save({ deliverables: n })}
           />
         ) : null}
 
@@ -189,86 +207,90 @@ export function IncidentLogWidget({
 
         {totals.bySeverity.length > 0 ? <SeverityRow distribution={totals.bySeverity} /> : null}
 
-        {/* Input row. severity is a tight <select>; count mode adds the
-            documentation fields the tier criteria grade against. Same min-w-0
-            wrapping chain as the date-log widget so it never overflows. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Select size="sm" value={severity} onChange={(e) => setSeverity(e.target.value)} aria-label="Severity">
-            {SEVERITY_LEVELS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <Input
-            type="number"
-            min={0}
-            value={downtime}
-            onChange={(e) => setDowntime(e.target.value)}
-            placeholder={isCountMode ? "min (opt)" : "min"}
-            className="w-20 min-w-0"
-            aria-label={isCountMode ? "Duration (optional, minutes)" : "Downtime (minutes)"}
-          />
-          <Input
-            value={rca}
-            onChange={(e) => setRca(e.target.value)}
-            placeholder={isCountMode ? "root cause" : "post-mortem (optional)"}
-            className="min-w-0 flex-1"
-            aria-label={isCountMode ? "Root-cause analysis" : "Post-mortem link"}
-          />
+        {/* Named fields in a grid: in one wrapping row the text fields shrank
+            to nothing on a phone, and the placeholders were the only labels. */}
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Severity">
+            <Select
+              size="sm"
+              value={severity}
+              onChange={(e) => set({ severity: e.target.value })}
+              aria-label="Severity"
+              className="w-full"
+            >
+              {SEVERITY_LEVELS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={isCountMode ? "Minutes (optional)" : "Minutes down"}>
+            <Input
+              ref={fallbackRef}
+              type="number"
+              min={0}
+              value={downtime}
+              onChange={(e) => set({ downtime: e.target.value })}
+              className="h-9"
+            />
+          </Field>
+          <Field
+            label={isCountMode ? "Root cause" : "Post-mortem link (optional)"}
+            className={isCountMode ? "col-span-2 sm:col-span-1" : "col-span-2"}
+          >
+            <Input value={rca} onChange={(e) => set({ rca: e.target.value })} data-draft-registered="" className="h-9" />
+          </Field>
+          {isCountMode ? (
+            <Field label="Corrective or preventive action" className="col-span-2 sm:col-span-1">
+              <Input value={action} onChange={(e) => set({ action: e.target.value })} data-draft-registered="" className="h-9" />
+            </Field>
+          ) : null}
           {/* Only shown when the goal actually sets a write-up ceiling.
               Asking every incident log for two timestamps it will never use
               would be noise; a goal graded on promptness genuinely needs
               them, and without them that tier cannot be judged at all. */}
           {tracksWriteUp ? (
             <>
-              <Input
-                type="datetime-local"
-                value={resolvedAt}
-                onChange={(e) => setResolvedAt(e.target.value)}
-                className="w-[190px] min-w-0"
-                aria-label="Resolved at"
-                title="When service was restored"
-              />
-              <Input
-                type="datetime-local"
-                value={writeUpAt}
-                onChange={(e) => setWriteUpAt(e.target.value)}
-                className="w-[190px] min-w-0"
-                aria-label="Write-up published at"
-                title="When the post-incident write-up was published"
-              />
+              <Field label="Service restored at" className="col-span-2 sm:col-span-1">
+                <Input
+                  type="datetime-local"
+                  value={resolvedAt}
+                  onChange={(e) => set({ resolvedAt: e.target.value })}
+                  className="h-9"
+                />
+              </Field>
+              <Field label="Write-up published at" className="col-span-2 sm:col-span-1">
+                <Input
+                  type="datetime-local"
+                  value={writeUpAt}
+                  onChange={(e) => set({ writeUpAt: e.target.value })}
+                  className="h-9"
+                />
+              </Field>
             </>
           ) : null}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {isCountMode ? (
-            <>
-              <Input
-                value={action}
-                onChange={(e) => setAction(e.target.value)}
-                placeholder="corrective / preventive action"
-                className="min-w-0 flex-1"
-                aria-label="Corrective and preventive action"
+            <span className="flex items-center gap-2 text-[12.5px] text-fg">
+              <Checkbox
+                checked={preventiveClosed}
+                onChange={() => set({ preventiveClosed: !preventiveClosed })}
+                label="Preventive action is done"
               />
-              <button
-                type="button"
-                onClick={() => setPreventiveClosed((v) => !v)}
-                aria-pressed={preventiveClosed}
-                title="Mark the preventive action as closed (done) vs open"
-                className={cn(
-                  "shrink-0 rounded-[var(--radius-pill)] px-2.5 py-1 text-[11.5px] font-bold transition-colors",
-                  preventiveClosed ? "bg-mint text-mint-ink" : "bg-card-alt text-muted-fg",
-                )}
-              >
-                {preventiveClosed ? "Prev done" : "Prev open"}
-              </button>
-            </>
-          ) : null}
-          <Button size="sm" disabled={!minutesValid} className="shrink-0" onClick={logIncident}>
+              Preventive action is done
+            </span>
+          ) : (
+            <span />
+          )}
+          <Button size="sm" disabled={!minutesValid || saving} className="shrink-0" onClick={logIncident}>
             Log
           </Button>
         </div>
+        <SavedNote note={note} />
 
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1 text-[13px]">
+        <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1 text-[13px]">
           {allDefects
             .slice()
             .reverse()
@@ -277,7 +299,7 @@ export function IncidentLogWidget({
               const rcaText = v.rca || v.link || "";
               const rcaIsLink = /^https?:\/\//i.test(rcaText);
               return (
-                <li key={e.id || `${e.ts}-${i}`} className="group flex items-center gap-2 rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5">
+                <li key={e.id || `${e.ts}-${i}`} className="flex items-center gap-2 rounded-[var(--radius-md)] bg-card-alt px-2 py-1.5">
                   <span className="shrink-0 font-bold text-fg">{fullDate(e.ts)}</span>
                   <Badge tone={severityTone(v.severity)} className="shrink-0">
                     {v.severity || "—"}
@@ -303,15 +325,12 @@ export function IncidentLogWidget({
                   ) : (
                     <span className="flex-1" />
                   )}
-                  <IconButton
-                    label="Remove this entry"
-                    size="sm"
-                    onCard
-                    className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-                    onClick={() => removeWithUndo(e)}
-                  >
-                    <X size={12} />
-                  </IconButton>
+                  {canRemoveEntries(goal?.id) ? (
+                    <RemoveButton
+                      what={`the ${v.severity || ""} ${isCountMode ? singularUnit(unit) : "incident"} of ${fullDate(e.ts)}`}
+                      onClick={() => removeEntry(e, capitalize(isCountMode ? singularUnit(unit) : "incident"), i)}
+                    />
+                  ) : null}
                 </li>
               );
             })}
@@ -344,7 +363,7 @@ function DeliverablesField({ deliverables, period, onCommit }) {
 
   return (
     <label className="flex items-center gap-1.5 text-[12.5px] text-muted-fg">
-      <span>Deliverables{period ? ` this ${period}` : ""}</span>
+      <span>Deliverables {thisPeriod(cadencePeriodWord(period))}</span>
       <Input
         type="number"
         min={0}

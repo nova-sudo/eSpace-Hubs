@@ -2,8 +2,9 @@
 
 /**
  * "Trust this browser for 30 days" — shown under an authenticator-code
- * field (never for backup codes). Checked by default; the API sets the
- * `dh_trusted` cookie when it's on and the code is right.
+ * field (never for backup codes). The parent owns the default: off when
+ * two-factor is being set up. The API sets the `dh_trusted` cookie when it's
+ * on and the code is right.
  */
 
 import { Checkbox } from "@/components/ui";

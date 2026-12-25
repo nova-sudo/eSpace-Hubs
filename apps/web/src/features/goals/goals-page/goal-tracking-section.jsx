@@ -53,7 +53,7 @@ export function GoalTrackingSection() {
       id="sec-goal-tracking"
       number="02"
       title="Goal tracking"
-      subtitle="AI-classified · grouped by L1"
+      subtitle="Trackers set up by the analyst · grouped by objective"
       railLabel="goals-ai"
     >
       {/* Status / action toolbar — sits between the section header and
@@ -79,7 +79,7 @@ export function GoalTrackingSection() {
       ) : !hasSpecs ? (
         <EmptyState
           title="Analyze with AI"
-          body="Classify each of your goals into an auto- or manually-tracked widget. Takes a moment; each classification streams in live."
+          body="The analyst sets up a tracker for each goal, read from your tools or logged by hand. It takes a moment, and you see each one as it is ready."
           ctaLabel="Analyze my goals"
           onCta={() => requestOpen(ANALYST_MODES.ANALYSIS)}
         />
@@ -115,8 +115,8 @@ function Toolbar({
       <Label>
         {lastAnalyzedAt > 0
           ? `Last analyzed ${relativeTs(lastAnalyzedAt)}`
-          : "No classification yet"}
-        {unclassifiedCount > 0 ? ` · ${unclassifiedCount} unclassified` : ""}
+          : "Not analyzed yet"}
+        {unclassifiedCount > 0 ? ` · ${unclassifiedCount} without a tracker` : ""}
       </Label>
       <div className="flex items-center gap-2">
         {hasGoals && hasSpecs ? (

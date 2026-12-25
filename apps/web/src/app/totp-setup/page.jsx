@@ -19,6 +19,8 @@
 import { AuthGuard } from "@/features/auth";
 import { TotpSetupForm } from "@/features/auth";
 
+export const metadata = { title: "Two-step sign-in" };
+
 export const dynamic = "force-dynamic";
 
 export default function Page() {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   ChevronRight,
   Download,
   FlaskConical,
@@ -12,6 +13,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   Field,
   IconButton,
   Input,
@@ -29,6 +31,7 @@ import {
   loadTestGoals,
   removeL1,
   removeL2,
+  retryGoalsSave,
   updateL1,
   updateL2,
 } from "./goals-store";
@@ -41,7 +44,8 @@ import { ArchivedSharedGoals } from "@/features/assigned-goals";
  * L1 / L2 goal tree editor.
  *
  * Mirrors Zoho People's KRA module. A user has many L1 goals; each L1 has
- * N L2 sub-goals. The tree lives in localStorage — no backend, no auth.
+ * N L2 sub-goals. Edits save by themselves (goals-store.js); a new objective
+ * or goal is a draft until it has a title, and only then is it saved.
  *
  * We deliberately do NOT capture `status`/`progress` — the AI Analyst
  * classifies each goal and a widget derives progress from the
@@ -56,48 +60,65 @@ import { ArchivedSharedGoals } from "@/features/assigned-goals";
 // production toolbar next to real goals.
 const SHOW_TEST_GOALS = process.env.NODE_ENV !== "production";
 
-export function GoalsEditor() {
-  const { goals, total, weights, error } = useGoals();
+/** `nextStep` is what to do once there are goals, shown right under the count. */
+export function GoalsEditor({ nextStep = null }) {
+  const { total, weights, editing, fetched, error } = useGoals();
+  const { l1s, draftIds, saveState } = editing;
   const [importing, setImporting] = useState(false);
+  // { title, body, confirmLabel, run } of the question on screen, or null.
+  const [question, setQuestion] = useState(null);
+  // The objective or goal just added: its title takes the focus.
+  const [added, setAdded] = useState(null);
+  const headingRef = useRef(null);
+
+  function addObjective() {
+    setAdded(addL1());
+  }
 
   // Replace the entire tree with the curated test set. Always confirmed —
   // even on an empty tree it's a whole-tree write that's easy to misclick.
   function handleLoadTest() {
-    const hasData = goals.l1s.length > 0;
-    if (
-      !confirm(
-        hasData
-          ? "Replace your current goal tree with the test set?\n\n" +
-              "13 test L2s will be loaded — one per tracker kind plus a delegated " +
-              "and a setup-questions case. Your current tree is archived under Past cycles, " +
-              "but its trackers and readings won't carry over."
-          : "Load the test set? 13 test L2s will be added — one per tracker kind plus a delegated and a setup-questions case.",
-      )
-    ) {
-      return;
-    }
-    void loadTestGoals();
+    setQuestion({
+      title: total.l1s > 0 ? "Replace your goals with the test set?" : "Load the test goals?",
+      body:
+        total.l1s > 0
+          ? `Your ${count(total.l1s, "objective")} and ${count(total.l2s, "goal")} move to Past cycles. Their trackers and readings don't carry over.`
+          : "Adds 13 goals, one per kind of tracker plus a delegated one and one with setup questions.",
+      confirmLabel: total.l1s > 0 ? "Replace goals" : "Load goals",
+      run: () => void loadTestGoals(),
+    });
   }
 
   const weightTone =
     weights.total === 100 ? "mint" : weights.total > 100 ? "peach" : "neutral";
+  const empty = l1s.length === 0;
+  const status = { saveState, error, draftCount: draftIds.length };
+  const tools = { ask: setQuestion, added, onAdded: setAdded, status };
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h2 className="m-0 text-[18px] font-bold tracking-[-0.01em] text-fg">
-            {total.l1s} {total.l1s === 1 ? "objective" : "objectives"}, {total.l2s}{" "}
-            {total.l2s === 1 ? "goal" : "goals"}
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 text-[18px] font-bold tracking-[-0.01em] text-fg outline-none"
+          >
+            {count(total.l1s, "objective")}, {count(total.l2s, "goal")}
           </h2>
-          <Badge tone={weightTone}>
-            {weights.total}% weighted
-            {weights.remaining > 0 ? ` · ${weights.remaining}% left` : ""}
-          </Badge>
+          {empty ? null : (
+            <Badge tone={weightTone}>
+              {weights.total}% weighted
+              {weights.remaining > 0 ? ` · ${weights.remaining}% left` : ""}
+            </Badge>
+          )}
+          <span role="status" className="text-[12.5px] text-muted-fg">
+            <SaveNote {...status} />
+          </span>
         </div>
         <p className="m-0 max-w-xl text-[13px] leading-[1.5] text-muted-fg">
           An objective is a heading from your plan; the goals under it are what you&apos;re
-          measured on. The rubric and description decide how each one is tracked.
+          measured on. Changes save as you type.
         </p>
       </div>
 
@@ -105,65 +126,138 @@ export function GoalsEditor() {
         <Card
           tone="peach"
           radius="lg"
-          className="flex flex-wrap items-center gap-3"
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3"
         >
-          <span className="text-[13px] leading-[1.45] text-peach-ink">
-            Your last edit didn&apos;t save
+          <span className="min-w-[220px] flex-1 text-[13px] leading-[1.45] text-peach-ink">
             {error.code === "goals_conflict"
-              ? " — this tree was changed somewhere else and has been refreshed. Re-apply your edit."
-              : ` — ${error.message || "the server didn't respond"}. Re-apply your edit.`}
+              ? "Your last edit wasn't saved: these goals were changed somewhere else. You now see the latest version, so make your edit again."
+              : `${
+                  !fetched
+                    ? "Your goals couldn't be loaded"
+                    : saveState === "undone"
+                      ? "Your last change wasn't saved, so it was undone"
+                      : "Your last change wasn't saved"
+                }. ${error.message || "The server didn't respond."}`}
           </span>
+          {saveState === "failed" ? (
+            <Button size="sm" variant="soft" onClick={() => void retryGoalsSave()}>
+              Try again
+            </Button>
+          ) : null}
         </Card>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="soft" size="sm" onClick={addL1}>
-          <Plus size={14} /> Add objective
-        </Button>
-        <Button
-          variant={importing ? "ink" : "soft"}
-          size="sm"
-          onClick={() => setImporting((v) => !v)}
-        >
-          <Download size={14} />
-          {importing ? "Hide import" : "Import file (Zoho export)"}
-        </Button>
-        {SHOW_TEST_GOALS ? (
-          <div className="sm:ml-auto">
-            <Button variant="soft" size="sm" onClick={handleLoadTest}>
-              <FlaskConical size={14} /> Load test goals
+      {nextStep}
+
+      {empty && !fetched ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          {empty ? null : (
+            <Button variant="soft" size="sm" onClick={addObjective}>
+              <Plus size={14} /> Add objective
             </Button>
-          </div>
-        ) : null}
-      </div>
+          )}
+          {empty && !importing ? null : (
+            <Button
+              variant={importing ? "ink" : "soft"}
+              size="sm"
+              onClick={() => setImporting((v) => !v)}
+            >
+              <Download size={14} />
+              {importing ? "Hide import" : "Import file (Zoho export)"}
+            </Button>
+          )}
+          {SHOW_TEST_GOALS ? (
+            <div className="sm:ml-auto">
+              <Button variant="soft" size="sm" onClick={handleLoadTest}>
+                <FlaskConical size={14} /> Load test goals
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {importing ? <GoalsImport onClose={() => setImporting(false)} /> : null}
 
       <div className="flex flex-col gap-2.5">
-        {goals.l1s.map((l1) => (
-          <L1Card key={l1.id} l1={l1} l1s={goals.l1s} />
+        {l1s.map((l1) => (
+          <L1Card key={l1.id} l1={l1} l1s={l1s} draftIds={draftIds} tools={tools} />
         ))}
-        {goals.l1s.length === 0 ? <EmptyHint /> : null}
+        {empty && fetched && !importing ? (
+          <EmptyHint onAdd={addObjective} onImport={() => setImporting(true)} />
+        ) : null}
       </div>
 
       {/* Archived prior trees (F2 v1) — replace imports freeze the
           outgoing tree here instead of destroying it. */}
       <PastCycles />
       <ArchivedSharedGoals />
+
+      <ConfirmDialog
+        open={question !== null}
+        title={question?.title}
+        body={question?.body}
+        confirmLabel={question?.confirmLabel}
+        onClose={() => setQuestion(null)}
+        onConfirm={() => {
+          question.run();
+          setQuestion(null);
+          // The button that asked may be gone with what it removed.
+          headingRef.current?.focus({ preventScroll: true });
+        }}
+      />
     </div>
   );
 }
 
-function EmptyHint() {
+const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** Whether what is on screen is saved, in words. Shown on top and in the open objective. */
+function SaveNote({ saveState, error, draftCount }) {
+  if (saveState === "failed" || error) return <span className="font-semibold text-peach-text">Not saved</span>;
+  if (saveState === "saving") return "Saving…";
+  if (draftCount > 0) return "Untitled items aren't saved yet";
+  if (saveState === "saved") {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Check size={13} aria-hidden="true" /> Saved
+      </span>
+    );
+  }
+  return null;
+}
+
+const FIRST_STEPS = [
+  ["Add an objective", "A heading from your performance plan, such as “Quality”."],
+  ["Add the goals under it", "What you are measured on, with its target, due date and achievement levels."],
+  ["Set up trackers", "The analyst reads each goal and suggests how to track it. You approve every one."],
+];
+
+function EmptyHint({ onAdd, onImport }) {
   return (
-    <Card className="text-center">
-      <div className="text-[15px] font-bold text-fg">No goals yet</div>
-      <p className="mt-1 text-[13px] text-muted-fg">
-        Add an objective from your performance plan, then the goals under it.
-      </p>
-      <div className="mt-4 flex justify-center">
-        <Button size="sm" onClick={addL1}>
+    <Card padding={24}>
+      <div className="text-[15px] font-bold text-fg">Start with your performance plan</div>
+      <ol className="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">
+        {FIRST_STEPS.map(([title, body], i) => (
+          <li key={title} className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-card-alt text-[12px] font-bold tabular-nums"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 text-[13px] leading-[1.5]">
+              <span className="font-bold text-fg">{title}.</span> <span className="text-muted-fg">{body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button size="sm" onClick={onAdd}>
           <Plus size={14} /> Add objective
+        </Button>
+        <Button size="sm" variant="soft" onClick={onImport}>
+          <Download size={14} /> Import file (Zoho export)
         </Button>
       </div>
     </Card>
@@ -177,8 +271,9 @@ function EmptyHint() {
  * six rows; open it shows its own fields and the goals under it. A new
  * objective (no title yet) starts open.
  */
-function L1Card({ l1, l1s }) {
+function L1Card({ l1, l1s, draftIds, tools }) {
   const [open, setOpen] = useState(!l1.title);
+  const draft = draftIds.includes(l1.id);
   const l2Weight = l1.l2s.reduce((s, l2) => s + (Number(l2.weightage) || 0), 0);
   const goalCount = `${l1.l2s.length} ${l1.l2s.length === 1 ? "goal" : "goals"}`;
   const weightOff = goalWeightsOff(l1, l1s) !== null;
@@ -201,6 +296,7 @@ function L1Card({ l1, l1s }) {
               {l1.title || "New objective"}
             </span>
             <span className="flex shrink-0 flex-wrap items-center gap-2 text-[12.5px] text-muted-fg">
+              {draft ? <Badge tone="lemon">Not saved yet</Badge> : null}
               {goalCount} · {Number(l1.weightage) || 0}% weight
               {weightOff ? <Badge tone="lemon">Goal weights add up to {l2Weight}%</Badge> : null}
             </span>
@@ -211,23 +307,72 @@ function L1Card({ l1, l1s }) {
           size="sm"
           onCard
           onClick={() => {
-            if (confirm(`Remove "${l1.title || "untitled"}" and all the goals under it?`)) {
+            // Nothing written and never saved: nothing to ask about.
+            if (draft && l1.l2s.length === 0) {
               removeL1(l1.id);
+              return;
             }
+            tools.ask({
+              title: `Remove “${l1.title || "New objective"}”?`,
+              body: l1.l2s.length
+                ? `This also removes the ${count(l1.l2s.length, "goal")} under it: ${listTitles(l1.l2s)}. This can't be undone.`
+                : "It has no goals under it. This can't be undone.",
+              confirmLabel: "Remove objective",
+              run: () => removeL1(l1.id),
+            });
           }}
         >
           <Trash2 size={14} />
         </IconButton>
       </div>
-      {open ? <L1Form l1={l1} goalCount={goalCount} l2Weight={l2Weight} /> : null}
+      {open ? (
+        <L1Form l1={l1} draft={draft} draftIds={draftIds} goalCount={goalCount} l2Weight={l2Weight} tools={tools} />
+      ) : null}
     </Card>
   );
 }
 
-function L1Form({ l1, goalCount, l2Weight }) {
+/** "A", "B" and 3 more — the goals a removal takes with it. */
+function listTitles(l2s) {
+  const names = l2s.map((l2) => `“${l2.title || "Untitled goal"}”`);
+  if (names.length <= 3) return names.join(", ");
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+/** The title field of an objective or a goal. A new one takes the focus. */
+function TitleInput({ isNew, onFocused, ...props }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!isNew) return;
+    ref.current?.querySelector("input")?.focus();
+    onFocused();
+    // Once per added item.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew]);
+  return (
+    <span ref={ref} className="block">
+      <Input {...props} />
+    </span>
+  );
+}
+
+function L1Form({ l1, draft, draftIds, goalCount, l2Weight, tools }) {
   return (
     <div className="border-t border-line p-4 sm:p-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_160px]">
+      <Field
+        label="Objective title"
+        hint={draft ? "This objective is saved once it has a title." : undefined}
+      >
+        <TitleInput
+          isNew={tools.added === l1.id}
+          onFocused={() => tools.onAdded(null)}
+          value={l1.title}
+          onChange={(e) => updateL1(l1.id, { title: e.target.value })}
+          placeholder="Achieve 100% compliance with client-specific uptime SLAs…"
+        />
+      </Field>
+
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_160px]">
         <Field label="Code (optional)">
           <Input
             value={l1.code}
@@ -241,7 +386,7 @@ function L1Form({ l1, goalCount, l2Weight }) {
             onChange={(v) => updateL1(l1.id, { category: v })}
           />
         </Field>
-        <Field label="Weightage %">
+        <Field label="Weight %">
           <Input
             type="number"
             min={0}
@@ -254,17 +399,9 @@ function L1Form({ l1, goalCount, l2Weight }) {
         </Field>
       </div>
 
-      <Field label="Goal statement" className="mt-2">
-        <Input
-          value={l1.title}
-          onChange={(e) => updateL1(l1.id, { title: e.target.value })}
-          placeholder="Achieve 100% compliance with client-specific uptime SLAs…"
-        />
-      </Field>
-
       <Field
         label="Short description"
-        hint="One or two sentences — more context than the title, less detail than the rubric."
+        hint="One or two sentences of context."
         className="mt-2"
       >
         <Input
@@ -275,8 +412,8 @@ function L1Form({ l1, goalCount, l2Weight }) {
       </Field>
 
       <Field
-        label="Achievement rubric"
-        hint="Not Achieved / Achieved / Over Achieved / Role Model — one per line."
+        label="Achievement levels"
+        hint="What counts as Not achieved, Achieved, Over achieved and Role model. One per line."
         className="mt-2"
       >
         <textarea
@@ -289,17 +426,20 @@ function L1Form({ l1, goalCount, l2Weight }) {
       </Field>
 
       <div className="mt-4 rounded-[var(--radius-lg)] bg-card-alt p-2.5 sm:p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Label>
             {goalCount} · weights add up to {l2Weight}%
           </Label>
-          <Button variant="soft" size="sm" onClick={() => addL2(l1.id)}>
-            <Plus size={14} /> Add goal
-          </Button>
+          <span className="flex items-center gap-3 text-[12.5px] text-muted-fg">
+            <SaveNote {...tools.status} />
+            <Button variant="soft" size="sm" onClick={() => tools.onAdded(addL2(l1.id))}>
+              <Plus size={14} /> Add goal
+            </Button>
+          </span>
         </div>
         <div className="flex flex-col gap-2">
           {l1.l2s.map((l2) => (
-            <L2Card key={l2.id} l1Id={l1.id} l2={l2} />
+            <L2Card key={l2.id} l1Id={l1.id} l2={l2} draft={draftIds.includes(l2.id)} parentDraft={draft} tools={tools} />
           ))}
           {l1.l2s.length === 0 ? (
             <div className="py-2 text-[12px] text-muted-fg">
@@ -319,7 +459,7 @@ function L1Form({ l1, goalCount, l2Weight }) {
  * priority + due date) so long trees stay scannable. Click the chevron to
  * expand into the full form (description, rubric, start/due, category).
  */
-function L2Card({ l1Id, l2 }) {
+function L2Card({ l1Id, l2, draft, parentDraft, tools }) {
   // Expanded when the card is empty (freshly added) OR if the user toggles it.
   const isEmpty = !l2.title && !l2.rubric && !l2.description;
   const [expanded, setExpanded] = useState(isEmpty);
@@ -331,12 +471,19 @@ function L2Card({ l1Id, l2 }) {
         expanded={expanded}
         onToggle={() => setExpanded((v) => !v)}
         onRemove={() => {
-          if (confirm(`Remove "${l2.title || "untitled"}"?`)) {
+          if (isEmpty) {
             removeL2(l1Id, l2.id);
+            return;
           }
+          tools.ask({
+            title: `Remove “${l2.title || "Untitled goal"}”?`,
+            body: "The goal leaves your plan, your pages and your reviews. This can't be undone.",
+            confirmLabel: "Remove goal",
+            run: () => removeL2(l1Id, l2.id),
+          });
         }}
       />
-      {expanded ? <L2Form l1Id={l1Id} l2={l2} /> : null}
+      {expanded ? <L2Form l1Id={l1Id} l2={l2} draft={draft} parentDraft={parentDraft} tools={tools} /> : null}
     </Card>
   );
 }
@@ -416,11 +563,30 @@ function SummaryChips({ l2 }) {
   );
 }
 
-function L2Form({ l1Id, l2 }) {
+function L2Form({ l1Id, l2, draft, parentDraft, tools }) {
   const patch = (p) => updateL2(l1Id, l2.id, p);
   return (
     <div className="border-t border-line p-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_120px]">
+      <Field
+        label="Goal title"
+        hint={
+          parentDraft
+            ? "This goal is saved once its objective has a title."
+            : draft
+              ? "One line on what you're accountable for. The goal is saved once it has a title."
+              : "One line on what you're accountable for."
+        }
+      >
+        <TitleInput
+          isNew={tools.added === l2.id}
+          onFocused={() => tools.onAdded(null)}
+          value={l2.title}
+          onChange={(e) => patch({ title: e.target.value })}
+          placeholder="Reduce post-delivery defects to ≤10% per quarter"
+        />
+      </Field>
+
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_120px]">
         <Field label="Code (optional)">
           <Input
             value={l2.code}
@@ -434,7 +600,7 @@ function L2Form({ l1Id, l2 }) {
             onChange={(v) => patch({ category: v })}
           />
         </Field>
-        <Field label="Weightage %">
+        <Field label="Weight %">
           <Input
             type="number"
             min={0}
@@ -446,20 +612,8 @@ function L2Form({ l1Id, l2 }) {
       </div>
 
       <Field
-        label="Title"
-        hint="The one-line statement of what you're accountable for."
-        className="mt-2"
-      >
-        <Input
-          value={l2.title}
-          onChange={(e) => patch({ title: e.target.value })}
-          placeholder="Reduce post-delivery defects to ≤10% per quarter"
-        />
-      </Field>
-
-      <Field
         label="Description"
-        hint="Extra context that isn't the rubric — scope, stakeholders, what 'done' looks like in one paragraph."
+        hint="Scope, stakeholders and what done looks like. Helps the analyst pick the right tracker."
         className="mt-2"
       >
         <textarea
@@ -472,8 +626,8 @@ function L2Form({ l1Id, l2 }) {
       </Field>
 
       <Field
-        label="Rubric"
-        hint="Not achieved / Achieved / Over / Role-model — one per line."
+        label="Achievement levels"
+        hint="What counts as Not achieved, Achieved, Over achieved and Role model. One per line. They decide how the goal is tracked and graded."
         className="mt-2"
       >
         <textarea

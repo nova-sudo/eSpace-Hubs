@@ -127,6 +127,29 @@ test("a goal that can't be planned is named, with the reason", async () => {
   ]);
 });
 
+test("levels kept only as numbers can be planned, in words", async () => {
+  const ROUNDS = { widget: "REVIEW_ROUNDS", source: { provider: "combined", metric: "avg_rounds", window: "ytd" }, tiers: null,
+    tierScale: { unit: "rounds", direction: "lower", achieved: 2, overAchieved: 1.5, roleModel: null } };
+  const SHARE = { ...ROUNDS, tierScale: { unit: "%", direction: "higher", achieved: 80, overAchieved: 90, roleModel: 95 } };
+  const x = world({ specs: { a: ROUNDS, b: SHARE }, tiers: { b: "achieved" } });
+  const page = await x.service.read(x.who);
+  assert.deepEqual(page.unplannable, []);
+  assert.deepEqual(page.candidates.map((c) => c.targets), [
+    [{ tier: "achieved", criterion: "2 rounds or less" }, { tier: "over_achieved", criterion: "1.5 rounds or less" }],
+    [{ tier: "over_achieved", criterion: "90% or more" }, { tier: "role_model", criterion: "95% or more" }],
+  ]);
+  const draft = await x.service.draft(x.who, [{ goalId: "a", tier: "achieved" }]);
+  assert.equal(draft.goals[0]!.actions[0]!.title, "Reach: 2 rounds or less");
+});
+
+test("written levels win over the numbers, and a scorecard's numbers are not levels", async () => {
+  const scale = { unit: "sessions", direction: "higher", achieved: 5, overAchieved: 6, roleModel: 7 };
+  const x = world({ specs: { a: { ...COUNTER, tierScale: scale }, b: { widget: "SCORECARD", tierScale: scale } } });
+  const page = await x.service.read(x.who);
+  assert.equal(page.candidates[0]!.targets[0]!.criterion, "One a month");
+  assert.deepEqual(page.unplannable.map((g) => [g.goalId, g.reason]), [["b", "no_levels"]]);
+});
+
 test("a deleted goal leaves the plan", async () => {
   const x = world({ guided: { plan: savedPlan() } });
   x.w.l1s[0]!.l2s = [l2("b", "Reviews")];

@@ -240,7 +240,7 @@ export function registerLogWriteTools(
       {
         title: "Delete a logged entry",
         description:
-          "Delete one entry the user logged by mistake (ids from list_entries). It can't be undone. On a plan or a checklist each save holds the whole record, so deleting the newest brings back the one before it; to change one value use fill_period or update_checklist instead. To correct a reading, log the right one and delete the wrong one. Entries on a goal shared by a manager can't be deleted.",
+          "Delete one entry the user logged by mistake (ids from list_entries). It can't be undone. On a plan or a checklist each save holds the whole record, so deleting the newest brings back the one before it; to change one value use fill_period or update_checklist instead. To correct a reading, log the right one and delete the wrong one. Entries on a goal shared by a manager, or that came from GitHub, can't be deleted.",
         inputSchema: { goal_id: z.string().min(1).max(200), entry_id: z.string().min(1).max(64) },
         annotations: REMOVES,
       },
@@ -251,6 +251,9 @@ export function registerLogWriteTools(
           data.goalInputs(principal, goal_id, ALL_ENTRIES),
         ]);
         const entry = entries.find((e) => e.id === entry_id);
+        if (entry?.source === "github") {
+          throw new HttpError(409, "entry_from_github", "That entry came from a closed GitHub issue, so it can't be deleted here.");
+        }
         if (!entry || !(await deleteEntry(principal, goal_id, entry_id))) {
           throw new HttpError(404, "not_found", "No entry with that id on this goal. Use list_entries to find it.");
         }

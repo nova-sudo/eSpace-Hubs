@@ -8,8 +8,8 @@
  * `buildCycleWindows` with this goal's locks applied) and the capped tier
  * verdict (`readCappedGoalTier`, the same number the tier badge shows). The
  * board columns, the tile badges and the summary counts are all projections
- * of those two, so a goal can never read "behind" in one view and "on pace"
- * in another.
+ * of those two, so a goal can never read "behind" in one view and "up to
+ * date" in another.
  *
  * Reads the stores synchronously rather than through hooks, for the same
  * reason `flow-row-meta` does: the page has to rank, filter and count every
@@ -24,13 +24,20 @@ import {
   goalStatus,
   withLogged,
   objectiveProgress,
-  objectiveStatus,
   weightedProgress as weightedProgressCanonical,
   countStatuses,
+  isScorecard,
+  missingConnection,
+  objectiveBadge,
+  partlyFilledWindows,
+  scorecardParts,
+  scorecardStatus,
+  splitNotConnected,
+  withConnection,
 } from "@/features/goal-inputs";
 import { readLocks } from "@/features/goal-locks";
 import { isContextComplete } from "@/features/goal-context";
-import { readCappedGoalTier } from "@/features/goal-tiers";
+import { goalTarget, readCappedGoalTier, readGoalLiveReading } from "@/features/goal-tiers";
 import { SPEC_KIND_META, SPEC_VARIANTS } from "@/features/goal-specs";
 import { isGoalReady } from "@/features/goal-widgets";
 import { cadenceWindowsFor, tierColor } from "./flow-row-meta";
@@ -66,8 +73,16 @@ function lockedKeysFor(goalId) {
  * stores: the cadence windows with locks applied and the capped tier.
  * `snapReading` is the goal's latest snapshot reading, the number an
  * auto-tracked goal is graded on until its tile has published a live one.
+ *
+ * Beside the status, as separate facts: `target` (goal-tiers `goalTarget`: its
+ * number against its target, or null), `partly` (Map of the windows that are
+ * only partly filled) and `missing` (the tool it needs connected, or absent).
+ *
+ * @param {object} [facts]
+ * @param {Set<string>|null} [facts.connected]  `useConnectedProviders()`
+ * @param {string|null} [facts.dueDate]         the goal's due date
  */
-export function goalStatusFor(goalId, spec, snapReading = null) {
+export function goalStatusFor(goalId, spec, snapReading = null, { connected = null, dueDate = null } = {}) {
   if (!goalId || !spec) {
     return {
       ...goalStatus({ hasTracker: false }),
@@ -95,6 +110,24 @@ export function goalStatusFor(goalId, spec, snapReading = null) {
   const verdict = readCappedGoalTier(goalId, spec, entries, lockedKeysFor(goalId), snapReading);
   const tier = verdict?.tier || null;
 
+  const live = readGoalLiveReading(goalId);
+  const target = goalTarget({ spec, entries, live, snapshot: snapReading, dueDate });
+  const missing = missingConnection(spec, connected);
+
+  // A scorecard keeps nothing under its own id: its parts say where it stands.
+  if (isScorecard(spec)) {
+    const parts = scorecardParts(spec, goalId, { readEntries: readGoalEntries, lockedKeysFor });
+    const goal = scorecardStatus(parts, { tier });
+    return {
+      ...withConnection(goal, missing),
+      tier,
+      cyc: null,
+      target,
+      expected: goal.pct == null ? null : 100,
+      owed: goal.logged ? goal.logged.owed > 0 : false,
+    };
+  }
+
   // AUTO widgets read from the code hosts — there is nothing to log.
   const auto =
     SPEC_KIND_META[spec.widget]?.variant === SPEC_VARIANTS.AUTO && spec.kind !== SPEC_VARIANTS.HYBRID;
@@ -111,7 +144,15 @@ export function goalStatusFor(goalId, spec, snapReading = null) {
     { spec, entries },
   );
   const owed = goal.logged ? goal.logged.owed > 0 : false;
-  return { ...goal, tier, cyc, expected: goal.pct == null ? null : 100, owed };
+  return {
+    ...withConnection(goal, missing),
+    tier,
+    cyc,
+    target,
+    partly: cyc ? partlyFilledWindows(spec, entries, cyc) : null,
+    expected: goal.pct == null ? null : 100,
+    owed,
+  };
 }
 
 /** The dot color for a goal's tier on a plain surface — the tint's `-text`
@@ -130,8 +171,8 @@ export function objectiveRollup(statuses) {
   // null, not 0, when nothing under the objective is measurable — an
   // auto-tracked objective is not a failed one.
   const pct = objectiveProgress(list.map((s) => s.pct));
-  const worstKey = objectiveStatus(list.map((s) => s.status)) || GOAL_STATUS.UNCLASSIFIED;
-  return { pct, expected: pct == null ? null : 100, status: worstKey, ...STATUS_META[worstKey] };
+  const badge = objectiveBadge(list) || { status: GOAL_STATUS.UNCLASSIFIED, ...STATUS_META[GOAL_STATUS.UNCLASSIFIED] };
+  return { pct, expected: pct == null ? null : 100, ...badge };
 }
 
 /**
@@ -145,5 +186,5 @@ export function weightedProgress(rows) {
 
 /** `{ status, count, tone, label }` over every goal, worst first. */
 export function statusCounts(statuses) {
-  return countStatuses((statuses || []).map((s) => s.status));
+  return splitNotConnected(countStatuses((statuses || []).map((s) => s.status)), statuses);
 }

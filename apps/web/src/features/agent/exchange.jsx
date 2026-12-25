@@ -12,12 +12,12 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
-import { isCard, shownParts } from "./conversation";
+import { isCard, saidParts, shownParts } from "./conversation";
 import { Approval } from "./approval";
 import { Part, TurnStatus } from "./turn";
 
 function Said({ turn }) {
-  const words = turn.parts.filter((p) => p.kind === "text" && p.text);
+  const words = saidParts(turn.parts);
   return (
     <>
       <h2 className="whitespace-pre-wrap text-[12.5px] font-semibold leading-[1.5] text-muted-fg [overflow-wrap:anywhere]">

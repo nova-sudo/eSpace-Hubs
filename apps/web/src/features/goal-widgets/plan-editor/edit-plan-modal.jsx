@@ -25,7 +25,7 @@
  * wrapped pills.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -36,11 +36,14 @@ import { Button, IconButton, Label, useFocusTrap } from "@/components/ui";
 import { PlanEditor } from "./plan-editor";
 import { isStructuralChange, resolvePlanBounds, stampBounds } from "./plan-model";
 import { AUTO_APPROVED_COPY, approvalOutcome } from "../approval-outcome";
+import { useConfirm } from "../use-confirm";
+import { useDialogEscape } from "../escape-stack";
 
 export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const trapRef = useFocusTrap(open && !!draft);
   const { entries } = useGoalInputs(spec?.goalId);
 
@@ -60,27 +63,21 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
     () => open && draft != null && JSON.stringify(draft) !== JSON.stringify(spec?.composed || null),
     [open, draft, spec?.composed],
   );
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const requestClose = useCallback(() => {
+  const requestClose = async () => {
+    if (saving) return;
     if (
-      dirtyRef.current &&
-      typeof window !== "undefined" &&
-      !window.confirm("Discard your changes to this plan?")
+      dirty &&
+      !(await confirm({
+        title: "Discard your changes to this plan?",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+      }))
     ) {
       return;
     }
     onClose?.();
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape") requestClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, requestClose]);
+  };
+  useDialogEscape(open && !!draft, requestClose);
 
   const goalTitle = useMemo(() => goal?.title || spec?.title || "this goal", [goal?.title, spec?.title]);
   const structural = useMemo(
@@ -95,6 +92,7 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
   async function handleSave() {
     if (saving) return;
     setSaving(true);
+    setError(null);
     const composed = finalBlock(draft, goal);
     const wasApproved = !!spec?.approval;
     const resubmit = wasApproved && structural;
@@ -107,6 +105,13 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
     if (!result.ok) {
       setSaving(false);
       setError(`Couldn't save the plan: ${(result.errors || []).join(", ") || "invalid spec"}`);
+      return;
+    }
+    // The approval request needs the stored plan, and "Plan updated" needs to
+    // be true.
+    if (!(await result.persisted)) {
+      setSaving(false);
+      setError("Couldn't save the plan to the server. Your changes are still here, try again in a moment.");
       return;
     }
     if (resubmit) {
@@ -138,7 +143,7 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose();
       }}
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-scrim p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim p-4"
     >
       <div
         ref={trapRef}
@@ -164,7 +169,7 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
           <div className="min-w-0 text-[12.5px] leading-[1.5]">
             {error ? (
-              <span className="text-peach-text">{error}</span>
+              <span role="alert" className="text-peach-text">{error}</span>
             ) : structural && entryCount > 0 ? (
               <span className="text-lemon-text">
                 Changing the cadence, start or length re-keys the windows. {entryCount} logged{" "}
@@ -184,6 +189,7 @@ export function EditPlanModal({ open, onClose, spec, goal, onSaved }) {
           </div>
         </div>
       </div>
+      {confirmDialog}
     </div>,
     document.body,
   );

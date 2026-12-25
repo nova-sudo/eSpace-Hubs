@@ -11,7 +11,10 @@ import {
   buildCycleWindows,
   composedCycleBounds,
   isReplacedPlanEntry,
+  isScorecard,
   isSingleRecordWidget,
+  scorecardPartId,
+  scorecardParts,
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
 import type { GoalFile, RawEntry } from "./data.js";
@@ -80,20 +83,29 @@ function plain(v: unknown): string | null {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : null;
   if (Array.isArray(v)) return clip(v.map(plain).filter(Boolean).join(", "));
-  return clip(v);
+  const s = clip(v);
+  return s && dated(s);
+}
+
+const LONG_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const INSTANT = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/** A saved day or moment as "24 Dec 2026"; any other text as it is. */
+export function dated(s: string): string {
+  const t = INSTANT.test(s) ? Date.parse(s) : NaN;
+  return Number.isNaN(t) ? s : LONG_DAY.format(t);
 }
 
 /** One saved value as words. */
 function inWords(widget: string, value: unknown): string {
   const o = asObj(value);
-  // A date log's value is the day itself.
-  if (widget === "DATE_LOG" && typeof value === "string") return value.slice(0, 10);
   if (!o) return (widget === "SCALE" && typeof value === "number" ? `${value} of 5` : plain(value)) ?? "Entry";
   if ("baseline" in o || "current" in o) return `From ${plain(o.baseline) ?? "?"} to ${plain(o.current) ?? "?"}`;
   if (typeof o.deliverables === "number") return `${o.deliverables} ${o.deliverables === 1 ? "deliverable" : "deliverables"}`;
   if (typeof o.severity === "string") {
     const down = typeof o.downtime === "number" ? `, ${o.downtime} min down` : "";
-    return [`${o.severity}${down}`, plain(o.rca) && `Cause: ${plain(o.rca)}`, plain(o.action) && `Action: ${plain(o.action)}`]
+    const when = (v: unknown, what: string) => plain(v) && `${what} ${plain(v)}`;
+    return [`${o.severity}${down}`, when(o.resolvedAt, "Resolved"), when(o.writeUpAt, "Written up"), plain(o.rca) && `Cause: ${plain(o.rca)}`, plain(o.action) && `Action: ${plain(o.action)}`]
       .filter(Boolean).join(". ");
   }
   const values = asObj(o.values) ?? o;
@@ -109,7 +121,7 @@ export function entryInWords(spec: Obj | null, e: RawEntry): string {
   const widget = typeof spec?.widget === "string" ? spec.widget : "";
   const list = checklistOf(e);
   const { date, text, note } = itemOf(widget, e);
-  const said = list ? list.map((i) => `${i.text}${i.done ? " (done)" : ""}`).join(", ") : text;
+  const said = list ? list.map((i) => `${i.text}${i.done ? " (done)" : ""}`).join(", ") : widget === "DATE_LOG" && typeof e.value === "string" ? e.value.slice(0, 10) : text;
   const key = asObj(e.value)?.periodKey;
   const when = widget === "DATE_LOG" ? "" : `${date}: `;
   return `${when}${typeof key === "string" ? `${key}, ` : ""}${said}${note ? ` (${note})` : ""}`;
@@ -192,7 +204,20 @@ function allSubmissions(spec: Obj | null, entries: RawEntry[], now: number, file
 
 /** `entries` newest save first. `files` are the ones attached on the website. */
 export function submissionsOf(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[] = []): Submissions {
-  return withinSize(allSubmissions(spec, entries, now, files).list.map((s) => ({ ...s, summary: summaryOf(s) })));
+  const list = isScorecard(spec) ? fromScorecard(spec!, entries, now) : allSubmissions(spec, entries, now, files).list;
+  return withinSize(list.map((s) => ({ ...s, summary: summaryOf(s) })));
+}
+
+/** A scorecard's parts are trackers of their own: each one's periods, titled with the part's name. */
+function fromScorecard(spec: Obj, entries: RawEntry[], now: number): Submission[] {
+  const components = ((spec.scorecard as Obj | undefined)?.components ?? []) as Obj[];
+  return scorecardParts(spec, "", { readEntries: () => [], now })
+    .flatMap(({ label }, i) => {
+      const suffix = scorecardPartId("", i);
+      const own = entries.filter((e) => e.goalId?.endsWith(suffix));
+      return allSubmissions({ ...spec, ...components[i] }, own, now, []).list.map((s) => ({ ...s, key: `${suffix}::${s.key}`, title: label }));
+    })
+    .sort((a, b) => b.start.localeCompare(a.start));
 }
 
 function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]): Submission[] {
@@ -219,7 +244,7 @@ function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]
 }
 
 /** The tracker's own periods, or null when it has none. */
-function readingWindows(spec: Obj, cadence: string | null, entries: RawEntry[], now: number) {
+export function readingWindows(spec: Obj, cadence: string | null, entries: RawEntry[], now: number) {
   const cycle = cadence
     ? (buildCycleWindows({ entries, cadence, now, ...composedCycleBounds(spec) }) as {
         mode?: string; windows?: Array<{ key: string; label: string; start: number; end: number; state: string }>;
@@ -258,7 +283,8 @@ function withinSize(all: Submission[]): Submissions {
 export interface LoggedSeries {
   /** What a point counts, in words. */
   measure: string;
-  points: Array<{ label: string; value: number }>;
+  /** Null where nothing was saved. */
+  points: Array<{ label: string; value: number | null }>;
 }
 
 /** More than this can't be read as a chart; the newest stay. */
@@ -282,10 +308,10 @@ function measureOf(widget: string, list: Submission[]): string {
   return widget === "COMPOSED" ? "Answers and files handed in" : "Entries logged";
 }
 
-const monthOf = (day: string) => day.slice(0, 7);
-const monthName = (month: string) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+export const monthOf = (day: string) => day.slice(0, 7);
+export const monthName = (month: string) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
-function monthsBetween(first: string, last: string): string[] {
+export function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];
   for (const d = new Date(`${first}-01T00:00:00Z`); monthOf(d.toISOString()) <= last; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(monthOf(d.toISOString()));
   return months;
@@ -293,10 +319,12 @@ function monthsBetween(first: string, last: string): string[] {
 
 /**
  * What was logged for a goal as a chart: a point per period that has begun,
- * 0 where nothing was saved. A tracker without periods is counted by month.
+ * with a gap where nothing was saved. A tracker without periods is counted by month.
  * Null when nothing was logged. `entries` newest save first.
  */
 export function loggedSeries(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[] = []): LoggedSeries | null {
+  // Its parts count different things.
+  if (isScorecard(spec)) return null;
   const { widget, list, cadence, live } = allSubmissions(spec, entries, now, files);
   if (!spec || list.length === 0) return null;
   const measure = measureOf(widget, list);
@@ -306,12 +334,12 @@ export function loggedSeries(spec: Obj | null, entries: RawEntry[], now: number,
     const amounts = new Map(list.map((s) => [s.key, amountOf(widget, s)]));
     const points = windows
       .filter((w) => w.start <= today && (w.state !== "before" || amounts.has(w.key)))
-      .map((w) => ({ label: w.label, value: amounts.get(w.key) ?? 0 }));
+      .map((w) => ({ label: w.label, value: amounts.get(w.key) ?? null }));
     return { measure, points: points.slice(-MAX_POINTS) };
   }
   const byMonth = new Map<string, number>();
   for (const s of list) byMonth.set(monthOf(s.start), (byMonth.get(monthOf(s.start)) ?? 0) + Math.max(1, s.items.length));
   const months = [...byMonth.keys()].sort();
-  const points = monthsBetween(months[0]!, months.at(-1)!).map((m) => ({ label: monthName(m), value: byMonth.get(m) ?? 0 }));
+  const points = monthsBetween(months[0]!, months.at(-1)!).map((m) => ({ label: monthName(m), value: byMonth.get(m) ?? null }));
   return { measure: "Entries logged", points: points.slice(-MAX_POINTS) };
 }

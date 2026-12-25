@@ -112,7 +112,7 @@
           "lastEntryAt": "2026-12-21T10:00:00Z",
           "weakestGoal": {
             "status": "on-pace",
-            "label": "On pace",
+            "label": "Up to date",
             "tone": "mint",
             "reason": null,
             "goalTitle": "Raise test coverage"
@@ -211,7 +211,7 @@
                 "code": "",
                 "title": "Automate the release checklist",
                 "status": "on-pace",
-                "statusLabel": "on-pace",
+                "statusLabel": "Up to date",
                 "tone": "mint",
                 "reason": null,
                 "logged": {

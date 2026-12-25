@@ -8,7 +8,8 @@
  * archive lazily fetches its full tree.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import useSWR from "swr";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge, Button, Card, Label } from "@/components/ui";
 import { apiGet } from "@/lib/api-client";
@@ -52,42 +53,23 @@ function TierChip({ row }) {
   );
 }
 
+export const PAST_CYCLES_KEY = "/goals/cycles";
+
+async function fetchCycles() {
+  const r = await apiGet(PAST_CYCLES_KEY);
+  if (!r.ok) throw new Error(r.error?.message || "the server didn't respond");
+  return Array.isArray(r.data?.cycles) ? r.data.cycles : [];
+}
+
 export function PastCycles() {
-  const [cycles, setCycles] = useState(null); // null = loading
-  const [listError, setListError] = useState(null);
+  const { data, error, mutate } = useSWR(PAST_CYCLES_KEY, fetchCycles, { revalidateOnFocus: false });
   const [openId, setOpenId] = useState(null);
   const [trees, setTrees] = useState({}); // id -> {l1s} | "loading" | "error"
   const [reports, setReports] = useState({}); // id -> {goalId: row} | null
 
-  // A failed list used to be treated as "nothing archived" and the section
-  // vanished — indistinguishable from an empty history. Keep the error.
-  const loadList = useCallback(async () => {
-    setListError(null);
-    const r = await apiGet("/goals/cycles");
-    if (r.ok) {
-      setCycles(Array.isArray(r.data?.cycles) ? r.data.cycles : []);
-    } else {
-      setCycles([]);
-      setListError(r.error?.message || "the server didn't respond");
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const r = await apiGet("/goals/cycles");
-      if (cancelled) return;
-      if (r.ok) {
-        setCycles(Array.isArray(r.data?.cycles) ? r.data.cycles : []);
-      } else {
-        setCycles([]);
-        setListError(r.error?.message || "the server didn't respond");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // A failed list is not an empty history: keep the error and say so.
+  const listError = data ? null : error?.message;
+  const cycles = data ?? (error ? [] : null);
 
   async function loadTree(id) {
     setTrees((t) => ({ ...t, [id]: "loading" }));
@@ -118,13 +100,12 @@ export function PastCycles() {
     <section className="mt-8">
       <Label>Past cycles</Label>
       <p className="mt-1 text-[12.5px] leading-[1.5] text-muted-fg">
-        Trees archived by replace imports — read-only, so last cycle&apos;s
-        goals stay inspectable after a new import.
+        Goals you replaced with an import. You can read them here, not change them.
       </p>
       {listError ? (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] bg-peach px-3 py-2 text-[12.5px] text-peach-ink">
-          <span>Couldn&apos;t load past cycles — {listError}.</span>
-          <Button size="sm" variant="soft" onClick={() => void loadList()}>
+          <span>Couldn&apos;t load past cycles: {listError}</span>
+          <Button size="sm" variant="soft" onClick={() => void mutate()}>
             Retry
           </Button>
         </div>
@@ -152,7 +133,7 @@ export function PastCycles() {
                   {c.label}
                 </span>
                 <Badge tone="neutral">
-                  {c.l1Count} L1 · {c.l2Count} L2
+                  {c.l1Count} {c.l1Count === 1 ? "objective" : "objectives"}, {c.l2Count} {c.l2Count === 1 ? "goal" : "goals"}
                 </Badge>
                 <span className="shrink-0 text-[11.5px] text-muted-fg">
                   {fmtWhen(c.archivedAt)}
@@ -179,7 +160,7 @@ export function PastCycles() {
                                 {l1.code}
                               </span>
                             ) : null}
-                            {l1.title || "(untitled L1)"}
+                            {l1.title || "Untitled objective"}
                             <TierChip row={report[l1.id]} />
                             {l1.weightage > 0 ? (
                               <span className="text-[11px] text-muted-fg">{l1.weightage}%</span>
@@ -192,7 +173,7 @@ export function PastCycles() {
                                   {l2.code ? (
                                     <span className="mr-1.5 font-mono text-[11px]">{l2.code}</span>
                                   ) : null}
-                                  {l2.title || "(untitled L2)"}
+                                  {l2.title || "Untitled goal"}
                                   <TierChip row={report[l2.id]} />
                                 </li>
                               ))}

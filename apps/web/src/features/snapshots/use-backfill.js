@@ -77,6 +77,7 @@ const EVENTS_HORIZON_DAYS = 90;
  *   isRunning:  boolean,
  *   progress:   { done: number, total: number } | null,
  *   missingWeeks: number,   // completed weeks with NO snapshot yet
+ *   savedWeeks:   number,   // completed weeks this year that have one
  *   totalWeeks:   number,   // completed weeks since Jan 1 (refresh target)
  * }}
  */
@@ -128,6 +129,12 @@ export function useBackfill() {
     ).length;
   }, [snapshots, isRunning, trackingFloor]);
 
+  const savedWeeks = useMemo(() => {
+    if (typeof window === "undefined") return 0;
+    const existing = new Set((snapshots || []).map((s) => s.week));
+    return enumerateCompletedWeeks().filter((r) => existing.has(r.weekLabel)).length;
+  }, [snapshots]);
+
   // Total completed weeks since Jan 1 — the refresh target count. A run
   // recomputes all of these, not just the missing ones.
   const totalWeeks = useMemo(() => {
@@ -149,7 +156,7 @@ export function useBackfill() {
     // A failed PR feed would synthesise every week as "0 merged" — refuse.
     if (!settled || (error && !mrs)) {
       setIsRunning(false);
-      toast.error("Couldn't load your PR history for the backfill — try again in a moment.");
+      toast.error("Couldn't load your pull request history. Try again in a moment.");
       return;
     }
 
@@ -186,7 +193,7 @@ export function useBackfill() {
     setProgress(null);
     if (ranges.length > 0 && !cancelledRef.current) {
       toast.success(
-        `Refreshed ${ranges.length} week${ranges.length === 1 ? "" : "s"} of history`,
+        `Rebuilt ${ranges.length} week${ranges.length === 1 ? "" : "s"}`,
       );
     }
   }, [goals, specs, waitForFeeds, allInputs, isRunning]);
@@ -201,7 +208,7 @@ export function useBackfill() {
   // Between "Backfill" and the first synthesised week the run is waiting on
   // the provider feeds it just armed.
   const preparing = isRunning && !progress;
-  return { run, isRunning, preparing, progress, missingWeeks, totalWeeks };
+  return { run, isRunning, preparing, progress, missingWeeks, savedWeeks, totalWeeks };
 }
 
 /* ─────────────── helpers ─────────────── */

@@ -11,6 +11,8 @@ import { Suspense } from "react";
 import { SignInGate } from "@/features/auth";
 import { McpConsentForm } from "@/features/ai-assistants";
 
+export const metadata = { title: "Connect an AI assistant" };
+
 export const dynamic = "force-dynamic";
 
 export default function McpConsentPage() {

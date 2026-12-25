@@ -1,19 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { Button, Card, Label } from "@/components/ui";
+import { Badge, Button, Card, Label } from "@/components/ui";
 import { weekName } from "./compare-weeks";
+import { dropNoteDraft, getNoteDrafts, setNoteDraft, subscribeNoteDrafts } from "./note-drafts";
 import { updateSnapshotNote } from "./snapshots-store";
 
 /**
  * The week's note — read view plus an inline editor wired to
- * `updateSnapshotNote`. Keyed by week from the parent so switching
- * weeks discards an unsaved draft rather than carrying it across.
+ * `updateSnapshotNote`. The text being written lives in note-drafts.js,
+ * by week: choosing another week keeps it, and Cancel drops it.
  */
 export function WeekNote({ snapshot, withYear = false }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(snapshot.note || "");
+  const draft = useSyncExternalStore(subscribeNoteDrafts, getNoteDrafts, getNoteDrafts)[snapshot.week];
+  const editing = draft !== undefined;
+  const changed = editing && draft.trim() !== (snapshot.note || "").trim();
+  // Focus follows a press on Add or Edit, not a draft that was already open.
+  const [opened, setOpened] = useState(false);
   const [saving, setSaving] = useState(false);
   const name = weekName(snapshot.week, withYear);
 
@@ -29,7 +33,7 @@ export function WeekNote({ snapshot, withYear = false }) {
       );
       return;
     }
-    setEditing(false);
+    dropNoteDraft(snapshot.week);
     toast.success("Note saved.");
   }
 
@@ -44,31 +48,33 @@ export function WeekNote({ snapshot, withYear = false }) {
             className="px-4"
             aria-label={`${snapshot.note ? "Edit" : "Add"} note for ${name.toLowerCase()}`}
             onClick={() => {
-              setDraft(snapshot.note || "");
-              setEditing(true);
+              setOpened(true);
+              setNoteDraft(snapshot.week, snapshot.note || "");
             }}
           >
             {snapshot.note ? "Edit note" : "Add note"}
           </Button>
+        ) : changed ? (
+          <Badge tone="lemon">Not saved yet</Badge>
         ) : null}
       </div>
       {editing ? (
         <div className="mt-2 flex flex-col gap-2">
           <textarea
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setNoteDraft(snapshot.week, e.target.value)}
             rows={3}
             maxLength={8000}
-            autoFocus
+            autoFocus={opened}
             aria-label={`Note for ${name.toLowerCase()}`}
-            placeholder="What made this week what it was — a shipped feature, an incident, a week off…"
+            placeholder="What made this week what it was: a shipped feature, an incident, a week off…"
             className="w-full resize-y rounded-[var(--radius-lg)] border border-field-line bg-card p-3 text-[14px] leading-[1.5] text-fg outline-none placeholder:text-dim-fg focus:ring-2 focus:ring-ink"
           />
           <div className="flex gap-2">
             <Button size="lg" onClick={() => void save()} disabled={saving}>
               {saving ? "Saving…" : "Save note"}
             </Button>
-            <Button size="lg" variant="soft" onClick={() => setEditing(false)} disabled={saving}>
+            <Button size="lg" variant="soft" onClick={() => dropNoteDraft(snapshot.week)} disabled={saving}>
               Cancel
             </Button>
           </div>

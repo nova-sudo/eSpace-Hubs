@@ -17,5 +17,16 @@ async function fetchPacket(path) {
 /** One stored review packet — owner, their manager or an admin may read it. */
 export function useReviewPacket(id) {
   const { data, error, isLoading, mutate } = useSWR(id ? `/review-packets/${encodeURIComponent(id)}` : null, fetchPacket);
-  return { loading: Boolean(id) && isLoading, packet: data?.packet ?? null, error: error ?? null, refresh: () => mutate() };
+  return {
+    loading: Boolean(id) && isLoading,
+    packet: data?.packet ?? null,
+    /** "owner" | "manager" | "admin" */
+    access: data?.access ?? null,
+    /** The person's packets, newest first: `{ id, submittedAt, goalCount }`. */
+    versions: data?.versions ?? [],
+    /** The packet before this one, with its goal rows. */
+    previous: data?.previous ?? null,
+    error: error ?? null,
+    refresh: () => mutate(),
+  };
 }

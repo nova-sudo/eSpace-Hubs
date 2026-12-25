@@ -319,7 +319,7 @@
               "startDate": "2026-04-21",
               "dueDate": "2026-12-31",
               "status": "on-pace",
-              "statusLabel": "On pace",
+              "statusLabel": "Up to date",
               "tier": {
                 "tier": "achieved",
                 "source": "ai",

@@ -10,51 +10,41 @@
  * this objective" in the layout itself, and it holds the whole tree on one
  * screen — which is why the board no longer hides behind a disclosure.
  *
- * A row opens the same <GoalWidgetModal> the focus hero opens, so filling a
- * goal from the board never leaves the page. One modal for the whole block,
- * keyed by the selected card.
+ * A row opens the goal's own page, the same place its card on the map leads.
  */
 
-import { useState } from "react";
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Badge, Card, FillStrip, Label, PacedBar } from "@/components/ui";
 import { SPEC_KIND_META, SPEC_VARIANTS, specCadence } from "@/features/goal-specs";
 import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
-import { GOAL_READINESS, GoalWidgetModal, readinessShortLabel } from "@/features/goal-widgets";
+import { GOAL_READINESS, readinessShortLabel } from "@/features/goal-widgets";
 import { cn } from "@/lib/cn";
 import { ASSIGNED_GROUP_LABEL, AssignedBadge } from "@/features/assigned-goals";
 import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
 import { AutoGoalValue } from "./auto-value";
 import { cadenceCells, objectiveProgressPercent, worstChildStatus } from "./progress";
-import { GOAL_STATUS } from "@/features/goal-inputs";
+import { GOAL_STATUS, goalPath, isNotConnected } from "@/features/goal-inputs";
+import { useHubLink } from "@/features/hubs";
+
+/** Only a target that is missed or slipping gets a color; the words say the rest. */
+const TARGET_TEXT = { peach: "text-peach-text", lemon: "text-lemon-text" };
 
 function capitalize(s) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 export function ObjectiveBands({ groups }) {
-  // One modal for the block — a row sets the card it should show.
-  const [active, setActive] = useState(null);
-
   return (
-    <>
-      <div className="flex flex-col gap-2.5">
-        {(groups || []).map((group) => (
-          <Band key={group.l1.id} group={group} onOpen={setActive} />
-        ))}
-      </div>
-
-      <GoalWidgetModal
-        open={!!active}
-        onClose={() => setActive(null)}
-        spec={active?.spec}
-        goal={active?.goal}
-      />
-    </>
+    <div className="flex flex-col gap-2.5">
+      {(groups || []).map((group) => (
+        <Band key={group.l1.id} group={group} />
+      ))}
+    </div>
   );
 }
 
-function Band({ group, onOpen }) {
+function Band({ group }) {
   const percent = objectiveProgressPercent(group.cards);
   const worst = worstChildStatus(group.cards);
   // Goals a manager assigned you sit under a synthetic objective the server
@@ -72,7 +62,10 @@ function Band({ group, onOpen }) {
           {title}
         </h3>
         {assigned ? <AssignedBadge names={group.cards.map((c) => c.goal?.assigned?.byName)} /> : null}
-        {worst ? <Badge tone={worst.tone}>{worst.label}</Badge> : null}
+        <span className="flex shrink-0 flex-wrap justify-end gap-1.5 empty:hidden">
+          {worst ? <Badge tone={worst.tone}>{worst.label}</Badge> : null}
+          {worst?.offTarget > 0 ? <Badge tone="lemon">{worst.offTarget} off target</Badge> : null}
+        </span>
         {/* Nothing due by hand (all auto-tracked, or not started): no bar, an
             empty one would read as 0% done. */}
         {percent == null ? null : (
@@ -91,34 +84,41 @@ function Band({ group, onOpen }) {
       </div>
 
       {group.cards.map((card) => (
-        <GoalRow key={card.goal.id} card={card} onOpen={onOpen} />
+        <GoalRow key={card.goal.id} card={card} />
       ))}
     </Card>
   );
 }
 
-function GoalRow({ card, onOpen }) {
-  const { goal, spec, health, tier } = card;
+function GoalRow({ card }) {
+  const link = useHubLink();
+  const { goal, spec, health, status } = card;
   const kindLabel = SPEC_KIND_META[spec?.widget]?.label ?? "Goal";
   const cadence = specCadence(spec);
   const kind = cadence && cadence !== "milestone" ? `${kindLabel} · ${capitalize(cadence)}` : kindLabel;
   const cells = cadenceCells(health?.fill);
 
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(card)}
+    <Link
+      href={link(goalPath(goal.id))}
       className="flex w-full items-center gap-3 border-t border-line px-4 py-3 text-left transition-colors hover:bg-card-alt sm:gap-3.5 sm:px-5"
     >
       <Label className="hidden w-[176px] shrink-0 truncate lg:block" title={kind}>
         {kind}
       </Label>
 
-      <span
-        className="line-clamp-2 min-w-0 flex-1 text-[14px] font-bold leading-[1.35] text-fg sm:block sm:truncate"
-        title={goal?.title}
-      >
-        {goal?.title || spec?.title || "Untitled goal"}
+      <span className="min-w-0 flex-1">
+        <span
+          className="line-clamp-2 text-[14px] font-bold leading-[1.35] text-fg sm:block sm:truncate"
+          title={goal?.title}
+        >
+          {goal?.title || spec?.title || "Untitled goal"}
+        </span>
+        {status?.target ? (
+          <span className={cn("block text-[12px] font-semibold leading-[1.4]", TARGET_TEXT[status.target.tone] ?? "text-muted-fg")}>
+            {status.target.line}
+          </span>
+        ) : null}
       </span>
 
       <span className="hidden w-[140px] shrink-0 md:block">
@@ -139,7 +139,7 @@ function GoalRow({ card, onOpen }) {
       </span>
 
       <ChevronRight size={15} className="shrink-0 text-muted-fg" aria-hidden="true" />
-    </button>
+    </Link>
   );
 }
 
@@ -177,7 +177,11 @@ function GoalRowState({ card }) {
   if (readiness === GOAL_READINESS.REJECTED) return <Badge tone="peach">{readinessShortLabel(readiness)}</Badge>;
   if (WAITS_ON_OTHERS.has(readiness)) return <Badge tone="neutral">{readinessShortLabel(readiness)}</Badge>;
   if (NEEDS_USER.has(status?.status)) return <Badge tone={status.tone}>{status.label}</Badge>;
-  return <span className="hidden text-[12px] text-muted-fg sm:inline">Not graded</span>;
+  return (
+    <span className="hidden text-[12px] text-muted-fg sm:inline" title={isNotConnected(status) ? status.description : undefined}>
+      {isNotConnected(status) ? "Not connected" : "Not graded"}
+    </span>
+  );
 }
 
 /**
@@ -189,8 +193,8 @@ function GoalRowValue({ card }) {
   const { spec, health, status } = card;
   // An AUTO tracker shows its live value whatever its status word — a graded
   // "Behind" auto goal used to fall through to "—".
-  if (status?.status === GOAL_STATUS.AUTO || SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO) {
-    return <AutoGoalValue spec={spec} />;
+  if (!status?.parts && (status?.status === GOAL_STATUS.AUTO || SPEC_KIND_META[spec?.widget]?.variant === SPEC_VARIANTS.AUTO)) {
+    return <AutoGoalValue spec={spec} reading={card.reading} />;
   }
   const logged = status?.logged;
   if (logged && logged.due > 0) {

@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
 import { Button, Field, Input } from "@/components/ui";
 import {
+  connectionErrorField,
   describeConnectionError,
   disconnectProvider,
   PROVIDERS,
+  providerLabel,
   saveConnection,
 } from "@/features/integrations";
 import { proxyFetch } from "@/features/integrations/api-clients/proxy-fetch";
@@ -21,28 +23,74 @@ const ENV_FALLBACK_JIRA_URL = process.env.NEXT_PUBLIC_JIRA_URL;
 const ENV_FALLBACK_JENKINS_URL = process.env.NEXT_PUBLIC_JENKINS_URL;
 
 /**
- * Token-form validation flow (post-M7.9c):
- *   1. saveConnection() — writes locally AND mirrors to /api/v1/integrations
- *      (server encrypts and persists). We await the returned envelope so
- *      the credential is server-side before step 2 — and STOP with the
- *      real reason when the save itself failed (otherwise step 2 would
- *      hit the proxy with nothing on file and report "not connected"
- *      to a user who is standing in Settings trying to connect).
- *   2. proxyFetch() — hits /api/v1/integrations/proxy/<provider>/<path>.
- *      The API reads the just-saved encrypted token, decrypts in-process,
- *      forwards upstream. Confirms the token actually works.
- *   3. saveConnection() again — enriches the row with the provider's
- *      profile info (username, displayName, etc.) for the header chip.
+ * Saves a credential and checks that it works:
+ *   1. saveConnection() writes it to /api/v1/integrations (encrypted there).
+ *      The check below needs it on the server, so we wait for it.
+ *   2. proxyFetch() calls the provider through the API with that credential.
+ *   3. saveConnection() again adds the profile (`profile(me)`: username,
+ *      display name) for the connection's line.
  *
- * On any failure we disconnectProvider() to wipe both local and server
- * copies so the user can retry cleanly, and toast a human sentence from
- * describeConnectionError() — never the raw "gitlab 401: …" line.
+ * A failure removes the credential on both sides and leaves `error`:
+ * `{ field, message }`, shown beside that field until the next try.
  *
- * `onConnected` lets the parent (a Reconnect flow) collapse the form.
+ * `onBusy(true)` runs first: saving marks the provider connected at once, and
+ * the parent must keep this form on screen until the check is over.
  */
-export function GitLabTokenForm({ onConnected }) {
-  const [token, setToken] = useState("");
+function useConnect(provider, { onBusy, onConnected }) {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const label = providerLabel(provider);
+
+  async function connect({ credential, path, profile }) {
+    setError(null);
+    setLoading(true);
+    onBusy?.(true);
+    try {
+      const saved = await saveConnection(provider, credential);
+      if (!saved.ok) throw saved.error;
+      const extra = profile(await proxyFetch(provider, path));
+      await saveConnection(provider, { ...credential, ...extra });
+      toast.success(`Connected to ${label} as ${extra.displayName || extra.username}`);
+      onConnected?.();
+      return true;
+    } catch (err) {
+      disconnectProvider(provider);
+      setError({
+        field: connectionErrorField(err),
+        message: describeConnectionError(err, { provider, label, url: credential.endpointUrl }),
+      });
+      return false;
+    } finally {
+      setLoading(false);
+      onBusy?.(false);
+    }
+  }
+
+  /** Error text for the first of `fields` it belongs to, plus the input's props. */
+  const at = (...fields) => {
+    const message = error && fields.includes(error.field) ? error.message : null;
+    const id = `${provider}-${fields[0]}-error`;
+    return {
+      input: message ? { "aria-invalid": true, "aria-describedby": id } : {},
+      note: message ? (
+        <p id={id} role="alert" className="m-0 max-w-xl text-[12.5px] leading-[1.5] text-peach-text">
+          {message}
+        </p>
+      ) : null,
+    };
+  };
+
+  return { connect, loading, setError, at };
+}
+
+const NO_ADDRESS = (label) => ({
+  field: "secret",
+  message: `The ${label} address for your organisation isn't set up yet. Ask your admin to set it up.`,
+});
+
+export function GitLabTokenForm({ onConnected, onBusy }) {
+  const [token, setToken] = useState("");
+  const { connect, loading, setError, at } = useConnect("gitlab", { onBusy, onConnected });
   const { config: engagementCfg } = useMyEngagementConfig();
   // Resolved per-user — eSpace devs see eSpace's GitLab base URL,
   // Crealogix devs see Crealogix's. Env fallback covers early mount
@@ -58,45 +106,17 @@ export function GitLabTokenForm({ onConnected }) {
     // the upstream Authorization header. We don't want to lose that
     // to undici's "fetch failed" black hole.
     const cleanToken = token.trim();
-    if (!cleanToken) return toast.error("Access token is required.");
-    if (!gitlabUrl) {
-      return toast.error(
-        "The GitLab URL for your organisation isn't set up yet. Ask your admin to configure it.",
-      );
-    }
-    setLoading(true);
-    try {
-      // Save + await the mirror — the API needs the encrypted token on
-      // disk before the proxy call below can use it.
-      const saved = await saveConnection("gitlab", {
-        accessToken: cleanToken,
-        endpointUrl: gitlabUrl,
-      });
-      if (!saved.ok) throw saved.error;
-      const me = await proxyFetch("gitlab", "user");
-      await saveConnection("gitlab", {
-        accessToken: cleanToken,
-        endpointUrl: gitlabUrl,
-        username: me.username,
-        displayName: me.name,
-        avatarUrl: me.avatar_url,
-      });
-      toast.success(`Connected to GitLab as @${me.username}`);
-      setToken("");
-      onConnected?.();
-    } catch (err) {
-      disconnectProvider("gitlab");
-      toast.error(
-        describeConnectionError(err, {
-          provider: "gitlab",
-          label: "GitLab",
-          url: gitlabUrl,
-        }),
-      );
-    } finally {
-      setLoading(false);
-    }
+    if (!cleanToken) return setError({ field: "secret", message: "Paste your access token first." });
+    if (!gitlabUrl) return setError(NO_ADDRESS("GitLab"));
+    const ok = await connect({
+      credential: { accessToken: cleanToken, endpointUrl: gitlabUrl },
+      path: "user",
+      profile: (me) => ({ username: me.username, displayName: me.name, avatarUrl: me.avatar_url }),
+    });
+    if (ok) setToken("");
   }
+
+  const tokenError = at("secret", "url");
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -141,11 +161,13 @@ export function GitLabTokenForm({ onConnected }) {
           value={token}
           onChange={(e) => setToken(e.target.value)}
           placeholder="glpat-..."
+          {...tokenError.input}
         />
       </Field>
+      {tokenError.note}
       <div>
         <Button type="submit" disabled={loading}>
-          {loading ? "Verifying…" : "Save & verify"}
+          {loading ? "Checking…" : "Save and check"}
         </Button>
       </div>
     </form>
@@ -166,10 +188,10 @@ export function GitLabTokenForm({ onConnected }) {
  *     `email` + `apiToken` fields on the integration row — that's
  *     intentional; we just relabel the meaning.
  */
-export function JiraTokenForm({ onConnected }) {
+export function JiraTokenForm({ onConnected, onBusy }) {
   const [identity, setIdentity] = useState("");
   const [secret, setSecret] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { connect, loading, setError, at } = useConnect("jira", { onBusy, onConnected });
   const { config: engagementCfg } = useMyEngagementConfig();
   const { user } = useSession();
   const isEspace = (user?.engagement ?? "espace") === "espace";
@@ -189,57 +211,23 @@ export function JiraTokenForm({ onConnected }) {
     // that breaks the upstream Basic-auth header encoding.
     const cleanIdentity = identity.trim();
     const cleanSecret = secret.trim();
-    if (!cleanIdentity || !cleanSecret) {
-      return toast.error(
-        isEspace
-          ? "Username and password are required."
-          : "Email and API token are required.",
-      );
-    }
-    if (!jiraUrl) {
-      return toast.error(
-        "The Jira URL for your organisation isn't set up yet. Ask your admin to configure it.",
-      );
-    }
-    setLoading(true);
-    try {
-      // Persist into the SAME columns either way — server-side proxy
-      // reads engagement at request time and decides v2 vs v3.
-      const saved = await saveConnection("jira", {
-        email: cleanIdentity,
-        apiToken: cleanSecret,
-        endpointUrl: jiraUrl,
-      });
-      if (!saved.ok) throw saved.error;
-      const me = await proxyFetch("jira", "myself");
-      await saveConnection("jira", {
-        email: cleanIdentity,
-        apiToken: cleanSecret,
-        endpointUrl: jiraUrl,
-        // Jira Server's /myself returns `name` (the login id) + may not
-        // expose `emailAddress` depending on user-privacy settings.
-        // Cloud reliably has `emailAddress`. Fall through gracefully.
-        username: me.name || me.emailAddress || cleanIdentity,
-        displayName: me.displayName,
-      });
-      toast.success(
-        `Connected to Jira as ${me.displayName || cleanIdentity}`,
-      );
-      setSecret("");
-      onConnected?.();
-    } catch (err) {
-      disconnectProvider("jira");
-      toast.error(
-        describeConnectionError(err, {
-          provider: "jira",
-          label: "Jira",
-          url: jiraUrl,
-        }),
-      );
-    } finally {
-      setLoading(false);
-    }
+    if (!cleanIdentity) return setError({ field: "identity", message: `Enter your ${isEspace ? "username" : "email"}.` });
+    if (!cleanSecret) return setError({ field: "secret", message: `Enter your ${isEspace ? "password" : "API token"}.` });
+    if (!jiraUrl) return setError(NO_ADDRESS("Jira"));
+    const ok = await connect({
+      // The SAME columns either way: the server-side proxy reads the
+      // engagement at request time and decides v2 vs v3.
+      credential: { email: cleanIdentity, apiToken: cleanSecret, endpointUrl: jiraUrl },
+      path: "myself",
+      // Jira Server's /myself returns `name` (the login id) and may not
+      // expose `emailAddress`; Cloud reliably has `emailAddress`.
+      profile: (me) => ({ username: me.name || me.emailAddress || cleanIdentity, displayName: me.displayName }),
+    });
+    if (ok) setSecret("");
   }
+
+  const identityError = at("identity");
+  const secretError = at("secret", "url");
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -250,8 +238,10 @@ export function JiraTokenForm({ onConnected }) {
           onChange={(e) => setIdentity(e.target.value)}
           autoComplete="off"
           placeholder={idPlaceholder}
+          {...identityError.input}
         />
       </Field>
+      {identityError.note}
       <Field
         label={secretLabel}
         hint={
@@ -283,11 +273,13 @@ export function JiraTokenForm({ onConnected }) {
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
           placeholder={secretPlaceholder}
+          {...secretError.input}
         />
       </Field>
+      {secretError.note}
       <div>
         <Button type="submit" disabled={loading}>
-          {loading ? "Verifying…" : "Save & verify"}
+          {loading ? "Checking…" : "Save and check"}
         </Button>
       </div>
     </form>
@@ -295,14 +287,7 @@ export function JiraTokenForm({ onConnected }) {
 }
 
 /**
- * Jenkins connect form. Same three-step validation flow as the
- * GitLab / Jira forms:
- *   1. saveConnection() — encrypt + persist {url, username, apiToken}
- *      on the integrations row (api side)
- *   2. proxyFetch("jenkins", "api/json") — calls the Jenkins root API,
- *      which returns the instance metadata when auth is valid
- *   3. saveConnection() again — back-fill the connected user's
- *      `username` for the header chip + future API-client lookups
+ * Jenkins connect form. Same steps as the GitLab / Jira forms (useConnect).
  *
  * Field shape:
  *   - URL: the Jenkins base, e.g. https://jenkins.eng.example.com.
@@ -321,14 +306,14 @@ export function JiraTokenForm({ onConnected }) {
  *   real user has no Jenkins on their laptop and the old default only
  *   ever produced "connection refused".
  */
-export function JenkinsTokenForm({ onConnected }) {
+export function JenkinsTokenForm({ onConnected, onBusy }) {
   const { config: engagementCfg } = useMyEngagementConfig();
   const jenkinsDefault =
     engagementCfg?.jenkinsBaseUrl || ENV_FALLBACK_JENKINS_URL || "";
   const [url, setUrl] = useState(jenkinsDefault);
   const [username, setUsername] = useState("");
   const [apiToken, setApiToken] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { connect, loading, setError, at } = useConnect("jenkins", { onBusy, onConnected });
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -338,52 +323,29 @@ export function JenkinsTokenForm({ onConnected }) {
     const cleanUrl = url.trim().replace(/\/$/, "");
     const cleanUsername = username.trim();
     const cleanApiToken = apiToken.trim();
-    if (!cleanUrl || !cleanUsername || !cleanApiToken) {
-      return toast.error("URL, username, and API token are all required.");
-    }
-    setLoading(true);
-    try {
-      // The integrations row stores the username under `email` (we
-      // reuse the same field for any "second auth identity" — see
-      // Jira). The proxy reads it as the Basic-auth username.
-      const saved = await saveConnection("jenkins", {
-        email: cleanUsername,
-        apiToken: cleanApiToken,
-        endpointUrl: cleanUrl,
-      });
-      if (!saved.ok) throw saved.error;
-      // /api/json on the Jenkins root returns instance metadata
-      // when auth is valid (no specific job needed).
-      const root = await proxyFetch("jenkins", "api/json");
-      await saveConnection("jenkins", {
-        email: cleanUsername,
-        apiToken: cleanApiToken,
-        endpointUrl: cleanUrl,
-        username: cleanUsername,
-        displayName: root?.nodeDescription || cleanUsername,
-      });
-      toast.success(`Connected to Jenkins as ${cleanUsername}`);
-      setApiToken("");
-      onConnected?.();
-    } catch (err) {
-      disconnectProvider("jenkins");
-      toast.error(
-        describeConnectionError(err, {
-          provider: "jenkins",
-          label: "Jenkins",
-          url: cleanUrl,
-        }),
-      );
-    } finally {
-      setLoading(false);
-    }
+    if (!cleanUrl) return setError({ field: "url", message: "Enter the address of your Jenkins." });
+    if (!cleanUsername) return setError({ field: "identity", message: "Enter your Jenkins username." });
+    if (!cleanApiToken) return setError({ field: "secret", message: "Paste your API token first." });
+    const ok = await connect({
+      // The username goes in `email`, the column for any second sign-in
+      // detail (see Jira). The proxy reads it as the Basic-auth username.
+      credential: { email: cleanUsername, apiToken: cleanApiToken, endpointUrl: cleanUrl },
+      // The Jenkins root answers when auth is valid; no job needed.
+      path: "api/json",
+      profile: (root) => ({ username: cleanUsername, displayName: root?.nodeDescription || cleanUsername }),
+    });
+    if (ok) setApiToken("");
   }
+
+  const urlError = at("url");
+  const usernameError = at("identity");
+  const tokenError = at("secret");
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <Field
-        label="Jenkins URL"
-        hint="Base URL of your Jenkins controller, e.g. https://jenkins.example.com."
+        label="Jenkins address"
+        hint="For example https://jenkins.example.com."
       >
         <Input
           type="url"
@@ -391,11 +353,13 @@ export function JenkinsTokenForm({ onConnected }) {
           onChange={(e) => setUrl(e.target.value)}
           autoComplete="off"
           placeholder="https://jenkins.example.com"
+          {...urlError.input}
         />
       </Field>
+      {urlError.note}
       <Field
         label="Username"
-        hint="Your Jenkins login — not your email. Jenkins API tokens are bound to a specific user."
+        hint="Your Jenkins login, not your email."
       >
         <Input
           type="text"
@@ -403,8 +367,10 @@ export function JenkinsTokenForm({ onConnected }) {
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="off"
           placeholder="your-jenkins-username"
+          {...usernameError.input}
         />
       </Field>
+      {usernameError.note}
       <Field
         label="API token"
         hint={
@@ -426,11 +392,13 @@ export function JenkinsTokenForm({ onConnected }) {
           value={apiToken}
           onChange={(e) => setApiToken(e.target.value)}
           placeholder="11ab2c3d4e5f6789..."
+          {...tokenError.input}
         />
       </Field>
+      {tokenError.note}
       <div>
         <Button type="submit" disabled={loading}>
-          {loading ? "Verifying…" : "Save & verify"}
+          {loading ? "Checking…" : "Save and check"}
         </Button>
       </div>
     </form>

@@ -10,7 +10,8 @@ import { dayLabel } from "./plan-timeline";
 const FAILED = "It wasn't saved. Try again.";
 const utc = (day) => Date.parse(`${day}T00:00:00Z`);
 
-const withDue = (goals, actionId, due) =>
+/** The goals with one action on another day. */
+export const withDue = (goals, actionId, due) =>
   goals.map((g) => (g.actions.some((a) => a.id === actionId) ? { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, due } : a)) } : g));
 
 /** The action in the plan, with its goal, or null. */
@@ -51,15 +52,26 @@ export async function keepMove(move, { load, save }) {
   const latest = await load();
   if (!latest.ok) return { status: "failed", line: FAILED };
   const next = applyMove(latest.data, move);
-  if (!next.ok) return { status: "changed", line: refusal(next) };
+  if (!next.ok) return { status: "changed", reason: next.reason, due: next.due, line: refusal(next) };
   const saved = await save(planPayload(next.goals), next.baseVersion);
   if (saved.ok) return { status: "kept", saved: saved.data };
   if (saved.error?.code !== "plan_changed") return { status: "failed", line: FAILED };
   // Someone saved between the two calls. Read once more to say what is true now.
   const now = await load();
   const again = now.ok ? applyMove(now.data, move) : null;
-  if (again && !again.ok) return { status: "changed", line: refusal(again) };
+  if (again && !again.ok) return { status: "changed", reason: again.reason, due: again.due, line: refusal(again) };
   return { status: "changed", line: "Your plan changed since I looked, so nothing was saved. Ask me again to move this action." };
+}
+
+/** What the person reads when a date they picked on a card wasn't saved. */
+export function notMovedLine({ status, reason, due = null }, today) {
+  if (status === "failed") return "Couldn't save the new date. Try again.";
+  if (reason === "done") return "This action was marked done somewhere else, so its date stays.";
+  if (reason === "gone") return "This action isn't in your plan any more.";
+  if (reason === "changed") {
+    return due ? `This action was moved somewhere else. It is now due ${dayLabel(due, today)}.` : "This action's date was removed somewhere else.";
+  }
+  return "Your plan was changed somewhere else, so nothing was saved. Try again.";
 }
 
 export const movedLine = (from, today) => (from ? `Moved from ${dayLabel(from, today)}` : "Had no date");

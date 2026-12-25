@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { DrillDownNav } from "@/components/shell/drill-down-nav";
-import { Button, Card, Label, LivingLogo, PageContainer, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
+import { Button, Card, Label, LivingLogo, PageContainer, PageHeader, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
 import { useGoalSpecs } from "@/features/goal-specs";
 import { useGoals } from "@/features/goals";
 import { plural } from "@/lib/fmt";
@@ -13,19 +14,26 @@ import {
   compareMetrics,
   comparisonPresets,
   comparisonSummary,
+  latestComparable,
   resolvePair,
   weekName,
 } from "./compare-weeks";
 import { GoalComparison } from "./goal-comparison";
+import { getNoteDrafts, subscribeNoteDrafts, unsavedNoteWeeks } from "./note-drafts";
 import { MetricCards } from "./metric-cards";
 import { SnapshotNow } from "./snapshot-now";
 import { LoadFailed, StartingState } from "./snapshot-states";
 import { SnapshotTable } from "./snapshot-table";
-import { TrendChart } from "./trend-chart";
 import { useCapture } from "./use-capture";
 import { useSnapshots } from "./use-snapshots";
 import { WeekNote } from "./week-note";
 import { SideToggle, WeekPicker } from "./week-picker";
+
+/** Recharts is large, and this page's barrel is on every page. The card holds the chart's own height. */
+const TrendChart = dynamic(() => import("./trend-chart").then((m) => m.TrendChart), {
+  ssr: false,
+  loading: () => <Card padding={0} className="min-h-[332px]" aria-hidden="true" />,
+});
 
 /** Snapshots: two saved weeks side by side, and what changed between them. */
 export function SnapshotsPage() {
@@ -62,17 +70,13 @@ export function SnapshotsPage() {
     // The bottom padding keeps the last card clear of the agent's logo.
     <PageContainer className="pb-32">
       <div ref={root} className="flex flex-col gap-3.5">
-        <div className="mb-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div data-fly className="min-w-0">
-            <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em]">Snapshots</h1>
-            <p className="mt-1 max-w-[70ch] text-[13px] leading-[1.5] text-muted-fg">
-              One reading per week, Sunday to Saturday. Finished weeks are saved for you; Snapshot now adds one for the
-              week in progress.
-            </p>
-          </div>
-          <div data-fly className="min-w-0 max-w-full">
-            <DrillDownNav className="mb-0 mt-0" />
-          </div>
+        <div data-fly>
+          <PageHeader
+            crumb="Your year, week by week"
+            title="Snapshots."
+            subtitle="One reading per work week, Sunday to Thursday. Finished weeks are saved for you; Snapshot now saves the week in progress."
+          />
+          <DrillDownNav className="mb-1" />
         </div>
         {view === "error" ? (
           <LoadFailed error={error} loading={loading} onRetry={retry} />
@@ -105,7 +109,7 @@ function OneWeek({ snapshots, capture, goals, specs, goalsError, retryGoals }) {
       </Card>
       <MetricCards metrics={compareMetrics(null, week)} />
       <GoalComparison older={null} newer={week} comparison={comparison} goalsError={goalsError} onRetryGoals={retryGoals} />
-      <WeekNote key={week.week} snapshot={week} />
+      <WeekNote snapshot={week} />
     </>
   );
 }
@@ -115,7 +119,19 @@ function CompareWeeks({ snapshots, capture, goals, specs, goalsError, retryGoals
   const [side, setSide] = useState("from");
   const [metric, setMetric] = useState("merged");
 
-  const pair = resolvePair(snapshots, picked);
+  // Nothing picked: open on the latest weeks that have something in common.
+  const start = useMemo(
+    () =>
+      latestComparable(snapshots, (a, b) => {
+        const names = { older: "", newer: "" };
+        const { rows } = compareGoals({ older: a, newer: b, goals, specs, names, beforeAfterFor: beforeAfterDirection });
+        if (rows.some((r) => r.change.comparable)) return 2;
+        return compareMetrics(a, b).some((m) => m.delta != null) ? 1 : 0;
+      }),
+    [snapshots, goals, specs],
+  );
+  const pair = resolvePair(snapshots, picked, start);
+  const drafts = useSyncExternalStore(subscribeNoteDrafts, getNoteDrafts, getNoteDrafts);
   const { newer } = pair;
   const older = pair.same ? null : pair.older;
   const withYear = Boolean(older) && older.week.slice(-4) !== newer.week.slice(-4);
@@ -134,6 +150,11 @@ function CompareWeeks({ snapshots, capture, goals, specs, goalsError, retryGoals
   const metrics = compareMetrics(older, newer);
   const summary = comparisonSummary({ older, newer, same: pair.same, rows: comparison.rows, metrics, goalsKnown: !goalsError });
   const presets = comparisonPresets(snapshots);
+  const latest = snapshots[0];
+  // Said only for the default pair: a person who picked knows what they see.
+  const waiting = !picked.from && !picked.to && start > 0 ? weekName(latest.week) : null;
+  const shown = [older?.week, newer.week];
+  const unsaved = unsavedNoteWeeks(snapshots, drafts).filter((w) => !shown.includes(w));
 
   // Tap From, then a week, then a second week: choosing From moves on to To.
   function pick(week) {
@@ -148,6 +169,11 @@ function CompareWeeks({ snapshots, capture, goals, specs, goalsError, retryGoals
         <div className="min-w-[240px] flex-1" aria-live="polite">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">{summary.title}</h2>
           <p className="text-[13.5px] text-muted-fg">{summary.detail}</p>
+          {waiting ? (
+            <p className="text-[13.5px] text-muted-fg">
+              {waiting} is saved, but has nothing to compare with the week before it yet. These are the latest weeks that do.
+            </p>
+          ) : null}
         </div>
         <div role="group" aria-label="Quick comparisons" className="flex flex-wrap gap-1.5">
           {presets.map((p) => {
@@ -192,6 +218,10 @@ function CompareWeeks({ snapshots, capture, goals, specs, goalsError, retryGoals
         <div className="flex flex-col gap-3.5">
           {older ? <WeekNote key={older.week} snapshot={older} withYear={withYear} /> : null}
           <WeekNote key={newer.week} snapshot={newer} withYear={withYear} />
+          {/* A note left half written stays in reach after another week is chosen. */}
+          {unsaved.map((w) => (
+            <WeekNote key={w} snapshot={snapshots.find((s) => s.week === w)} withYear={withYear} />
+          ))}
         </div>
       </div>
 

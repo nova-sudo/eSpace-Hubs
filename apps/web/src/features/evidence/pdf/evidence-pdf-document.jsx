@@ -1,294 +1,255 @@
 /**
  * Evidence PDF document (@react-pdf/renderer).
  *
- * A first-class, headless PDF — no browser print dialog, reproducible output.
- * Binds to the SAME props as renderMarkdown / DocumentPreview so the three
- * renderings stay in lockstep (shared formatExpected). Goal-oriented sections
- * mirror the markdown: masthead, 01 Summary, 02 Performance goals, footer.
+ * A first-class, headless PDF: no browser print dialog, reproducible output.
+ * Drawn from the same payload as the preview, the .md and the packet.
  *
- * This is a LIGHT "paper" document regardless of the app's on-screen theme —
- * white ground, dark ink, cobalt accent — which is what fixes the old
- * dark-cards-on-white print bug. react-pdf has no CSS variables or Tailwind,
- * so literal light values here are the sanctioned exception to the token rule
- * (the PDF is rendered off-DOM). Built-in Helvetica for reliability — no
- * web-font fetch to fail.
+ * This is a LIGHT "paper" document regardless of the app's on-screen theme:
+ * white ground, dark ink. react-pdf has no CSS variables or Tailwind, so
+ * literal light values here are the sanctioned exception to the token rule
+ * (the PDF is rendered off-DOM). Fonts are our own files (`pdf-fonts.js`);
+ * every string goes through `T`, which spells out what they can't print and
+ * hands Arabic to `ArabicText`.
+ *
+ * Every text style carries its own lineHeight. One set on the page is worked
+ * out from the page's own font size and inherited as fixed points, which is
+ * how a 22pt title came to sit on the line below it.
  */
 
+import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-} from "@react-pdf/renderer";
-import { documentTitle, goalCountLine } from "../markdown-export";
-import { formatExpected } from "../format-expected";
+  TIER_SHORT,
+  dayLabel,
+  displayedTier,
+  documentTitle,
+  goalCountLine,
+  readPayload,
+} from "@/features/review-packet";
+import { PDF_FONTS } from "./pdf-fonts";
+import { hasArabic, layoutLine } from "./pdf-arabic";
+import { pdfText } from "./pdf-text";
 
 const INK = "#0b0b0e";
 const MUTED = "#5c5c63";
-const DIM = "#8a8a90";
-const ACCENT = "#1d4ed8";
 const LINE = "#e2e0d8";
-const PANEL = "#f7f5ef";
-
-// Achievement-tier short labels (react-pdf can't import the theme-aware UI).
-const TIER_SHORT = {
-  not_achieved: "Not met",
-  achieved: "Achieved",
-  over_achieved: "Over-achieved",
-  role_model: "Role model",
-};
-
-/** Short calendar date for an evidence timestamp — the "when". */
-function fmtDate(ts) {
-  if (!ts) return "";
-  return new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
 
 const s = StyleSheet.create({
   page: {
     backgroundColor: "#ffffff",
     color: INK,
     paddingTop: 48,
-    paddingBottom: 54,
+    paddingBottom: 64,
     paddingHorizontal: 48,
-    fontFamily: "Helvetica",
+    fontFamily: PDF_FONTS,
     fontSize: 10,
-    lineHeight: 1.5,
   },
-  mastheadName: { fontSize: 22, fontFamily: "Helvetica-Bold", letterSpacing: -0.4 },
-  mastheadSub: { fontSize: 10, color: MUTED, marginTop: 4 },
-  rule: { borderBottomWidth: 1, borderBottomColor: LINE, marginTop: 14, marginBottom: 18 },
-  sectionHead: {
-    fontSize: 8.5,
-    fontFamily: "Helvetica-Bold",
-    color: ACCENT,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    marginTop: 18,
-    marginBottom: 8,
-  },
-  para: { fontSize: 10.5, color: INK, lineHeight: 1.55 },
-  metricsGrid: { flexDirection: "row", flexWrap: "wrap" },
-  metric: { width: "33.33%", paddingRight: 12, marginBottom: 12 },
-  metricLabel: {
-    fontSize: 7.5,
-    color: MUTED,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    fontFamily: "Helvetica-Bold",
-  },
-  metricValue: { fontSize: 20, fontFamily: "Helvetica-Bold", marginTop: 2 },
-  metricSub: { fontSize: 7.5, color: DIM, marginTop: 1 },
-  item: { flexDirection: "row", marginBottom: 5 },
-  itemRef: { fontFamily: "Helvetica-Bold", color: ACCENT, width: 78, fontSize: 9 },
-  itemBody: { flex: 1, fontSize: 9.5 },
-  itemDate: { color: DIM, fontSize: 8, width: 52, textAlign: "right" },
-  itemImpact: { color: MUTED, fontSize: 8.5, marginLeft: 78, marginBottom: 4 },
-  l1Head: { fontSize: 12, fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 2 },
-  l1Reading: { fontSize: 9, color: MUTED, marginBottom: 6 },
-  // Rich per-goal block (what / how / when).
-  goalTitle: { fontSize: 10.5, fontFamily: "Helvetica-Bold", marginTop: 9 },
-  goalMeta: { fontSize: 9, color: MUTED, marginTop: 1.5, lineHeight: 1.4 },
-  goalMetaLabel: { fontFamily: "Helvetica-Bold", color: DIM },
-  goalAssess: { fontSize: 9, color: INK, marginTop: 2.5, lineHeight: 1.45 },
-  evList: { marginTop: 4, marginBottom: 2 },
-  evRow: { flexDirection: "row", marginTop: 2.5, paddingLeft: 8 },
-  evDate: { fontSize: 7.5, color: DIM, width: 44, fontFamily: "Helvetica-Bold" },
-  evBody: { flex: 1, fontSize: 8.5, color: MUTED, lineHeight: 1.4 },
-  tRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 4 },
-  tHead: { backgroundColor: PANEL },
-  tCellGoal: { width: "40%", paddingRight: 6, fontSize: 8.5 },
-  tCellExp: { width: "26%", paddingRight: 6, fontSize: 8.5, color: MUTED },
-  tCellAch: { width: "20%", paddingRight: 6, fontSize: 8.5 },
-  tCellStat: { width: "14%", fontSize: 8, color: MUTED },
-  tHeadCell: { fontFamily: "Helvetica-Bold", color: MUTED, letterSpacing: 0.4, textTransform: "uppercase", fontSize: 7 },
+  title: { fontSize: 22, lineHeight: 1.25, fontWeight: 700, letterSpacing: -0.3 },
+  sub: { fontSize: 10, lineHeight: 1.4, color: MUTED, marginTop: 4 },
+  rule: { borderBottomWidth: 1, borderBottomColor: LINE, marginTop: 14, marginBottom: 4 },
+  section: { fontSize: 13, lineHeight: 1.3, fontWeight: 700, marginTop: 18, marginBottom: 6 },
+  para: { fontSize: 10.5, lineHeight: 1.55 },
+  objective: { fontSize: 11.5, lineHeight: 1.35, fontWeight: 700, marginTop: 14, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: LINE },
+  note: { fontSize: 9, lineHeight: 1.4, color: MUTED, marginTop: 3 },
+  goal: { fontSize: 10.5, lineHeight: 1.35, fontWeight: 700, marginTop: 10 },
+  fact: { fontSize: 9, lineHeight: 1.45, marginTop: 1.5 },
+  factLabel: { color: MUTED },
+  evidence: { flexDirection: "row", marginTop: 2.5, paddingLeft: 8 },
+  evidenceDate: { fontSize: 8.5, lineHeight: 1.4, color: MUTED, width: 40 },
+  evidenceText: { flex: 1, fontSize: 8.5, lineHeight: 1.4 },
+  proof: { marginTop: 5 },
   footer: {
     position: "absolute",
-    bottom: 30,
+    bottom: 28,
     left: 48,
     right: 48,
     borderTopWidth: 1,
     borderTopColor: LINE,
     paddingTop: 8,
-    fontSize: 7.5,
-    color: DIM,
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
+  // No lineHeight here: react-pdf drops the whole footer when a `render` text has one.
+  footerText: { fontSize: 8, color: MUTED },
 });
 
-// No wrap={false} on Section/groups — a long list (PRs, tickets, a big L1
-// table) can exceed a full page, and a non-wrapping node taller than a page is
-// CLIPPED by react-pdf (silent data loss). Sections flow across pages; only the
-// atomic units (one item, one table row) stay unbreakable via wrap={false}.
-function Section({ n, title, children }) {
+/** Text that only holds characters the fonts have. */
+function T({ children, style, ...rest }) {
+  const parts = (Array.isArray(children) ? children : [children]).map((c) => (typeof c === "string" ? pdfText(c) : c));
+  const text = parts.every((c) => typeof c === "string") ? parts.join("") : "";
+  if (hasArabic(text)) return <ArabicText text={text} style={style} {...rest} />;
+  return <Text {...rest} style={style}>{parts}</Text>;
+}
+
+// What belongs to the box around the words, not to each word.
+const BOX = ["marginTop", "marginBottom", "paddingBottom", "borderBottomWidth", "borderBottomColor", "width", "flex"];
+
+function splitStyle(style) {
+  const box = {};
+  const type = {};
+  for (const [k, v] of Object.entries(style ?? {})) (BOX.includes(k) ? box : type)[k] = v;
+  return [box, type];
+}
+
+/** Text with Arabic in it, drawn piece by piece (see `pdf-arabic.js`). */
+function ArabicText({ text, style, ...rest }) {
+  const [box, type] = splitStyle(style);
   return (
-    <View>
-      <Text style={s.sectionHead}>
-        {n} · {title}
-      </Text>
-      {children}
+    <View {...rest} style={box}>
+      {text.split("\n").map((line, i) => {
+        const { rtl, items } = layoutLine(line);
+        return <Pieces key={i} rtl={rtl} items={items} type={type} />;
+      })}
     </View>
   );
 }
 
-/**
- * Group goalReadings L1 → its L2s, mirroring renderMarkdown's grouping. Keeps
- * L1s with NO classified L2 children (rows: []) so the PDF shows them too —
- * the markdown + on-screen preview both render those L1s, and dropping them
- * here would silently diverge the three renderings.
- */
-function goalGroups(goalReadings) {
-  const groups = [];
-  let active = null;
-  for (const r of goalReadings) {
-    if (r.level === "L1") {
-      active = { l1: r.goal, reading: r.reading, weightage: r.goal?.weightage, rows: [] };
-      groups.push(active);
-    } else if (r.level === "L2") {
-      if (!active || active.l1?.id !== r.parentL1?.id) {
-        active = { l1: r.parentL1, reading: null, weightage: r.parentL1?.weightage, rows: [] };
-        groups.push(active);
-      }
-      active.rows.push(r);
-    }
-  }
-  return groups;
-}
+// How much lower Noto Sans Arabic's baseline is than Manrope's, per point of size.
+const ARABIC_DROP = 1.374 - 1.066;
 
-/**
- * One L2 goal, rendered rich: what it was set out to achieve → where it landed
- * (+ tier), the grader's assessment (the "how/why"), and the dated proof the
- * user logged (the "when"). The header is atomic (`wrap={false}`) but the
- * evidence list flows across pages so a long log is never clipped.
- */
-function GoalBlock({ r }) {
-  const v = r.verdict;
-  const graded = v && !v.awaiting && !v.pendingSetup;
-  const tier = graded && v.tier ? TIER_SHORT[v.tier] : null;
-  const reasoning = graded && v.reasoning ? v.reasoning : null;
-  const evidence = Array.isArray(r.evidence) ? r.evidence : [];
-
+function Pieces({ rtl, items, type, style }) {
+  const space = (type.fontSize ?? 10) * 0.27;
+  // Noto's baseline sits lower than Manrope's, so Latin words come down to it.
+  const word = (arabic) => [
+    type,
+    { letterSpacing: 0 },
+    arabic ? { fontFamily: PDF_FONTS[1] } : { paddingTop: ARABIC_DROP * (type.fontSize ?? 10) },
+  ];
+  const gap = (on, right) => (on ? { [right ? "marginRight" : "marginLeft"]: space } : null);
   return (
-    <View>
-      <View wrap={false}>
-        <Text style={s.goalTitle}>{r.goal?.title || "(untitled)"}</Text>
-        <Text style={s.goalMeta}>
-          <Text style={s.goalMetaLabel}>Target: </Text>
-          {formatExpected(r.spec) || "—"}
-          <Text style={s.goalMetaLabel}>    Achieved: </Text>
-          {r.reading?.value || "—"}
-          {r.reading?.statusLabel ? ` · ${r.reading.statusLabel}` : ""}
-          {tier ? ` · ${tier}` : ""}
-        </Text>
-        {reasoning ? (
-          <Text style={s.goalAssess}>
-            <Text style={s.goalMetaLabel}>Assessment: </Text>
-            {reasoning}
-            {v.confidence === "low" ? " (low confidence)" : ""}
+    <View style={[{ flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap" }, style]}>
+      {items.map((it, i) =>
+        it.items ? (
+          <Pieces key={i} {...it} type={type} style={gap(it.space, !rtl)} />
+        ) : (
+          <Text key={i} style={[...word(it.arabic), gap(it.space, !rtl)]}>
+            {it.text}
           </Text>
-        ) : null}
-      </View>
-      {evidence.length ? (
-        <View style={s.evList}>
-          {evidence.map((ev, i) => (
-            <View key={i} style={s.evRow} wrap={false}>
-              <Text style={s.evDate}>{fmtDate(ev.ts)}</Text>
-              <Text style={s.evBody}>{ev.text}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+        ),
+      )}
     </View>
   );
 }
 
-export function EvidencePdfDocument({
-  name,
-  team,
-  level,
-  rangeLabel,
-  narrative,
-  goalReadings = [],
-  untracked = [],
-  starred = [],
-  include = { narrative: true, goals: true },
-}) {
-  const title = documentTitle(name, level);
-  const untrackedRows = include.goals ? (untracked || []).filter(Boolean) : [];
-  const groups = include.goals ? goalGroups(goalReadings) : [];
-  const starredRows =
-    include.starred !== false && Array.isArray(starred) ? starred : [];
-  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/** A heading that never sits alone at the foot of a page. */
+const Heading = ({ children }) => (
+  <T style={s.section} minPresenceAhead={48}>
+    {children}
+  </T>
+);
+
+function Fact({ label, children }) {
+  if (!children) return null;
+  const text = pdfText(children);
+  if (hasArabic(text)) {
+    const [box, type] = splitStyle(s.fact);
+    return (
+      <View style={[box, { flexDirection: "row" }]}>
+        <Text style={[type, s.factLabel, { paddingTop: ARABIC_DROP * type.fontSize }]}>{label}  </Text>
+        <ArabicText text={text} style={{ ...type, flex: 1 }} />
+      </View>
+    );
+  }
+  return (
+    <Text style={s.fact}>
+      <Text style={s.factLabel}>{label}  </Text>
+      {text}
+    </Text>
+  );
+}
+
+// The head of a goal stays in one piece; its reasoning, notes and evidence flow
+// across pages, since a block taller than a page would be clipped.
+function Goal({ g }) {
+  const tier = displayedTier(g);
+  const result = g.targetResult;
+  return (
+    <View>
+      <View wrap={false} minPresenceAhead={24}>
+        <T style={s.goal}>{g.title || "(untitled goal)"}</T>
+        <Fact label="Reading">{g.reading == null || g.reading === "" ? "No reading" : String(g.reading)}</Fact>
+        <Fact label="Target">{g.target == null ? null : String(g.target)}</Fact>
+        <Fact label="Against the target">{result ? [result.label, result.line].filter(Boolean).join(" · ") : null}</Fact>
+        <Fact label="Status">{[g.statusLabel, g.statusReason].filter(Boolean).join(" · ")}</Fact>
+        <Fact label="Level">{tier ? (TIER_SHORT[tier] ?? tier) : null}</Fact>
+      </View>
+      <Fact label="Assessment">
+        {g.verdict?.reasoning ? `${g.verdict.reasoning}${g.verdict.lowConfidence ? " (low confidence)" : ""}` : null}
+      </Fact>
+      <Fact label="Manager note">{g.managerVerdict?.note}</Fact>
+      {g.evidence.map((e, i) => (
+        <View key={i} style={s.evidence}>
+          <T style={hasArabic(e.text) ? [s.evidenceDate, { paddingTop: ARABIC_DROP * s.evidenceDate.fontSize }] : s.evidenceDate}>{dayLabel(e.at)}</T>
+          <T style={s.evidenceText}>{e.text || e.link || ""}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function EvidencePdfDocument({ payload: raw, at }) {
+  const { submitter = {}, range = {}, summary, objectives, untracked, starred } = readPayload(raw);
+  const title = documentTitle(submitter.displayName, submitter.level);
+  const day = dayLabel(at ?? new Date(), true);
 
   return (
     <Document title={title}>
       <Page size="A4" style={s.page}>
-        <Text style={s.mastheadName}>{title}</Text>
-        <Text style={s.mastheadSub}>
-          {[team, rangeLabel].filter(Boolean).join(" · ")}
-        </Text>
+        <T style={s.title}>{title}</T>
+        <T style={s.sub}>{[submitter.department, range.label].filter(Boolean).join(" · ")}</T>
         <View style={s.rule} />
 
-        {include.narrative && narrative?.trim() ? (
-          <Section n="01" title="Summary">
-            <Text style={s.para}>{narrative.trim()}</Text>
-          </Section>
+        {summary ? (
+          <View>
+            <Heading>Summary</Heading>
+            <T style={s.para}>{summary}</T>
+          </View>
         ) : null}
 
-        {groups.length ? (
+        {objectives.length ? (
           <View>
-            <Text style={s.sectionHead}>02 · Performance goals · {goalCountLine(goalReadings)}</Text>
-            {groups.map((g, gi) => (
-              <View key={gi}>
-                <View wrap={false}>
-                  <Text style={s.l1Head}>
-                    {g.l1?.title || "(untitled)"}
-                    {g.weightage > 0 ? `  (${g.weightage}% weight)` : ""}
-                  </Text>
-                  {g.reading ? (
-                    <Text style={s.l1Reading}>
-                      {g.reading.value}
-                    </Text>
-                  ) : null}
-                </View>
-                {g.rows.length === 0 ? (
-                  <Text style={s.l1Reading}>No goals with a tracker under this objective yet.</Text>
+            <Heading>{`Performance goals · ${goalCountLine({ objectives })}`}</Heading>
+            {objectives.map((o) => (
+              <View key={o.id}>
+                <T style={s.objective} minPresenceAhead={60}>
+                  {`${o.title || "(untitled objective)"}${o.weight > 0 ? `  (${o.weight}% weight)` : ""}`}
+                </T>
+                {o.reading ? <T style={s.note}>{o.reading}</T> : null}
+                {o.goals.length ? (
+                  o.goals.map((g) => <Goal key={g.id} g={g} />)
                 ) : (
-                  g.rows.map((r, ri) => <GoalBlock key={ri} r={r} />)
+                  <T style={s.note}>No goals with a tracker under this objective yet.</T>
                 )}
               </View>
             ))}
           </View>
         ) : null}
 
-        {untrackedRows.length ? (
+        {untracked.length ? (
           <View>
-            <Text style={s.sectionHead}>Not yet tracked ({untrackedRows.length})</Text>
-            <Text style={s.l1Reading}>No tracker yet — these goals aren&apos;t in any number above.</Text>
-            {untrackedRows.map((g, i) => (
-              <Text key={i} style={s.para}>
-                {`• ${g.title || "(untitled goal)"}`}
-              </Text>
+            <Heading>{`Not yet tracked (${untracked.length})`}</Heading>
+            <T style={s.note}>No tracker yet, so these goals aren&apos;t in any number above.</T>
+            {untracked.map((g) => (
+              <T key={g.id} style={s.fact}>{`•  ${g.title || "(untitled goal)"}`}</T>
             ))}
           </View>
         ) : null}
 
-        {starredRows.length ? (
-          <Section n="03" title="Starred proof">
-            {starredRows.map((it, i) => (
-              <Text key={i} style={s.para}>
-                {it.ref ? `${it.ref} — ` : ""}
-                {it.title || "(untitled)"}
-                {it.impact?.trim() ? ` — ${it.impact.trim()}` : ""}
-                {it.date ? `  (${it.date})` : ""}
-              </Text>
+        {starred.length ? (
+          <View>
+            <Heading>Starred proof</Heading>
+            {starred.map((it, i) => (
+              <View key={i} style={s.proof}>
+                <T style={s.para}>{[it.ref, it.title || "(untitled)", it.date].filter(Boolean).join(" · ")}</T>
+                {it.impact ? <T style={s.note}>{it.impact}</T> : null}
+              </View>
             ))}
-          </Section>
+          </View>
         ) : null}
 
-        <Text style={s.footer} fixed>
-          Generated by eSpace Hubs · {today} · Source: your logged goal evidence
-        </Text>
+        <View style={s.footer} fixed>
+          <T style={s.footerText}>{`eSpace Hubs · ${day} · Source: your logged goal evidence`}</T>
+          <Text style={s.footerText} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+        </View>
       </Page>
     </Document>
   );

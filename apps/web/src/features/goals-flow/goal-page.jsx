@@ -3,17 +3,20 @@
 /**
  * One goal, on the whole page (`/[hub]/goals/<id>`).
  *
- * Left: the summary, the chart and the cycle's windows. Right: the work
- * itself, every owed period as a full form and the goal's own widget. On a
- * wide screen the page stands still and each side scrolls inside the goal's
- * panel; on a narrow one the page scrolls as usual. Nothing here reimplements a widget; this page owns layout, and which
- * periods stand open.
+ * In reading order: a short summary, the work itself (every owed period as a
+ * full form, then the goal's own widget), then the details (chart, the cycle's
+ * windows, achievement levels). On a wide screen the page stands still, the
+ * summary and the details stand left of the work, and the last two scroll by
+ * themselves; on a narrow one the page scrolls as usual. Nothing here
+ * reimplements a widget; this page owns layout, which periods stand open, and
+ * where the keyboard goes when one opens or is saved.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import { goalReadiness } from "@/features/goal-widgets";
@@ -21,18 +24,23 @@ import { Badge, Button, Card, IconButton, PageContainer, PageLoading, useFlyIn, 
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useIsContextComplete } from "@/features/goal-context";
 import { isInlineFillable } from "@/features/goal-editors";
+import { partlyWords, readGoalEntries } from "@/features/goal-inputs";
 import { specCadence } from "@/features/goal-specs";
 import { hasAgentHome, useActiveHub, useHubLink } from "@/features/hubs";
 import { GoalPicker } from "./focus-view";
 import { goalTitle } from "./goal-copy";
-import { GoalSummary } from "./goal-summary";
-import { CURRENT_ID, GoalWork, periodForm, periodId } from "./goal-work";
+import { goalStatusFor } from "./goal-status";
+import { GoalDetails, GoalSummary } from "./goal-summary";
+import { CURRENT_ID, GoalWork, HEADING_ID, periodForm, periodId } from "./goal-work";
 import { keepOwed } from "./period-stack";
 import { goalPath, useGoalRows } from "./use-goal-rows";
 
-/** One side of the goal's panel: its own scroll on a wide screen. */
+const COLUMN = "flex min-w-0 flex-col gap-3";
+/** A part of the goal's panel with its own scroll on a wide screen. */
 const SIDE =
-  "flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[16px] lg:[scrollbar-width:thin]";
+  `${COLUMN} lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[16px] lg:[scrollbar-width:thin]`;
+
+const FIELDS = "textarea, select, input:not([type=hidden]):not([type=file])";
 
 export function GoalPage({ goalId }) {
   const data = useGoalRows();
@@ -122,7 +130,26 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
     const el = document.getElementById(target.id) || document.getElementById(CURRENT_ID);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    // Picking a period means filling it: the keyboard goes there too.
+    const field = [...(el?.querySelectorAll(FIELDS) || [])].find((f) => !f.disabled && f.offsetParent);
+    (field || el)?.focus({ preventScroll: true });
   }, [target]);
+
+  // Search's "Log …" leads here with #log: straight to what is to fill now.
+  useEffect(() => {
+    const look = () => {
+      if (window.location.hash !== "#log") return;
+      // Taken out of the address, so asking for it again works and Back doesn't repeat it.
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setTarget({ id: CURRENT_ID });
+    };
+    look();
+    window.addEventListener("hashchange", look);
+    return () => window.removeEventListener("hashchange", look);
+  }, []);
+
+  // What was logged when the periods opened, to tell a save from a "Back".
+  const [entriesSeen, setEntriesSeen] = useState(() => JSON.stringify(readGoalEntries(goal.id)));
 
   function pickWindow(w, isNow) {
     if (isNow || !periodForm()) {
@@ -135,6 +162,18 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
 
   function closePeriod(key) {
     setKept((prev) => new Set([...prev].filter((k) => k !== key)));
+    // The store already holds the save; this render's `status` doesn't yet.
+    const saved = JSON.stringify(readGoalEntries(goal.id));
+    if (saved !== entriesSeen) {
+      setEntriesSeen(saved);
+      const now = goalStatusFor(goal.id, spec, item.reading);
+      const w = now.cyc?.windows.find((x) => x.key === key);
+      const part = now.partly?.get(key);
+      if (w?.state === "filled") toast.success(part ? `${w.label} saved, ${partlyWords(part)}` : `${w.label} logged`);
+    }
+    // The form is gone, so focus would fall to the page: the heading over the
+    // work says what is left to fill.
+    requestAnimationFrame(() => document.getElementById(HEADING_ID)?.focus());
   }
 
   const go = (id) => router.push(link(goalPath(id)));
@@ -143,12 +182,12 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
 
   return (
     <div ref={flyRef} className="rounded-[var(--radius-xl)] bg-card p-4 shadow-[var(--shadow-card)] sm:p-7 lg:flex lg:h-full lg:flex-col lg:pb-0">
-      <nav aria-label="Goals" className="mb-5 flex shrink-0 flex-wrap items-center gap-2" data-fly>
-        <Button as={Link} href={back} variant="soft" size="lg" className="pl-4">
+      <nav aria-label="Goals" className="mb-4 flex shrink-0 items-center gap-2 sm:mb-5 sm:flex-wrap" data-fly>
+        <Button as={Link} href={back} variant="soft" size="lg" className="shrink-0 max-sm:h-11 max-sm:w-11 max-sm:px-0 sm:pl-4">
           <ArrowLeft size={16} aria-hidden="true" />
-          {backLabel}
+          <span className="max-sm:sr-only">{backLabel}</span>
         </Button>
-        <div className="flex min-w-0 flex-1 basis-[260px] items-center gap-2 sm:ml-auto sm:max-w-[420px]">
+        <div className="flex min-w-0 flex-1 sm:basis-[260px] items-center gap-2 sm:ml-auto sm:max-w-[420px]">
           <GoalPicker rows={data.rows} selectedId={goal.id} onSelect={go} className="flex-1" />
           <IconButton
             label={previous ? `Previous goal: ${goalTitle(previous)}` : "No previous goal"}
@@ -171,22 +210,15 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
         </div>
       </nav>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)] lg:items-stretch">
-        {/* Each side scrolls by itself. The left one ends clear of the agent's logo in the corner. */}
-        <div className={`${SIDE} lg:pb-24`}>
-          <GoalSummary
-            item={item}
-            objective={row.l1}
-            cadence={spec ? specCadence(spec) : null}
-            readiness={readiness}
-            snapshots={data.snapshots}
-            fillable={fillable}
-            openKeys={kept}
-            onPickWindow={pickWindow}
-            onAsk={canAsk ? openAgent : null}
-          />
-        </div>
-        <div className={`${SIDE} lg:pb-7`}>
+      <div className="grid grid-cols-1 items-start gap-x-5 gap-y-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:items-stretch lg:gap-y-3">
+        <GoalSummary
+          item={item}
+          objective={row.l1}
+          cadence={spec ? specCadence(spec) : null}
+          readiness={readiness}
+          className={COLUMN}
+        />
+        <div className={`${SIDE} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-7`}>
           <GoalWork
             item={item}
             ready={ready}
@@ -196,6 +228,17 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
             onClassify={() => analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS)}
           />
         </div>
+        {/* Its scroller ends above the agent's logo in the corner, so nothing in it is ever under it. */}
+        <GoalDetails
+          item={item}
+          readiness={readiness}
+          snapshots={data.snapshots}
+          fillable={fillable}
+          openKeys={kept}
+          onPickWindow={pickWindow}
+          onAsk={canAsk ? openAgent : null}
+          className={`${SIDE} lg:col-start-1 lg:mb-[78px] lg:pb-2`}
+        />
       </div>
     </div>
   );

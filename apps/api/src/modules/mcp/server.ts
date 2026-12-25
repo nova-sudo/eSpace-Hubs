@@ -17,6 +17,7 @@ import { HttpError } from "../../middleware/error-handler.js";
 import { primaryRole } from "../../lib/user-roles.js";
 import { AgentBudget, type McpAgents } from "./agents.js";
 import { registerAgentTools, registerAnalysisPrompts, registerAnalysisTools } from "./analysis-tools.js";
+import { livePlan } from "../completion-plan/plan.js";
 import type { McpData } from "./data.js";
 import { cardMeta, registerCards, resultMeta } from "./cards.js";
 import { checkReading, loggingGuide } from "./logging.js";
@@ -33,6 +34,7 @@ import {
   updateGoal,
   type ImportObjective,
 } from "./tree-edit.js";
+import { targetStandings } from "./standing.js";
 import { goalText, goalsText, healthText, nextText } from "./text.js";
 import { goalDetailView, goalHealthView, goalListView, whatsNext } from "./views.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
@@ -56,7 +58,7 @@ Goals are objectives (L1) that hold measurable goals (L2). Each goal has a track
 and a tier: not_achieved, achieved, over_achieved or role_model.
 A result's text field is a ready report of it: answer from that when no card is shown.
 Start with whats_next to see what needs attention, goal_health for every goal's status, and get_goal for one goal in depth.
-To analyze: gap_to_next_tier (what the next tier needs), check_goal_plan (weights, dates, missing trackers),
+To analyze: gap_to_next_tier (what the next tier needs, or which goals are closest to one), compare_goals (two to four goals side by side), check_goal_plan (weights, dates, missing trackers),
 progress_report (weekly trends) and compare_cycles (against an archived cycle). The AI tools analyze_goals,
 grade_goal_tier and grade_pr run the app's own agents; they save nothing and are limited per hour.
 To set up a goal's tracker: preview_tracker (from the goal analyst, or "Build my own" from the user's own
@@ -246,7 +248,7 @@ export function createMcpServer(
     {
       title: "Goal health",
       description:
-        "How far along every goal is: status (behind, not logged, needs setup, no tracker, on pace, automatic, exceeding, delegated) with the reason, periods logged, missing and still to come, days left, latest automatic value and current tier, plus totals.",
+        "How far along every goal is: status (behind, not logged, needs setup, no tracker, up to date, automatic, exceeding, delegated) with the reason, periods logged, missing and still to come, days left, latest automatic value, the number against its target (target: on track, behind, met, over the limit) and current tier, plus totals.",
       inputSchema: {},
       annotations: READ_ONLY,
       _meta: cardMeta("goal-health"),
@@ -255,7 +257,7 @@ export function createMcpServer(
       const [health, tree, snapshots] = await Promise.all([
         data.goalHealth(principal), data.goalTree(principal), readings(),
       ]);
-      return goalHealthView(health, tree, snapshots, now());
+      return goalHealthView(health, tree, snapshots, now(), await targetStandings(data, principal, tree, snapshots, now()));
     }, healthText),
   );
 
@@ -264,7 +266,7 @@ export function createMcpServer(
     {
       title: "What's next",
       description:
-        "A short prioritized list of what to do now: goals that are behind or missing entries, goals due within 14 days or overdue, and unread notifications.",
+        "A short prioritized list of what to do now: late and coming actions of the user's completion plan (kind plan, with their actionId), then missed entries, then goals ending within 14 days with something still open, then goals that need setup, and unread notifications. A goal that is fully logged or measured automatically is left out. plan says whether they have a completion plan and how far it is.",
       inputSchema: {
         limit: z.number().int().min(1).max(25).default(8).describe("Most actions to return."),
       },
@@ -272,12 +274,13 @@ export function createMcpServer(
       _meta: cardMeta("whats-next"),
     },
     run("whats_next", async ({ limit }: { limit: number }) => {
-      const [health, tree, unread] = await Promise.all([
+      const [health, tree, unread, guided] = await Promise.all([
         data.goalHealth(principal),
         data.goalTree(principal),
         data.countUnreadNotifications(principal),
+        data.guided?.(principal) ?? {},
       ]);
-      return whatsNext({ health, tree, unreadNotifications: unread, now: now(), limit });
+      return whatsNext({ health, tree, plan: livePlan(guided, tree), unreadNotifications: unread, now: now(), limit });
     }, nextText),
   );
 
@@ -537,7 +540,7 @@ function registerWriteTools(
           z.object({ baseline: z.number(), current: z.number() }),
           z.record(z.string(), z.unknown()).describe("An incident: { severity, downtime?, rca?, ... } or { deliverables }."),
         ]),
-        note: z.string().max(2_000).optional(),
+        note: z.string().max(2_000).optional().describe("Only words the user gave for a note. Leave it out otherwise."),
         date: isoDay.optional().describe("The day this reading is for. Defaults to now."),
       },
       annotations: ADDS,

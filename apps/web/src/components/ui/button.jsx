@@ -37,7 +37,7 @@ const VARIANTS = {
   ink: "bg-ink text-ink-on font-bold hover:opacity-90",
   soft: "bg-card-alt text-fg font-semibold hover:opacity-80",
   ghost: "bg-transparent text-fg font-semibold hover:bg-card-alt",
-  danger: "bg-peach text-peach-ink font-semibold hover:opacity-90",
+  danger: "bg-peach-ink text-peach font-bold hover:opacity-90",
 };
 
 /**

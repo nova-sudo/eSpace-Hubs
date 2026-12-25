@@ -5,6 +5,7 @@
  * model calls).
  */
 
+import { compareGoals, compareText } from "./compare.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ObjectId } from "mongodb";
@@ -16,7 +17,7 @@ import { rubricLines } from "./analysis-tools.js";
 import {
   checkGoalPlan,
   compareCycles,
-  gapToNextTier,
+  closestText, closestToNextTier, gapToNextTier,
   planDataSummary,
   progressReport,
   tierDataSummary,
@@ -76,6 +77,36 @@ function detail(over: Partial<GoalDetail> = {}): GoalDetail {
     ...over,
   } as unknown as GoalDetail;
 }
+
+// ─── compare and rank ────────────────────────────────────────────────
+
+const standing = (have: number, need: number, unit: string, over: object = {}) =>
+  ({ have, need, op: ">=", unit, verdict: "behind", label: "Behind target", tone: "lemon", span: "cycle", text: `Behind target: ${have} of ${need} ${unit}.`, ...over });
+const inHealth = (...goals: object[]) => ({
+  timeline: { today: "2026-12-25" },
+  objectives: [{ goals: goals.map((g, i) => ({ id: `g${i}`, title: `Goal ${i}`, status: "on-pace", statusLabel: "Up to date", dueDate: "2026-12-31", tier: null, counts: null, automatic: false, reading: null, target: null, ...g })) }],
+}) as unknown as Parameters<typeof compareGoals>[1];
+
+test("goals are only compared by number when they count the same thing over the same stretch", () => {
+  const same = compareGoals(["g0", "g1"], inHealth({ target: standing(4, 6, "sessions") }, { target: standing(5, 12, "Sessions") }));
+  assert.deepEqual([same.sameUnit, same.note], [true, null]);
+  const differs = (over: object) => compareGoals(["g0", "g1"], inHealth({ target: standing(4, 6, "sessions") }, { target: over })).note;
+  assert.match(differs(standing(90, 95, "%"))!, /can't be compared/);
+  assert.match(differs(standing(4, 6, "sessions", { span: "quarter" }))!, /can't be compared/);
+  assert.match(differs(standing(4, 6, "sessions", { op: "<=" }))!, /can't be compared/);
+  assert.match(compareText(compareGoals(["g0", "g1"], inHealth({ target: standing(4, 6, "sessions"), counts: { logged: 3, missing: 1, total: 4 } }, {}))), /Goal 0: Behind target.*3 of 4 periods logged\. 6 days left\. Not graded yet[\s\S]*Goal 1: No number against a target/);
+});
+
+test("closest to the next tier ranks by the goal's own number, and keeps goals that only have a target", () => {
+  const rank = closestToNextTier([
+    { goal: { id: "a", title: "Far" }, hasLadder: true, currentTier: null, nextTier: { tier: "achieved", label: "Achieved", criterion: "12" }, pace: null, automatic: false, toNextTier: { share: 0.2, text: "2 of 12." } },
+    { goal: { id: "b", title: "Words" }, hasLadder: true, currentTier: null, nextTier: { tier: "achieved", label: "Achieved", criterion: "Mentors others" }, pace: null, automatic: false, toNextTier: null },
+    { goal: { id: "c", title: "Near" }, hasLadder: true, currentTier: null, nextTier: { tier: "achieved", label: "Achieved", criterion: "6" }, pace: null, automatic: false, toNextTier: { share: 0.9, text: "5 of 6." } },
+    { goal: { id: "d", title: "Mentoring" }, hasLadder: false, currentTier: null, nextTier: null, pace: standing(5, 12, "sessions"), automatic: false },
+  ] as unknown as Parameters<typeof closestToNextTier>[0]);
+  assert.deepEqual(rank.goals.map((g) => g.title), ["Near", "Far", "Words"]);
+  assert.match(closestText(rank), /Near[\s\S]*Far[\s\S]*not ranked[\s\S]*Words[\s\S]*A target but no tiers[\s\S]*Mentoring: Behind target: 5 of 12 sessions/);
+});
 
 // ─── gap to next tier ────────────────────────────────────────────────
 

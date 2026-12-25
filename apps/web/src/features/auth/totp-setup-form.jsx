@@ -32,7 +32,7 @@
  * Local-only rendering keeps the secret inside the browser.
  *
  * Errors surfaced from the API:
- *   totp_already_enrolled   → refresh the session; AuthGuard moves on
+ *   totp_already_enrolled   → say so, with a way on
  *   invalid_state           → "Enrolment expired — start over"
  *   invalid_totp_code       → "Code did not match. Try the next one."
  *   network_error           → generic retry copy
@@ -53,6 +53,7 @@ const PHASE_LOADING = "loading";
 const PHASE_ENROL_FAILED = "enrol_failed";
 const PHASE_SHOW_SECRET = "show_secret";
 const PHASE_DONE = "done";
+const PHASE_ALREADY_ON = "already_on";
 
 export function TotpSetupForm() {
   const router = useRouter();
@@ -61,7 +62,7 @@ export function TotpSetupForm() {
   const [secret, setSecret] = useState("");
   const [otpauthUrl, setOtpauthUrl] = useState("");
   const [code, setCode] = useState("");
-  const [trustDevice, setTrustDevice] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(false);
   const [backupCodes, setBackupCodes] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -79,9 +80,9 @@ export function TotpSetupForm() {
       if (cancelled) return;
       if (!r.ok) {
         if (r.error?.code === "totp_already_enrolled") {
-          // Stale session state — the server says we're enrolled. Pull
-          // fresh /me; AuthGuard then routes away from this page.
-          void refreshSilent();
+          // Someone who is set up already opened this page. Continue
+          // refreshes the session and leaves.
+          setPhase(PHASE_ALREADY_ON);
           return;
         }
         setError(humanise(r.error));
@@ -95,7 +96,7 @@ export function TotpSetupForm() {
     return () => {
       cancelled = true;
     };
-  }, [enrolAttempt, refreshSilent]);
+  }, [enrolAttempt]);
 
   async function handleVerify(e) {
     e.preventDefault();
@@ -113,7 +114,7 @@ export function TotpSetupForm() {
         // enrol. Restart instead of leaving the user on a dead form.
         setEnrolAttempt((n) => n + 1);
         setCode("");
-        toast.error("Enrolment expired — here's a fresh secret.");
+        toast.error("That took too long, so here's a new secret. Add it to your app again.");
         return;
       }
       setError(humanise(r.error));
@@ -137,15 +138,19 @@ export function TotpSetupForm() {
   const title =
     phase === PHASE_DONE
       ? "Two-factor is on"
+      : phase === PHASE_ALREADY_ON
+        ? "Two-factor is already on"
       : phase === PHASE_ENROL_FAILED
         ? "Couldn't start two-factor"
         : "Two-factor";
   const lead =
-    phase === PHASE_DONE
+    phase === PHASE_ALREADY_ON
+      ? "Your account already asks for a code when you sign in, so there is nothing to set up here. To use another phone, open Settings, then Account."
+      : phase === PHASE_DONE
       ? "Your account now asks for a 6-digit code at every sign-in. Save your backup codes before you continue."
       : phase === PHASE_ENROL_FAILED
         ? "We couldn't generate a secret for your authenticator app."
-        : "Scan the QR with your authenticator app, then enter the 6-digit code it generates.";
+        : "Add eSpace Hubs to an authenticator app, then enter the 6-digit code it shows.";
 
   return (
     <AuthCard
@@ -154,7 +159,7 @@ export function TotpSetupForm() {
       footer={<SignedInFooter email={user?.email} onSignOut={logout} />}
     >
       {phase === PHASE_LOADING ? (
-        <Loading label="Generating your secret…" />
+        <Loading label="Getting your secret…" />
       ) : phase === PHASE_ENROL_FAILED ? (
         <div className="flex flex-col gap-4">
           <AuthError>{error}</AuthError>
@@ -166,6 +171,10 @@ export function TotpSetupForm() {
             Try again
           </Button>
         </div>
+      ) : phase === PHASE_ALREADY_ON ? (
+        <Button size="lg" className="w-full" onClick={handleContinue} disabled={submitting}>
+          {submitting ? "Continuing…" : "Continue"}
+        </Button>
       ) : phase === PHASE_DONE ? (
         <DonePanel
           secret={secret}
@@ -209,7 +218,7 @@ export function TotpSetupForm() {
               disabled={code.length !== 6 || submitting}
               className="w-full"
             >
-              {submitting ? "Verifying…" : "Verify & enable"}
+              {submitting ? "Verifying…" : "Turn on two-factor"}
             </Button>
           </form>
         </>
@@ -234,7 +243,7 @@ function DonePanel({ secret, backupCodes, email, submitting, onContinue }) {
           <div className="font-bold">Save your backup codes</div>
           <p className="mt-1">
             Lost your phone? Each code signs you in once instead of the
-            6-digit code. This is the only time they&apos;re shown — copy or
+            6-digit code. This is the only time they&apos;re shown. Copy or
             download them now and keep them somewhere safe.
           </p>
         </Card>
@@ -252,7 +261,7 @@ function DonePanel({ secret, backupCodes, email, submitting, onContinue }) {
         </p>
       </div>
       <Button size="lg" className="w-full" onClick={onContinue} disabled={submitting}>
-        {submitting ? "Continuing…" : hasCodes ? "I've saved these — continue" : "I've saved it — continue"}
+        {submitting ? "Continuing…" : hasCodes ? "I've saved these, continue" : "I've saved it, continue"}
       </Button>
     </div>
   );
@@ -275,10 +284,8 @@ function SignedInFooter({ email, onSignOut }) {
 
 function humanise(err) {
   if (!err) return "Something went wrong. Try again.";
-  if (err.code === "totp_already_enrolled")
-    return "Two-factor is already set up on this account. Taking you to the app…";
   if (err.code === "invalid_state")
-    return "Enrolment session expired. Try again to get a fresh secret.";
+    return "This took too long. Try again to get a new secret.";
   if (err.code === "invalid_totp_code")
     return "Code did not match. Try the next one your app generates.";
   if (err.code === "totp_secret_corrupted")

@@ -5,12 +5,13 @@
  * the user wants on each goal. The same plan the chat edits.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useBlocksKeep, useFlyIn, useOffersArrangement, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
 import { dropMove, getArrangement, isShowing, revealPage, setMovedFrom } from "@/lib/arrangement";
 import { findAction, withMove } from "./move-action";
+import { getHideDone, setHideDone, subscribeHideDone } from "./hide-done-store";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
 import { PlanEditor } from "./plan-editor-view";
@@ -29,7 +30,7 @@ export function CompletionPlanPage() {
   // What unsaved edits started from, so a change made elsewhere can't replace them.
   const [held, setHeld] = useState(null);
   const [changing, setChanging] = useState(false);
-  const [hideDone, setHideDone] = useState(false);
+  const hideDone = useSyncExternalStore(subscribeHideDone, getHideDone, () => false);
   const page = held ?? data;
   const view = planView({ data: page, error });
   const editing = view === "targets" || view === "draft" || (view === "checklist" && changing);
@@ -73,6 +74,10 @@ export function CompletionPlanPage() {
     if (move?.actionId === id) dropMove();
     ticks.tick(id, done);
   };
+  const setDate = (id, from, to) => {
+    if (move?.actionId === id) dropMove();
+    ticks.setDate(id, from, to);
+  };
   const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
   if (view === "loading") {
     return (
@@ -89,7 +94,7 @@ export function CompletionPlanPage() {
       <div ref={flyRef}>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div data-fly="" className="min-w-0">
-            <h1 className="text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em]">{TITLE}</h1>
+            <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em]">{TITLE}</h1>
             <p className="mt-1 max-w-[70ch] text-[13.5px] leading-[1.5] text-muted-fg">
               What is left to do, and by when, to reach the tier you want on each goal. Only you can see it.
             </p>
@@ -98,7 +103,7 @@ export function CompletionPlanPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Counters left={left} />
               {left.done > 0 ? (
-                <Button id={DONE_TOGGLE} variant="ghost" size="lg" onClick={() => setHideDone((v) => !v)}>
+                <Button id={DONE_TOGGLE} variant="ghost" size="lg" onClick={() => setHideDone(!hideDone)}>
                   {hideDone ? `Show done (${left.done})` : "Hide done"}
                 </Button>
               ) : null}
@@ -138,6 +143,8 @@ export function CompletionPlanPage() {
               late={Boolean(move && lastDay && move.to > lastDay)}
               hideDone={hideDone}
               onTick={tick}
+              onDate={setDate}
+              savingDate={ticks.savingDate}
             />
           ) : view === "error" ? (
             <PlanError error={error} refreshing={refreshing} reload={reload} />

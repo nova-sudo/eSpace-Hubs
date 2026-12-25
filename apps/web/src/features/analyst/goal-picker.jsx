@@ -106,7 +106,7 @@ export function GoalPicker({ goals, classifiedIds, invalidIds, disabled, onAnaly
                     ) : classified ? (
                       <Badge tone="mint">Tracked</Badge>
                     ) : (
-                      <Badge tone="lemon">Not classified</Badge>
+                      <Badge tone="lemon">No tracker yet</Badge>
                     )}
                   </div>
                   {!classified && onBuildOwn ? (
@@ -114,7 +114,7 @@ export function GoalPicker({ goals, classifiedIds, invalidIds, disabled, onAnaly
                       type="button"
                       onClick={() => onBuildOwn(g)}
                       className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-fg"
-                      title="Already know how you want to track this? Skip the classifier and describe your own tracker."
+                      title="Already know how you want to track this? Skip the analyst and describe your own tracker."
                     >
                       Build my own <ArrowRight size={13} />
                     </button>

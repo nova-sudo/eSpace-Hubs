@@ -6,7 +6,7 @@ type Health = Parameters<typeof healthText>[0];
 type Row = Health["objectives"][number]["goals"][number];
 
 const row = (extra: object) => ({
-  id: "g", title: "Goal", status: "on-pace", statusLabel: "On pace", tier: null, reason: null,
+  id: "g", title: "Goal", status: "on-pace", statusLabel: "Up to date", tier: null, reason: null,
   automatic: false, counts: null, runs: null, reading: null, ...extra,
 }) as unknown as Row;
 const tier = (t: string, source = "ai") => ({ tier: t, source, gradedAt: "2026-12-14" });
@@ -137,5 +137,8 @@ Other
 - 3 unread notifications.
 
 and 2 more`);
+  const plan = { ...act("plan", "Restore environments", "Late by 3 days."), actionId: "act-1", actionTitle: "Write the runbook" };
+  assert.equal(nextText({ ...next([plan], { plan: 1, overdue: 0, due_soon: 0, other: 0 }), plan: { status: "active", done: 0, open: 1, late: 1 } }),
+    "1 overdue.\n\nIn your plan\n- Write the runbook, for Restore environments: Late by 3 days.");
   assert.equal(nextText(next([], { overdue: 0, due_soon: 0, other: 0 })), "You're all caught up.");
 });

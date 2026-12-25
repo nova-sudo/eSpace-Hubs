@@ -6,6 +6,7 @@
 
 import { SEVERITY } from "@espace-devhub/shared/goal-specs";
 import { TIER_LABEL } from "./analysis.js";
+import { withUnit } from "./standing.js";
 import type { PeriodCounts, Reading } from "./timeline.js";
 import type { ActionGroup, GoalDetailView, TierView, goalHealthView, goalListView, whatsNext } from "./views.js";
 
@@ -16,6 +17,7 @@ type ListView = ReturnType<typeof goalListView>;
 const MAX_LINES = 25;
 const MAX_PERIODS = 10;
 const MAX_SUBMISSIONS = 5;
+const MAX_WEEKS = 13;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const sentence = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(". ").concat(".");
@@ -58,6 +60,7 @@ function healthLine(g: HealthGoal): string {
     g.reading && readingOf(g.reading),
     counts && counts.total > 0 && `${counts.logged}/${counts.total} logged${counts.missing ? `, ${counts.missing} missing` : ""}`,
     g.statusLabel,
+    g.target?.text.replace(/\.$/, ""),
     gradeOf(g.tier),
   )}`;
 }
@@ -117,7 +120,7 @@ function submissionLine(s: GoalDetailView["submissions"]["list"][number]): strin
   const name = [!/^W\d/.test(s.title ?? "") && s.label, s.title].filter(Boolean).join(" ");
   const said = [
     s.done === null ? null : s.done ? "Finished." : "Not finished.",
-    s.total !== null && `${s.total}${s.unit ? ` ${s.unit}` : ""}${s.summary ? "." : ""}`,
+    s.total !== null && `${withUnit(s.total, s.unit ?? "")}${s.summary ? "." : ""}`,
     s.summary?.replace(/\s+/g, " "),
   ].filter(Boolean).join(" ");
   return `- ${name ? `${name} (${dates})` : dates}${said ? `: ${said}` : ""}`;
@@ -142,6 +145,9 @@ export function goalText(d: GoalDetailView): string {
     t.delegated && "Someone else judges this goal.",
     next && takes && `Next, ${tierName(next)}: ${takes}`,
     t.automatic && (t.reading ? `Measured automatically: ${readingOf(t.reading)}.` : "Measured automatically."),
+    t.saved?.note,
+    t.saved && t.saved.weeks.length > 1 && `By week: ${t.saved.weeks.slice(-MAX_WEEKS).map((w) => `${w.week.split("-")[0]} ${w.text}`).join(", ")}.`,
+    t.target?.text,
     t.counts && t.counts.total > 0 && figures(t.counts),
     missing.length > 0 && `Missing: ${missing.slice(0, MAX_PERIODS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`,
     t.dueDate && (t.daysLeft !== null && t.daysLeft < 0
@@ -152,14 +158,21 @@ export function goalText(d: GoalDetailView): string {
   ].filter(Boolean).join("\n");
 }
 
-const GROUPS: ReadonlyArray<[ActionGroup, string]> = [["overdue", "Overdue"], ["due_soon", "Due soon"], ["other", "Other"]];
+const GROUPS: ReadonlyArray<[ActionGroup, string]> = [["plan", "In your plan"], ["overdue", "Overdue"], ["due_soon", "Due soon"], ["other", "Other"]];
 
-export function nextText({ actions, groups, more }: ReturnType<typeof whatsNext>): string {
+/** "- Write the runbook, for Restore environments: Late by 3 days." */
+const nextLine = (a: ReturnType<typeof whatsNext>["actions"][number]) => {
+  const what = a.actionTitle ? [a.actionTitle, a.goalTitle && `for ${a.goalTitle}`].filter(Boolean).join(", ") : a.goalTitle;
+  return `- ${what ? `${what}: ` : ""}${a.message}`;
+};
+
+export function nextText({ actions, groups, more, plan }: ReturnType<typeof whatsNext>): string {
   if (actions.length === 0) return "You're all caught up.";
-  const headline = groups.overdue > 0 ? `${groups.overdue} overdue.` : groups.due_soon > 0 ? `${groups.due_soon} due soon.` : "What's next";
+  const late = groups.overdue + (plan?.late ?? 0);
+  const headline = late > 0 ? `${late} overdue.` : groups.due_soon > 0 ? `${groups.due_soon} due soon.` : "What's next";
   const lines = GROUPS.flatMap(([id, title]) => {
     const items = actions.filter((a) => a.group === id);
-    return items.length === 0 ? [] : ["", title, ...items.map((a) => `- ${a.goalTitle ? `${a.goalTitle}: ` : ""}${a.message}`)];
+    return items.length === 0 ? [] : ["", title, ...items.map(nextLine)];
   });
   return [headline, ...lines, ...(more > 0 ? ["", `and ${more} more`] : [])].join("\n");
 }

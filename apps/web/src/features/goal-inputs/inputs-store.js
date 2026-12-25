@@ -208,6 +208,7 @@ async function appendEntryRemote(optimistic) {
     source: "manual",
   });
   if (r.ok) {
+    dismissAppendFailed(optimistic);
     // Reconcile: swap the optimistic entry (by reference) for the
     // server's canonical version so subsequent removes have its id.
     const server = toLocalEntry(r.data);
@@ -242,6 +243,15 @@ async function appendEntryRemote(optimistic) {
   console.warn("[goal-inputs] append failed:", r.error?.code, r.error?.message);
 }
 
+/** One toast per goal and value, so saving the same text again from the form
+ *  takes the old Retry away instead of leaving a way to log it twice. */
+const failedToastId = (entry) => `goal-input:${entry.goalId}:${JSON.stringify(entry.value)}`;
+
+function dismissAppendFailed(entry) {
+  if (typeof window === "undefined") return;
+  toast.dismiss(failedToastId(entry));
+}
+
 function notifyAppendFailed(entry, error) {
   if (typeof window === "undefined") return;
   const when = new Date(entry.ts);
@@ -250,6 +260,7 @@ function notifyAppendFailed(entry, error) {
     : ` for ${when.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
   try {
     toast.error(`Couldn't save your entry${day}`, {
+      id: failedToastId(entry),
       description: error?.message || "The server didn't respond.",
       action: {
         label: "Retry",

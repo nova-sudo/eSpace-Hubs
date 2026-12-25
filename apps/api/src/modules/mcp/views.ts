@@ -5,14 +5,15 @@
  */
 
 import { GOAL_STATUS, SEVERITY } from "@espace-devhub/shared/goal-specs";
-import type { GoalL1, GoalL2 } from "../../db/types.js";
+import type { CompletionPlanGoal, GoalL1, GoalL2 } from "../../db/types.js";
 import type { GoalPeriod } from "../manager/goal-health.js";
 import type { GoalDetail, GoalFile, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
 import { loggingGuide } from "./logging.js";
 import { submissionsOf } from "./submissions.js";
 import {
-  dayDiff, latestReading, periodCounts, periodWord, runsOf, visiblePeriods, type PeriodCounts, type Reading,
+  dayDiff, latestReading, periodCounts, periodWord, runsOf, savedReadings, visiblePeriods, type PeriodCounts, type Reading,
 } from "./timeline.js";
+import { targetStanding, type TargetStanding } from "./standing.js";
 
 export interface GoalListItem {
   id: string;
@@ -135,7 +136,10 @@ const MAX_READING = 60;
 const short = (r: Reading | null): Reading | null =>
   r && r.text.length > MAX_READING ? { ...r, text: `${r.text.slice(0, MAX_READING - 1).trimEnd()}…` } : r;
 
-export function goalHealthView(health: GoalHealth, tree: GoalTreeView, snapshots: SnapshotView[], now: Date) {
+/** `targets`: each goal's number against its target (standing.ts), which `health` doesn't hold. */
+export function goalHealthView(
+  health: GoalHealth, tree: GoalTreeView, snapshots: SnapshotView[], now: Date, targets: ReadonlyMap<string, TargetStanding> = new Map(),
+) {
   const { summary } = health;
   const dates = goalsById(tree);
   const objectives = health.groups.map((g) => ({
@@ -159,6 +163,8 @@ export function goalHealthView(health: GoalHealth, tree: GoalTreeView, snapshots
         counts: periods && periodCounts(periods),
         runs: periods && runsOf(periods),
         reading: short(readingFor(r, snapshots)),
+        /** Whether the number will make it: a second fact beside the status, which only says if entries are in. */
+        target: targets.get(r.id) ?? null,
       };
     }),
   }));
@@ -242,6 +248,8 @@ export function goalDetailView({ detail, spec, entries, files, health, tree, sna
   const canLog = (state: GoalPeriod["state"]) =>
     howToLog.logWith !== null && !delegated &&
     (state === "current" || (state === "owed" && !TODAY_ONLY.has(howToLog.tracker ?? "")));
+  /** An automatic goal's saved weeks, to say how it moved. */
+  const saved = row ? savedReadings(row.id, row.source ?? null, snapshots) : null;
   return {
     ...rest,
     submissions: submissionsOf(spec, entries, now.getTime(), files),
@@ -257,6 +265,9 @@ export function goalDetailView({ detail, spec, entries, files, health, tree, sna
       runs: long ? runsOf(periods) : null,
       periods: periods && (long ? periods.filter(needsRow) : periods).map((p) => ({ ...p, canLog: canLog(p.state) })),
       reading: readingFor(row, snapshots),
+      saved,
+      /** The number against its target: not the same as having logged everything. */
+      target: targetStanding({ spec, entries, saved, dueDate: goal?.dueDate || null, now: now.getTime() }),
       automatic: isAutomatic(row),
       delegated,
     },
@@ -265,17 +276,20 @@ export function goalDetailView({ detail, spec, entries, files, health, tree, sna
 
 export type GoalDetailView = ReturnType<typeof goalDetailView>;
 
-export type ActionGroup = "overdue" | "due_soon" | "other";
+export type ActionGroup = "plan" | "overdue" | "due_soon" | "other";
 
 export interface NextAction {
   goalId: string | null;
   goalTitle: string | null;
-  kind: "status" | "due" | "notifications";
+  kind: "plan" | "status" | "due" | "notifications";
   group: ActionGroup;
   /** Periods that were due with nothing logged. */
   missing?: number;
-  /** Every period is logged, so there is nothing to do before the due date. */
-  nothingLeft?: true;
+  /** For kind "plan": the completion plan's action and its date. */
+  actionId?: string;
+  actionTitle?: string;
+  due?: string;
+  late?: true;
   /** The goal's status key, for kind "status". */
   status?: string;
   /** Measured from connected tools, so there is nothing to log. */
@@ -292,33 +306,77 @@ const ACTIONABLE: ReadonlySet<string> = new Set<string>([
 ]);
 
 const DUE_SOON_DAYS = 14;
-const GROUPS: readonly ActionGroup[] = ["overdue", "due_soon", "other"];
+const GROUPS: readonly ActionGroup[] = ["plan", "overdue", "due_soon", "other"];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const dueText = (days: number) =>
   days < 0 ? `Overdue by ${plural(-days, "day")}.` : days === 0 ? "Due today." : `Due in ${plural(days, "day")}.`;
 
+const lateText = (days: number) => (days < 0 ? `Late by ${plural(-days, "day")}.` : dueText(days));
+
+export type LivePlan = { status: "draft" | "active"; goals: readonly CompletionPlanGoal[] };
+
+/** Open actions of the active plan that are late or due within two weeks, nearest first. */
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+/** "Sun 27 Dec" */
+const weekday = (day: string) => WEEKDAY.format(new Date(`${day}T00:00:00Z`)).replace(",", "");
+
+function planActions(plan: LivePlan | null, titles: ReadonlyMap<string, GoalL2>, now: Date): NextAction[] {
+  if (plan?.status !== "active") return [];
+  return plan.goals
+    .flatMap((g) => g.actions.flatMap((a) => {
+      const days = a.doneAt || !a.due ? null : dayDiff(a.due, now);
+      if (days === null || days > DUE_SOON_DAYS) return [];
+      const action: NextAction = {
+        goalId: g.goalId,
+        goalTitle: titles.get(g.goalId)?.title ?? null,
+        kind: "plan",
+        group: "plan",
+        actionId: a.id,
+        actionTitle: a.title,
+        due: a.due!,
+        ...(days < 0 ? { late: true as const } : {}),
+        // The day by name, so nobody has to work it out (a model gets it wrong).
+        message: days > 1 ? `Due ${weekday(a.due!)}, in ${days} days.` : days === 1 ? "Due tomorrow." : lateText(days),
+      };
+      return [action];
+    }))
+    .sort((a, b) => a.due!.localeCompare(b.due!));
+}
+
+/** Where the plan stands, so the agent knows there is one before it suggests another. */
+function planStanding(plan: LivePlan | null, actions: readonly NextAction[]) {
+  if (!plan) return null;
+  const all = plan.goals.flatMap((g) => g.actions);
+  const done = all.filter((a) => a.doneAt).length;
+  return { status: plan.status, done, open: all.length - done, late: actions.filter((a) => a.late).length };
+}
+
 /**
- * The short list a person should act on: what is overdue, then what is due
- * within two weeks, then goals that need something without a date on it, then
- * unread notifications. Inside a group the worst status comes first (the
- * order the Intelligence page uses), then the nearest date. Each goal
- * appears at most once, and one that asks for nothing isn't listed.
+ * The short list a person should act on: the late and coming actions of their
+ * completion plan, then periods that were missed, then goals that end within
+ * two weeks with something still open, then goals that need something without
+ * a date on it, then unread notifications. Inside a group the worst status
+ * comes first (the order the Intelligence page uses), then the nearest date.
+ * A goal that asks for nothing isn't listed, however soon it ends: every
+ * period is logged, or it is measured from connected tools.
  */
 export function whatsNext(args: {
   health: GoalHealth;
   tree: GoalTreeView;
+  plan?: LivePlan | null;
   unreadNotifications: number;
   now: Date;
   limit: number;
-}): { actions: NextAction[]; more: number; groups: Record<ActionGroup, number> } {
+}): { actions: NextAction[]; more: number; groups: Record<ActionGroup, number>; plan: ReturnType<typeof planStanding> } {
   const rank = (s: string | undefined) => {
     const i = SEVERITY.indexOf(s as (typeof SEVERITY)[number]);
     return i < 0 ? SEVERITY.length : i;
   };
   const rows = rowsById(args.health);
   const goals = goalsById(args.tree);
+  const planned = planActions(args.plan ?? null, goals, args.now);
   const found: Array<{ action: NextAction; rank: number; days: number }> = [];
 
   for (const id of new Set([...rows.keys(), ...goals.keys()])) {
@@ -331,18 +389,18 @@ export function whatsNext(args: {
     const missing = r?.logged?.owed ?? 0;
     const flagged = r !== undefined && needsUser(r);
     const untouched = !automatic && (r?.entryCount ?? 0) === 0;
+    const open = !automatic && (periodsFor(r, goal)?.some((p) => p.state === "current") ?? false);
     const group: ActionGroup | null =
       missing > 0 || (days !== null && days < 0 && untouched) ? "overdue"
-      : days !== null && days >= 0 && days <= DUE_SOON_DAYS ? "due_soon"
+      : days !== null && days >= 0 && days <= DUE_SOON_DAYS && (open || untouched || flagged) ? "due_soon"
       : flagged ? "other"
       : null;
     if (!group) continue;
 
-    const periods = periodsFor(r, goal);
-    const counts = periods && periodCounts(periods);
-    const nothingLeft = !flagged && counts !== null && counts.total > 0 && counts.logged === counts.total;
     const byStatus = r !== undefined && (flagged || missing > 0);
     const reason = r?.statusReason ?? (missing > 0 ? `${plural(missing, periodWord([r?.cadence ?? null]))} missing` : null);
+    const word = periodWord([r?.cadence ?? null]);
+    const still = open ? `This ${word === "check-in" ? "period" : word} isn't logged yet. ` : "";
     found.push({
       rank: rank(r?.status),
       days: days ?? Infinity,
@@ -353,18 +411,17 @@ export function whatsNext(args: {
         group,
         ...(byStatus ? { status: r.status } : {}),
         ...(missing > 0 ? { missing } : {}),
-        ...(nothingLeft ? { nothingLeft: true as const } : {}),
         ...(automatic ? { automatic: true as const } : {}),
         message: byStatus
           ? reason ? `${r.statusLabel}. ${reason}` : r.statusLabel
-          : `${nothingLeft ? "Everything is logged. " : ""}${dueText(days!)}`,
+          : `${still}${dueText(days!)}`,
       },
     });
   }
   found.sort((a, b) =>
     GROUPS.indexOf(a.action.group) - GROUPS.indexOf(b.action.group) || a.rank - b.rank ||
     (a.days === b.days ? 0 : a.days - b.days));
-  const actions = found.map((f) => f.action);
+  const actions = [...planned, ...found.map((f) => f.action)];
 
   if (args.unreadNotifications > 0) {
     actions.push({
@@ -381,6 +438,7 @@ export function whatsNext(args: {
   return {
     actions: actions.slice(0, limit),
     more: Math.max(0, actions.length - limit),
-    groups: { overdue: count("overdue"), due_soon: count("due_soon"), other: count("other") },
+    groups: { plan: count("plan"), overdue: count("overdue"), due_soon: count("due_soon"), other: count("other") },
+    plan: planStanding(args.plan ?? null, planned),
   };
 }

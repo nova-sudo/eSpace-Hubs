@@ -8,6 +8,7 @@ export { useFocusTrap } from "./use-focus-trap";
 export { Card } from "./card";
 export { Checkbox } from "./checkbox";
 export { ConfirmDialog } from "./confirm-dialog";
+export { useConfirm } from "./use-confirm";
 export { ContributionHeatmap } from "./contribution-heatmap";
 export { Delta } from "./delta";
 export { Field, Input } from "./input";

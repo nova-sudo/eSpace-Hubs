@@ -50,7 +50,7 @@ export function GoalTierBadge({ goalId, spec, hideUngraded = false }) {
     return (
       <Badge
         tone="neutral"
-        title="This goal was classified before achievement levels were set, so there is nothing to grade against. Re-analyze it to generate them."
+        title="This goal's tracker was set up before achievement levels were, so there is nothing to grade against. Re-analyze it to generate them."
       >
         No levels set
       </Badge>

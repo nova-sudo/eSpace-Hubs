@@ -135,7 +135,7 @@ function TabsHeader() {
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <IconButton label="Open command palette" onClick={() => openCommandPalette()}>
+          <IconButton label="Search" onClick={() => openCommandPalette()}>
             <Search size={16} />
           </IconButton>
           {/* Light/dark switch — persists to localStorage('espace-theme'),

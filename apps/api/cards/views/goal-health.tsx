@@ -3,8 +3,8 @@
 import { SEVERITY, type GoalStatusKey } from "@espace-devhub/shared/goal-specs";
 import type { goalHealthView } from "../../src/modules/mcp/views.js";
 import {
-  Card, Chevron, Header, Rows, Stat, Stats, TimelineBar, can, daysLeftText, mountCard, plural, useDates, useViews,
-  type CardProps,
+  Badge, Card, Chevron, Header, Rows, Stat, Stats, TimelineBar, can, daysLeftText, mountCard, plural, useDates, useViews,
+  type CardProps, type Tone,
 } from "../lib/index.js";
 import { GoalView } from "../shared/goal-view.js";
 
@@ -12,7 +12,7 @@ type Full = ReturnType<typeof goalHealthView>;
 type FullGoal = Full["objectives"][number]["goals"][number];
 type Timeline = Full["timeline"];
 /** A chat reopened from before the timeline existed replays a result without the new fields. */
-type Added = "startDate" | "dueDate" | "automatic" | "counts" | "runs" | "reading";
+type Added = "startDate" | "dueDate" | "automatic" | "counts" | "runs" | "reading" | "target";
 type Goal = Omit<FullGoal, Added> & Partial<Pick<FullGoal, Added>>;
 type Data = { timeline?: Timeline; objectives: Array<{ goals: Goal[] }> };
 
@@ -104,6 +104,7 @@ function GoalRow({ g, t, onOpen }: { g: Goal; t: Timeline | undefined; onOpen?: 
         {onOpen && <Chevron turn="right" />}
       </span>
       {status && <span class="row-sub">{status}</span>}
+      {g.target && <span class="row-sub"><Badge tone={g.target.tone as Tone}>{g.target.label}</Badge> {g.target.text.slice(g.target.label.length + 2)}</span>}
       {t?.start && t.end && (g.runs?.length ? (
         <TimelineBar start={t.start} end={t.end} today={t.today} runs={g.runs} kind="periods"
           label={`${counts?.logged ?? 0} logged, ${counts?.missing ?? 0} missing, ${counts?.upcoming ?? 0} still to come`} />

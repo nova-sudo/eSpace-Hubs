@@ -21,7 +21,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { apiPost } from "@/lib/api-client";
-import { Button, Field, IconButton, Input, useFocusTrap } from "@/components/ui";
+import { Button, ConfirmDialog, Field, IconButton, Input, useFocusTrap } from "@/components/ui";
 import { AuthError } from "./auth-card.jsx";
 import { BackupCodesPanel } from "./backup-codes-panel.jsx";
 import { useCodesDialogClose } from "./use-codes-dialog-close.js";
@@ -34,7 +34,7 @@ export function RegenerateBackupCodesDialog({ open, onClose, email, onRegenerate
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  const { requestClose, snapshot, isCurrent } = useCodesDialogClose({
+  const { requestClose, leave, snapshot, isCurrent } = useCodesDialogClose({
     open,
     onClose,
     submitting,
@@ -139,6 +139,7 @@ export function RegenerateBackupCodesDialog({ open, onClose, email, onRegenerate
           </form>
         )}
       </div>
+      <ConfirmDialog {...leave} />
     </>,
     document.body,
   );

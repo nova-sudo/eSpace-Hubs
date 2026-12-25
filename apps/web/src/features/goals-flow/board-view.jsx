@@ -28,13 +28,19 @@ const COLUMN_TITLE = {
 const EMPTY_COPY = {
   [GOAL_STATUS.NOT_LOGGED]: "Nothing waiting for a first entry",
   [GOAL_STATUS.BEHIND]: "Nothing behind",
-  [GOAL_STATUS.ON_PACE]: "Nothing on pace yet",
+  [GOAL_STATUS.ON_PACE]: "Nothing up to date yet",
   [GOAL_STATUS.EXCEEDING]: "Nothing exceeding yet",
   [NOT_MEASURED]: "Every goal is measured",
 };
 
 function columnOf(status) {
   return BOARD_COLUMNS.includes(status) ? status : NOT_MEASURED;
+}
+
+function nothingDue({ spec, status }) {
+  if (!spec) return "No tracker yet";
+  if (status.missing && !status.missing.partial) return `Connect ${status.missing.label} to measure it`;
+  return status.auto ? "Nothing to log" : "Nothing due yet";
 }
 
 export function BoardView({
@@ -75,7 +81,6 @@ export function BoardView({
             ) : (
               list.map((it) => {
                 const title = it.goal.title || it.spec?.title || "(untitled)";
-                const unclassified = !it.spec;
                 return (
                   <button
                     key={it.goal.id}
@@ -114,11 +119,16 @@ export function BoardView({
                         {it.status.pct != null ? (
                           <PacedBar value={it.status.pct} expected={100} height={5} />
                         ) : (
-                          <span className="text-[11.5px] text-muted-fg">
-                            {unclassified ? "No tracker yet" : "Nothing due yet"}
-                          </span>
+                          <span className="text-[11.5px] text-muted-fg">{nothingDue(it)}</span>
                         )}
                       </span>
+                      {/* The number against the target, apart from the column it sits in. */}
+                      {it.status.target ? (
+                        <span className="mt-2 flex flex-col items-start gap-1.5">
+                          <span className="text-[12px] font-semibold leading-[1.4] text-fg">{it.status.target.line}</span>
+                          <Badge tone={it.status.target.tone}>{it.status.target.label}</Badge>
+                        </span>
+                      ) : null}
                       {col === NOT_MEASURED || it.status.reason ? (
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
                           {col === NOT_MEASURED ? (

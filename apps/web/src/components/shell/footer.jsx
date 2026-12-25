@@ -11,7 +11,7 @@ import { useIntegrations } from "@/features/integrations";
 export function Footer() {
   const { me } = useIntegrations();
   return (
-    <footer className="mt-8 flex justify-between py-4 text-[12.5px] text-muted-fg">
+    <footer className="shell-footer mt-8 flex justify-between py-4 text-[12.5px] text-muted-fg">
       <div>eSpace Hubs{me?.team ? ` · ${me.team}` : ""}</div>
       <div className="flex gap-4 text-muted-fg">
         <a href="/docs" className="text-muted-fg underline-offset-2 hover:text-fg hover:underline">

@@ -5,6 +5,7 @@
  *   <GoalFocusById />       a goal the agent brought onto another page
  *   <GoalPage goalId />     one goal on the whole page (/goals/<id>)
  *   <GoalsRoute />          /goals: old links, the timeline and board views
+ *   <GoalsViewSwitch />     Map, Timeline, Board on a hub with the map
  *   <GoalsFlowPage />       the Goals page of hubs without the map (QA)
  */
 
@@ -13,6 +14,7 @@ export { GoalFocusById } from "./focus-card";
 export { GoalPage } from "./goal-page";
 export { GoalsRoute } from "./goals-route";
 export { GoalsFlowPage } from "./goals-flow-page";
+export { GoalsViewSwitch } from "./goals-view-switch";
 export { EvidenceDrawer } from "./evidence-drawer";
 export { isGoalOwed } from "./flow-row-meta";
 export { goalStatusFor, GOAL_STATUS, STATUS_META } from "./goal-status";

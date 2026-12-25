@@ -17,7 +17,7 @@ export const PROVIDERS = {
     description: "Connect your Jira account so ticket widgets can read your issues.",
     descriptionByEngagement: {
       espace:
-        "Sign in with your Jira Server username and password — the same ones you use in the Jira web UI.",
+        "Sign in with your Jira Server username and password, the ones you use on the Jira website.",
       crealogix:
         "Sign in with your Atlassian email and an API token from id.atlassian.com → Security → API tokens.",
     },
@@ -48,7 +48,7 @@ export const PROVIDERS = {
     glyph: "GH",
     authMode: "oauth",
     description:
-      "Authorise with GitHub. We ask for the repo scope because GitHub has no read-only scope that covers private repositories; we only ever read.",
+      "Sign in with GitHub to read your pull requests and builds. eSpace writes there only when you ask it to: an issue for a goal you publish, or a comment you post as a manager.",
     scopes: "repo · read:user",
     endpointHint: () => "api.github.com",
   },

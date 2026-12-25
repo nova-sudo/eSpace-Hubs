@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyWindow, windowTint, windowSummary } from "./window-state.js";
+import { classifyWindow, elapsedWindows, journeyOrder, windowTint, windowSummary } from "./window-state.js";
 
 test("classifyWindow maps vocabulary and aliases", () => {
   for (const s of ["filled", "settled", "done", "complete", "met"]) assert.equal(classifyWindow(s), "complete");
@@ -28,4 +28,15 @@ test("windowSummary counts only elapsed windows", () => {
   );
   assert.equal(s.text, "2 of 3 periods complete, 1 missed");
   assert.equal(windowSummary([{ state: "current" }, { state: "current" }]).text, "No periods elapsed yet");
+});
+
+test("a journey keeps the periods that happened and opens on goals that have some", () => {
+  const w = (state) => ({ key: state, state });
+  assert.deepEqual(elapsedWindows([w("before"), w("filled"), w("owed"), w("current"), w("future")]).map((x) => x.key), ["filled", "owed", "current"]);
+  const out = journeyOrder([
+    { id: "a", goals: [{ id: "a1", windows: [] }] },
+    { id: "b", goals: [{ id: "b1", windows: [w("future")] }, { id: "b2", windows: [w("filled")] }] },
+  ]);
+  assert.deepEqual(out.map((o) => o.id), ["b", "a"]);
+  assert.deepEqual(out[0].goals.map((g) => g.id), ["b2", "b1"]);
 });

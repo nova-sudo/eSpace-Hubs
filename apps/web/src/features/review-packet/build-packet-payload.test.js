@@ -100,7 +100,7 @@ test("maps goal fields to the v2 schema shape", () => {
   );
   const [g1, g2] = p.objectives[0].goals;
   assert.equal(g1.kind, "MERGED_COUNT");
-  assert.equal(g1.target, ">= 12 / month");
+  assert.equal(g1.target, "≥ 12 per month");
   assert.equal(g1.reading, "14 merged");
   assert.equal(g1.statusLabel, "On track");
   assert.equal(g1.statusReason, "ahead");

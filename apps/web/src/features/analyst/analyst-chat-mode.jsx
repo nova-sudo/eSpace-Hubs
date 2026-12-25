@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { Sparkles, ArrowUp } from "lucide-react";
-import { Button, IconButton, Label } from "@/components/ui";
+import { Button, IconButton, Label, useConfirm } from "@/components/ui";
 import { clearMessages, sendAndAppend, useChat } from "@/features/chat";
 
 /**
@@ -20,6 +20,7 @@ export function AnalystChatMode() {
   // A failed send: `{ text, message }`. Rendered as a transient row with
   // Retry — never appended to the thread as if the assistant had spoken.
   const [failed, setFailed] = useState(null);
+  const { confirm, confirmDialog } = useConfirm();
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -66,20 +67,21 @@ export function AnalystChatMode() {
     }
   }
 
-  function handleClear() {
+  async function handleClear() {
     if (messages.length === 0) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Clear this thread? Its ${messages.length} message${messages.length === 1 ? "" : "s"} can't be recovered.`)
-    ) {
-      return;
-    }
+    const yes = await confirm({
+      title: "Clear this thread?",
+      body: `Its ${messages.length} message${messages.length === 1 ? "" : "s"} can't be recovered.`,
+      confirmLabel: "Clear thread",
+    });
+    if (!yes) return;
     setFailed(null);
     clearMessages();
   }
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 flex-col">
+      {confirmDialog}
       <div className="mb-3 flex items-center justify-between">
         <Label>Chat</Label>
         <Button variant="ghost" size="sm" onClick={handleClear} disabled={messages.length === 0}>

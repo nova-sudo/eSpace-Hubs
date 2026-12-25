@@ -26,6 +26,7 @@ import { clearGoalEntries, readGoalEntries } from "@/features/goal-inputs";
 import { clearGoalLocks } from "@/features/goal-locks";
 import { ANALYSIS } from "./ai/analysis-events";
 import { aiErrorMessage } from "./ai-error-copy";
+import { clearProposals, readProposals, writeProposals } from "./proposals-cache";
 import { startJob, endJob } from "@/lib/jobs-store";
 
 /**
@@ -98,6 +99,7 @@ const PHASES = CLASSIFY_PHASES;
 let state = { phase: PHASES.IDLE, events: [], error: null, pendingSpecs: {} };
 let tick = 0;
 let ctrl = null; // AbortController for the active run; only abort() touches it.
+let owner = null; // The signed-in user the waiting proposals are kept for.
 
 function emit() {
   tick += 1;
@@ -109,7 +111,9 @@ function emit() {
   }
 }
 function setState(patch) {
+  const before = state.pendingSpecs;
   state = { ...state, ...patch };
+  if (state.pendingSpecs !== before) writeProposals(owner, state);
   emit();
 }
 
@@ -127,6 +131,40 @@ export function getClassifyRunServerSnapshot() {
 }
 export function getClassifyRunState() {
   return state;
+}
+export function getPendingCount() {
+  return Object.keys(state.pendingSpecs).length;
+}
+
+/**
+ * Called once the signed-in user is known (AnalystProvider): brings back the
+ * proposals a reload would have lost, unless this tab already has some.
+ */
+export function restoreProposals(userId) {
+  if (!userId || owner === userId) return;
+  owner = userId;
+  const kept = readProposals(userId);
+  if (!kept || state.phase !== PHASES.IDLE || getPendingCount() > 0) return;
+  setState({ pendingSpecs: kept.pendingSpecs, events: waitingTitles(kept) });
+}
+
+/** The events that carry the titles of waiting proposals, marked as not part of a run. */
+const waitingTitles = ({ events, pendingSpecs }) =>
+  [...new Map(events.filter((e) => e.type === ANALYSIS.GOAL_STARTED && pendingSpecs[e.payload.goalId]).map((e) => [e.payload.goalId, e])).values()].map(
+    (e) => ({ ...e, payload: { ...e.payload, waiting: true } }),
+  );
+
+/** Drop proposals for goals that are gone, so nobody is asked to review them. */
+export function pruneProposals(goalIds) {
+  const pendingSpecs = Object.fromEntries(Object.entries(state.pendingSpecs).filter(([goalId]) => goalIds.has(goalId)));
+  if (Object.keys(pendingSpecs).length < getPendingCount()) setState({ pendingSpecs });
+}
+
+/** Proposals for goals this run doesn't touch stay in the review. */
+function keepWaiting(list) {
+  const rerun = new Set(list.map((g) => g.id));
+  const pendingSpecs = Object.fromEntries(Object.entries(state.pendingSpecs).filter(([goalId]) => !rerun.has(goalId)));
+  return { pendingSpecs, titles: waitingTitles({ events: state.events, pendingSpecs }) };
 }
 
 /**
@@ -211,17 +249,20 @@ export async function startClassifyRun(list) {
   if (state.phase === PHASES.RUNNING) return;
   if (!Array.isArray(list) || list.length === 0) {
     setState({
-      error: "No goals to classify. Add goals in Settings first.",
+      error: "No goals to set up. Add goals in Settings first.",
       phase: PHASES.ERROR,
     });
     return;
   }
   // Optimistic kick-off: seed a synthetic START so the summary strip shows
   // "0 / N · analyzing · 0s" immediately, before the network call returns.
+  const kept = keepWaiting(list);
   setState({
     events: [
       { type: ANALYSIS.START, payload: { totalGoals: list.length, startedAt: Date.now() } },
+      ...kept.titles,
     ],
+    pendingSpecs: kept.pendingSpecs,
     error: null,
     phase: PHASES.RUNNING,
   });
@@ -240,7 +281,7 @@ export async function startClassifyRun(list) {
       const e = typeof errBody?.error === "object" ? errBody.error : { message: errBody?.error };
       throw new Error(aiErrorMessage(e, `The analyst couldn't start (${res.status}). Try again.`));
     }
-    if (!res.body) throw new Error("Classifier returned an empty stream.");
+    if (!res.body) throw new Error("The analyst sent nothing back. Try again.");
     for await (const evt of readNdjson(res.body)) {
       // BUFFER, don't save — the Review pane lets the user accept / edit /
       // discard each classification before it lands in the goal-specs store.
@@ -267,11 +308,6 @@ export async function startClassifyRun(list) {
 /** User-initiated bail-out of an in-flight run. */
 export function abortClassifyRun() {
   if (ctrl) ctrl.abort();
-}
-
-/** Clear the run to IDLE (events, error, and pending buffer all reset). */
-export function resetClassifyRun() {
-  setState({ phase: PHASES.IDLE, events: [], error: null, pendingSpecs: {} });
 }
 
 /**
@@ -336,6 +372,7 @@ export function stageSpecForReview(spec, meta = {}) {
       goalId,
       title: meta.title || spec.title || "(untitled)",
       parentL1: meta.parentL1 || null,
+      waiting: true,
     },
   };
   setState({
@@ -370,7 +407,10 @@ export function updatePendingSpec(goalId, patch) {
 
 /** Full reset on auth transition — a new user starts with a clean run. */
 function resetClassifyRunStore() {
+  ctrl?.abort();
   ctrl = null;
+  owner = null;
+  clearProposals();
   state = { phase: PHASES.IDLE, events: [], error: null, pendingSpecs: {} };
   emit();
 }

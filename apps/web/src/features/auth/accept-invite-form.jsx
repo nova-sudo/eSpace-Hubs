@@ -14,16 +14,18 @@
  * routes the user to /onboarding for the M-OB 3-field form.
  *
  * Errors surfaced from the API:
- *   invalid_token   → "Invite link is invalid or expired."
+ *   invalid_token   → the "This invite doesn't work" screen (link-token.js)
  *   validation_*    → field-level message
  *   network_error   → generic "couldn't reach the server"
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiPost } from "@/lib/api-client";
 import { Button, Field, Input } from "@/components/ui";
 import { AuthCard, AuthError } from "./auth-card.jsx";
+import { isDeadLink, looksComplete } from "./link-token.js";
 import { useSession } from "./use-session.js";
 import { clearAllUserScopedStorage } from "./clear-user-storage.js";
 
@@ -39,14 +41,24 @@ export function AcceptInviteForm({ onSuccess }) {
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [refused, setRefused] = useState(false);
 
-  if (!token) {
+  if (refused || !looksComplete(token)) {
     return (
-      <AuthCard title="Missing invite token">
-        <p className="text-[13.5px] leading-[1.5] text-muted-fg">
-          Your invite link is incomplete. Open it again from the email you
-          received, or ask whoever invited you to resend.
-        </p>
+      <AuthCard
+        title="This invite doesn't work"
+        lead={
+          refused
+            ? "Invites work once and expire after a while. Ask whoever invited you to send a new one."
+            : "Part of the link is missing. Open it again from the email, or ask whoever invited you to send a new one."
+        }
+      >
+        <div className="text-[13px] text-muted-fg">
+          Already set your password?{" "}
+          <Link href="/login" className="font-bold text-fg">
+            Go to sign-in
+          </Link>
+        </div>
       </AuthCard>
     );
   }
@@ -70,6 +82,10 @@ export function AcceptInviteForm({ onSuccess }) {
     const r = await apiPost("/auth/accept-invite", { token, password });
     setSubmitting(false);
     if (!r.ok) {
+      if (isDeadLink(r.error)) {
+        setRefused(true);
+        return;
+      }
       setError(humanise(r.error));
       return;
     }
@@ -138,8 +154,6 @@ export function AcceptInviteForm({ onSuccess }) {
 
 function humanise(err) {
   if (!err) return "Something went wrong. Try again.";
-  if (err.code === "invalid_token")
-    return "Invite link is invalid or expired. Ask for a new invite.";
   if (err.code === "validation_error")
     return err.message || "Check the fields and try again.";
   if (err.code === "network_error")

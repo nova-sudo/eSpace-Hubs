@@ -75,12 +75,16 @@ function actionProblem(actionId: string, { plan }: ArrangeFacts): string | null 
   return action.done ? "That action is already done." : null;
 }
 
-/** What is wrong with it, in words the agent can act on, or null. */
-export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: string): string | null {
-  if (a.focus.length + a.actions.length + a.pieces.length === 0) return "Name at least one goal in focus, one action, or one entry in pieces.";
+/** What is wrong with it, in words the agent can act on, or null. `openGoal` is the goal whose own page is open. */
+export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: string, openGoal?: string): string | null {
+  // Asking only to keep what is there is a whole arrangement.
+  if (a.focus.length + a.actions.length + a.pieces.length === 0) return a.keep_cards ? null : "Name at least one goal in focus, one action, or one entry in pieces.";
   const goals = [...a.focus, ...a.pieces.flatMap((p) => (p.kind === "weekly_trend" ? [p.goal_id] : []))];
   const unknown = goals.find((g) => !facts.goalIds.has(g));
   if (unknown) return `The user has no goal with the id "${unknown}". Look it up with list_goals.`;
+  if (openGoal && a.focus.includes(openGoal)) {
+    return "The user is already on that goal's own page, so it can't be brought forward there. Leave it out of focus: name pieces, or just answer.";
+  }
   if (a.pieces.filter((p) => p.kind === "plan_action" && p.move_to).length > 1) return "Only one action can have move_to at a time.";
 
   for (const actionId of a.actions) {
@@ -91,7 +95,7 @@ export function checkArrangement(a: Arrangement, facts: ArrangeFacts, today: str
     if (p.kind === "weekly_trend") {
       const saved = facts.weeks.get(p.goal_id)?.size ?? 0;
       if (saved < 2) {
-        return `The snapshots hold ${saved === 0 ? "no week" : "only 1 week"} for that goal, and a trend needs two. Use chart_goal to draw what the user logged, or say there is no trend yet.`;
+        return `The snapshots hold ${saved === 0 ? "no week" : "only 1 week"} for that goal, and a trend needs two. Use show_chart to draw what the user logged, or say there is no trend yet.`;
       }
       if (p.mark_week && !facts.weeks.get(p.goal_id)?.has(p.mark_week)) {
         return `No reading is saved for that goal in week ${p.mark_week}. Leave mark_week out, or pick a saved week.`;
@@ -113,6 +117,7 @@ export function whatIsShown({ focus, actions, pieces }: Arrangement): string {
   return [
     ...count(focus.length, "goal").map((g) => `${g} in focus`),
     ...count(actions.length, "plan action"),
+    ...(focus.length + actions.length + pieces.length === 0 ? ["what was already there"] : []),
     ...pieces.map((p) => (p.kind === "weekly_trend" ? "a weekly trend of saved snapshots" : p.move_to ? `an action with ${p.move_to} suggested, not saved` : "a plan action")),
   ].join(", ");
 }

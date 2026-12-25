@@ -20,8 +20,10 @@ import type { AgentEvent } from "./events.js";
 import { runInputSchema, toClaude, type RunInput } from "./input.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent, type ModelTurn } from "./run.js";
+import { ACTIONS } from "./changes.js";
+import { chartWords, type ChartBlock } from "./charts.js";
+import { actionTitles, describeCall, openToolBox, reasonForPerson, resultText, type AgentTool, type ToolBox } from "./tools.js";
 import { namesFor } from "./names.js";
-import { actionTitles, describeCall, openToolBox, resultText, type AgentTool, type ToolBox } from "./tools.js";
 
 type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
 
@@ -42,17 +44,24 @@ const TOOLS = [
   tool("record_reading", { needsApproval: true }),
 ];
 
-function harness(turns: Block[][], stop?: string, refuse: string | null = null, actions = new Map<string, string>()) {
+const CHART: ChartBlock = {
+  type: "chart", title: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: null }, { label: "W46", value: 1 }],
+  current: { text: "1", at: "W46" }, target: { value: 3, text: "Target 3" },
+};
+
+function harness(turns: Block[][], stop?: string, refuse: string | null = null, actions = new Map<string, string>(), tools = TOOLS) {
   const events: AgentEvent[] = [];
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const seen: Anthropic.MessageParam[][] = [];
   const toolBox: ToolBox = {
-    tools: TOOLS,
+    tools,
     call: async (name, args) => {
       calls.push({ name, args });
       if (args.fail) return { isError: true, content: [{ type: "text", text: "No such goal." }] };
+      if (args.saves) return { content: [{ type: "text", text: JSON.stringify({ saved: true, id: args.saves }) }] };
       return { content: [{ type: "text", text: `${name} result` }], _meta: { card: 1 } };
     },
+    check: async (_name, args) => (args.invalid ? "This goal takes a whole number from 1 to 5." : null),
     close: async () => {},
   };
   const model = async (turn: ModelTurn) => {
@@ -74,7 +83,9 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null, 
       note: "NOTE",
       names: async () => ({ goal: new Map([["g1", "Ship the API"]]), ...(actions ? { action: actions } : {}) }),
       checkArrangement: async () => refuse,
-      goalChart: async (id) => (id === "g1" ? { title: "Ship the API", unit: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: 0 }] } : "Nothing is logged for that goal yet."),
+      chart: async ({ goal_ids }) => (goal_ids?.[0] === "g1" ? { title: "Ship the API", blocks: [CHART], words: chartWords(CHART) } : "Nothing is logged for that goal yet."),
+      changeOf: async (name) => (name === "record_reading" ? { title: "Add 3", effect: "1 to 4" } : null),
+      undoOf: async (goalId, entryId) => (entryId === "e1" ? { goalId, entryId, what: "Today: 3", goal: "Ship the API" } : null),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
       emit: (e) => events.push(e),
       signal: new AbortController().signal,
@@ -140,7 +151,22 @@ test("a change waits for the person, who sees it in words", async () => {
   assert.deepEqual((await pause()).metadata.approval.facts, [
     { label: "Goal", value: "Ship the API" },
     { label: "Value", value: "3" },
+    { label: "What changes", value: "1 to 4" },
   ]);
+});
+
+test("a save can be undone where the agent has the tool for it", async () => {
+  const saves = async (id: string, tools = [...TOOLS, tool("delete_entry", { needsApproval: true })]) => {
+    const ask = { ...wants, input: { goal_id: "g1", saves: id } };
+    const { outcome } = of(await harness([[ask]], undefined, null, undefined, tools).run({ messages: [user("log 3")] }), "RUN_FINISHED")[0]!;
+    assert.ok(outcome.type === "interrupt");
+    const messages = [user("log 3"), { id: "a", role: "assistant" as const, toolCalls: [{ id: ask.id, type: "function" as const, function: { name: ask.name, arguments: JSON.stringify(ask.input) } }] }];
+    const done = await harness([], undefined, null, undefined, tools).run({ messages, resume: [{ interruptId: outcome.interrupts[0]!.id, status: "resolved", payload: { approved: true } }] });
+    return of(done, "TOOL_CALL_RESULT")[0]!.metadata;
+  };
+  assert.deepEqual(await saves("e1"), { undo: { goalId: "g1", entryId: "e1", what: "Today: 3", goal: "Ship the API" } });
+  assert.equal(await saves("other"), undefined, "one that can't be deleted offers nothing");
+  assert.equal(await saves("e1", TOOLS), undefined, "without the tool there is no button");
 });
 
 test("yes runs the call once; no, or no answer, runs nothing", async () => {
@@ -208,6 +234,88 @@ test("confirmation leaves no argument out", () => {
     { label: "Entry: items 1: done", value: "Yes" },
     { label: "Entry: items 1: name", value: "A" },
   ]);
+});
+
+test("an invalid change goes back to the agent, and the person is not asked", async () => {
+  const wrong = { type: "tool_use" as const, id: "w", name: "record_reading", input: { goal_id: "g1", value: 9, invalid: true } };
+  const h = harness([[wrong], [wants]]);
+  const events = await h.run({ messages: [user("log 9")] });
+  assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /was not asked.*from 1 to 5/);
+  const outcome = of(events, "RUN_FINISHED")[0]!.outcome;
+  assert.ok(outcome.type === "interrupt" && outcome.interrupts.length === 1, "only the corrected call asks");
+  assert.deepEqual(h.calls, []);
+});
+
+test("a change that was allowed and failed is told to the person, and is not asked again", async () => {
+  const bad = { goal_id: "g1", value: 3, fail: true };
+  const [first] = of(await harness([[{ ...wants, input: bad }]]).run({ messages: [user("log 3")] }), "RUN_FINISHED");
+  assert.ok(first!.outcome.type === "interrupt");
+  const h = harness([[{ ...wants, id: "again", input: bad }], [{ type: "text", text: "It wasn't saved." }]]);
+  const events = await h.run({ messages: history(bad), resume: [{ interruptId: first!.outcome.interrupts[0]!.id, status: "resolved", payload: { approved: true } }] });
+  const [failed, repeat] = of(events, "TOOL_CALL_RESULT");
+  assert.deepEqual(failed!.metadata, { failed: "No such goal." });
+  assert.match(repeat!.content, /not asked again/);
+  assert.equal(h.calls.length, 1);
+  assert.equal(of(events, "RUN_FINISHED")[0]!.outcome.type, "success");
+});
+
+test("a declined change isn't asked for again in the same turn", async () => {
+  const { id } = await pause();
+  const h = harness([[{ ...wants, id: "again" }]]);
+  const events = await h.run({ messages: history(), resume: [{ interruptId: id, status: "resolved", payload: { approved: false } }] });
+  assert.equal(of(events, "RUN_FINISHED")[0]!.outcome.type, "success");
+  assert.equal(of(events, "TOOL_CALL_RESULT")[0]!.metadata, undefined);
+});
+
+test("a failure is told without the assistant's instructions", () => {
+  assert.equal(reasonForPerson("No goal with that id. Use list_goals to find it."), "No goal with that id.");
+  assert.equal(reasonForPerson("Call get_period first."), "It wasn't accepted.");
+});
+
+test("the app context stays with the question, so what tools say after it is newer", async () => {
+  const h = harness([[arranges({ focus: ["g1"] })], [{ type: "tool_use", id: "e", name: "list_evidence", input: {} }]]);
+  await h.run({ messages: [user("earlier"), { id: "m0", role: "assistant", content: "Yes." }, user("compare that")] });
+  for (const [step, messages] of h.seen.entries()) {
+    const notes = messages.flatMap((m, i) => (m.content as Anthropic.ContentBlockParam[]).filter((b) => b.type === "text" && b.text === "NOTE").map(() => i));
+    assert.deepEqual(notes, [2], `step ${step}`);
+  }
+  const texts = (m: Anthropic.MessageParam) => (m.content as Anthropic.ContentBlockParam[]).map((b) => (b.type === "text" ? b.text : b.type));
+  assert.deepEqual(texts(h.seen[2]![2]!), ["compare that", "NOTE"]);
+  assert.match(JSON.stringify(h.seen[2]!.at(-3)), /The page now shows/);
+});
+
+test("every step reuses the prompt cache of the one before", async () => {
+  const h = harness([[{ type: "tool_use", id: "a", name: "list_evidence", input: {} }], [{ type: "tool_use", id: "b", name: "list_evidence", input: {} }]]);
+  await h.run({ messages: [user("x")] });
+  const plain = (messages: Anthropic.MessageParam[]) => messages.flatMap((m) => (m.content as Anthropic.ContentBlockParam[]).map((b) => ({ role: m.role, b })));
+  const points = (messages: Anthropic.MessageParam[]) => plain(messages).flatMap(({ b }, i) => ("cache_control" in b && b.cache_control ? [i] : []));
+  const bytes = (messages: Anthropic.MessageParam[], n: number) => JSON.stringify(plain(messages).slice(0, n + 1), (k, v) => (k === "cache_control" ? undefined : v));
+  assert.equal(points(h.seen[0]!)[0], 0, "the question, before the note");
+  for (let i = 1; i < h.seen.length; i++) {
+    const end = points(h.seen[i - 1]!).at(-1)!;
+    assert.equal(bytes(h.seen[i]!, end), bytes(h.seen[i - 1]!, end), `step ${i} starts with what step ${i - 1} cached`);
+    assert.ok(points(h.seen[i]!).length <= 3, "one more is on the system prompt, and four is the limit");
+    assert.equal(points(h.seen[i]!).at(-1), plain(h.seen[i]!).length - 1, "the newest result is cached for the next step");
+  }
+});
+
+test("going to a page ends the turn; a link to one doesn't", async () => {
+  const open = (go: boolean) => harness([[{ type: "tool_use", id: "p", name: "open_page", input: { page: "snapshots", reason: "See your weeks", go } }]]);
+  const gone = open(true);
+  await gone.run({ messages: [user("take me to my snapshots")] });
+  assert.equal(gone.seen.length, 1);
+  const link = open(false);
+  await link.run({ messages: [user("where are my snapshots?")] });
+  assert.equal(link.seen.length, 2);
+});
+
+test("a composed view is not shown beside a ready-made card", async () => {
+  const view = (id: string) => ({ type: "tool_use" as const, id, name: "show_view", input: { title: "T", blocks: [{ type: "facts", items: [{ label: "a", value: "b" }] }] } });
+  const card = (show: boolean) => ({ type: "tool_use" as const, id: "c", name: "goal_health", input: { show } });
+  const shown = async (...turns: Block[][]) => of(await harness(turns).run({ messages: [user("x")] }), "ACTIVITY_SNAPSHOT").map((e) => e.activityType);
+  assert.deepEqual(await shown([view("v"), card(true)]), ["mcp-apps"]);
+  assert.deepEqual(await shown([card(true)], [view("v")]), ["mcp-apps"]);
+  assert.deepEqual(await shown([card(false)], [view("v")]), ["view"]);
 });
 
 const planOf = (...actions: Array<{ id: string; title: string; due: string | null }>) => ({ goals: [{ actions }] });
@@ -331,7 +439,7 @@ test("with the real MCP server: every write needs approval, and people decisions
     ) as unknown as McpWrites,
     manager: {} as McpManagerActions,
   });
-  const box = await openToolBox(server);
+  const box = await openToolBox(server, async () => null);
   const names = box.tools.map((t) => t.name);
   for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "save_tracker", "read_plan_document", "attach_file"]) {
     assert.ok(!names.includes(n), n);
@@ -347,6 +455,7 @@ test("with the real MCP server: every write needs approval, and people decisions
       "update_goal", "update_notification_settings", "update_plan_actions", "update_process", "update_report_note",
     ],
   );
+  for (const t of box.tools.filter((x) => x.needsApproval)) assert.ok(ACTIONS[t.name], `${t.name} needs a title in plain words (changes.ts)`);
   const health = box.tools.find((t) => t.name === "goal_health")!;
   assert.deepEqual((health.inputSchema.required as string[]).at(-1), "show");
   await box.close();
@@ -376,6 +485,13 @@ test("named actions must be open ones in the active plan", () => {
   assert.match(problem({ actions: ["a1"] }, { ...FACTS, plan: null })!, /plan/i);
   assert.match(problem({ actions: ["a1"] }, { ...FACTS, plan: { ...FACTS.plan!, status: "draft" } })!, /draft/i);
   assert.equal(arrangeSchema.safeParse({ actions: Array(9).fill("a1") }).success, false);
+});
+
+test("a goal is never brought forward on its own page", () => {
+  const on = (openGoal?: string) => checkArrangement(arrangeSchema.parse({ focus: ["g1"] }), FACTS, "2026-11-24", openGoal);
+  assert.match(on("g1")!, /own page/);
+  assert.equal(on("g2"), null);
+  assert.equal(on(), null);
 });
 
 test("a move needs an active plan, an open action and a day from today on", () => {
@@ -452,17 +568,17 @@ test("moving an action to the day it is already due is sent back", () => {
 });
 
 test("a trend that would come out empty is refused, with another way to show it", () => {
-  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g2" }] })!, /1 week.*chart_goal/i);
+  assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g2" }] })!, /1 week.*show_chart/i);
   assert.match(problem({ pieces: [{ kind: "weekly_trend", goal_id: "g1" }] }, { ...FACTS, weeks: new Map() })!, /no week/i);
 });
 
 test("a goal's chart is drawn from the person's entries, and the agent reads the same numbers", async () => {
-  const chart = (goal_id: string) => ({ type: "tool_use" as const, id: "c", name: "chart_goal", input: { goal_id } });
+  const chart = (goal_id: string) => ({ type: "tool_use" as const, id: "c", name: "show_chart", input: { measure: "progress", goal_ids: [goal_id] } });
   const events = await harness([[chart("g1")]]).run({ messages: [user("chart it")] });
   const [shown] = of(events, "ACTIVITY_SNAPSHOT");
   assert.equal(shown!.activityType, "view");
-  assert.deepEqual(shown!.content, { title: "Ship the API", blocks: [{ type: "chart", title: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: 0 }] }] });
-  assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /Entries logged.*W44: 2, W45: 0/s);
+  assert.deepEqual(shown!.content, { title: "Ship the API", blocks: [CHART] });
+  assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /Entries logged.*W44: 2, W45: nothing saved, W46: 1.*Latest: 1 in W46.*Target 3/s);
 
   const none = await harness([[chart("g2")]]).run({ messages: [user("chart it")] });
   assert.equal(of(none, "ACTIVITY_SNAPSHOT").length, 0);
@@ -470,16 +586,25 @@ test("a goal's chart is drawn from the person's entries, and the agent reads the
 });
 
 test("the agent is told what is on the page, not only that something is", async () => {
-  const view = { title: "PRs", blocks: [{ type: "chart", title: "Merged", points: [{ label: "Jan", value: 1 }, { label: "Feb", value: 2 }] }] };
+  const view = { title: "PRs", blocks: [{ type: "table", columns: ["Month"], rows: [["Jan"]] }] };
   const h = harness([[{ type: "tool_use", id: "v", name: "show_view", input: view }, arranges({ focus: ["g1"], pieces: [{ kind: "weekly_trend", goal_id: "g1" }] })]]);
   const said = of(await h.run({ messages: [user("show me")] }), "TOOL_CALL_RESULT").map((e) => e.content);
-  assert.match(said[0]!, /PRs.*chart/i);
+  assert.match(said[0]!, /PRs.*table/i);
   assert.match(said[1]!, /1 goal in focus.*a weekly trend/i);
 });
 
 test("the instructions forbid filler and showing the same thing twice", () => {
   const p = systemPrompt(false);
-  assert.match(p, /chart_goal/);
+  assert.match(p, /show_chart/);
   assert.match(p, /don't show the same thing again/);
   assert.match(p, /never end with an offer/i);
+});
+
+test("a view is shown after all when the card beside it could not be", async () => {
+  const view = { title: "V", blocks: [{ type: "facts", items: [{ label: "A", value: "B" }] }] };
+  const h = harness([[
+    { type: "tool_use", id: "v", name: "show_view", input: view },
+    { type: "tool_use", id: "c", name: "goal_health", input: { show: true, fail: true } },
+  ]]);
+  assert.deepEqual(of(await h.run({ messages: [user("x")] }), "ACTIVITY_SNAPSHOT").map((e) => e.activityType), ["view"]);
 });

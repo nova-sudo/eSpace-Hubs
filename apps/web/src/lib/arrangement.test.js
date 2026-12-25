@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  EMPTY, addCard, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
+  EMPTY, addCard, firstOfAnswer, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
   dropMove, piecesElsewhere, revealPage, subscribeDrop, subscribeReveal,
   afterWords, getAnswerPlace, getDrawsNotes, setAnswerPlace, setDrawsNotes, setMovedFrom, setSuggestion, subscribeDrawsNotes,
 } from "./arrangement.js";
@@ -26,7 +26,7 @@ test("a card of the same answer stays, whichever came first", () => {
 });
 
 test("a fourth piece sends the oldest away, but not a used card or a waiting move", () => {
-  const add = (s, id) => addCard(s, { turnId: id, part: card(id) });
+  const add = (s, id) => addCard(s, { turnId: "t", part: card(id) });
   let s = ["c1", "c2", "c3", "c4"].reduce(add, EMPTY);
   assert.deepEqual(keys(s), ["card:c2", "card:c3", "card:c4"]);
   s = add({ ...s, used: ["card:c2"] }, "c5");
@@ -35,6 +35,29 @@ test("a fourth piece sends the oldest away, but not a used card or a waiting mov
   assert.deepEqual(keys(["c1", "c2", "c3"].reduce(add, m)), ["plan:a1", "card:c2", "card:c3"]);
   const all = { ...["c1", "c2", "c3"].reduce(add, EMPTY), used: ["card:c1", "card:c2", "card:c3"] };
   assert.equal(add(all, "c4").pieces.length, 4);
+});
+
+test("each answer's cards take the place of the ones before", () => {
+  const first = addCard(arrange(EMPTY, { turnId: "t1", content: arr({ focus: ["g1"], actions: ["a1"], pieces: [{ kind: "weekly_trend", goal_id: "g1" }] }) }), { turnId: "t1", part: card("c1") });
+  let s = addCard(first, { turnId: "t2", part: card("c2") });
+  assert.deepEqual([s.focus, s.actions, keys(s)], [[], [], ["card:c2"]]);
+  s = addCard(s, { turnId: "t2", part: card("c3") });
+  assert.deepEqual(keys(s), ["card:c2", "card:c3"]);
+  assert.equal(firstOfAnswer(s), "card:c2", "the page goes to the first piece, not the last");
+  // One the person typed in, and a move that waits for them, are theirs.
+  assert.deepEqual(keys(addCard({ ...first, used: ["card:c1"] }, { turnId: "t2", part: card("c2") })), ["card:c1", "card:c2"]);
+  const moving = arrange(EMPTY, { turnId: "t1", content: arr({ pieces: [move("a1", "2026-12-03")] }) });
+  const joined = addCard(moving, { turnId: "t2", part: card("c2") });
+  assert.deepEqual([keys(joined), firstOfAnswer(joined)], [["plan:a1", "card:c2"], "card:c2"]);
+});
+
+test("asked to keep the cards, an answer adds to them", () => {
+  const s = addCard(EMPTY, { turnId: "t1", part: card("c1") });
+  const kept = arrange(s, { turnId: "t2", content: arr({ keep_cards: true }) });
+  assert.deepEqual(keys(kept), ["card:c1"]);
+  assert.deepEqual(keys(addCard(kept, { turnId: "t2", part: card("c2") })), ["card:c1", "card:c2"]);
+  assert.deepEqual(keys(addCard(kept, { turnId: "t3", part: card("c3") })), ["card:c3"], "only for that answer");
+  assert.equal(firstOfAnswer(EMPTY), null);
 });
 
 test("a used card outlives a new arrangement", () => {

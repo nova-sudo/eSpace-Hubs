@@ -27,6 +27,7 @@ import { SPEC_KIND_META, SPEC_VARIANTS, specCadence } from "@/features/goal-spec
 import { useIsContextComplete } from "@/features/goal-context";
 import { cn } from "@/lib/cn";
 import { humanizeKind } from "./flow-row-meta";
+import { targetSentence } from "./goal-copy";
 import { tierDotColor } from "./goal-status";
 import { WindowStrip } from "./window-strip";
 import { ASSIGNED_ROOT_ID } from "@espace-devhub/shared/goal-specs";
@@ -215,6 +216,7 @@ function GoalDetail({ item, compact, onClassify }) {
               <Badge tone={status.tone}>{status.label}</Badge>
             </span>
           )}
+          {!notReady && status.target ? <Badge tone={status.target.tone}>{status.target.label}</Badge> : null}
           {!notReady && status.reason ? (
             <span className="text-[11.5px] font-semibold text-fg">{status.reason}</span>
           ) : null}
@@ -229,6 +231,10 @@ function GoalDetail({ item, compact, onClassify }) {
 
         {notReady ? (
           <p className="text-[12.5px] leading-[1.5] text-muted-fg">{readinessHint(readiness)}</p>
+        ) : null}
+
+        {!notReady && status.target ? (
+          <p className="text-[13px] font-semibold leading-[1.5] text-fg">{targetSentence(status)}</p>
         ) : null}
 
         {/* A manual tracker shows its own windows, with the way to fill them. */}
@@ -276,12 +282,12 @@ function GoalDetail({ item, compact, onClassify }) {
         <Card padding={24} className="flex flex-col items-start gap-3">
           <span className="text-[15px] font-bold text-fg">This goal has no tracker yet</span>
           <span className="text-[13px] leading-[1.5] text-muted-fg">
-            Classify it and the analyst picks the tracker, the cadence and the
+            Set up a tracker and the analyst picks its type, the cadence and the
             achievement levels it should be graded against.
           </span>
           <Button variant="tint" tone="lav" size="sm" onClick={onClassify}>
             <Sparkles size={13} />
-            Classify this goal
+            Set up tracker
           </Button>
         </Card>
       )}

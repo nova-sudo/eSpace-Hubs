@@ -637,8 +637,11 @@ export function useDataSource(source) {
  * the window was silently dropped.
  */
 function buildProvenance(buildEvents, events, windowLabel) {
+  // No job or repository picked: there is nothing to say about the data.
+  if (buildEvents.needsScope) return null;
   return provenanceFor({
-    sample: events.length,
+    // "0 builds" only once a fetch answered.
+    sample: buildEvents.fetchedAt != null ? events.length : null,
     unit: "builds",
     window: windowLabel,
     fetchedAt: buildEvents.fetchedAt,
