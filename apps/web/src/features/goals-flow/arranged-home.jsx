@@ -25,7 +25,7 @@ const MOVES = "transition-[left,top,width] duration-700 ease-[cubic-bezier(0.16,
 
 const at = (r) => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
-export function ArrangedHome({ treeRows, arrangement, stage, link, memory }) {
+export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory }) {
   const [heights, setHeights] = useState({});
   const [owners, setOwners] = useState({});
   const { focus, others } = useMemo(() => arrangedGoals(treeRows, arrangement.focus), [treeRows, arrangement.focus]);
@@ -41,8 +41,9 @@ export function ArrangedHome({ treeRows, arrangement, stage, link, memory }) {
         pieces: pieces.map((p) => ({ key: p.key, goalId: p.goalId ?? owners[p.key] ?? null })),
         heights,
         padBottom: DOCK_ROOM,
+        room,
       }),
-    [stage, focus, others, pieces, owners, heights],
+    [stage, room, focus, others, pieces, owners, heights],
   );
   const root = useTravel(memory, arrangement.focus.join("\n"));
 

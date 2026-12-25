@@ -5,7 +5,8 @@
  *
  * Two goals and no piece stand side by side. With a piece, goals take the
  * left column and pieces the wider right one. Pieces without a goal in focus
- * are centred. When it is taller than the window it scrolls.
+ * are centred. When it is taller than the window it scrolls. The sticky notes'
+ * room at the sides stays free; what is left may be too narrow for two columns.
  */
 
 import { MAP_MIN_WIDTH } from "./map-layout";
@@ -20,6 +21,8 @@ const MAX_WIDTH = 1120;
 const MARGIN = 24;
 const GAP = 24;
 const COLUMN_GAP = 64;
+/** Narrower than this, a goal and its piece stand under each other. */
+export const SIDE_BY_SIDE = 860;
 const PAD_TOP = 28;
 const MINI_MIN = 220;
 const MINI_MAX = 300;
@@ -51,11 +54,14 @@ function stack(rects, entries, { x, y, w }) {
  * @param {Array<{key:string, goalId:string|null}>} o.pieces
  * @param {Record<string, number>} o.heights  measured height per piece key
  * @param {number} o.padBottom  room for the agent's dock
+ * @param {{left:number, right:number}} [o.room]  what the notes take at the sides
  */
-export function layoutArrangement({ width, height, goalIds, focus, pieces, heights, padBottom }) {
+export function layoutArrangement({ width, height, goalIds, focus, pieces, heights, padBottom, room = { left: 0, right: 0 } }) {
   const list = !(width >= MAP_MIN_WIDTH);
-  const w = Math.min(MAX_WIDTH, width - 2 * (list ? 16 : MARGIN));
-  const left = (width - w) / 2;
+  const free = width - room.left - room.right;
+  const w = Math.min(MAX_WIDTH, free - 2 * (list ? 16 : MARGIN));
+  const mid = room.left + free / 2;
+  const left = mid - w / 2;
   const rects = {};
   const links = [];
   const goals = focus.map((id) => [`g:${id}`, list ? FOCUS_LIST_H : FOCUS_H]);
@@ -73,7 +79,9 @@ export function layoutArrangement({ width, height, goalIds, focus, pieces, heigh
     return { mode: "list", rects, more, links, height: Math.max(height, y + padBottom) };
   }
 
-  if (goals.length > 0 && boxes.length > 0) {
+  if (goals.length > 0 && boxes.length > 0 && w < SIDE_BY_SIDE) {
+    y = stack(rects, [...goals, ...boxes], { x: left, y, w });
+  } else if (goals.length > 0 && boxes.length > 0) {
     const goalW = Math.round((w - COLUMN_GAP) * 0.35);
     const pieceX = left + goalW + COLUMN_GAP;
     const goalsEnd = stack(rects, goals, { x: left, y, w: goalW });
@@ -88,12 +96,12 @@ export function layoutArrangement({ width, height, goalIds, focus, pieces, heigh
   } else if (goals.length > 0) {
     const goalW = goals.length > 1 ? (w - GAP) / 2 : Math.min(w, 560);
     goals.forEach(([key, h], i) => {
-      rects[key] = { x: goals.length > 1 ? left + i * (goalW + GAP) : (width - goalW) / 2, y, w: goalW, h };
+      rects[key] = { x: goals.length > 1 ? left + i * (goalW + GAP) : mid - goalW / 2, y, w: goalW, h };
     });
     y += FOCUS_H + GAP;
   } else {
     const pieceW = Math.min(w, 760);
-    y = stack(rects, boxes, { x: (width - pieceW) / 2, y, w: pieceW });
+    y = stack(rects, boxes, { x: mid - pieceW / 2, y, w: pieceW });
   }
 
   if (others.length > 0) {
@@ -102,7 +110,7 @@ export function layoutArrangement({ width, height, goalIds, focus, pieces, heigh
     const shown = others.length > fits ? others.slice(0, fits - 1) : others;
     const count = shown.length + (others.length > fits ? 1 : 0);
     const miniW = Math.min(MINI_MAX, (w - (count - 1) * MINI_GAP) / count);
-    const start = (width - (count * miniW + (count - 1) * MINI_GAP)) / 2;
+    const start = mid - (count * miniW + (count - 1) * MINI_GAP) / 2;
     const at = (i) => ({ x: start + i * (miniW + MINI_GAP), y, w: miniW, h: MINI_H });
     shown.forEach((id, i) => {
       rects[`g:${id}`] = at(i);
