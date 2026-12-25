@@ -8,6 +8,7 @@
 import { ChevronRight } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { ownTitle } from "./view-titles";
 
 const TONES = {
   good: { badge: "mint", text: "text-mint-text", word: "On pace" },
@@ -193,9 +194,10 @@ export function AgentView({ content, onSay, disabled }) {
       <div className="mt-4 flex flex-col gap-6">
         {content.blocks.map((b, i) => {
           const Block = BLOCKS[b.type];
+          const title = ownTitle(b.title, content.title);
           return Block ? (
             <section key={i}>
-              {b.title ? <h3 className="mb-2.5 text-[13px] font-bold">{b.title}</h3> : null}
+              {title ? <h3 className="mb-2.5 text-[13px] font-bold">{title}</h3> : null}
               <Block {...b} onSay={onSay} disabled={disabled} />
             </section>
           ) : null;

@@ -7,6 +7,7 @@ import { noteTint, tintOf } from "./note-tint.js";
 import { modesFor } from "./agent-modes.js";
 import { pageContext } from "./page-context.js";
 import { answerCard, linkTarget } from "./card-host.js";
+import { ownTitle } from "./view-titles.js";
 import { readEventStream } from "./event-stream.js";
 
 const play = (c, events) => events.reduce(applyEvent, c);
@@ -216,4 +217,13 @@ test("a page linked twice in one answer is one link, with the last reason", () =
   const link = (id, page) => ({ id, kind: "page", content: { page, reason: id } });
   const parts = [link("a", "plan"), { id: "b", kind: "text", text: "Next" }, link("c", "evidence"), link("d", "plan")];
   assert.deepEqual(shownParts(parts).map((p) => p.id), ["b", "c", "d"]);
+});
+
+test("a view's title isn't printed again over its parts", () => {
+  const view = "Reviews given per month";
+  assert.equal(ownTitle("Reviews given per month", view), null);
+  assert.equal(ownTitle(" reviews given per month. ", view), null);
+  assert.equal(ownTitle("By repository", view), "By repository");
+  assert.equal(ownTitle("تقدم الأسبوع", "تقدم الشهر"), "تقدم الأسبوع");
+  assert.equal(ownTitle(undefined, view), null);
 });
