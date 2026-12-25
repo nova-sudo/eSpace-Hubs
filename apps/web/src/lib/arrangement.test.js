@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   EMPTY, addCard, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
   dropMove, piecesElsewhere, revealPage, subscribeDrop, subscribeReveal,
-  setMovedFrom, setSuggestion,
+  afterWords, getDrawsNotes, setDrawsNotes, setMovedFrom, setSuggestion, subscribeDrawsNotes,
 } from "./arrangement.js";
 
 const arr = (over) => ({ focus: [], pieces: [], keep_cards: false, ...over });
@@ -136,4 +136,21 @@ test("a dropped move is told once, and never while it is being saved", () => {
   setSuggestion({ status: "waiting" }); dropMove(); dropMove();
   assert.deepEqual([told, getArrangement().suggestion, getArrangement().pieces.length], [["2026-12-03"], null, 1]);
   off();
+});
+
+test("a page says once that it draws the notes", () => {
+  let told = 0;
+  const stop = subscribeDrawsNotes(() => told++);
+  [true, true, false].forEach(setDrawsNotes);
+  stop();
+  assert.deepEqual([told, getDrawsNotes()], [2, false]);
+});
+
+test("an answer in words only gives the page back, but not a used card or a waiting move", () => {
+  const s = addCard(arrange(EMPTY, { turnId: "t1", content: arr({ focus: ["g1"] }) }), { turnId: "t1", part: card("c1") });
+  assert.equal(isShowing(afterWords(s)), false);
+  const used = { ...s, used: ["card:c1"] };
+  assert.equal(afterWords(used), used);
+  const moving = arrange(EMPTY, { turnId: "t1", content: arr({ pieces: [move("a1", "2026-12-30")] }) });
+  assert.equal(afterWords(moving), moving);
 });

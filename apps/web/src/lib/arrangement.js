@@ -86,6 +86,15 @@ export function piecesElsewhere({ actions, pieces }) {
   return [...pieces.filter((p) => p.kind !== "card"), ...more, ...pieces.filter((p) => p.kind === "card")];
 }
 
+/**
+ * An answer that was only words has nothing for the page, so what an earlier
+ * one put there goes. A card the person has used, or a move waiting for them, stays.
+ */
+export function afterWords(state) {
+  const used = state.pieces.some((p) => state.used.includes(p.key));
+  return used || state.suggestion || !hasPieces(state) ? state : { ...EMPTY, notice: state.notice };
+}
+
 /** What the agent is told is on the page, or null. */
 export function describeShowing(state) {
   if (!isShowing(state)) return null;
@@ -211,6 +220,23 @@ export function subscribeCanRearrange(listener) {
   return () => rearrangeListeners.delete(listener);
 }
 
+let drawsNotes = false;
+const notesListeners = new Set();
+
+/** Home says it gives the questions and their replies a place of their own, as notes. */
+export function setDrawsNotes(on) {
+  if (on === drawsNotes) return;
+  drawsNotes = on;
+  notesListeners.forEach((l) => l());
+}
+
+export const getDrawsNotes = () => drawsNotes;
+
+export function subscribeDrawsNotes(listener) {
+  notesListeners.add(listener);
+  return () => notesListeners.delete(listener);
+}
+
 /** Why the page can't have a move saved right now, as a line for the person, or null. */
 let keepBlocked = null;
 const keepBlockedListeners = new Set();
@@ -237,3 +263,10 @@ export const setPieceRenderer = (Component) => {
   renderer = Component;
 };
 export const getPieceRenderer = () => renderer;
+
+/** The component that draws the notes: `<Notes stage min onRoom />`, set by the shell for the same reason. */
+let notesRenderer = null;
+export const setNotesRenderer = (Component) => {
+  notesRenderer = Component;
+};
+export const getNotesRenderer = () => notesRenderer;

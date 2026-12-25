@@ -11,7 +11,9 @@
  * (lib/arrangement.js): Home rearranges its map, other pages get a layer over
  * them, a phone gets it in the dock. While something is showing the dock stays
  * open with the way back, and the logo stands in it. Once the person uses the
- * page it tucks into a small bar (useMakeWay), so it isn't in their way. Where the page itself is
+ * page it tucks into a small bar (useMakeWay), so it isn't in their way. On Home
+ * the questions and replies are notes on the page (features/agent AgentNotes), and
+ * the dock stays beside them with only its input. Where the page itself is
  * the conversation (features/agent AgentHome) there is no dock, and the logo
  * leads to its input.
  */
@@ -20,11 +22,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { LivingLogo, useArrangement, useCanRearrange, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
+import { LivingLogo, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
   exchangeAfterLeaving,
   noteFromPage,
+  openNotes,
   showExchange,
   useAgentListening,
   useConversation,
@@ -36,7 +39,7 @@ import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPiec
 import { shortDate } from "@/lib/date";
 import { AgentLayer } from "./agent-layer";
 import { PieceList } from "./agent-pieces";
-import { barLabel, dockMoment, escapeStep, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
+import { barLabel, dockHas, dockMoment, escapeStep, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
 
 const DOCK_ID = "agent-dock";
@@ -131,7 +134,7 @@ function useDockSpace(dock, logo, { open, showing, tucked }) {
 const SETTLES_MS = 1200;
 
 /**
- * Calls `onUse` when the person uses the page rather than the dock: a press,
+ * Calls `onUse` when the person uses the page rather than the dock or a note: a press,
  * scrolling it, or the keyboard's focus. What happens inside a card's frame
  * isn't seen out here, only that the frame took the focus or the page scrolled.
  */
@@ -147,7 +150,7 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
       const input = dock.current?.querySelector("[data-agent-input]");
       return Boolean(input) && writing({ focused: document.activeElement === input, draft: input.value, touch: !window.matchMedia("(pointer: fine)").matches });
     };
-    const outside = (el) => !dock.current?.contains(el) && !logo.current?.contains(el);
+    const outside = (el) => !dock.current?.contains(el) && !logo.current?.contains(el) && !el.closest?.("[data-agent-notes]");
     const look = (e) => {
       if (outside(e.target) && !(e.type === "wheel" && busyWriting())) onUse();
     };
@@ -181,7 +184,8 @@ function Presence({ home }) {
   const raised = useReportedLogoRaised();
   const listening = useAgentListening();
   const onPage = useConversationOnPage();
-  const { turns } = useConversation();
+  const conversation = useConversation();
+  const { turns } = conversation;
   const latest = turns.at(-1);
   const arrangement = useArrangement();
   const canRearrange = useCanRearrange();
@@ -194,19 +198,28 @@ function Presence({ home }) {
   const dock = useRef(null);
   const wide = useWide();
   const showing = isShowing(arrangement) && !onPage;
-  const open = (wanted || showing) && !onPage;
+  const drawsNotes = useDrawsNotes();
+  const notes = drawsNotes && openNotes(conversation).length > 0;
+  const stays = dockHas({ showing, notes });
+  const open = (wanted || stays) && !onPage;
   const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, wide });
   const { suggestion, notice } = arrangement;
   const [tuckedAt, setTuckedAt] = useState(null);
-  const now = dockMoment(latest);
-  const tucked = isTucked({ showing, listening, tuckedAt, now });
+  const now = dockMoment(latest, notes);
+  const tucked = isTucked({ showing: stays, listening, tuckedAt, now });
   const kept = keepState(suggestion, useKeepBlocked());
 
   useSpokenAnswers();
   useArrival();
-  useDockSpace(dock, logo, { open, showing, tucked });
-  useMakeWay(showing && !tucked, dock, logo, arrangement, useCallback(() => setTuckedAt(now), [now]));
-  useEffect(() => setTuckedAt((at) => (showing ? stillTucked(at, now) : null)), [showing, now]);
+  useDockSpace(dock, logo, { open, showing: stays, tucked });
+  useMakeWay(stays && !tucked, dock, logo, arrangement, useCallback(() => setTuckedAt(now), [now]));
+  useEffect(() => setTuckedAt((at) => (stays ? stillTucked(at, now) : null)), [stays, now]);
+  // Coming back to notes that are already there, nobody asked for the dock.
+  const moment = useRef(null);
+  moment.current = latest?.status === "running" ? null : now;
+  useLayoutEffect(() => {
+    if (notes) setTuckedAt(moment.current);
+  }, [notes]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);
@@ -251,7 +264,7 @@ function Presence({ home }) {
     scrolled: useScrolledAway(onHome),
     talking: turns.length > 0,
     reading: open || onPage,
-    showing,
+    showing: stays,
   });
 
   const state = logoState({ page, listening, running: latest?.status === "running" });
@@ -330,12 +343,17 @@ function Presence({ home }) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const layer = e.target.closest?.("[role=dialog], [role=menu]");
       if (layer && layer !== dock.current) return;
-      if (escapeStep({ open, showing }) === "restore") putBack();
+      const step = escapeStep({ open, showing, notes });
+      if (step === "restore") putBack();
+      else if (step === "tuck") {
+        setTuckedAt(now);
+        logo.current?.focus({ preventScroll: true });
+      }
       else close();
     };
     const onDown = (e) => {
-      // While something is showing, the page is what the person works on.
-      if (showing) return;
+      // While it stays, the page is what the person works on.
+      if (stays) return;
       if (!dock.current?.contains(e.target) && !logo.current?.contains(e.target)) toggle(false);
     };
     document.addEventListener("keydown", onKey);
@@ -344,7 +362,7 @@ function Presence({ home }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, showing, close, putBack, toggle]);
+  }, [open, showing, notes, stays, now, close, putBack, toggle]);
 
   // "/" talks to the agent from anywhere.
   useEffect(() => {
@@ -363,7 +381,7 @@ function Presence({ home }) {
 
   return (
     <div className="no-print">
-      <div className="agent-scrim" data-open={open && !showing} aria-hidden="true" />
+      <div className="agent-scrim" data-open={open && !stays} aria-hidden="true" />
       <AgentLayer open={where === "layer"} arrangement={arrangement} />
       <p aria-live="polite" className="sr-only">
         {where ? showingLine(arrangement) : ""}
@@ -378,15 +396,17 @@ function Presence({ home }) {
         data-open={open}
         data-place={place}
         data-tucked={tucked}
+        data-notes={notes}
         className="agent-dock rounded-[24px] border border-field-line bg-card p-3 text-fg outline-none focus-within:border-ink sm:p-4"
       >
         {used || open ? (
           <AgentDock
             open={open}
-            tucked={tucked ? { label: barLabel, onOpen: untuck } : null}
+            tucked={tucked ? { label: (turn) => barLabel(turn, notes), onOpen: untuck } : null}
             suggestion={kept && { ...kept, onUndo: undo, onKeep: keep }}
             onPutBack={showing ? putBack : null}
             notice={line ?? (notice ? droppedLine(notice.dropped) : (kept?.line ?? null))}
+            notes={notes ? "shown" : drawsNotes ? "drawn" : null}
             inDock={where === "dock" ? <PieceList arrangement={arrangement} /> : null}
           />
         ) : null}
@@ -402,7 +422,7 @@ function Presence({ home }) {
         aria-label="Ask the agent"
         aria-expanded={onPage ? undefined : open && !tucked}
         aria-controls={onPage ? undefined : DOCK_ID}
-        onClick={() => (onPage ? focusInput(document) : tucked ? untuck() : showing ? focusInput(dock.current) : open ? close() : toggle(true))}
+        onClick={() => (onPage ? focusInput(document) : tucked ? untuck() : stays ? focusInput(dock.current) : open ? close() : toggle(true))}
         className="agent-logo"
       >
         <LivingLogo size={96} state={state} glow={page === "loading"} />

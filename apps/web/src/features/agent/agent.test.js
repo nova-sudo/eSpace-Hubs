@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, openNotes, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
@@ -184,4 +184,10 @@ test("no other note can be picked while one is running or needs the person", () 
   const can = (status) => canPick([{ id: "a", status: "done" }, { id: "b", status }]);
   assert.deepEqual(["running", "waiting", "done", "stopped", "error"].map(can), [false, false, true, true, true]);
   assert.equal(canPick([]), true);
+});
+
+test("an answer is only words when it put nothing on the page and has ended", () => {
+  const t = (status, ...kinds) => ({ status, parts: kinds.map((kind) => ({ kind })) });
+  assert.equal(onlyWords(t("done", "step", "text", "choices")), true);
+  assert.deepEqual([t("done", "arrange"), t("done", "view"), t("done", "mcp-apps"), t("running", "text"), t("error", "text"), undefined].map(onlyWords), [false, false, false, false, false, false]);
 });

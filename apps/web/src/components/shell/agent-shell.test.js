@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { dockMoment, escapeStep, barLabel, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockHas, dockMoment, escapeStep, barLabel, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -117,4 +117,16 @@ test("scrolling doesn't take the field away from someone writing in it", () => {
   assert.equal(writing({ focused: true, draft: "", touch: false }), false, "the field keeps the focus after a question");
   assert.equal(writing({ focused: true, draft: "", touch: true }), true, "the keyboard coming up scrolls the page");
   assert.equal(writing({ focused: false, draft: "And", touch: true }), false);
+});
+
+test("with notes on Home the dock stays, and Esc tucks it once the page is back", () => {
+  assert.equal(dockHas({ showing: false, notes: true }), true);
+  assert.equal(dockHas({ showing: false, notes: false }), false);
+  assert.equal(escapeStep({ open: true, showing: true, notes: true }), "restore");
+  assert.equal(escapeStep({ open: true, showing: false, notes: true }), "tuck");
+  const waiting = { id: "t", status: "waiting" };
+  assert.equal(barLabel(waiting, true), "Ask");
+  assert.equal(barLabel(waiting, false), "Needs your answer");
+  // The note asks for the yes or no, so the dock has no reason to come back for it.
+  assert.equal(dockMoment(waiting, true), dockMoment({ id: "t", status: "running" }, true));
 });

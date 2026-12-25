@@ -188,6 +188,10 @@ export const openNotes = (c) => c.turns.filter((t) => !c.closed?.includes(t.id))
 export const closeNote = (c, id) =>
   c.turns.some((t) => t.id === id && !unfinished(t)) ? { ...c, closed: [...(c.closed ?? []), id] } : c;
 
+/** Answered, with nothing for the page to show. */
+export const onlyWords = (turn) =>
+  turn?.status === "done" && !turn.parts.some((p) => p.kind === "arrange" || isCard(p));
+
 /** An earlier answer can't take the page while one is coming or needs the person. */
 export const canPick = (turns) => !unfinished(turns.at(-1));
 

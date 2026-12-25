@@ -36,14 +36,15 @@ function Said({ turn }) {
   );
 }
 
-function Asks({ turn, latest, onSay, onAnswer, onRetry }) {
+/** What the person can answer with, and where the answer stands. `small` in a note. */
+export function Asks({ turn, latest, small, onSay, onAnswer, onRetry }) {
   const rest = shownParts(turn.parts).filter((p) => !isCard(p) && p.kind !== "arrange" && p.kind !== "text");
   return (
     <>
       {rest.map((p) => (
-        <Part key={p.id} part={p} latest={latest} running={turn.status === "running"} onSay={onSay} />
+        <Part key={p.id} part={p} latest={latest} running={turn.status === "running"} small={small} onSay={onSay} />
       ))}
-      {turn.status === "waiting" ? <Approval interrupts={turn.interrupts} onAnswer={onAnswer} /> : null}
+      {turn.status === "waiting" ? <Approval small={small} interrupts={turn.interrupts} onAnswer={onAnswer} /> : null}
       <TurnStatus turn={turn} latest={latest} onRetry={onRetry} />
     </>
   );

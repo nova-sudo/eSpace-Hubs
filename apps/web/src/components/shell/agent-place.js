@@ -23,9 +23,13 @@ export function piecesPlace({ pieces, onPage, canRearrange, wide }) {
   return wide ? "layer" : "dock";
 }
 
-/** What Esc does next: give the page back, then close the dock. */
-export function escapeStep({ open, showing }) {
+/** Whether the dock stays, with the logo in it: something is on the page, or the notes are. */
+export const dockHas = ({ showing, notes }) => showing || notes;
+
+/** What Esc does next: give the page back, then close the dock, or tuck it beside notes. */
+export function escapeStep({ open, showing, notes = false }) {
   if (showing) return "restore";
+  if (notes) return "tuck";
   return open ? "close" : null;
 }
 
@@ -46,8 +50,8 @@ export function keepState(suggestion, blocked) {
   return { ready: suggestion.from !== undefined && !blocked, saving: suggestion.status === "saving", line: blocked };
 }
 
-/** What the dock was last opened for: a question, or the agent waiting for a yes or no. */
-export const dockMoment = (turn) => `${turn?.id ?? ""}${turn?.status === "waiting" ? " waiting" : ""}`;
+/** What the dock was last opened for: a question, or the agent waiting for a yes or no, unless a note asks for that. */
+export const dockMoment = (turn, notes = false) => `${turn?.id ?? ""}${turn?.status === "waiting" && !notes ? " waiting" : ""}`;
 
 /**
  * Whether the dock is only a small bar, because the person went on to use the
@@ -74,5 +78,5 @@ export const writing = ({ focused, draft, touch }) => focused && (touch || draft
 
 const BAR_LABELS = { running: "Working…", waiting: "Needs your answer", error: "Something went wrong" };
 
-/** What the tucked bar's button says about the exchange behind it. */
-export const barLabel = (turn) => (turn ? (BAR_LABELS[turn.status] ?? "Show answer") : "Ask");
+/** What the tucked bar's button says about the exchange behind it. Beside notes there is only the input. */
+export const barLabel = (turn, notes = false) => (turn && !notes ? (BAR_LABELS[turn.status] ?? "Show answer") : "Ask");
