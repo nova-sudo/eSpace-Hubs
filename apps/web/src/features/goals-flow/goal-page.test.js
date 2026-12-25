@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { goalStatus, GOAL_STATUS } from "@espace-devhub/shared/goal-specs";
-import { measuredLine, noticedLines, standsLine, toFillLine, weightLine, windowDates } from "./goal-copy.js";
+import { measuredLine, noticedLines, standsLine, toFillLine, unitOf, weightLine, windowDates } from "./goal-copy.js";
 import { keepOwed, openPeriods, periodStateLabel } from "./period-stack.js";
 import { chartMax, chartPoints, chartTarget, shortWindow } from "./chart-points.js";
 import { goalsRouteTarget } from "./goals-route-target.js";
@@ -103,4 +103,11 @@ test("old links to /goals still say where to go", () => {
   assert.deepEqual(at("view=timeline"), { view: "timeline" });
   assert.deepEqual(at("view=focus"), {});
   assert.deepEqual(at(""), {});
+});
+
+test("a share is a percentage even when its tracker names no unit, a count is not", () => {
+  assert.equal(unitOf({ widget: "BUILD_PASS_RATE" }), "%");
+  assert.equal(unitOf({ widget: "LABEL_SHARE", source: { labelMode: "count" } }), "");
+  assert.equal(unitOf({ widget: "MERGED_COUNT" }), "");
+  assert.equal(unitOf({ widget: "COUNTER", manual: { unit: "talks" } }), " talks");
 });

@@ -66,9 +66,13 @@ export function hasOwnNumber(spec) {
   return LOGGED_NUMBERS.has(spec.widget) || SPEC_KIND_META[spec.widget]?.variant === SPEC_VARIANTS.AUTO;
 }
 
+/** Kinds whose number is a share, whether or not the tracker names a unit. */
+const SHARES = new Set(["LINKAGE", "FIRST_PASS_RATE", "ASSISTED_SHARE", "LABEL_SHARE", "TICKET_TYPE_SHARE", "DEFECT_RATE", "BUILD_PASS_RATE"]);
+
 /** "%" sticks to the number; a word stands apart; no unit says nothing. */
 export function unitOf(spec) {
-  const unit = spec?.tierScale?.unit || spec?.manual?.unit || "";
+  const share = SHARES.has(spec?.widget) && spec.source?.labelMode !== "count";
+  const unit = spec?.tierScale?.unit || spec?.manual?.unit || (share ? "%" : "");
   if (!unit) return "";
   return unit === "%" ? "%" : ` ${unit}`;
 }

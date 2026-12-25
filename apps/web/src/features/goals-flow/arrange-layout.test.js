@@ -50,9 +50,27 @@ test("under the map's width it is one column: focus, then pieces", () => {
   assert.ok(r.rects["g:a"].y < r.rects.p.y);
 });
 
-test("in one column the goal is short, so what the agent brought shows above the dock", () => {
-  const r = layoutArrangement({ width: 390, height: 728, focus: ["a"], pieces: [{ key: "p", goalId: "a" }], heights: { p: 260 }, padBottom: 200 });
-  assert.ok(r.rects.p.y < 280);
+test("a goal is as tall as what it says, so in one column the piece follows right under it", () => {
+  for (const width of [390, 1000]) {
+    const r = run({ width, height: 728, pieces: [{ key: "p", goalId: "a" }], heights: { "g:a": 91, p: 260 } });
+    assert.equal(r.rects["g:a"].h, 91);
+    assert.equal(r.rects.p.y, r.rects["g:a"].y + 91 + 24);
+  }
+  assert.equal(run({ heights: { "g:a": 187 } }).rects["g:a"].h, 187);
+});
+
+test("two goals of different height side by side: the page ends under the taller", () => {
+  const r = run({ height: 300, focus: ["a", "b"], heights: { "g:a": 180, "g:b": 400 } });
+  assert.ok(r.height >= r.rects["g:b"].y + 400 + 200);
+});
+
+test("the line runs straight from the middle of the goal, and stays on a piece that stands elsewhere", () => {
+  const heights = { "g:a": 180, p: 300, q: 300 };
+  const r = run({ pieces: [{ key: "p", goalId: "a" }, { key: "q", goalId: "a" }], heights });
+  const [first, second] = r.links;
+  assert.equal(first.y1, r.rects["g:a"].y + 90);
+  assert.equal(first.y2, first.y1);
+  assert.ok(second.y2 > r.rects.q.y && second.y2 < r.rects.q.y + 300);
 });
 
 const NOTES = { left: 272, right: 272 };
