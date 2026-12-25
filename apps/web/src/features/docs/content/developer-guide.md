@@ -56,9 +56,9 @@ showed. **Clear notes** in the box starts over. Where the page has no room at
 its sides, and on a phone, the notes are in one strip at the top.
 
 On other pages a plain answer stays in the box. When the agent has something to show, the
-page itself makes room for it. On Home the goals it is about come forward,
-the others step back into one row, and what it brings (an action from your
-plan, a goal's weeks, a form to fill) flies out of the logo and joins its
+page itself makes room for it. On Home the goals it is about come forward
+and what it brings (an action from your plan, a chart of what you logged, a
+form to fill) flies out of the logo and joins its
 goal. On Plan the actions it is about stay in view and the time between
 them folds into one line each; press **Show** to open a fold. Other pages are
 covered while it shows, and on a phone it stays in the box there.

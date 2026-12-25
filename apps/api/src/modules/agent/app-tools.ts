@@ -26,7 +26,12 @@ const block = z.discriminatedUnion("type", [
     type: z.literal("bars"),
     title: text(120).optional(),
     unit: z.string().max(20).optional(),
-    items: z.array(z.object({ label: text(80), value: z.number().min(0), tone })).min(1).max(20),
+    items: z.array(z.object({ label: text(80), value: z.number().min(0), tone })).min(1).max(12),
+  }),
+  z.object({
+    type: z.literal("chart"),
+    title: text(120).optional().describe("What the numbers count, for example Merged pull requests."),
+    points: z.array(z.object({ label: text(20), value: z.number().min(0) })).min(2).max(60).describe("Oldest first."),
   }),
   z.object({
     type: z.literal("table"),
@@ -97,6 +102,8 @@ export interface AppTool {
   endsTurn?: boolean;
   /** Checked against the person's own data before it is shown (run.ts). */
   check?: "arrange";
+  /** Its content is worked out from the person's own data, not written by the model (run.ts). */
+  source?: "goalChart";
 }
 
 export function appTools(hub: string | undefined): AppTool[] {
@@ -106,10 +113,22 @@ export function appTools(hub: string | undefined): AppTool[] {
       name: "show_view",
       title: "Putting it together",
       description:
-        "Show the user a small view you compose, when no card fits: a comparison, a filtered table, a chart of a few numbers. " +
+        "Show the user a small view you compose, when no card fits: a comparison, a filtered table, a chart. " +
+        "Use chart for how something changed over weeks or months, and bars to compare named things. " +
         "Every value must come from a tool result or from the user. Prefer a tool's own card when one shows the same thing.",
       schema: viewSchema,
       activity: "view",
+    },
+    {
+      name: "chart_goal",
+      title: "Drawing the chart",
+      description:
+        "Show a chart of what the user logged for one goal, a column per week, month or quarter. The app counts it from their own entries " +
+        "and tells you the numbers. Use it when they ask for a chart, graph or trend of their submissions, entries or progress. " +
+        "For a goal measured automatically use weekly_trend in arrange_page, where there is one.",
+      schema: z.object({ goal_id: z.string().min(1).max(200) }),
+      activity: "view",
+      source: "goalChart",
     },
     {
       name: "offer_choices",

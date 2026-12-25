@@ -1,6 +1,6 @@
 "use client";
 
-/** The cards on the goals map: an objective, a goal under it, and a goal stepped back. */
+/** The cards on the goals map: an objective and a goal under it. */
 
 import Link from "next/link";
 import { Badge } from "@/components/ui";
@@ -101,24 +101,6 @@ export function GoalTags({ item }) {
       </Tag>
       {status.tier ? <Tag tone={tierTone(status.tier)}>{TIER_LABELS[status.tier]}</Tag> : null}
     </>
-  );
-}
-
-/** A goal the agent's answer isn't about: its title and status in one small row. */
-export function MiniGoalCard({ item, href, style }) {
-  const title = goalTitle(item);
-  return (
-    <Link href={href} data-goal-row={item.goal.id} title={title} style={style} className={cn(CARD, "px-3.5 py-2", REST)}>
-      <span className="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full"
-          style={{ background: item.invalidSpec ? "var(--peach-text)" : toneColor(item.status.tone) }}
-        />
-        <span className="truncate text-[13px] font-bold text-fg">{title}</span>
-      </span>
-      <span className="truncate pl-4 text-[12px] text-muted-fg">{item.invalidSpec ? "Tracker data invalid" : item.status.label}</span>
-    </Link>
   );
 }
 

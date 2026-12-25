@@ -169,14 +169,17 @@ function summaryOf(s: Submission): string | null {
   return clip(said ?? s.fields.find((f) => f.evidence)?.evidence ?? item ?? s.note ?? s.files.join(", "), MAX_SUMMARY);
 }
 
+function allSubmissions(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[]) {
+  const widget = typeof spec?.widget === "string" ? spec.widget : "";
+  if (!spec || entries.length + files.length === 0) return { widget, cadence: null, live: [], list: [] as Submission[] };
+  const cadence: string | null = isSingleRecordWidget(widget) ? null : specCadence(spec);
+  const live = entries.filter((e) => Number.isFinite(e.ts) && !isReplacedPlanEntry(e, cadence));
+  return { widget, cadence, live, list: widget === "COMPOSED" ? fromPlan(spec, live, now, files) : fromReadings(spec, widget, cadence, live, now) };
+}
+
 /** `entries` newest save first. `files` are the ones attached on the website. */
 export function submissionsOf(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[] = []): Submissions {
-  if (!spec || entries.length + files.length === 0) return { list: [], earlier: 0 };
-  const widget = typeof spec.widget === "string" ? spec.widget : "";
-  const cadence = isSingleRecordWidget(widget) ? null : specCadence(spec);
-  const live = entries.filter((e) => Number.isFinite(e.ts) && !isReplacedPlanEntry(e, cadence));
-  const all = widget === "COMPOSED" ? fromPlan(spec, live, now, files) : fromReadings(spec, widget, cadence, live, now);
-  return withinSize(all.map((s) => ({ ...s, summary: summaryOf(s) })));
+  return withinSize(allSubmissions(spec, entries, now, files).list.map((s) => ({ ...s, summary: summaryOf(s) })));
 }
 
 function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]): Submission[] {
@@ -202,19 +205,24 @@ function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]
   }).reverse();
 }
 
-function fromReadings(spec: Obj, widget: string, cadence: string | null, entries: RawEntry[], now: number): Submission[] {
-  const unitText = clip(asObj(spec.manual)?.unit);
+/** The tracker's own periods, or null when it has none. */
+function readingWindows(spec: Obj, cadence: string | null, entries: RawEntry[], now: number) {
   const cycle = cadence
     ? (buildCycleWindows({ entries, cadence, now, ...composedCycleBounds(spec) }) as {
-        mode?: string; windows?: Array<{ key: string; label: string; start: number; end: number }>;
+        mode?: string; windows?: Array<{ key: string; label: string; start: number; end: number; state: string }>;
       } | null)
     : null;
-  if (cycle && cycle.mode !== "pip" && Array.isArray(cycle.windows)) {
-    return cycle.windows.flatMap((w) => {
-      const inside = entries.filter((e) => e.ts >= w.start && e.ts < w.end);
-      return inside.length === 0
-        ? []
-        : [period({ key: w.key, label: w.label, start: day(w.start), end: day(w.end - 1) }, widget, unitText, inside)];
+  if (!cycle || cycle.mode === "pip" || !Array.isArray(cycle.windows)) return null;
+  return cycle.windows.map((w) => ({ key: w.key, label: w.label, start: day(w.start), end: day(w.end - 1), state: w.state, from: w.start, to: w.end }));
+}
+
+function fromReadings(spec: Obj, widget: string, cadence: string | null, entries: RawEntry[], now: number): Submission[] {
+  const unitText = clip(asObj(spec.manual)?.unit);
+  const windows = readingWindows(spec, cadence, entries, now);
+  if (windows) {
+    return windows.flatMap(({ key, label, start, end, from, to }) => {
+      const inside = entries.filter((e) => e.ts >= from && e.ts < to);
+      return inside.length === 0 ? [] : [period({ key, label, start, end }, widget, unitText, inside)];
     }).reverse();
   }
   const single = (e: RawEntry, group: RawEntry[]) =>
@@ -232,4 +240,65 @@ function withinSize(all: Submission[]): Submissions {
     list.push(s);
   }
   return { list, earlier: all.length - list.length };
+}
+
+export interface LoggedSeries {
+  /** What a point counts, in words. */
+  measure: string;
+  points: Array<{ label: string; value: number }>;
+}
+
+/** More than this can't be read as a chart; the newest stay. */
+const MAX_POINTS = 60;
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One period as a number: a counter's sum, a list's ticks, a rating, else how much was handed in. */
+function amountOf(widget: string, s: Submission): number {
+  if (s.total !== null) return s.total;
+  if (widget === "SCALE") return Number.parseFloat(s.items[0]?.text ?? "") || 0;
+  if (s.items.some((i) => i.done !== null)) return s.items.filter((i) => i.done).length;
+  return s.fields.length + s.items.length + s.files.length + (s.done ? 1 : 0);
+}
+
+function measureOf(widget: string, list: Submission[]): string {
+  const [any] = list;
+  if (list.some((s) => s.total !== null)) return sentence(`${any?.unit ?? "total"} logged`);
+  if (widget === "SCALE") return "Rating logged";
+  if (list.some((s) => s.items.some((i) => i.done !== null))) return "Items done";
+  return widget === "COMPOSED" ? "Answers and files handed in" : "Entries logged";
+}
+
+const monthOf = (day: string) => day.slice(0, 7);
+const monthName = (month: string) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+
+function monthsBetween(first: string, last: string): string[] {
+  const months: string[] = [];
+  for (const d = new Date(`${first}-01T00:00:00Z`); monthOf(d.toISOString()) <= last; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(monthOf(d.toISOString()));
+  return months;
+}
+
+/**
+ * What was logged for a goal as a chart: a point per period that has begun,
+ * 0 where nothing was saved. A tracker without periods is counted by month.
+ * Null when nothing was logged. `entries` newest save first.
+ */
+export function loggedSeries(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[] = []): LoggedSeries | null {
+  const { widget, list, cadence, live } = allSubmissions(spec, entries, now, files);
+  if (!spec || list.length === 0) return null;
+  const measure = measureOf(widget, list);
+  const today = day(now);
+  const windows = widget === "COMPOSED" ? planGrid(spec, live, now).windows : (readingWindows(spec, cadence, live, now) ?? []);
+  if (windows.length > 0) {
+    const amounts = new Map(list.map((s) => [s.key, amountOf(widget, s)]));
+    const points = windows
+      .filter((w) => w.start <= today && (w.state !== "before" || amounts.has(w.key)))
+      .map((w) => ({ label: w.label, value: amounts.get(w.key) ?? 0 }));
+    return { measure, points: points.slice(-MAX_POINTS) };
+  }
+  const byMonth = new Map<string, number>();
+  for (const s of list) byMonth.set(monthOf(s.start), (byMonth.get(monthOf(s.start)) ?? 0) + Math.max(1, s.items.length));
+  const months = [...byMonth.keys()].sort();
+  const points = monthsBetween(months[0]!, months.at(-1)!).map((m) => ({ label: monthName(m), value: byMonth.get(m) ?? 0 }));
+  return { measure: "Entries logged", points: points.slice(-MAX_POINTS) };
 }
