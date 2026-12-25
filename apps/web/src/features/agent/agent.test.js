@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, onlyWords, openNotes, pressNote, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
@@ -190,4 +190,18 @@ test("an answer is only words when it put nothing on the page and has ended", ()
   const t = (status, ...kinds) => ({ status, parts: kinds.map((kind) => ({ kind })) });
   assert.equal(onlyWords(t("done", "step", "text", "choices")), true);
   assert.deepEqual([t("done", "arrange"), t("done", "view"), t("done", "mcp-apps"), t("running", "text"), t("error", "text"), undefined].map(onlyWords), [false, false, false, false, false, false]);
+});
+
+test("pressing a note picks it, brings back what it lost, or puts a note in words away", () => {
+  const goal = { id: "a", status: "done", parts: [{ kind: "arrange" }] };
+  const words = { id: "b", status: "done", parts: [{ kind: "text" }] };
+  const press = (turn, over) => pressNote(turn, { shownId: turn.id, locked: false, showing: false, ...over });
+  assert.equal(press(goal, { shownId: null }), "pick");
+  assert.equal(press(goal, { shownId: "b", locked: true }), null);
+  assert.equal(press(goal), "pick", "left Home and came back: its goal is gone");
+  assert.equal(press({ ...goal, status: "running" }, { locked: true }), "pick");
+  assert.equal(press(goal, { showing: true }), null);
+  assert.equal(press(words), "unpick");
+  assert.equal(press(words, { showing: true }), "unpick", "a used card of an earlier answer stays");
+  assert.equal(press({ ...words, status: "waiting" }, { locked: true }), null);
 });

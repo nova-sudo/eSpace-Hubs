@@ -47,7 +47,8 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
             locked && !picked && "cursor-default",
           )}
         >
-          <span className={picked ? undefined : "line-clamp-2"}>{turn.text}</span>
+          {/* A long question scrolls by itself, so it can't push its reply off the note. */}
+          <span className={picked ? "block max-h-[88px] overflow-y-auto [scrollbar-width:thin]" : "line-clamp-2"}>{turn.text}</span>
         </button>
         {busy ? null : (
           <button

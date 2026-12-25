@@ -17,21 +17,27 @@ export const SIDE = MARGIN + NOTE_W + GAP;
 export const PER_SIDE = 3;
 export const SIDES_FROM = 1200;
 
-/** Tops of notes under each other. Too many to fit are spread evenly, so they overlap. */
-function tops(hs, height) {
-  const last = (h) => Math.max(0, height - MARGIN - h);
+/**
+ * Tops of notes under each other. Too many to fit overlap evenly, except that
+ * the note after the picked one stands clear of it: the picked one is in front
+ * and tall, and would hide several.
+ */
+function tops(hs, at, height) {
   const total = hs.reduce((n, h) => n + h + GAP, -GAP);
-  if (total <= height - 2 * MARGIN) {
-    let y = MARGIN;
-    return hs.map((h) => {
-      const at = y;
-      y += h + GAP;
-      return at;
-    });
-  }
-  const top = Math.min(MARGIN, last(hs.at(-1)));
-  const step = hs.length > 1 ? (last(hs.at(-1)) - top) / (hs.length - 1) : 0;
-  return hs.map((h, i) => Math.min(top + i * step, last(h)));
+  const fits = total <= height - 2 * MARGIN;
+  const n = hs.length;
+  const lowest = Math.max(0, height - MARGIN - Math.max(...hs.filter((_, i) => i !== at || i === n - 1)));
+  const top = fits ? MARGIN : Math.min(MARGIN, lowest);
+  const travel = lowest - top;
+  // The last note has nothing after it to stand clear of.
+  const clear = at >= 0 && at < n - 1 ? Math.min(travel, hs[at] + GAP) : null;
+  const step = clear === null ? travel / Math.max(1, n - 1) : (travel - clear) / Math.max(1, n - 2);
+  let y = top;
+  return hs.map((h, i) => {
+    const mine = y;
+    y += fits ? h + GAP : i === at && clear !== null ? clear : step;
+    return Math.max(0, Math.min(mine, height - h));
+  });
 }
 
 /**
@@ -51,7 +57,7 @@ export function notesLayout({ ids, heights, picked, width, height, min }) {
   const cut = ids.length - right;
   const rects = {};
   const put = (list, x) => {
-    const ys = tops(list.map((id) => heights[id] ?? NOTE_H), height);
+    const ys = tops(list.map((id) => heights[id] ?? NOTE_H), list.indexOf(picked), height);
     list.forEach((id, i) => {
       rects[id] = { x, y: ys[i], w: NOTE_W, z: id === picked ? ids.length + 1 : i + 1 };
     });

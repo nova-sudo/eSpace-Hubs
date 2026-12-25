@@ -12,11 +12,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui";
-import { revealPage } from "@/lib/arrangement";
+import { getArrangement, isShowing, revealPage } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { flyParts } from "@/lib/fly-out";
 import { closeTurnNote, pickTurn, useConversation } from "./agent-store";
-import { canPick, openNotes, shownExchange, spokenText } from "./conversation";
+import { bringsPage, canPick, openNotes, pressNote, shownExchange, spokenText } from "./conversation";
 import { Note, tintOf } from "./note";
 import { NOTE_W, notesLayout } from "./notes-layout";
 import { showExchange, shownExchangeId, useShownExchangeId } from "./presence-flags";
@@ -24,6 +24,9 @@ import { useAgent } from "./use-agent";
 
 const MOVES = "transition-[left,top] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
 const count = (n) => `${n} ${n === 1 ? "note" : "notes"}`;
+
+/** The answer that was still coming when the person left Home. */
+let leftRunning = null;
 
 /** An answer that ends while the notes are on screen, read out once. */
 function useAnnounced(latest) {
@@ -76,17 +79,34 @@ export function AgentNotes({ stage, min, onRoom }) {
   useLayoutEffect(() => onRoom({ left, right, top }), [onRoom, left, right, top]);
   useLayoutEffect(() => () => onRoom({ left: 0, right: 0, top: 0 }), [onRoom]);
 
-  // It failed while the person was on another page: that is what they come back to.
-  const start = useRef(latest);
+  // Leaving Home put away what the answer had on the page. One that is still
+  // coming, needs the person, or failed meanwhile is what they come back to.
+  const now = useRef(latest);
+  now.current = latest;
   useEffect(() => {
-    if (start.current?.status === "error" && !shownExchangeId()) showExchange(start.current.id);
+    const turn = now.current;
+    if (turn && !shownExchangeId() && turn.status === "error" && turn.id === leftRunning) showExchange(turn.id);
+    if (turn && shownExchangeId() === turn.id && bringsPage(turn) && !isShowing(getArrangement())) pickTurn(turn);
+    return () => {
+      leftRunning = now.current?.status === "running" ? now.current.id : null;
+    };
   }, []);
+
+  // The strip lies over the top of the page, so what is scrolled to stops under it.
+  useEffect(() => {
+    if (!top) return undefined;
+    const { style } = document.documentElement;
+    style.scrollPaddingTop = `calc(var(--header-height) + ${top}px)`;
+    return () => style.removeProperty("scroll-padding-top");
+  }, [top]);
   useEffect(() => setListing(false), [latest?.id]);
 
   const onHeight = useCallback((id, h) => setHeights((all) => (all[id] === h ? all : { ...all, [id]: h })), []);
 
   const pick = (turn) => {
-    if (locked || turn.id === shown?.id) return;
+    const does = pressNote(turn, { shownId: shown?.id, locked, showing: isShowing(getArrangement()) });
+    if (does === "unpick") showExchange(null);
+    if (does !== "pick") return;
     pickTurn(turn);
     setListing(false);
   };
@@ -95,9 +115,13 @@ export function AgentNotes({ stage, min, onRoom }) {
     root.current?.querySelector(`[data-note-pick="${turn.id}"]`)?.focus({ preventScroll: true });
     act();
   };
+  /** A pressed choice goes with the note it was on, so the focus goes to the new one. */
+  const choose = (...said) => {
+    if (say(...said)) requestAnimationFrame(() => root.current?.querySelector("[data-note-pick][aria-pressed=true]")?.focus({ preventScroll: true }));
+  };
   const close = (turn, i) => {
-    // What it put on the page goes with it.
-    if (turn.id === shown?.id) revealPage();
+    // What it put on the page goes with it. An earlier answer's card or move stays.
+    if (turn.id === shown?.id && bringsPage(turn)) revealPage();
     closeTurnNote(turn.id);
     requestAnimationFrame(() => {
       const left = [...(root.current?.querySelectorAll("[data-note-pick]") ?? [])].filter((el) => el.offsetParent);
@@ -130,7 +154,7 @@ export function AgentNotes({ stage, min, onRoom }) {
                     maxHeight={t.status === "waiting" ? (strip ? "60dvh" : stage.height - 48) : strip ? "30dvh" : "40vh"}
                     onPick={() => pick(t)}
                     onClose={() => close(t, i)}
-                    onSay={say}
+                    onSay={choose}
                     onAnswer={(approved) => settle(t, () => answer(approved))}
                     onRetry={() => settle(t, again)}
                   />

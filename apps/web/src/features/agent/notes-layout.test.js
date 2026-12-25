@@ -45,3 +45,18 @@ test("notes that fit don't overlap, whichever is picked", () => {
   const l = at(3, { picked: "n2", heights: { n2: 330 } });
   assert.ok(l.rects.n1.y + NOTE_H < l.rects.n2.y && l.rects.n2.y + 330 < l.rects.n3.y);
 });
+
+test("whichever note is picked, every other one still shows enough to point at", () => {
+  for (const n of [8, 12, 20]) for (const height of [628, 828]) for (const min of [640, 1100]) for (const picked of ids(n)) {
+    const tall = Math.round(height * 0.4);
+    const l = at(n, { height, min, picked, heights: { [picked]: tall } });
+    const box = (id) => ({ ...l.rects[id], h: id === picked ? tall : NOTE_H });
+    for (const id of ids(n)) {
+      const me = box(id);
+      let seen = 0;
+      const over = ids(n).map(box).filter((b) => b.x === me.x && b.z > me.z);
+      for (let y = Math.ceil(me.y); y < me.y + me.h; y++) if (!over.some((b) => y >= b.y && y < b.y + b.h)) seen++;
+      assert.ok(seen >= 8, `${id} shows ${seen}px with ${picked} of ${n} picked at ${height}, ${min}`);
+    }
+  }
+});

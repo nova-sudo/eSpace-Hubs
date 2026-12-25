@@ -218,8 +218,26 @@ function Presence({ home }) {
   const moment = useRef(null);
   moment.current = latest?.status === "running" ? null : now;
   useLayoutEffect(() => {
-    if (notes) setTuckedAt(moment.current);
+    if (notes && !dock.current?.contains(document.activeElement)) setTuckedAt(moment.current);
   }, [notes]);
+  // The last note went: cleared, the dock is ready for a new start; closed, it goes too.
+  const had = useRef(false);
+  useEffect(() => {
+    if (had.current && !notes && drawsNotes) {
+      const cleared = turns.length === 0;
+      setOpen(cleared);
+      if (cleared) focusInput(dock.current, dock.current);
+    }
+    had.current = notes;
+  }, [notes, drawsNotes, turns.length]);
+  // On a small window the dock would lie over the note's yes and no.
+  const asks = notes && latest?.status === "waiting";
+  useEffect(() => {
+    if (!asks || (wide && window.innerHeight >= 760)) return;
+    if (dock.current?.querySelector("[data-agent-input]")?.value.trim()) return;
+    if (dock.current?.contains(document.activeElement)) logo.current?.focus({ preventScroll: true });
+    setTuckedAt(now);
+  }, [asks, wide, now]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);
@@ -347,6 +365,7 @@ function Presence({ home }) {
       if (step === "restore") putBack();
       else if (step === "tuck") {
         setTuckedAt(now);
+        showExchange(exchangeAfterLeaving(last.current));
         logo.current?.focus({ preventScroll: true });
       }
       else close();
