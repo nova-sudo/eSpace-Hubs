@@ -17,7 +17,7 @@ import { CardFrame } from "./card-frame";
 import { currentStep, shownParts } from "./conversation";
 
 const CHOICE =
-  "min-h-11 rounded-[var(--radius-pill)] bg-card px-5 py-2.5 text-left text-[14px] font-semibold text-fg transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
+  "min-h-11 max-sm:min-h-[44px] rounded-[var(--radius-pill)] bg-card px-5 py-2.5 text-left text-[14px] font-semibold text-fg transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
 
 function Choices({ content, onSay, disabled, small }) {
   return (
@@ -53,7 +53,7 @@ function PageLink({ id, content, fresh, small }) {
   return (
     <Link
       href={href}
-      className={cn("flex min-h-11 items-center gap-4 rounded-[var(--radius-xl)] bg-card px-6 py-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink", small && "gap-2 rounded-[var(--radius-md)] px-3 py-2.5")}
+      className={cn("flex min-h-11 max-sm:min-h-[44px] items-center gap-4 rounded-[var(--radius-xl)] bg-card px-6 py-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink", small && "gap-2 rounded-[var(--radius-md)] px-3 py-2.5")}
       style={{ boxShadow: "var(--shadow-card)" }}
     >
       <span className="min-w-0 flex-1">
@@ -99,10 +99,10 @@ export function TurnStatus({ turn, latest, small, onRetry }) {
         {turn.status === "stopped" ? <span className="text-[13px] text-muted-fg">Stopped.</span> : null}
       </div>
       {turn.status === "error" ? (
-        <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-peach px-4 py-3 text-[14px] text-peach-ink", small && "flex-col items-start gap-2 px-3 py-2.5 text-[13px]")}>
+        <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-peach px-4 py-3 text-[14px] text-peach-ink", small && "flex-col items-start gap-2 p-0 text-[13px]")}>
           <span className="min-w-0 flex-1">{turn.error}</span>
           {latest ? (
-            <Button size="sm" variant="soft" onClick={onRetry}>
+            <Button size="sm" variant="soft" className="max-sm:h-[44px]" onClick={onRetry}>
               Try again
             </Button>
           ) : null}

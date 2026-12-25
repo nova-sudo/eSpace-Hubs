@@ -33,6 +33,8 @@ const CUT_OFF = "The connection was lost before I finished. Try again.";
 
 let conversation = null;
 let running = null;
+/** What Clear notes took away: `{ conversation, shownId }`, in memory only. */
+let cleared = null;
 const listeners = new Set();
 
 const newId = () => crypto.randomUUID();
@@ -74,9 +76,11 @@ function subscribe(listener) {
 
 export const useConversation = () => useSyncExternalStore(subscribe, get, () => EMPTY);
 
+/** Start over, with no way back. Also what signing out does. */
 export function resetConversation() {
   running?.abort();
   running = null;
+  cleared = null;
   try {
     sessionStorage.removeItem(KEY);
   } catch {
@@ -85,6 +89,28 @@ export function resetConversation() {
   showExchange(null);
   clearArrangement();
   set(emptyConversation(newId()));
+}
+
+/** Clear the notes. They can come back until something else is asked. */
+export function clearNotes() {
+  const was = { conversation: stopTurn(get()), shownId: shownExchangeId() };
+  resetConversation();
+  cleared = was;
+  for (const l of listeners) l();
+}
+
+export const canUndoClear = () => cleared !== null;
+export const useCanUndoClear = () => useSyncExternalStore(subscribe, canUndoClear, () => false);
+
+/** The notes again, with what the picked one had on the page. A move that was waiting stays dropped. */
+export function undoClear() {
+  if (!cleared) return;
+  const { conversation: was, shownId } = cleared;
+  cleared = null;
+  set(was);
+  save();
+  const turn = was.turns.find((t) => t.id === shownId);
+  if (turn) pickTurn(turn);
 }
 
 if (typeof window !== "undefined") {
@@ -138,6 +164,7 @@ export function send(text, { hub, voice = false, intent = null }) {
   const said = text.trim();
   if (!said || running) return false;
   const id = newId();
+  cleared = null;
   set(startTurn(get(), { id, text: said, voice, intent }));
   showExchange(id);
   clearNotice();

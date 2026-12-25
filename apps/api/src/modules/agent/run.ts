@@ -52,6 +52,8 @@ export interface RunDeps {
   /** Appended after the last message on every model call. */
   note: string;
   goalTitles(): Promise<Map<string, string>>;
+  /** The person's plan actions by id, for the words of a confirmation. */
+  actionTitles(): Promise<Map<string, string>>;
   /** What is wrong with an arrangement of the page, or null (arrange.ts). */
   checkArrangement(a: Arrangement): Promise<string | null>;
   /** A chart of what the person logged for a goal, or why there is none. */
@@ -217,11 +219,12 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     );
 
     if (waiting.length > 0) {
-      const titles = await deps.goalTitles().catch(() => new Map<string, string>());
+      const none = () => new Map<string, string>();
+      const [titles, actions] = await Promise.all([deps.goalTitles().catch(none), deps.actionTitles().catch(none)]);
       return finish(
         waiting.map((call) => {
           const tool = byName.get(call.name)!;
-          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, titles);
+          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, titles, actions);
           return {
             id: interruptId(call),
             reason: "tool_call",

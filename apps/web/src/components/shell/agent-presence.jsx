@@ -230,14 +230,22 @@ function Presence({ home }) {
     }
     had.current = notes;
   }, [notes, drawsNotes, turns.length]);
-  // On a small window the dock would lie over the note's yes and no.
-  const asks = notes && latest?.status === "waiting";
-  useEffect(() => {
-    if (!asks || (wide && window.innerHeight >= 760)) return;
+  /** Out of the way of something that needs the person, unless they are writing. */
+  const makeWay = useCallback(() => {
     if (dock.current?.querySelector("[data-agent-input]")?.value.trim()) return;
     if (dock.current?.contains(document.activeElement)) logo.current?.focus({ preventScroll: true });
     setTuckedAt(now);
-  }, [asks, wide, now]);
+  }, [now]);
+  // On a small window the dock would lie over the note's yes and no.
+  const asks = notes && latest?.status === "waiting";
+  useEffect(() => {
+    if (asks && !(wide && window.innerHeight >= 760)) makeWay();
+  }, [asks, wide, makeWay]);
+  // On a phone the open box would lie over the action whose date it suggests; its bar has Undo and Keep.
+  const suggests = notes && Boolean(suggestion);
+  useEffect(() => {
+    if (suggests && window.innerWidth < 640) makeWay();
+  }, [suggests, makeWay]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);

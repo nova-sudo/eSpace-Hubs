@@ -52,7 +52,9 @@ On Home your question flies out of the box and becomes a **sticky note** with
 its reply under it. Notes fill the left side of the page first, then the
 right; when both are full, the older ones pile up on the left, and pointing at
 one lifts it. Press a note to read its whole reply and bring back what it
-showed. **Clear notes** in the box starts over. Where the page has no room at
+showed. A yellow note needs your answer and an orange one failed; the other
+colours are only for variety. **Clear notes** in the box starts over, and
+**Undo** brings the notes back until you ask something new. Where the page has no room at
 its sides, and on a phone, the notes are in one strip at the top.
 
 On other pages a plain answer stays in the box. When the agent has something to show, the
