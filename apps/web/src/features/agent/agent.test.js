@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, arrangeFromEvent, currentStep, emptyConversation, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
+import { applyEvent, arrangeFromEvent, canPick, closeNote, currentStep, emptyConversation, openNotes, replayTurn, runInput, shownExchange, shownParts, spokenText, startTurn, stopTurn } from "./conversation.js";
 import { EMPTY } from "../../lib/arrangement.js";
 import { exchangeAfterLeaving } from "./presence-flags.js";
 import { modesFor } from "./agent-modes.js";
@@ -164,4 +164,24 @@ test("the dock shows the exchange asked for, or one that isn't finished", () => 
   assert.equal(shownExchange([t("a", "done"), t("b", "done")], null), null);
   assert.equal(shownExchange([t("a", "done"), t("b", "waiting")], null).id, "b");
   assert.equal(shownExchange([], null), null);
+});
+
+test("closing a note takes it off the page and changes nothing the agent is sent", () => {
+  let c = startTurn(emptyConversation("t"), { id: "a", text: "One" });
+  c = applyEvent(c, { type: "RUN_FINISHED" });
+  const ask = (x) => runInput(x, { runId: "r", hub: "dev", timeZone: "UTC" });
+  const closed = closeNote(c, "a");
+  assert.deepEqual(openNotes(closed), []);
+  assert.deepEqual(ask(closed), ask(c));
+  const next = startTurn(closed, { id: "b", text: "Two" });
+  assert.deepEqual(openNotes(next).map((t) => t.id), ["b"]);
+  assert.deepEqual(openNotes(closeNote(next, "b")).map((t) => t.id), ["b"], "still running");
+  const { closed: _gone, ...old } = c;
+  assert.deepEqual(openNotes(old).map((t) => t.id), ["a"], "saved before notes could be closed");
+});
+
+test("no other note can be picked while one is running or needs the person", () => {
+  const can = (status) => canPick([{ id: "a", status: "done" }, { id: "b", status }]);
+  assert.deepEqual(["running", "waiting", "done", "stopped", "error"].map(can), [false, false, true, true, true]);
+  assert.equal(canPick([]), true);
 });

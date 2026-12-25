@@ -179,10 +179,22 @@ export function replayTurn(turn) {
   }, EMPTY);
 }
 
+const unfinished = (turn) => turn?.status === "running" || turn?.status === "waiting";
+
+/** The turns that have a note on Home: all but the ones the person closed. */
+export const openNotes = (c) => c.turns.filter((t) => !c.closed?.includes(t.id));
+
+/** Take a finished turn's note off the page. The conversation the agent reads stays whole. */
+export const closeNote = (c, id) =>
+  c.turns.some((t) => t.id === id && !unfinished(t)) ? { ...c, closed: [...(c.closed ?? []), id] } : c;
+
+/** An earlier answer can't take the page while one is coming or needs the person. */
+export const canPick = (turns) => !unfinished(turns.at(-1));
+
 /** The exchange the dock shows: the one asked for, else one that still needs the person or is still coming. */
 export function shownExchange(turns, id) {
   const last = turns.at(-1);
-  return turns.find((t) => t.id === id) ?? (last?.status === "running" || last?.status === "waiting" ? last : null);
+  return turns.find((t) => t.id === id) ?? (unfinished(last) ? last : null);
 }
 
 /**

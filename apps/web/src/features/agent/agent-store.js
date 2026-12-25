@@ -12,6 +12,7 @@ import { applyArrangement, clearArrangement, clearNotice, describeShowing, getAr
 import {
   applyEvent,
   arrangeFromEvent,
+  closeNote,
   continueTurn,
   emptyConversation,
   failTurn,
@@ -144,6 +145,12 @@ export function stop() {
   running?.abort();
   running = null;
   set(stopTurn(get()));
+  save();
+}
+
+/** Take an answer's note off Home. */
+export function closeTurnNote(id) {
+  set(closeNote(get(), id));
   save();
 }
 
