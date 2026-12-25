@@ -514,12 +514,10 @@ em.accent {
 .agent-note { --fg: var(--note-ink); --muted-fg: var(--note-ink); --ink: var(--note-ink); --ink-on: white; --peach-text: var(--peach-ink); --card: color-mix(in srgb, white 72%, var(--note)); --card-alt: var(--card); --line: color-mix(in srgb, var(--note-ink) 16%, transparent); background: var(--note); color: var(--note-ink); color-scheme: light; }
 /* The one exchange in it: as tall as what was said, up to the room there is. */
 .agent-exchange { max-height: clamp(150px, calc(100dvh - 380px), 600px); }
-.agent-scrim { position: fixed; z-index: 29; inset: var(--header-height) 0 0; backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }
-.agent-scrim[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
-/* What the agent shows on a page that can't be rearranged: over the whole page, under the header and the dock. */
-.agent-layer { position: fixed; z-index: 28; inset: var(--header-height) 0 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity 260ms ease-out, visibility 0s 260ms; }
-.agent-layer[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
-@media (prefers-reduced-motion: reduce) { .agent-layer { transition: none; } }
+/* While the agent's notes or pieces are on a page: its end stays clear of the dock, and a page that
+   fills the window and scrolls inside (a goal's) scrolls as a whole, so nothing is cut off. */
+[data-page-container]:has(> [data-agent-place][data-busy="true"]) { height: auto; overflow: visible; }
+[data-page-container]:has(> [data-agent-place][data-busy="true"])::after { content: ""; display: block; height: var(--dock-space, 0px); }
 /* No room for the dock beside the corner logo: stand above it. */
 @media (max-width: 959px) { .agent-dock[data-place="corner"] { bottom: 96px; } }
 /* No room for the dock under the centred logo: the logo steps into the corner while it is open. */

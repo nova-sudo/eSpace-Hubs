@@ -206,7 +206,7 @@ if (typeof window !== "undefined") {
 let rearranges = false;
 const rearrangeListeners = new Set();
 
-/** Home says it can give the pieces a place; other pages get a layer over them. */
+/** Home and Plan say they rearrange themselves; other pages get the pieces on top (setAnswerPlace). */
 export function setCanRearrange(on) {
   if (on === rearranges) return;
   rearranges = on;
@@ -221,16 +221,35 @@ export function subscribeCanRearrange(listener) {
 }
 
 let drawsNotes = false;
+/** The element at the top of the page where the shell draws the notes and the pieces, or null. */
+let place = null;
 const notesListeners = new Set();
 
-/** Home says it gives the questions and their replies a place of their own, as notes. */
+/**
+ * PageContainer gives the answer its place. Returns how to take it back. A
+ * page that swaps its container (loading, then loaded) has two for a moment.
+ */
+export function setAnswerPlace(el) {
+  place = el;
+  notesListeners.forEach((l) => l());
+  return () => {
+    if (place !== el) return;
+    place = null;
+    notesListeners.forEach((l) => l());
+  };
+}
+
+export const getAnswerPlace = () => place;
+
+/** Home says it draws the questions and their replies itself, as notes. */
 export function setDrawsNotes(on) {
   if (on === drawsNotes) return;
   drawsNotes = on;
   notesListeners.forEach((l) => l());
 }
 
-export const getDrawsNotes = () => drawsNotes;
+/** The replies are notes on the page on screen: its own, or in the place it gives the shell. */
+export const getDrawsNotes = () => drawsNotes || place !== null;
 
 export function subscribeDrawsNotes(listener) {
   notesListeners.add(listener);

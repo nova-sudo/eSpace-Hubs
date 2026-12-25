@@ -26,7 +26,8 @@ function scrollTo(el, middle = false) {
   if (!el) return;
   let top = 0;
   for (let at = el; at; at = at.offsetParent) top += at.offsetTop;
-  const header = px("--header-height");
+  // Notes in a strip lie over the top of the page.
+  const header = px("--header-height") + px("--notes-top");
   const room = window.innerHeight - header - px("--dock-space");
   window.scrollTo(0, top - header - (middle ? Math.max(16, (room - el.offsetHeight) / 2) : 16));
 }

@@ -8,21 +8,23 @@
  * its end, and a half-typed message is still there on the next page.
  *
  * The logo toggles the dock. What the agent shows goes on the page
- * (lib/arrangement.js): Home rearranges its map, other pages get a layer over
- * them, a phone gets it in the dock. While something is showing the dock stays
+ * (lib/arrangement.js): Home and Plan rearrange themselves, other pages get it
+ * on top of their content. While something is showing the dock stays
  * open with the way back, and the logo stands in it. Once the person uses the
- * page it tucks into a small bar (useMakeWay), so it isn't in their way. On Home
- * the questions and replies are notes on the page (features/agent AgentNotes), and
- * the dock stays beside them with only its input. Where the page itself is
+ * page it tucks into a small bar (useMakeWay), so it isn't in their way. The
+ * questions and replies are notes on the page (features/agent AgentNotes): Home
+ * draws them itself, the others in the place PageContainer gives, where they
+ * are put away on every new page. The dock stays beside them with only its
+ * input. Where the page itself is
  * the conversation (features/agent AgentHome) there is no dock, and the logo
  * leads to its input.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { LivingLogo, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
+import { LivingLogo, useAnswerPlace, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
   exchangeAfterLeaving,
@@ -37,10 +39,11 @@ import {
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
 import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPieces, isShowing, setSuggestion, subscribeDrop, subscribeReveal } from "@/lib/arrangement";
 import { shortDate } from "@/lib/date";
-import { AgentLayer } from "./agent-layer";
-import { PieceList } from "./agent-pieces";
-import { barLabel, dockHas, dockMoment, escapeStep, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
+import { PageNotes } from "./agent-page-notes";
+import { PieceList, TopPieces } from "./agent-pieces";
+import { barLabel, dockHas, dockMoment, escapeStep, foldsByItself, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
+import { subscribeMessageBox } from "./message-box";
 
 const DOCK_ID = "agent-dock";
 
@@ -52,6 +55,8 @@ function focusInput(root, fallback) {
   const target = (fine || !fallback) && input?.offsetParent ? input : fallback;
   target?.focus({ preventScroll: Boolean(fallback) });
 }
+
+const drafting = (dock) => Boolean(dock?.querySelector("[data-agent-input]")?.value.trim());
 
 export function AgentPresence() {
   const hub = useActiveHub();
@@ -70,7 +75,7 @@ function useScrolledAway(watch) {
   return watch && away;
 }
 
-/** Under this, a page that can't be rearranged shows the pieces in the dock. Matches the 960px rules in globals.css. */
+/** Under this the dock would lie over what it talks about. Matches the 960px rules in globals.css. */
 function useWide() {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -199,10 +204,13 @@ function Presence({ home }) {
   const wide = useWide();
   const showing = isShowing(arrangement) && !onPage;
   const drawsNotes = useDrawsNotes();
-  const notes = drawsNotes && openNotes(conversation).length > 0;
+  const answerPlace = useAnswerPlace();
+  // Every new page opens at its full width, with the notes put away.
+  const [away, setAway] = useState(true);
+  const notes = drawsNotes && !(answerPlace && away) && openNotes(conversation).length > 0;
   const stays = dockHas({ showing, notes });
   const open = (wanted || stays) && !onPage;
-  const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, wide });
+  const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, hasPlace: answerPlace !== null });
   const { suggestion, notice } = arrangement;
   const [tuckedAt, setTuckedAt] = useState(null);
   const now = dockMoment(latest, notes);
@@ -230,14 +238,34 @@ function Presence({ home }) {
     }
     had.current = notes;
   }, [notes, drawsNotes, turns.length]);
+  // A question, or an answer that needs the person, brings them out.
+  useLayoutEffect(() => {
+    if (exchangeAfterLeaving(latest)) setAway(false);
+  }, [latest]);
+  // The page's end stays clear of the dock (globals.css).
+  const busy = notes || where === "top";
+  useLayoutEffect(() => {
+    if (!answerPlace) return undefined;
+    answerPlace.dataset.busy = String(busy);
+    return () => delete answerPlace.dataset.busy;
+  }, [answerPlace, busy]);
+  /** Fold the dock, unless a message is half typed. */
+  const fold = useCallback(() => {
+    if (drafting(dock.current)) return;
+    if (dock.current?.contains(document.activeElement)) logo.current?.focus({ preventScroll: true });
+    setTuckedAt(now);
+  }, [now]);
+  const ran = useRef(null);
+  useEffect(() => {
+    const was = ran.current;
+    ran.current = latest?.status;
+    if (notes && foldsByItself({ was, status: latest?.status, small: !wide, drafting: drafting(dock.current) })) fold();
+  }, [latest?.status, notes, wide, fold]);
   // On a small window the dock would lie over the note's yes and no.
   const asks = notes && latest?.status === "waiting";
   useEffect(() => {
-    if (!asks || (wide && window.innerHeight >= 760)) return;
-    if (dock.current?.querySelector("[data-agent-input]")?.value.trim()) return;
-    if (dock.current?.contains(document.activeElement)) logo.current?.focus({ preventScroll: true });
-    setTuckedAt(now);
-  }, [asks, wide, now]);
+    if (asks && !(wide && window.innerHeight >= 760)) fold();
+  }, [asks, wide, fold]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);
@@ -251,6 +279,7 @@ function Presence({ home }) {
     showExchange(exchangeAfterLeaving(last.current));
     setLine(null);
     setOpen(false);
+    setAway(!exchangeAfterLeaving(last.current));
   }, [pathname]);
 
   // The person asked for what is underneath, so nothing stays in front of it.
@@ -383,25 +412,32 @@ function Presence({ home }) {
     };
   }, [open, showing, notes, stays, now, close, putBack, toggle]);
 
+  const toMessageBox = useCallback(() => {
+    if (onPage) focusInput(document);
+    else if (tucked) untuck();
+    else if (open) focusInput(dock.current);
+    else toggle(true);
+  }, [onPage, open, tucked, untuck, toggle]);
+  useEffect(() => subscribeMessageBox(toMessageBox), [toMessageBox]);
+
   // "/" talks to the agent from anywhere.
   useEffect(() => {
     const onKey = (e) => {
       const taken = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable], [role=dialog]");
       if (e.key !== "/" || taken || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
-      if (onPage) focusInput(document);
-      else if (tucked) untuck();
-      else if (open) focusInput(dock.current);
-      else toggle(true);
+      toMessageBox();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onPage, open, tucked, untuck, toggle]);
+  }, [toMessageBox]);
+
+  const slot = (name) => (onPage ? null : answerPlace?.querySelector(`[data-${name}-slot]`));
 
   return (
     <div className="no-print">
-      <div className="agent-scrim" data-open={open && !stays} aria-hidden="true" />
-      <AgentLayer open={where === "layer"} arrangement={arrangement} />
+      {slot("notes") ? createPortal(<PageNotes away={away} onAway={setAway} />, slot("notes")) : null}
+      {slot("pieces") ? createPortal(<TopPieces arrangement={arrangement} showing={where === "top"} />, slot("pieces")) : null}
       <p aria-live="polite" className="sr-only">
         {where ? showingLine(arrangement) : ""}
       </p>

@@ -40,5 +40,5 @@ export { Aurora, BlockLoader, PageLoading } from "./page-loading";
 export { Flown } from "./flown";
 export { useFlyIn } from "./use-fly-in";
 export { usePageStatus, useReportedPageStatus, useLogoRaised, useReportedLogoRaised } from "./use-page-status";
-export { useArrangement, useBlocksKeep, useCanRearrange, useDrawsNotes, useKeepBlocked, useOffersArrangement, useOffersNotes, usePieceLink } from "./use-arrangement";
+export { useAnswerPlace, useArrangement, useBlocksKeep, useCanRearrange, useDrawsNotes, useKeepBlocked, useOffersArrangement, useOffersNotes, usePieceLink } from "./use-arrangement";
 export { PieceCard, PieceNote } from "./piece-card";

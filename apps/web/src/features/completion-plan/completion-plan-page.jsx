@@ -85,7 +85,7 @@ export function CompletionPlanPage() {
   const left = timelineSummary(ticks.goals, dayOf());
   return (
     // The agent's logo sits in the bottom-left corner: nothing may end under it.
-    <PageContainer className="pb-[max(130px,calc(var(--dock-space,0px)+24px))]">
+    <PageContainer className="pb-[130px]">
       <div ref={flyRef}>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div data-fly="" className="min-w-0">

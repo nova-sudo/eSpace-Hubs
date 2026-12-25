@@ -14,13 +14,13 @@ export function logoPlace({ onHome, scrolled = false, talking = false, reading =
 
 /**
  * Where the agent's goals and pieces go: the "page" when it rearranges itself,
- * else a "layer" over it, else (on a phone) the "dock". A page that is the
- * conversation shows them in it.
+ * else on "top" of its content, else (a page without PageContainer) the "dock".
+ * A page that is the conversation shows them in it.
  */
-export function piecesPlace({ pieces, onPage, canRearrange, wide }) {
+export function piecesPlace({ pieces, onPage, canRearrange, hasPlace }) {
   if (!pieces || onPage) return null;
   if (canRearrange) return "page";
-  return wide ? "layer" : "dock";
+  return hasPlace ? "top" : "dock";
 }
 
 /** Whether the dock stays, with the logo in it: something is on the page, or the notes are. */
@@ -75,6 +75,12 @@ export const stillTucked = (tuckedAt, now) => (tuckedAt === now ? tuckedAt : nul
  * touch the focus alone says so: the keyboard coming up scrolls the page.
  */
 export const writing = ({ focused, draft, touch }) => focused && (touch || draft.trim() !== "");
+
+/**
+ * Whether the dock folds without being asked: on a small window it would lie
+ * over the answer that just came in. `was` and `status` are the turn's.
+ */
+export const foldsByItself = ({ was, status, small, drafting }) => small && !drafting && was === "running" && (status === "done" || status === "error");
 
 const BAR_LABELS = { running: "Working…", waiting: "Needs your answer", error: "Something went wrong" };
 

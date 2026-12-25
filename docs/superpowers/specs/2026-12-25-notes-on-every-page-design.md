@@ -1,6 +1,6 @@
 # Sticky notes and generated pieces on every page
 
-Date: 2026-12-25 · Status: waiting for approval
+Date: 2026-12-25 · Status: approved in chat, from a before and after mock
 
 Extends [sticky notes on Home](2026-12-25-home-sticky-notes-design.md) to the other
 pages. Everything there still holds unless this document says otherwise.
@@ -48,21 +48,33 @@ per page, later. The manager's home stays a conversation.
 - **Plan** keeps folding its timeline. Only pieces the timeline can't show, such as a
   chart, stand above it.
 - **Choices and yes or no** are on the note.
-- **Moving to another page:** your notes come along, put away as one small "3 notes"
-  button at the left edge, so a new page opens at its full width. Pressing it, or
-  asking something, brings them out. Pressing a note shows its pieces on this page.
+- **Moving to another page:** your notes come along, put away as a slim "3 notes" tab
+  on the left edge, in the page's own margin, so a new page opens at its full width and
+  nothing is covered. Under 640px there is no such margin, so it is a pill beside the
+  logo. Pressing it, or asking something, brings them out with none picked, and the
+  message box stays folded. Pressing a note shows its pieces on this page. An answer
+  that is still coming, or waits for you, is not put away.
 - **Under 1200px and on phones:** the strip on top, as on Home, with the pieces under it.
+- **On a phone the message box folds into its bar by itself** once the answer is in,
+  unless you are writing the next question. It would cover the page again otherwise.
+- **Keyboard:** the first Tab stop of every page with the agent, Home included, is a
+  "Go to the message box" link, seen only while focused. `/` still does the same.
 
 ## How it works
 
 - `PageContainer` is the one wrapper these pages share. It takes the notes' room as
-  side padding, and gives the agent's pieces their place above its children.
-- The shell mounts the notes for every page that isn't Home, with the renderer Home
-  already uses, so there is one notes component and one layout function.
-- `agent-layer.jsx` and the pieces inside the dock on phones go away. "Earlier" stays
-  only on the manager's home.
+  side padding, and gives the notes and the agent's pieces a place above its children.
+- The shell draws both into that place, with the component and the layout function Home
+  already uses. Being first in the page is also what puts them first for the keyboard.
+- `agent-layer.jsx` and the blur go away. Only a page without a `PageContainer` (a review
+  packet, Home before there are goals) still shows an answer and its pieces in the dock.
 - Card frames keep their place in the tree when notes come and go, so typed text stays.
 - No new endpoint, tool or stored data.
+
+## Added while building
+
+- "Put away" under the notes, so a page can have its full width back without clearing them.
+- Put it back returns the page to where it was read, if a new piece had scrolled it.
 
 ## Checks
 

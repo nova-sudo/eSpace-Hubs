@@ -48,22 +48,27 @@ to close the box. On every other page the logo sits at the bottom left
 and works the same way, and the agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
 
-On Home your question flies out of the box and becomes a **sticky note** with
+Your question flies out of the box and becomes a **sticky note** with
 its reply under it. Notes fill the left side of the page first, then the
 right; when both are full, the older ones pile up on the left, and pointing at
 one lifts it. Press a note to read its whole reply and bring back what it
 showed. **Clear notes** in the box starts over. Where the page has no room at
 its sides, and on a phone, the notes are in one strip at the top.
 
-On other pages a plain answer stays in the box. When the agent has something to show, the
+When you go to another page your notes come along, put away as a small tab
+at the left edge (beside the logo on a phone), so the page keeps its full
+width. Press the tab, or ask something, to bring them out. **Put away**
+tucks them back.
+
+When the agent has something to show, the
 page itself makes room for it. On Home the goals it is about come forward
 and what it brings (an action from your plan, a chart of what you logged, a
 form to fill) flies out of the logo and joins its
 goal. On Plan the actions it is about stay in view and the time between
-them folds into one line each; press **Show** to open a fold. Other pages are
-covered while it shows, and on a phone it stays in the box there.
+them folds into one line each; press **Show** to open a fold. On other pages it
+stands on top, above the title, and pushes the page down; you can keep using the page.
 Once you press or scroll the page, the box shrinks to a small bar so it isn't
-in your way; **Show answer** (**Ask** on Home), the logo or `/` opens it again. Press **Put it
+in your way (on a phone it does so by itself once the answer is in); **Ask**, the logo or `/` opens it again. Press **Put it
 back**, or Esc, to get the page back as you left it. A second
 Esc closes the box.
 
@@ -75,8 +80,8 @@ Esc closes the box.
 - **Closing a note.** The cross takes a note off the page; the agent still
   remembers what was said. A note that waits for your yes or no stays until you
   answer. Notes last until you close the tab.
-- **Earlier questions.** On pages other than Home the box shows one question
-  and its answer. **Earlier** lists the others from this tab; pick one to see it again.
+- **Earlier questions.** On the manager's home the conversation is the page.
+  **Earlier** lists the others from this tab; pick one to see it again.
 - **It asks before it changes anything.** You see exactly what will be
   saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
   a form or card save directly, because you pressed them yourself.
@@ -84,7 +89,8 @@ Esc closes the box.
   text. Pause to send, or press Esc to cancel. If you speak, the answer is
   read out loud. Some browsers send the audio to their maker (Chrome sends
   it to Google) to turn it into text.
-- **Keys.** `/` opens the box from any page, Shift+Enter starts a new line,
+- **Keys.** `/` opens the box from any page, and so does **Go to the message box**,
+  the first thing Tab reaches. Shift+Enter starts a new line,
   Esc stops the answer.
 - **Start over**, under **Earlier**, clears the conversation. It is kept only in this browser
   tab, until you close the tab or sign out.

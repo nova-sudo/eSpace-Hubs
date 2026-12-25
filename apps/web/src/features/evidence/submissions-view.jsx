@@ -72,8 +72,8 @@ export function SubmissionsView({ model, readings, objectives, goalHref, starred
           tabIndex={wide ? 0 : undefined}
           className={cn(
             "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-stretch",
-            // The bleed keeps the cards' shadows and rings inside the scroller.
-            wide && "lg:-mx-10 lg:-mt-1 lg:overflow-x-auto lg:px-10 lg:pb-5 lg:pt-1",
+            // The bleed keeps the cards' shadows and rings inside the scroller, and stops short of the agent's notes.
+            wide && "lg:-mx-[var(--notes-gap,2.5rem)] lg:-mt-1 lg:overflow-x-auto lg:px-[var(--notes-gap,2.5rem)] lg:pb-5 lg:pt-1",
           )}
         >
           {columns.map(({ goal, rows }, i) => (

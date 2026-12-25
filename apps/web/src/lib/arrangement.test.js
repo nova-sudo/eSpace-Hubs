@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   EMPTY, addCard, applyArrangement, arrange, arriveOnPage, carrySuggestion, clearArrangement, describeShowing, getArrangement, isShowing,
   dropMove, piecesElsewhere, revealPage, subscribeDrop, subscribeReveal,
-  afterWords, getDrawsNotes, setDrawsNotes, setMovedFrom, setSuggestion, subscribeDrawsNotes,
+  afterWords, getAnswerPlace, getDrawsNotes, setAnswerPlace, setDrawsNotes, setMovedFrom, setSuggestion, subscribeDrawsNotes,
 } from "./arrangement.js";
 
 const arr = (over) => ({ focus: [], pieces: [], keep_cards: false, ...over });
@@ -144,6 +144,20 @@ test("a page says once that it draws the notes", () => {
   [true, true, false].forEach(setDrawsNotes);
   stop();
   assert.deepEqual([told, getDrawsNotes()], [2, false]);
+});
+
+test("a page with a place for the answer draws the notes, whichever container goes last", () => {
+  let told = 0;
+  const stop = subscribeDrawsNotes(() => told++);
+  const [loading, loaded] = [{}, {}];
+  const dropLoading = setAnswerPlace(loading);
+  const dropLoaded = setAnswerPlace(loaded);
+  dropLoading();
+  assert.equal(getAnswerPlace(), loaded);
+  assert.equal(getDrawsNotes(), true);
+  dropLoaded();
+  stop();
+  assert.deepEqual([getAnswerPlace(), getDrawsNotes(), told], [null, false, 3]);
 });
 
 test("an answer in words only gives the page back, but not a used card or a waiting move", () => {

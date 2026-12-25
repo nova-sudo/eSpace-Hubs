@@ -7,7 +7,8 @@
  *                        hub's theme via CSS variable overrides; sets
  *                        HubContext so descendants can read the
  *                        active hub.
- *   3. AgentPresence   — the agent's logo and dock, on hubs that have the
+ *   3. SkipToAgent     — first Tab stop, to the message box at the end.
+ *   4. AgentPresence   — the agent's logo and dock, on hubs that have the
  *                        agent. Here and not in AppShell, which every page
  *                        mounts anew: the logo has to outlive the page.
  *
@@ -22,6 +23,7 @@
  */
 
 import { AgentPresence } from "@/components/shell/agent-presence";
+import { SkipToAgent } from "@/components/shell/skip-to-agent";
 import { AuthGuard } from "@/features/auth";
 import { HubProvider } from "@/features/hubs";
 
@@ -34,6 +36,7 @@ export default async function HubLayout({ children, params }) {
   return (
     <AuthGuard>
       <HubProvider hubSlug={hub}>
+        <SkipToAgent />
         {children}
         <AgentPresence />
       </HubProvider>
