@@ -23,7 +23,12 @@ export function ChooseTargets({ process, next }: StepProps) {
   ));
   const chosen = candidates.filter((c) => picks[c.goalId] !== SKIP);
   const draft = useAction(async () => {
-    await callTool("draft_completion_plan", { targets: chosen.map((c) => ({ goal_id: c.goalId, tier: picks[c.goalId] })) });
+    // A planned goal set to "Leave out" goes; one this list can't show stays.
+    const out = goals.filter((g) => picks[g.goalId] === SKIP).map((g) => g.goalId);
+    await callTool("draft_completion_plan", {
+      targets: chosen.map((c) => ({ goal_id: c.goalId, tier: picks[c.goalId] })),
+      ...(out.length > 0 ? { leave_out: out } : {}),
+    });
     void tellAssistant(`Drafted a completion plan for ${chosen.map((c) => `"${c.title}" (${tierLabel(picks[c.goalId]!)})`).join(", ")}.`);
     await next();
   });

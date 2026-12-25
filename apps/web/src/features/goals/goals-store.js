@@ -45,6 +45,7 @@
  */
 
 import { apiGet, apiPut } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 
 const CHANGE_EVENT = "goals:change";
 
@@ -157,6 +158,7 @@ export function resetGoals() {
 // triggers a fresh fetch and never sees the prior user's tree.
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetGoals);
+  onAgentChange(() => state.fetched && reloadGoals());
 }
 
 /**
@@ -201,6 +203,28 @@ export async function fetchGoals() {
     return l1s;
   })();
   return inflightFetch;
+}
+
+/** An edit here that the server hasn't confirmed yet. */
+const unsaved = () => pendingPrevL1s !== null || queuedSave !== null || saveInFlight;
+
+/**
+ * Take the server's tree after the agent changed something. An edit of the
+ * person's own comes first: its save then conflicts and adopts the live tree,
+ * which is how two devices already meet.
+ */
+export async function reloadGoals() {
+  const before = state.l1s;
+  if (unsaved()) return;
+  const gen = sessionGen;
+  const r = await apiGet("/goals");
+  if (!r.ok || gen !== sessionGen || unsaved() || state.l1s !== before) return;
+  setState({
+    l1s: Array.isArray(r.data?.l1s) ? r.data.l1s : [],
+    assigned: Array.isArray(r.data?.assigned) ? r.data.assigned : [],
+    updatedAt: r.data?.updatedAt ?? null,
+    error: null,
+  });
 }
 
 /* ─── Save queue ─────────────────────────────────────────────────────

@@ -45,6 +45,7 @@ const READONLY = Object.freeze({
   errors: ["This goal was shared with you; only the person who shared it can change its plan."],
 });
 import { apiDelete, apiGet, apiPut } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 
 const CHANGE_EVENT = "goal-specs:change";
 
@@ -123,6 +124,7 @@ export function resetSpecs() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetSpecs);
+  onAgentChange(() => state.fetched && fetchSpecs());
 }
 
 /* ─────────────────────── reads ─────────────────────── */
@@ -179,7 +181,8 @@ export function readValidSpecs() {
  */
 export async function fetchSpecs() {
   if (inflightFetch) return inflightFetch;
-  setState({ loading: true, error: null });
+  // Loading is the first time; a reload keeps showing what is there.
+  setState({ loading: !state.fetched, error: null });
   inflightFetch = (async () => {
     const [r, meta] = await Promise.all([
       apiGet("/goal-specs"),

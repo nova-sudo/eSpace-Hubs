@@ -19,6 +19,7 @@ import {
   getGoalsCollection,
   getGuidedProgressCollection,
   getIntegrationsCollection,
+  getManagerReportNotesCollection,
   getNotificationsCollection,
   getSnapshotsCollection,
 } from "../../db/collections.js";
@@ -29,6 +30,9 @@ import {
   stripAssigned,
   syntheticAssignedL1,
 } from "../../lib/assigned-goals.js";
+import { readNotificationPrefs, type ResolvedNotificationPrefs } from "../../lib/notifications.js";
+import { asMini, listMyManagerNotes, type NotesCollection } from "../manager/report-surfaces.js";
+import { listMyReviewPackets } from "../review-packets/controller.js";
 import { listEvidenceFiles } from "../goal-evidence/files.js";
 import { computeGoalDetail, computeGoalHealth } from "../manager/controller.js";
 import { loadCorrelation } from "../github-links/controller.js";
@@ -137,6 +141,9 @@ export interface CycleView {
   archivedAt: string;
 }
 
+export type ManagerNoteView = Awaited<ReturnType<typeof listMyManagerNotes>>["notes"][number];
+export type ReviewPacketView = Awaited<ReturnType<typeof listMyReviewPackets>>[number];
+
 export interface McpData {
   goalTree(p: DataOwner): Promise<GoalTreeView>;
   goalHealth(p: DataOwner): Promise<GoalHealth>;
@@ -163,6 +170,12 @@ export interface McpData {
   pastCycle(p: McpPrincipal, id: string | null): Promise<CycleArchiveView | null>;
   /** The user's connected providers. */
   integrations?(p: McpPrincipal): Promise<IntegrationView[]>;
+  /** 1:1 notes my manager shared with me, newest first. */
+  managerNotes?(p: DataOwner): Promise<ManagerNoteView[]>;
+  /** Review packets I sent, newest first. */
+  reviewPackets?(p: DataOwner): Promise<ReviewPacketView[]>;
+  /** What I am notified about. */
+  notificationPrefs?(p: DataOwner): Promise<ResolvedNotificationPrefs>;
   /** What the guided processes remember about the user. */
   guided?(p: DataOwner): Promise<GuidedView>;
   /** A manager's reads over their direct reports (manager-read-tools.ts). */
@@ -276,6 +289,19 @@ export const mongoMcpData: McpData = {
         lastUsedAt: r.lastUsedAt?.toISOString() ?? null,
         lastError: r.lastError,
       }));
+  },
+
+  async managerNotes(p) {
+    const notes = asMini<NotesCollection>(await getManagerReportNotesCollection());
+    return (await listMyManagerNotes(p, { notes })).notes;
+  },
+
+  reviewPackets(p) {
+    return listMyReviewPackets(p.orgId, p.userId);
+  },
+
+  notificationPrefs(p) {
+    return readNotificationPrefs(p.orgId, p.userId);
   },
 
   async guided(p) {

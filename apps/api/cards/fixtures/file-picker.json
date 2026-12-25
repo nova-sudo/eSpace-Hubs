@@ -1,0 +1,33 @@
+[
+  {
+    "title": "One period picked",
+    "result": {
+      "heading": "Attach a file",
+      "forms": [
+        {
+          "kind": "file",
+          "goalId": "plan",
+          "title": "Personal development plan",
+          "subtitle": null,
+          "message": null,
+          "fields": [
+            {
+              "path": ["period_key"],
+              "label": "Period",
+              "control": "select",
+              "value": "2027-02",
+              "options": [
+                { "value": "2027-01", "label": "January" },
+                { "value": "2027-02", "label": "February" }
+              ],
+              "required": true,
+              "always": true
+            },
+            { "path": ["file"], "label": "File", "control": "file", "value": null, "required": true }
+          ],
+          "actions": [{ "label": "Attach file", "tool": "attach_file", "args": { "goal_id": "plan" }, "style": "primary" }]
+        }
+      ]
+    }
+  }
+]

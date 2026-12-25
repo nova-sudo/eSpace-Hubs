@@ -30,7 +30,7 @@ import type {
   Snapshot,
   SnapshotCapturedBy,
 } from "../../db/types.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit, type AuditActor } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import {
   listQuerySchema,
@@ -299,36 +299,7 @@ export async function patchSnapshotHandler(
       );
     }
 
-    const col = await getSnapshotsCollection();
-    let result: Snapshot | null = null;
-    for (const key of weekKeyCandidates(week)) {
-      result = await col.findOneAndUpdate(
-        {
-          orgId: session.orgId,
-          userId: session.userId,
-          week: key,
-        },
-        { $set },
-        { returnDocument: "after" },
-      );
-      if (result) break;
-    }
-
-    if (!result) {
-      throw new HttpError(404, "not_found", `No snapshot for week ${week}.`);
-    }
-
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "snapshots.patch",
-      targetType: "snapshot",
-      targetId: result._id.toHexString(),
-      after: { fields: Object.keys($set) },
-      ...networkMeta(req),
-    });
-
+    const result = await patchSnapshot({ ...session, ...networkMeta(req) }, week, () => $set);
     res.json(toPublic(result));
   } catch (err) {
     next(err);
@@ -371,4 +342,32 @@ export async function deleteSnapshotHandler(
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Change a saved week. `change` gets the week as it is and returns the fields
+ * to set. Behind PATCH /snapshots/:week and the MCP add_snapshot_note tool.
+ */
+export async function patchSnapshot(
+  actor: AuditActor,
+  week: string,
+  change: (current: Snapshot) => Partial<Pick<Snapshot, "note" | "goalReadings">>,
+): Promise<Snapshot> {
+  const col = await getSnapshotsCollection();
+  for (const key of weekKeyCandidates(week)) {
+    const mine = { orgId: actor.orgId, userId: actor.userId, week: key };
+    const current = await col.findOne(mine);
+    if (!current) continue;
+    const $set = change(current);
+    const result = await col.findOneAndUpdate(mine, { $set }, { returnDocument: "after" });
+    if (!result) break;
+    await auditBy(actor, {
+      action: "snapshots.patch",
+      targetType: "snapshot",
+      targetId: result._id.toHexString(),
+      after: { fields: Object.keys($set) },
+    });
+    return result;
+  }
+  throw new HttpError(404, "not_found", `No snapshot for week ${week}.`);
 }

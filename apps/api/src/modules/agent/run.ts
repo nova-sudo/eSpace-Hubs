@@ -15,7 +15,7 @@ import type { AppTool } from "./app-tools.js";
 import { whatIsShown, type Arrangement } from "./arrange.js";
 import type { Emit, Interrupt } from "./events.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
-import { describeCall, resultText, splitShow, type AgentTool, type ToolBox } from "./tools.js";
+import { describeCall, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
 
 /** Model calls in one run. Far above a normal question; stops a loop. */
 const MAX_STEPS = 12;
@@ -51,9 +51,8 @@ export interface RunDeps {
   system: string;
   /** Appended after the last message on every model call. */
   note: string;
-  goalTitles(): Promise<Map<string, string>>;
-  /** The person's plan actions by id, for the words of a confirmation. */
-  actionTitles(): Promise<Map<string, string>>;
+  /** What the ids in a call stand for, for the words of its confirmation (names.ts). */
+  names(call: { name: string; args: Record<string, unknown> }): Promise<Names>;
   /** What is wrong with an arrangement of the page, or null (arrange.ts). */
   checkArrangement(a: Arrangement): Promise<string | null>;
   /** A chart of what the person logged for a goal, or why there is none. */
@@ -219,12 +218,12 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     );
 
     if (waiting.length > 0) {
-      const none = () => new Map<string, string>();
-      const [titles, actions] = await Promise.all([deps.goalTitles().catch(none), deps.actionTitles().catch(none)]);
+      const none = (): Names => ({});
+      const names = await Promise.all(waiting.map((call) => deps.names(call).catch(none)));
       return finish(
-        waiting.map((call) => {
+        waiting.map((call, i) => {
           const tool = byName.get(call.name)!;
-          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, titles, actions);
+          const approval = describeCall(tool, tool.cardUri ? splitShow(call.args).args : call.args, names[i]);
           return {
             id: interruptId(call),
             reason: "tool_call",

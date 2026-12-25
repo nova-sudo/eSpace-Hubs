@@ -28,7 +28,7 @@ import {
 import type { GithubLink, GithubLinkState, Session } from "../../db/types.js";
 import { assignedSpecFor, requireActiveAssignee } from "../../lib/assigned-goals.js";
 import { verdictPeriodKey } from "../../lib/manager-verdicts.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit, type AuditActor } from "../../lib/audit.js";
 import { createNotification } from "../../lib/notifications.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import {
@@ -237,7 +237,7 @@ export async function liveLinks(
     .toArray();
 }
 
-async function ownedLink(session: Session, rawId: unknown): Promise<GithubLink> {
+async function ownedLink(session: Pick<Session, "orgId" | "userId">, rawId: unknown): Promise<GithubLink> {
   const parsed = linkIdSchema.safeParse(rawId);
   if (!parsed.success) {
     throw new HttpError(404, "not_found", "No such link.");
@@ -267,6 +267,36 @@ async function softUnlink(link: GithubLink, now: Date): Promise<void> {
       },
     },
   );
+}
+
+/** Let go of a period's issue, and say so in the audit log. */
+async function releaseLink(actor: AuditActor, rawId: unknown, action: string): Promise<GithubLink> {
+  const link = await ownedLink(actor, rawId);
+  await softUnlink(link, new Date());
+  await auditBy(actor, {
+    action,
+    targetType: "github_link",
+    targetId: link._id.toHexString(),
+    before: { goalId: link.goalId, periodIndex: link.periodIndex, issueNumber: link.issueNumber },
+  });
+  return link;
+}
+
+/** Stop following a period's issue; GitHub is never touched. Behind DELETE /github-links/:linkId and MCP. */
+export function unlinkIssue(actor: AuditActor, linkId: unknown): Promise<GithubLink> {
+  return releaseLink(actor, linkId, "github_links.unlink");
+}
+
+/** Publish a period again as a new issue. Behind POST /github-links/:linkId/republish and MCP. */
+export async function republishLink(actor: AuditActor, linkId: unknown): Promise<GithubLink> {
+  const link = await releaseLink(actor, linkId, "github_links.republish");
+  const meta = { ip: actor.ip ?? null, ua: actor.ua ?? null };
+  const outcome = await runPublish(meta, actor, link.goalId, link.repo, [link.periodIndex]);
+  const fresh = outcome.links.find((l) => l.periodIndex === link.periodIndex);
+  if (!fresh) {
+    throw new HttpError(502, "github_upstream_error", "The period couldn't be published again. Try again shortly.");
+  }
+  return fresh;
 }
 
 /**
@@ -470,32 +500,8 @@ export async function republishHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const session = requireSession(req);
-    const link = await ownedLink(session, req.params.linkId);
-    const now = new Date();
-    await softUnlink(link, now);
-    const { ip, ua } = networkMeta(req);
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "github_links.republish",
-      targetType: "github_link",
-      targetId: link._id.toHexString(),
-      before: { goalId: link.goalId, periodIndex: link.periodIndex, issueNumber: link.issueNumber },
-      ip,
-      ua,
-    });
-    const outcome = await runPublish(networkMeta(req), session, link.goalId, link.repo, [link.periodIndex]);
-    const fresh = outcome.links.find((l) => l.periodIndex === link.periodIndex);
-    if (!fresh) {
-      throw new HttpError(
-        502,
-        "github_upstream_error",
-        "The period couldn't be published again. Try again shortly.",
-      );
-    }
-    res.json({ link: toPublic(fresh) });
+    const link = await republishLink({ ...requireSession(req), ...networkMeta(req) }, req.params.linkId);
+    res.json({ link: toPublic(link) });
   } catch (err) {
     next(err);
   }
@@ -508,21 +514,7 @@ export async function unlinkHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const session = requireSession(req);
-    const link = await ownedLink(session, req.params.linkId);
-    await softUnlink(link, new Date());
-    const { ip, ua } = networkMeta(req);
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "github_links.unlink",
-      targetType: "github_link",
-      targetId: link._id.toHexString(),
-      before: { goalId: link.goalId, periodIndex: link.periodIndex, issueNumber: link.issueNumber },
-      ip,
-      ua,
-    });
+    await unlinkIssue({ ...requireSession(req), ...networkMeta(req) }, req.params.linkId);
     res.json({ ok: true });
   } catch (err) {
     next(err);

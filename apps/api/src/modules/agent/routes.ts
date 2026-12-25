@@ -31,9 +31,10 @@ import { appTools } from "./app-tools.js";
 import { arrangeFacts, checkArrangement, dayIn, type Arrangement } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
+import { goalTitles, namesFor } from "./names.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent, type GoalChart } from "./run.js";
-import { actionTitles, openToolBox, type ToolBox } from "./tools.js";
+import { openToolBox, type ToolBox } from "./tools.js";
 
 /** The signed-in person, with everything they may do on the website. */
 async function sessionPrincipal(req: Request): Promise<McpPrincipal> {
@@ -62,16 +63,6 @@ function toolBoxFor(principal: McpPrincipal, req: Request): Promise<ToolBox> {
   );
 }
 
-async function goalTitles(principal: McpPrincipal): Promise<Map<string, string>> {
-  const tree = await mongoMcpData.goalTree(principal);
-  const titles = new Map<string, string>();
-  for (const l1 of [...tree.l1s, ...tree.assigned]) {
-    titles.set(l1.id, l1.title);
-    for (const l2 of l1.l2s ?? []) titles.set(l2.id, l2.title);
-  }
-  return titles;
-}
-
 /** Every saved week a person can have on the page: years of them. */
 const MAX_WEEKS = 200;
 
@@ -88,7 +79,7 @@ async function arrangementProblem(principal: McpPrincipal, a: Arrangement, timeZ
 const CHART_ENTRIES = 2000;
 
 async function goalChart(principal: McpPrincipal, goalId: string): Promise<GoalChart | string> {
-  const title = (await goalTitles(principal)).get(goalId);
+  const title = (await goalTitles(mongoMcpData, principal)).get(goalId);
   if (!title) return `The user has no goal with the id "${goalId}". Look it up with list_goals.`;
   const [spec, entries, files] = await Promise.all([
     mongoMcpData.goalSpec(principal, goalId),
@@ -144,8 +135,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
           createHmac("sha256", env.SESSION_SECRET)
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
             .digest("base64url"),
-        goalTitles: () => goalTitles(principal),
-        actionTitles: async () => actionTitles((await mongoMcpData.guided!(principal)).plan ?? null),
+        names: (call) => namesFor(mongoMcpData, mongoMcpManagerActions, principal, call),
         goalChart: (goalId) => goalChart(principal, goalId),
         checkArrangement: (a) => arrangementProblem(principal, a, input.forwardedProps.timeZone),
         emit,

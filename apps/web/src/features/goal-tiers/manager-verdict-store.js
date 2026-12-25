@@ -12,6 +12,8 @@
  * transition so one user's grades never leak to the next.
  */
 
+import { onAgentChange } from "@/lib/agent-changes";
+
 /** { [goalId]: { tier, note, gradedByName, gradedAt, periodKey, ack } }
  *  ack: { at, disagree, note } | null — the report's acknowledgement. */
 let state = {};
@@ -109,4 +111,9 @@ export function resetManagerVerdicts() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetManagerVerdicts);
+  onAgentChange(() => {
+    if (!hydrated) return;
+    hydrated = false;
+    return hydrateManagerVerdicts();
+  });
 }

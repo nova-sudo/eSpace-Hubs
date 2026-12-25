@@ -24,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
 import { LivingLogo, useAnswerPlace, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
@@ -38,6 +39,7 @@ import {
 } from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
 import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPieces, isShowing, setSuggestion, subscribeDrop, subscribeReveal } from "@/lib/arrangement";
+import { isAgentData, onAgentChange } from "@/lib/agent-changes";
 import { shortDate } from "@/lib/date";
 import { PageNotes } from "./agent-page-notes";
 import { PieceList, TopPieces } from "./agent-pieces";
@@ -61,6 +63,12 @@ const drafting = (dock) => Boolean(dock?.querySelector("[data-agent-input]")?.va
 export function AgentPresence() {
   const hub = useActiveHub();
   return hasAgentHome(hub?.id) ? <Presence key={hub.id} home={`/${hub.id}`} /> : null;
+}
+
+/** What SWR holds is loaded again after the agent changes something; the stores do it themselves. */
+function useFreshAfterAgent() {
+  const { mutate } = useSWRConfig();
+  useEffect(() => onAgentChange(() => mutate(isAgentData)), [mutate]);
 }
 
 function useScrolledAway(watch) {
@@ -183,6 +191,7 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
 }
 
 function Presence({ home }) {
+  useFreshAfterAgent();
   const pathname = usePathname();
   const going = useGoing();
   const page = useReportedPageStatus();

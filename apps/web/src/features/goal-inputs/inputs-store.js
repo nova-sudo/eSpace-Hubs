@@ -34,6 +34,7 @@
 import { toast } from "sonner";
 import { validateInput } from "./schema";
 import { apiDelete, apiGet, apiPost } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 import { isAssignedGoalId } from "@espace-devhub/shared/goal-specs";
 
 const CHANGE_EVENT = "goal-inputs:change";
@@ -106,6 +107,7 @@ export function resetInputs() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetInputs);
+  onAgentChange(() => state.fetched && fetchInputs());
 }
 
 function isAuthError(err) {
@@ -143,7 +145,8 @@ export function readGoalEntries(goalId) {
  */
 export async function fetchInputs() {
   if (inflightFetch) return inflightFetch;
-  setState({ loading: true, error: null });
+  // Loading is the first time; a reload keeps showing what is there.
+  setState({ loading: !state.fetched, error: null });
   inflightFetch = (async () => {
     const r = await apiGet("/goal-inputs?limit=2000");
     inflightFetch = null;

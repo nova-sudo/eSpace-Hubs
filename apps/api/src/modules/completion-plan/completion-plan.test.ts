@@ -84,7 +84,7 @@ function world(over: Partial<World> = {}) {
 
 async function chat({ w, data, who }: ReturnType<typeof world>) {
   const writes = {
-    saveGuided: async (_p, { plan }) => { if (plan) w.guided = { ...w.guided, plan }; },
+    changePlan: async (_p, change) => { w.guided = { ...w.guided, plan: change(w.guided.plan) }; return w.guided.plan!; },
   } as Partial<McpWrites> as McpWrites;
   const principal = { ...who, tokenId: new ObjectId(), scopes: ["goals:read", "goals:write"] } as McpPrincipal;
   const server = createMcpServer(principal, data, { clientName: null, ip: null, ua: null }, { audit: async () => {}, writes, now: () => NOW });

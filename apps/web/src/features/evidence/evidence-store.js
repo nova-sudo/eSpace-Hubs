@@ -23,6 +23,7 @@
  */
 
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 
 const CHANGE_EVENT = "evidence:change";
 
@@ -93,6 +94,7 @@ export function resetEvidence() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetEvidence);
+  onAgentChange(() => state.fetched && fetchEvidence());
 }
 
 /* ─────────────────────── reads ─────────────────────── */
@@ -114,7 +116,8 @@ export function readStarred() {
  */
 export async function fetchEvidence() {
   if (inflightFetch) return inflightFetch;
-  setState({ loading: true, error: null });
+  // Loading is the first time; a reload keeps showing what is there.
+  setState({ loading: !state.fetched, error: null });
   inflightFetch = (async () => {
     const r = await apiGet("/evidence?limit=500");
     inflightFetch = null;
