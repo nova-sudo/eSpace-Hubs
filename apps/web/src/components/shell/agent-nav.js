@@ -1,33 +1,30 @@
 /**
- * What the agent hubs' top bar shows, picked from the hub's pages
- * (nav-items.js): the icons in the pill, in order, and the rest in the menu
- * beside the account. Reviews is left out of the dev hub's navigation on
- * purpose; its page, its links and search still work.
+ * What the agent hubs' bar shows, picked from the hub's pages (nav-items.js):
+ * the icons on each side of the box, and the rest in the menu beside the
+ * account. Home is the name at the top. Reviews is left out of the dev hub's
+ * navigation on purpose; its page, its links and search still work.
  */
 
 const BAR = {
-  dev: ["home", "goals", "plan", "evidence", "snapshots"],
-  manager: ["home", "dashboard", "approvals", "delegated", "tierpolicies", "sharedgoals"],
+  dev: ["goals", "plan", "evidence", "snapshots"],
+  manager: ["dashboard", "approvals", "delegated", "tierpolicies"],
 };
 const LEFT_OUT = { dev: ["reviews"] };
 
-/** A phone has room for this many icons; the ones after them fold into the menu there. */
-export const BAR_ON_PHONE = 4;
+/** More than this on the bar and a phone has no room for the box. */
+const MOST = 4;
 
 /**
- * `pages` is `searchPagesFor(hub, pathname)`. A current page without an icon of
- * its own takes the last place in the bar while it is open (`extra`), so the
- * bar always says where you are.
+ * `pages` is `searchPagesFor(hub, pathname)`. Each page of the `bar` knows its
+ * place: `side` (-1 left of the box, 1 right) and `step`, counted from the box.
+ * The left half comes first, so the box stays in the middle.
  */
 export function agentNavFor(pages, hubId) {
-  const listed = pages.filter((p) => p.slot !== "notifications");
-  const slots = BAR[hubId] ?? listed.map((p) => p.slot).filter((s) => s !== "settings");
-  const bar = slots
-    .map((slot) => pages.find((p) => p.slot === slot))
-    .filter(Boolean)
-    .map((p, i) => ({ ...p, folds: i >= BAR_ON_PHONE }));
+  const listed = pages.filter((p) => p.slot !== "notifications" && p.slot !== "home");
+  const slots = BAR[hubId] ?? listed.map((p) => p.slot).filter((s) => s !== "settings").slice(0, MOST);
+  const shown = slots.map((slot) => pages.find((p) => p.slot === slot)).filter(Boolean);
+  const left = Math.ceil(shown.length / 2);
+  const bar = shown.map((p, i) => (i < left ? { ...p, side: -1, step: left - 1 - i } : { ...p, side: 1, step: i - left }));
   const menu = listed.filter((p) => !slots.includes(p.slot) && !LEFT_OUT[hubId]?.includes(p.slot));
-  const current = pages.find((p) => p.active && !slots.includes(p.slot));
-  const extra = current && !bar.some((p) => p.active) ? [{ ...current, folds: false, extra: true }] : [];
-  return { bar: [...bar, ...extra], menu: [...bar.filter((p) => p.folds), ...menu] };
+  return { bar, menu };
 }

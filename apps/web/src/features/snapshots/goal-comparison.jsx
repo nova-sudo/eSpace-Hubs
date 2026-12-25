@@ -63,7 +63,6 @@ function Row({ row, two }) {
   const sub = [row.parent, target ? `Target ${target}${row.cadence ? `, ${row.cadence}` : ""}` : null].filter(Boolean).join(" · ");
   return (
     <div
-      data-fly
       role="row"
       className={cn("grid min-h-14 grid-cols-2 items-center gap-x-3.5 gap-y-2 border-t border-line py-2.5", two ? COLS.two : COLS.one)}
     >
@@ -104,7 +103,7 @@ export function GoalComparison({ older, newer, comparison, goalsError, onRetryGo
     <Card className="overflow-visible px-5 pb-4 pt-2">
       <div role="table" aria-label={two ? "Goal readings in both weeks" : "Goal readings"}>
         <div role="rowgroup">
-          <div data-fly role="row" className={cn("grid grid-cols-2 items-start gap-x-3.5 gap-y-2 py-3", two ? COLS.two : COLS.one)}>
+          <div role="row" className={cn("grid grid-cols-2 items-start gap-x-3.5 gap-y-2 py-3", two ? COLS.two : COLS.one)}>
             <Label role="columnheader" className="hidden pt-1.5 md:block">Goal</Label>
             {two ? <WeekHead snapshot={older} withYear={withYear} /> : null}
             <WeekHead snapshot={newer} withYear={withYear} className={two ? "md:order-last" : "col-span-2 md:col-span-1"} />
@@ -145,7 +144,7 @@ export function GoalComparison({ older, newer, comparison, goalsError, onRetryGo
         </div>
       ) : null}
       {footer || (!goalsError && left.length > 0) ? (
-        <div data-fly className="flex flex-col gap-3 border-t border-line pt-3.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 border-t border-line pt-3.5 sm:flex-row sm:items-center">
           <span className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-muted-fg">{goalsError ? null : left.join(" ")}</span>
           {footer}
         </div>

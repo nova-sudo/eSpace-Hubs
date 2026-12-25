@@ -38,7 +38,7 @@ export function WeekNote({ snapshot, withYear = false }) {
   }
 
   return (
-    <Card data-fly className="flex shrink-0 grow flex-col">
+    <Card className="flex shrink-0 grow flex-col">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <Label as="h3">{name} note</Label>
         {!editing ? (

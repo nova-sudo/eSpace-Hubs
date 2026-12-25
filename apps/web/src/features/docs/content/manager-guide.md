@@ -15,7 +15,7 @@ New here? Start with [getting-started.md](getting-started.md). Words in this gui
 
 The Manager Hub opens on one question: **What do you need?** Type or say it, for example "Who on my team needs me?", and the agent brings up what fits. It never approves, grades or assigns for you: it opens the form, and you press the button. The [developer guide](developer-guide.md#ask-for-what-you-need) explains how asking works.
 
-The round icons at the top are the main pages, and the **Open menu** button beside your name holds the rest:
+The icons in the bar at the bottom are the main pages, the name **eSpace Hubs** takes you Home, and the **Open menu** button beside your name holds the rest:
 
 | Page | What it is |
 |---|---|

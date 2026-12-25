@@ -105,7 +105,7 @@ You land on your home hub. Which hub depends on the role your admin gave you:
 | QA | QA hub | **Overview** |
 
 On both hubs the eSpace Hubs logo is the agent: click it, then type or
-say what you need. The main pages are the round icons at the top, and the
+say what you need. The main pages are the icons in the bar at the bottom, and the
 rest is in the menu beside your name.
 See [the developer guide](developer-guide.md#ask-for-what-you-need).
 

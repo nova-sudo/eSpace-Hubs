@@ -19,7 +19,7 @@ export function SnapshotTable({ snapshots, pair, onPick }) {
   const [all, setAll] = useState(false);
   const shown = all ? snapshots : snapshots.slice(0, FIRST_WEEKS);
   return (
-    <Card data-fly padding={0} className="overflow-hidden">
+    <Card padding={0} className="overflow-hidden">
       <div className="overflow-x-auto">
         <div role="table" aria-label="All snapshots" className="min-w-[940px]">
           <div role="rowgroup">

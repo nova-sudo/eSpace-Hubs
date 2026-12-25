@@ -10,7 +10,7 @@ const SECTION_TOGGLES = [
 export function ConfigPanel({ level, setLevel, include, setInclude, rangeLabel }) {
   return (
     <div className="flex flex-col gap-4">
-      <Card data-fly className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4">
         <div className="text-[15px] font-bold text-fg">Set up the document</div>
 
         <Field label="Window">

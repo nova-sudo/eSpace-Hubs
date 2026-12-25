@@ -6,12 +6,11 @@
  * on a phone (`inDock`).
  *
  * The pieces keep their place in the tree from one exchange to the next, and
- * are hidden, not removed, behind the history list: a card's frame that is
+ * are hidden by the dock, not removed, behind the history list: a card's frame that is
  * mounted again has lost what was typed in it.
  */
 
 import { Fragment, useEffect, useRef } from "react";
-import { cn } from "@/lib/cn";
 import { isCard, saidParts, shownParts } from "./conversation";
 import { Approval } from "./approval";
 import { Part, TurnStatus } from "./turn";
@@ -50,7 +49,7 @@ export function Asks({ turn, latest, small, onSay, onAnswer, onRetry }) {
   );
 }
 
-export function Exchange({ turn, latest, hidden, inDock, onSay, onAnswer, onRetry }) {
+export function Exchange({ turn, latest, inDock, onSay, onAnswer, onRetry }) {
   const root = useRef(null);
   const id = turn?.id;
   useEffect(() => {
@@ -59,7 +58,7 @@ export function Exchange({ turn, latest, hidden, inDock, onSay, onAnswer, onRetr
   return (
     <article
       ref={root}
-      className={cn("agent-exchange flex-col gap-4 *:shrink-0 overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-bg px-4 py-3.5", hidden ? "hidden" : "flex")}
+      className="agent-exchange flex flex-col gap-4 overflow-y-auto overscroll-contain rounded-[16px] bg-bg px-4 py-3.5 *:shrink-0"
     >
       <Fragment key="said">{turn ? <Said key={id} turn={turn} /> : null}</Fragment>
       <Fragment key="pieces">{inDock}</Fragment>

@@ -48,7 +48,7 @@ export function WeekPicker({ snapshots, pair, side, onSide, onPick }) {
   const oldest = order.indexOf(pair.older.week);
 
   return (
-    <Card data-fly className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <SideToggle pair={pair} side={side} onSide={onSide} />
         <span className="min-w-[180px] flex-1 text-[12.5px] text-muted-fg">

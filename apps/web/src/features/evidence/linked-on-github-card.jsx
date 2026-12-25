@@ -28,7 +28,7 @@ export function LinkedOnGithubCard() {
   const merged = prs.filter((p) => p.state === "merged").length;
 
   return (
-    <Card data-fly className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[15px] font-bold text-fg">Linked on GitHub</span>
         <Badge tone="mint">{merged} merged</Badge>

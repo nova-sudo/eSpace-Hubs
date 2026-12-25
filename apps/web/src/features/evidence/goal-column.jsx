@@ -29,7 +29,7 @@ function ReadingValue({ reading }) {
   return reading?.value || "—";
 }
 
-export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, onDetail, starredIds, onStar, connectHref, fly, className }) {
+export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, onDetail, starredIds, onStar, connectHref, className }) {
   const [all, setAll] = useState(false);
   const { counts } = goal;
   const gap = counts.missing > 0;
@@ -41,7 +41,6 @@ export function GoalColumn({ row, goal, rows, filtered, href, openId, onOpen, on
       role="article"
       aria-label={goal.title}
       padding={14}
-      data-fly={fly ? "" : undefined}
       className={cn(
         "flex min-w-0 flex-col gap-2.5",
         gap && "outline-2 outline-[var(--spark-peach)]",

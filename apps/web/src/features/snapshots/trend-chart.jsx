@@ -35,7 +35,7 @@ export function TrendChart({ snapshots, metric, from, to, onSelect }) {
   const markOf = (week) => marks.find((m) => m.week === week);
 
   return (
-    <Card data-fly padding={0} className="flex h-full flex-col">
+    <Card padding={0} className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-3 px-5 pt-4">
         <div>
           <Label as="h3">

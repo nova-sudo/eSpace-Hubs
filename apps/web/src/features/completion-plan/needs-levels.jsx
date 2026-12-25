@@ -16,7 +16,7 @@ export function NeedsLevels({ goals }) {
   const long = goals.length > FIRST + 1;
   const shown = long && !all ? goals.slice(0, FIRST) : goals;
   return (
-    <Card data-fly="">
+    <Card>
       <h2 className="text-[15px] font-bold leading-[1.3]">
         {goals.length === 1 ? "1 goal can't be planned yet" : `${goals.length} goals can't be planned yet`}
       </h2>

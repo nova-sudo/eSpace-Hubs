@@ -16,9 +16,6 @@ import { GoalFold } from "./goal-fold";
 import { SubmissionDialog } from "./submission-dialog";
 import { GOAL_GROUPS, TIMING, countPeriods, goalColumns, periodDates, stripPeriods } from "./submissions-model";
 
-/** Columns past this arrive with their neighbours, not on their own flight. */
-const MAX_FLY = 18;
-
 /** A short list is read whole. */
 const MIN_TO_FOLD = 4;
 
@@ -114,7 +111,6 @@ export function SubmissionsView({ model, readings, objectives, goalHref, connect
                   onDetail={setDetailId}
                   starredIds={starredIds}
                   onStar={onStar}
-                  fly={i < MAX_FLY && !folded}
                   className={folded ? "max-lg:hidden" : undefined}
                 />
               </Fragment>
@@ -137,7 +133,7 @@ export function SubmissionsView({ model, readings, objectives, goalHref, connect
 
 /**
  * Whether the columns are wider than the page. The row only becomes a scroller
- * then: a scroller clips, and would hide the columns flying in from the logo.
+ * then: a scroller clips, and would cut the cards' shadows.
  */
 function useOverflowsX(key) {
   const ref = useRef(null);
@@ -185,7 +181,7 @@ function Counter({ goals, show, onShow, children }) {
     },
   ].filter((f) => f.n > 0 || f.value === show);
   return (
-    <Card data-fly padding={14} className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:px-[18px]">
+    <Card padding={14} className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:px-[18px]">
       <div className="flex items-baseline gap-2">
         <span className="text-[26px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-fg">
           {counts.due ? counts.sentPeriods : "—"}

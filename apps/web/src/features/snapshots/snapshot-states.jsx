@@ -7,7 +7,7 @@ import { SnapshotNow } from "./snapshot-now";
 function Centered({ children }) {
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-height)-300px)] items-center justify-center">
-      <Card data-fly className="w-full max-w-[600px] px-6 py-10 text-center sm:px-10">
+      <Card className="w-full max-w-[600px] px-6 py-10 text-center sm:px-10">
         {children}
       </Card>
     </div>

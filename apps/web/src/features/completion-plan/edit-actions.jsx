@@ -23,7 +23,7 @@ export function EditActions({ goals, onChange, showErrors, today }) {
   return goals.map((g) => {
     const full = g.actions.length >= LIMITS.actions;
     return (
-      <Card key={g.goalId} data-fly="">
+      <Card key={g.goalId}>
         <div className="flex items-start justify-between gap-4">
           <h3 className="min-w-0 break-words text-[15px] font-bold leading-[1.3]">{g.title}</h3>
           <Badge className="shrink-0">Aiming for {TIER_LABELS[g.tier]}</Badge>

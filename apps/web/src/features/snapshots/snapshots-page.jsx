@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { DrillDownNav } from "@/components/shell/drill-down-nav";
-import { Button, Card, Label, LivingLogo, PageContainer, PageHeader, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
+import { Button, Card, Label, LivingLogo, PageContainer, PageHeader, PageLoading, useRiseIn, usePageStatus } from "@/components/ui";
 import { useGoalSpecs } from "@/features/goal-specs";
 import { useGoals } from "@/features/goals";
 import { plural } from "@/lib/fmt";
@@ -54,7 +54,7 @@ export function SnapshotsPage() {
   const view = waiting ? "loading" : failed ? "error" : empty ? "starting" : snapshots.length === 1 ? "one" : "compare";
 
   usePageStatus(view === "error" ? "error" : view === "loading" || capture.capturing ? "loading" : "rest");
-  const root = useFlyIn(!waiting, view);
+  const root = useRiseIn(!waiting, view);
 
   if (waiting) return <PageLoading title="Snapshots" label="Loading snapshots" />;
 
@@ -70,7 +70,7 @@ export function SnapshotsPage() {
     // The bottom padding keeps the last card clear of the agent's logo.
     <PageContainer className="pb-32">
       <div ref={root} className="flex flex-col gap-3.5">
-        <div data-fly>
+        <div>
           <PageHeader
             crumb="Your year, week by week"
             title="Snapshots."
@@ -98,7 +98,7 @@ function OneWeek({ snapshots, capture, goals, specs, goalsError, retryGoals }) {
   const comparison = useMemo(() => compareGoals({ older: null, newer: week, goals, specs }), [week, goals, specs]);
   return (
     <>
-      <Card data-fly className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">Only one week is saved so far</h2>
           <p className="mt-0.5 text-[13.5px] text-muted-fg">
@@ -164,7 +164,7 @@ function CompareWeeks({ snapshots, capture, goals, specs, goalsError, retryGoals
 
   return (
     <>
-      <Card data-fly className="flex flex-wrap items-center gap-4">
+      <Card className="flex flex-wrap items-center gap-4">
         <LivingLogo size={40} state={capture.capturing ? "work" : "rest"} />
         <div className="min-w-[240px] flex-1" aria-live="polite">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">{summary.title}</h2>

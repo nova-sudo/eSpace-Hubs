@@ -1,22 +1,27 @@
 "use client";
 
 /**
- * Leaving a page from the top bar: its parts fly back into the logo while the
- * next page is on its way. The logo and the bar are told where we are going,
- * so they move before the new page has arrived.
+ * Going to another page from the shell. The bar is told where we are going, so
+ * it moves at once, and the page says goodbye while the next one is on its way:
+ * Home's map flies into the logo as it falls into the bar, any other page fades.
  */
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { flyParts } from "@/lib/fly-out";
+import { flushSync } from "react-dom";
+import { comeBack, fadeOut, flyParts } from "@/lib/fly-out";
 import { leaveThen } from "@/lib/leave-guard";
 
-/** Nobody waits longer than this for a click to do something; late parts finish while the page loads. */
-const LONGEST_WAIT_MS = 600;
+/** Nobody waits longer than this for the next page; late parts are gone with the old one. */
+const LONGEST_WAIT_MS = 480;
 
-const STAYING = { href: null, moving: false };
+const STAYING = { href: null };
 let going = STAYING;
 let timer = null;
+const stopTimer = () => {
+  clearTimeout(timer);
+  timer = null;
+};
 const listeners = new Set();
 
 function set(next) {
@@ -28,14 +33,14 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 
-/** `{ href, moving }`: the page we are leaving for, and whether we are past the farewell. */
+/** `{ href }`: the page we are leaving for, or null. */
 export const useGoing = () => useSyncExternalStore(subscribe, () => going, () => STAYING);
 
 /** Mounted once, by the shell: we have arrived (or went somewhere else instead). */
 export function useArrival() {
   const pathname = usePathname();
   useEffect(() => {
-    clearTimeout(timer);
+    stopTimer();
     if (going !== STAYING) set(STAYING);
   }, [pathname]);
 }
@@ -50,22 +55,29 @@ export function useLeavePage() {
   const pathname = usePathname();
   return useCallback(
     (e, href) => {
-      if (!isPlainClick(e) || href === pathname) return;
+      if (!isPlainClick(e) || (href === pathname && !going.href)) return;
       e.preventDefault(); // next/link leaves a prevented click alone
+      const page = document.querySelector("main") ?? document.body;
+      if (going.href) {
+        // Already on the way: only where to changes. Back to this page plays the farewell backwards.
+        if (href === going.href) return;
+        const back = href === pathname;
+        const pushed = timer === null;
+        if (back) stopTimer();
+        set(back ? STAYING : { href });
+        if (back) comeBack(page);
+        if (pushed) router.push(href);
+        return;
+      }
       leaveThen(() => {
-        clearTimeout(timer);
-        const wait = Math.min(flyParts(document.querySelector("main") ?? document, -1), LONGEST_WAIT_MS);
-        const go = () => {
-          set({ href, moving: true });
-          router.push(href);
-        };
-        if (!wait) {
-          go();
-          return;
-        }
-        set({ href, moving: false });
         router.prefetch(href);
-        timer = setTimeout(go, wait);
+        // Before anything flies, so the parts can follow the logo on its way.
+        flushSync(() => set({ href }));
+        const wait = Math.min(flyParts(page, -1) || fadeOut(page), LONGEST_WAIT_MS);
+        timer = setTimeout(() => {
+          timer = null;
+          router.push(going.href);
+        }, wait);
       });
     },
     [router, pathname],

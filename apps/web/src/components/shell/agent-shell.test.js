@@ -2,28 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
 import { pageName, titled } from "./page-names.js";
-import { dockHas, dockMoment, escapeStep, barLabel, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockHas, dockMoment, escapeStep, boxSize, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
 const MANAGER = ["home", "dashboard", "delegated", "approvals", "tierpolicies", "sharedgoals", "settings"];
 const slots = (list) => list.map((p) => p.slot);
 
-test("the dev bar has the five everyday pages; every other page but Reviews is in the menu", () => {
+test("the dev bar has four everyday pages, two on each side of the box; every other page but Reviews is in the menu", () => {
   const { bar, menu } = agentNavFor(pages("dev", DEV, "plan"), "dev");
-  assert.deepEqual(slots(bar), ["home", "goals", "plan", "evidence", "snapshots"]);
-  assert.deepEqual(slots(menu), ["snapshots", "dashboard", "sharedgoals", "settings"]);
+  assert.deepEqual(slots(bar), ["goals", "plan", "evidence", "snapshots"]);
+  // Counted from the box outwards.
+  assert.deepEqual(bar.map((p) => [p.side, p.step]), [[-1, 1], [-1, 0], [1, 0], [1, 1]]);
+  assert.deepEqual(slots(menu), ["dashboard", "sharedgoals", "settings"]);
   assert.deepEqual(slots(bar.filter((p) => p.active)), ["plan"]);
-});
-
-test("the bar says where you are, also on a page that has no icon in it", () => {
-  for (const page of DEV) {
-    const { bar } = agentNavFor(pages("dev", DEV, page), "dev");
-    assert.deepEqual(slots(bar.filter((p) => p.active)), [page]);
-  }
-  const { bar, menu } = agentNavFor(pages("dev", [...DEV, "notifications"], "notifications"), "dev");
-  assert.equal(bar.at(-1).slot, "notifications");
-  assert.equal(slots(menu).includes("notifications"), false, "the bell is its place");
 });
 
 test("every page has one name, whichever hub or tab says it", async () => {
@@ -32,22 +24,30 @@ test("every page has one name, whichever hub or tab says it", async () => {
   assert.deepEqual(await titled("plan")({ params: Promise.resolve({ hub: "dev" }) }), { title: "Plan" });
 });
 
-test("no manager page is lost, and what folds on a phone is also in the menu", () => {
+test("no manager page is lost: Home is the name, the rest is in the bar or the menu", () => {
   const { bar, menu } = agentNavFor(pages("manager", MANAGER), "manager");
-  assert.deepEqual(new Set([...slots(bar), ...slots(menu)]), new Set(MANAGER));
-  assert.deepEqual(slots(menu).slice(0, 2), slots(bar.filter((p) => p.folds)));
+  assert.deepEqual(new Set(["home", ...slots(bar), ...slots(menu)]), new Set(MANAGER));
+  assert.equal(slots(menu).some((s) => slots(bar).includes(s)), false);
 });
 
 test("a page the hub hasn't got leaves no hole", () => {
-  assert.deepEqual(slots(agentNavFor(pages("dev", ["home", "plan", "settings"]), "dev").bar), ["home", "plan"]);
+  assert.deepEqual(slots(agentNavFor(pages("dev", ["home", "plan", "settings"]), "dev").bar), ["plan"]);
 });
 
-test("the logo is centred on the home until there is something to read", () => {
+test("the logo is on the map until it is asked something or the map scrolls away", () => {
   assert.equal(logoPlace({ onHome: true }), "center");
-  assert.equal(logoPlace({ onHome: false }), "corner");
-  assert.equal(logoPlace({ onHome: true, scrolled: true }), "corner");
-  assert.equal(logoPlace({ onHome: true, talking: true }), "center");
-  assert.equal(logoPlace({ onHome: true, talking: true, reading: true }), "corner");
+  assert.equal(logoPlace({ onHome: false }), "bar");
+  assert.equal(logoPlace({ onHome: true, scrolled: true }), "bar");
+  assert.equal(logoPlace({ onHome: true, open: true }), "bar");
+  assert.equal(logoPlace({ onHome: true, reading: true }), "bar");
+});
+
+test("the box is shut on the map, small on a page, and open while it is used", () => {
+  assert.equal(boxSize({ place: "center", open: false }), "shut");
+  assert.equal(boxSize({ place: "bar", open: false }), "rest");
+  assert.equal(boxSize({ place: "bar", open: true }), "open");
+  assert.equal(boxSize({ place: "bar", open: true, tucked: true }), "rest");
+  assert.equal(boxSize({ place: "bar", open: true, tucked: true, suggestion: true }), "open", "Undo and Keep stay in reach");
 });
 
 test("the logo shows one thing at a time", () => {
@@ -55,6 +55,7 @@ test("the logo shows one thing at a time", () => {
   assert.equal(logoState({ page: "loading" }), "work");
   assert.equal(logoState({ page: "error" }), "error");
   assert.equal(logoState({ page: "error", running: true }), "work");
+  assert.equal(logoState({ page: "rest", waiting: true }), "ask");
   assert.equal(logoState({ page: "rest", running: true, listening: true }), "hear");
 });
 
@@ -83,11 +84,6 @@ test("Esc restores the page first and closes the dock second", () => {
   assert.equal(escapeStep({ open: true, showing: true }), "restore");
   assert.equal(escapeStep({ open: true, showing: false }), "close");
   assert.equal(escapeStep({ open: false, showing: false }), null);
-});
-
-test("the logo stands in the dock while something is showing", () => {
-  assert.equal(logoPlace({ onHome: true, showing: true }), "dock");
-  assert.equal(logoPlace({ onHome: false, showing: true }), "dock");
 });
 
 test("Keep waits for the plan to be read, and for unsaved edits to be settled", () => {
@@ -130,11 +126,6 @@ test("answering an approval leaves the dock open, though it was tucked before", 
   assert.deepEqual(seen, [true, false, false, false]);
 });
 
-test("the bar says when something needs the person", () => {
-  const label = (status) => barLabel(status && { id: "t1", status });
-  assert.deepEqual(["done", "running", "waiting", "error", null].map(label), ["Show answer", "Working…", "Needs your answer", "Something went wrong", "Ask"]);
-});
-
 test("scrolling doesn't take the field away from someone writing in it", () => {
   assert.equal(writing({ focused: true, draft: "And what about", touch: false }), true);
   assert.equal(writing({ focused: true, draft: "", touch: false }), false, "the field keeps the focus after a question");
@@ -148,8 +139,6 @@ test("with notes on Home the dock stays, and Esc tucks it once the page is back"
   assert.equal(escapeStep({ open: true, showing: true, notes: true }), "restore");
   assert.equal(escapeStep({ open: true, showing: false, notes: true }), "tuck");
   const waiting = { id: "t", status: "waiting" };
-  assert.equal(barLabel(waiting, true), "Ask");
-  assert.equal(barLabel(waiting, false), "Needs your answer");
   // The note asks for the yes or no, so the dock has no reason to come back for it.
   assert.equal(dockMoment(waiting, true), dockMoment({ id: "t", status: "running" }, true));
 });

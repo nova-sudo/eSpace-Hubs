@@ -12,7 +12,7 @@ export function ChooseTargets({ rows, choices, onChoose }) {
     const option = row.options.find((o) => o.tier === tier);
     const titleId = `plan-goal-${row.goalId}`;
     return (
-      <Card key={row.goalId} data-fly="">
+      <Card key={row.goalId}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 id={titleId} className="min-w-0 break-words text-[15px] font-bold leading-[1.3]">{row.title}</h3>
           <span className="text-[12.5px] text-muted-fg">{row.current ? `Now ${TIER_LABELS[row.current].toLowerCase()}` : row.current === null ? "Not graded yet" : null}</span>

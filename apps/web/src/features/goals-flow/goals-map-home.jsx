@@ -102,6 +102,7 @@ function Caption({ stage, title, line, raise = 0 }) {
   if (!stage) return null;
   return (
     <div
+      data-fade=""
       className="pointer-events-none absolute left-1/2 z-[1] w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[var(--radius-lg)] bg-bg px-2.5 py-0.5 text-center"
       style={{ top: stage.cy + CAPTION - raise }}
     >
@@ -215,8 +216,8 @@ function GoalsMap({ data }) {
             width: stage.width,
             height: stage.height - bar,
             grow,
-            // Under the note about missing goals, or the dock that stays beside the notes.
-            padBottom: hasL2s && !hasNotes ? 24 : 110,
+            // Under the note about missing goals, or the box that stays open beside the notes. The bar itself is in the clear middle.
+            padBottom: hasL2s && !hasNotes ? 24 : 120,
           })
         : null,
     [rows, stage, bar, grow, hasL2s, hasNotes],
@@ -356,7 +357,7 @@ function GoalsMap({ data }) {
           ) : map?.mode === "map" ? (
             <>
               <div ref={topRef} className="absolute inset-x-0 top-0 z-[3] flex flex-col gap-3 px-4 py-3 sm:px-6">
-                {toolbar}
+                <div data-fade="">{toolbar}</div>
                 {top}
               </div>
               <MapScroller bar={bar} top={scrollTop} onScroll={setScrollTop}>
@@ -367,7 +368,7 @@ function GoalsMap({ data }) {
           ) : map ? (
             <MapList {...body} memory={memory} pageScroll={pageScroll} toolbar={toolbar} toolbarRef={topRef} raise={raise} top={top} note={note} hasNotes={hasNotes} />
           ) : null}
-          {/* The logo is in the dock beside notes: on the map the caption takes its place, over a list nothing does. */}
+          {/* The logo is in the bar beside notes: on the map the caption takes its place, over a list nothing does. */}
           {arranged || (hasNotes && !fixed) ? null : (
             <Caption
               stage={stage}
@@ -456,7 +457,7 @@ function MapCanvas({ rows, map, active, link, onToggle, onToggleAuto, fly, centr
         aria-hidden="true"
         width={map.width}
         height={map.height}
-        className="pointer-events-none absolute inset-0 animate-[ui-fade_600ms_ease-out_1100ms_both] motion-reduce:animate-none"
+        className="pointer-events-none absolute inset-0"
       >
         {/* Orange connectors go last, so they lie over the ink ones. */}
         {[...map.links]
@@ -465,8 +466,8 @@ function MapCanvas({ rows, map, active, link, onToggle, onToggleAuto, fly, centr
             const from = l.kind === "root" ? rootStart(l, centre) : { x: l.x1, y: l.y1 };
             const colour = behind.has(l.key) ? "var(--spark-alert)" : "var(--fg)";
             return (
-              <g key={l.key} stroke={colour} strokeWidth="1.75">
-                <path d={elbow(from.x, from.y, l.x2, l.y2)} fill="none" strokeLinecap="round" />
+              <g key={l.key} data-line={l.kind} stroke={colour} strokeWidth="1.75">
+                <path pathLength={1} d={elbow(from.x, from.y, l.x2, l.y2)} fill="none" strokeLinecap="round" />
                 <circle cx={l.x2} cy={l.y2} r="3.5" fill="var(--bg)" />
               </g>
             );
@@ -497,7 +498,7 @@ function MapCanvas({ rows, map, active, link, onToggle, onToggleAuto, fly, centr
 
 /**
  * The map on a narrow screen: the controls above the logo, what needs the person
- * and the same cards in a list under it. The page scrolls, and the logo steps into the corner then.
+ * and the same cards in a list under it. The page scrolls, and the logo steps into the bar then.
  */
 function MapList({ rows, active, link, onToggle, onToggleAuto, fly, stage, toolbar, toolbarRef, raise, top, note, memory, pageScroll, hasNotes }) {
   // Before the travel is measured: the page goes back to where it was read.
@@ -511,7 +512,7 @@ function MapList({ rows, active, link, onToggle, onToggleAuto, fly, stage, toolb
   }, [pageScroll]);
   const travel = useTravel(memory, "list");
   return (
-    <div ref={travel} className="px-4 pb-[max(130px,var(--dock-space,0px))] pt-4 sm:px-6">
+    <div ref={travel} className="px-4 pb-[max(var(--page-end),var(--dock-space,0px))] pt-4 sm:px-6">
       <div className={hasNotes ? "pb-4" : undefined} style={hasNotes ? undefined : { minHeight: stage.cy + AFTER_CAPTION - 16 - raise }}>
         <div ref={toolbarRef}>{toolbar}</div>
       </div>

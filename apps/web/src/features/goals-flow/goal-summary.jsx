@@ -31,7 +31,7 @@ export function GoalSummary({ item, objective, cadence, readiness, className }) 
 
   return (
     <div className={className}>
-      <header data-fly className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {notReady ? (
             <Badge tone={["needs-context", "pending-approval", "changes-requested"].includes(readiness) ? "lemon" : "neutral"}>
@@ -59,7 +59,7 @@ export function GoalSummary({ item, objective, cadence, readiness, className }) 
         ) : null}
       </header>
 
-      <section data-fly className={BLOCK} aria-label="Where it stands">
+      <section className={BLOCK} aria-label="Where it stands">
         <p className="text-[14px] font-semibold leading-[1.5] text-fg">
           {standsLine(item, { hint: notReady ? readinessHint(readiness) : "", reading })}
         </p>
@@ -101,13 +101,13 @@ export function GoalDetails({ item, readiness, snapshots, fillable, openKeys, on
       {readiness === "ready" && snapshots?.length > 0 ? (
         // The chart renders nothing without readings, so the block around it
         // is `empty:hidden` instead of an empty grey box.
-        <section data-fly className={`${BLOCK} shrink-0 empty:hidden`}>
+        <section className={`${BLOCK} shrink-0 empty:hidden`}>
           <GoalChart goalId={goal.id} spec={spec} snapshots={snapshots} />
         </section>
       ) : null}
 
       {status.cyc ? (
-        <section data-fly className={`${BLOCK} shrink-0`}>
+        <section className={`${BLOCK} shrink-0`}>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <Label>This cycle</Label>
             <Label title="Counts only the windows that were due so far. A window counts as logged once it has an entry; one that is only partly filled is marked.">
@@ -128,13 +128,13 @@ export function GoalDetails({ item, readiness, snapshots, fillable, openKeys, on
       ) : null}
 
       {spec ? (
-        <div data-fly className="shrink-0">
+        <div className="shrink-0">
           <GoalTierLadder spec={spec} rubric={goal.rubric || goal.parentL1Rubric || null} />
         </div>
       ) : null}
 
       {onAsk ? (
-        <Button size="lg" className="w-full shrink-0" onClick={onAsk} data-fly>
+        <Button size="lg" className="w-full shrink-0" onClick={onAsk}>
           Ask about this goal
         </Button>
       ) : null}

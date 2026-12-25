@@ -11,7 +11,7 @@ import {
   PageContainer,
   PageLoading,
   SegmentedControl,
-  useFlyIn,
+  useRiseIn,
   usePageStatus,
 } from "@/components/ui";
 import { useIntegrations } from "@/features/integrations";
@@ -161,7 +161,7 @@ export function EvidencePage() {
   // otherwise an account with nothing in it would load forever.
   const ready = goalsReady && submissions.ready;
   const failure = ready ? null : (goalsReady ? null : loadError) || submissions.error;
-  const pageRef = useFlyIn(ready, view);
+  const pageRef = useRiseIn(ready, view);
 
   // F1 — submission status. The "Review packet" sidebar shows when this
   // document was last submitted; submitting freezes it server-side as a
@@ -385,7 +385,7 @@ export function EvidencePage() {
     // The bottom padding keeps the last row clear of the agent's logo.
     <PageContainer className="pb-36">
       <div ref={pageRef} className="flex flex-col gap-4">
-        <div data-fly className="flex flex-wrap items-center gap-x-4 gap-y-2.5 no-print">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 no-print">
           <div className="flex min-w-[180px] flex-1 flex-wrap items-baseline gap-x-3">
             <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em] text-fg">Evidence</h1>
             <span className="text-[13px] text-muted-fg">{rangeLabel}</span>
@@ -473,7 +473,7 @@ export function EvidencePage() {
               goalHref={goalHref}
             />
             <div className="flex flex-col gap-4 no-print">
-              <Card data-fly>
+              <Card>
                 <ReviewPrepChecklist />
               </Card>
               <EvidenceSummary
@@ -573,7 +573,7 @@ function LoadError({ title, message, onRetry }) {
 function NoGoals({ href }) {
   return (
     <div className={CENTRED}>
-      <Card data-fly padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+      <Card padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
         <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-fg">Evidence starts with your goals.</h2>
         <p className="m-0 text-[13.5px] leading-[1.5] text-muted-fg">
           Add or import them, and what you log for each goal collects here, ready for your review.
@@ -590,7 +590,7 @@ function NoGoals({ href }) {
 function NothingYet({ href, missing }) {
   return (
     <div className={CENTRED}>
-      <Card data-fly padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+      <Card padding={28} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
         <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-fg">Nothing submitted yet.</h2>
         <p className="m-0 text-[13.5px] leading-[1.5] text-muted-fg">
           Evidence builds itself from what you submit for each period. Fill your first period and it appears here.

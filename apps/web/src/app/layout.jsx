@@ -83,6 +83,9 @@ export default function RootLayout({ children }) {
           theme="dark"
           richColors
           closeButton
+          // Above the agent's bar, on the pages that have one.
+          offset={{ bottom: "var(--bar-space, 24px)" }}
+          mobileOffset={{ bottom: "var(--bar-space, 16px)" }}
           toastOptions={{
             style: {
               background: "var(--card)",
