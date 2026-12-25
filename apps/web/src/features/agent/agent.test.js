@@ -142,6 +142,11 @@ test("an earlier answer comes back without offering its move again", () => {
   assert.deepEqual([s.focus, s.pieces.map((p) => p.key), s.suggestion], [["g1"], ["plan:a1", "card:v1"], null]);
 });
 
+test("an earlier answer brings its plan actions back, also one from before there were any", () => {
+  const replay = (content) => replayTurn(lastTurn(play(asked(), [shown("arrange", content)]))).actions;
+  assert.deepEqual([replay({ ...ARR, actions: ["a1"] }), replay(ARR)], [["a1"], []]);
+});
+
 test("the next run says what is showing", () => {
   const input = runInput(asked(), { runId: "r", hub: "dev", showing: "In focus: g1" });
   assert.deepEqual(input.context.at(-1), { description: "What the page is showing now", value: "In focus: g1" });

@@ -1,6 +1,6 @@
 /**
- * What the agent has put on the page: the goals it brought forward, the
- * pieces beside them, and a move that waits for the person's Keep or Undo.
+ * What the agent has put on the page: the goals it brought forward, the plan
+ * actions its answer is about, the pieces beside them, and a move that waits for the person's Keep or Undo.
  * One per tab, never saved: a reload shows the plain page. It holds ids, so
  * whoever draws it reads the current data, and it knows no feature.
  *
@@ -13,7 +13,7 @@
 const MAX_PIECES = 3;
 
 /** `suggestion.from`: undefined until the plan was read, null when the action had no date. */
-export const EMPTY = { focus: [], pieces: [], suggestion: null, notice: null, used: [] };
+export const EMPTY = { focus: [], actions: [], pieces: [], suggestion: null, notice: null, used: [] };
 
 function appPiece(p) {
   return p.kind === "plan_action"
@@ -45,6 +45,8 @@ export function arrange(state, { turnId, content }) {
   return {
     ...state,
     focus: [...new Set(content.focus)],
+    // Answers from before there were any are still in the tab's history.
+    actions: [...new Set(content.actions ?? [])],
     pieces: fit([...own, ...cards], (p) => p.kind !== "card" || state.used.includes(p.key)),
     suggestion: moving
       ? { actionId: moving.action_id, to: moving.move_to, from: sameAction ? old.from : undefined, status: "waiting" }
@@ -67,14 +69,29 @@ export function addCard(state, { turnId, part }) {
   };
 }
 
-export const hasPieces = (state) => state.focus.length > 0 || state.pieces.length > 0;
+export const hasPieces = (state) => state.focus.length > 0 || state.actions.length > 0 || state.pieces.length > 0;
 export const isShowing = (state) => hasPieces(state) || Boolean(state.suggestion);
+
+/**
+ * The pieces for a page without the plan's timeline: the named actions join as
+ * plan pieces while there is room. Before the cards, which must not move.
+ */
+export function piecesElsewhere({ actions, pieces }) {
+  const has = new Set(pieces.map((p) => p.key));
+  const more = actions
+    .map((actionId) => ({ key: `plan:${actionId}`, kind: "plan_action", actionId }))
+    .filter((p) => !has.has(p.key))
+    .slice(0, Math.max(0, MAX_PIECES - pieces.length));
+  if (more.length === 0) return pieces;
+  return [...pieces.filter((p) => p.kind !== "card"), ...more, ...pieces.filter((p) => p.kind === "card")];
+}
 
 /** What the agent is told is on the page, or null. */
 export function describeShowing(state) {
   if (!isShowing(state)) return null;
   const lines = [];
   if (state.focus.length) lines.push(`Goals in focus: ${state.focus.join(", ")}.`);
+  if (state.actions.length) lines.push(`Plan actions brought forward: ${state.actions.join(", ")}.`);
   for (const p of state.pieces) {
     if (p.kind === "plan_action") lines.push(`Plan action ${p.actionId}.`);
     else if (p.kind === "weekly_trend") lines.push(`Weekly trend of goal ${p.goalId}${p.markWeek ? `, week ${p.markWeek} marked` : ""}.`);
@@ -114,6 +131,22 @@ export const setMovedFrom = (day) =>
 /** Change the waiting move, or drop it with null. */
 export const setSuggestion = (patch) =>
   applyArrangement((s) => (s.suggestion ? { ...s, suggestion: patch && { ...s.suggestion, ...patch } } : s));
+
+const dropListeners = new Set();
+
+/** The shell says what became of a move the page itself dropped: `listener(move)`. */
+export function subscribeDrop(listener) {
+  dropListeners.add(listener);
+  return () => dropListeners.delete(listener);
+}
+
+/** The person did something that overtakes the waiting move. One being saved may well be saved. */
+export function dropMove() {
+  const { suggestion } = state;
+  if (!suggestion || suggestion.status === "saving") return;
+  setSuggestion(null);
+  dropListeners.forEach((l) => l(suggestion));
+}
 
 export const clearNotice = () => applyArrangement((s) => (s.notice ? { ...s, notice: null } : s));
 
@@ -176,6 +209,23 @@ export const getCanRearrange = () => rearranges;
 export function subscribeCanRearrange(listener) {
   rearrangeListeners.add(listener);
   return () => rearrangeListeners.delete(listener);
+}
+
+/** Why the page can't have a move saved right now, as a line for the person, or null. */
+let keepBlocked = null;
+const keepBlockedListeners = new Set();
+
+export function setKeepBlocked(line) {
+  if (line === keepBlocked) return;
+  keepBlocked = line;
+  keepBlockedListeners.forEach((l) => l());
+}
+
+export const getKeepBlocked = () => keepBlocked;
+
+export function subscribeKeepBlocked(listener) {
+  keepBlockedListeners.add(listener);
+  return () => keepBlockedListeners.delete(listener);
 }
 
 /**

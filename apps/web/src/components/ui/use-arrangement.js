@@ -7,10 +7,13 @@ import {
   carrySuggestion,
   getArrangement,
   getCanRearrange,
+  getKeepBlocked,
   revealPage,
   setCanRearrange,
+  setKeepBlocked,
   subscribeArrangement,
   subscribeCanRearrange,
+  subscribeKeepBlocked,
 } from "@/lib/arrangement";
 
 /** What the agent has put on the page (lib/arrangement.js). */
@@ -25,6 +28,17 @@ export function useOffersArrangement(on = true) {
     setCanRearrange(on);
     return () => setCanRearrange(false);
   }, [on]);
+}
+
+/** Why Keep is off on this page, or null. */
+export const useKeepBlocked = () => useSyncExternalStore(subscribeKeepBlocked, getKeepBlocked, () => null);
+
+/** While mounted with a `line`, a suggested move can't be saved, and the dock says the line. */
+export function useBlocksKeep(line) {
+  useEffect(() => {
+    setKeepBlocked(line);
+    return () => setKeepBlocked(null);
+  }, [line]);
 }
 
 /**

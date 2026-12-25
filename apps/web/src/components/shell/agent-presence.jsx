@@ -85,10 +85,10 @@ function sayDropped(move, how) {
 }
 
 /** What the page now shows, for someone who can't see it move. */
-function showingLine({ focus, pieces }) {
+function showingLine({ focus, actions, pieces }) {
   const count = (n, one) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : null);
-  const what = [count(focus.length, "goal"), count(pieces.length, "piece")].filter(Boolean).join(" and ");
-  return what ? `Now on the page: ${what}.` : "";
+  const what = [count(focus.length, "goal"), count(actions.length, "action"), count(pieces.length, "piece")].filter(Boolean);
+  return what.length ? `Now on the page: ${what.join(", ")}.` : "";
 }
 
 /**

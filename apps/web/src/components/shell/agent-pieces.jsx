@@ -6,11 +6,11 @@
  * lib/arrangement.js for the renderer set here. They load when first needed.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { PieceCard, PieceNote, Loader } from "@/components/ui";
 import { CardPiece } from "@/features/agent";
-import { setPieceRenderer } from "@/lib/arrangement";
+import { piecesElsewhere, setPieceRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { flyParts } from "@/lib/fly-out";
 
@@ -60,7 +60,9 @@ function Flown({ children, className }) {
 }
 
 /** Goals in focus, then the pieces, for a page that can't give them a place of its own. */
-export function PieceList({ arrangement: { focus, pieces } }) {
+export function PieceList({ arrangement }) {
+  const { focus } = arrangement;
+  const pieces = useMemo(() => piecesElsewhere(arrangement), [arrangement]);
   return (
     // Side by side as on Home where there is room: goals left, pieces right.
     <div className={cn("flex flex-col gap-5", focus.length && pieces.length && "min-[1100px]:grid min-[1100px]:grid-cols-[35fr_65fr] min-[1100px]:items-start")}>

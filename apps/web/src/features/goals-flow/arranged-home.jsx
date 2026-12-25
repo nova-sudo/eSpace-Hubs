@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getPieceRenderer, revealPage } from "@/lib/arrangement";
+import { getPieceRenderer, piecesElsewhere, revealPage } from "@/lib/arrangement";
 import { flyParts } from "@/lib/fly-out";
 import { arrangedGoals, layoutArrangement } from "./arrange-layout";
 import { GoalFocusCard, GoneGoal } from "./focus-card";
@@ -29,7 +29,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, link, memory }) {
   const [heights, setHeights] = useState({});
   const [owners, setOwners] = useState({});
   const { focus, others } = useMemo(() => arrangedGoals(treeRows, arrangement.focus), [treeRows, arrangement.focus]);
-  const pieces = arrangement.pieces;
+  const pieces = useMemo(() => piecesElsewhere(arrangement), [arrangement]);
 
   const layout = useMemo(
     () =>
