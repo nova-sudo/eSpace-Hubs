@@ -55,7 +55,9 @@ plan, a goal's weeks, a form to fill) flies out of the logo and joins its
 goal. On Plan the actions it is about stay in view and the time between
 them folds into one line each; press **Show** to open a fold. Other pages are
 covered while it shows, and on a phone it stays in the box there.
-Press **Put it back**, or Esc, to get the page back as you left it. A second
+Once you press or scroll the page, the box shrinks to a small bar so it isn't
+in your way; **Show answer**, the logo or `/` opens it again. Press **Put it
+back**, or Esc, to get the page back as you left it. A second
 Esc closes the box.
 
 - **Moving an action in your plan.** Ask for another date and the action

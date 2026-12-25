@@ -504,6 +504,9 @@ em.accent {
 /* The dock that opens out of it. `transform-origin` is set to the logo's place as it opens and closes. */
 .agent-dock { position: fixed; z-index: 30; inset-inline: 12px; bottom: 24px; margin-inline: auto; max-width: 720px; box-shadow: var(--shadow-float); transform: scale(0.06); opacity: 0; visibility: hidden; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out, border-color 200ms, visibility 0s 420ms; }
 .agent-dock[data-open="true"] { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+/* The person is using the page: only the logo and what can be done with the answer. */
+.agent-dock[data-tucked="true"] { width: fit-content; max-width: calc(100% - 24px); }
+@media (min-width: 640px) { .agent-dock[data-tucked="true"] { padding: 8px; } }
 /* The one exchange in it: as tall as what was said, up to the room there is. */
 .agent-exchange { max-height: clamp(150px, calc(100dvh - 380px), 600px); }
 .agent-scrim { position: fixed; z-index: 29; inset: var(--header-height) 0 0; backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { escapeStep, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockMoment, escapeStep, isTucked, scrolledByHand, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -75,4 +75,24 @@ test("Keep waits for the plan to be read, and for unsaved edits to be settled", 
   assert.equal(keepState({ ...move, from: undefined }, null).ready, false);
   assert.deepEqual(keepState(move, line), { ready: false, saving: false, line });
   assert.equal(keepState({ ...move, status: "saving" }, null).saving, true);
+});
+
+test("the dock makes way once the page is used, until there is something new to answer", () => {
+  const asked = { id: "t1", status: "running" };
+  const at = dockMoment(asked);
+  const now = (turn, more) => isTucked({ showing: true, tuckedAt: at, now: dockMoment(turn), ...more });
+  assert.equal(now(asked), true);
+  assert.equal(now({ ...asked, status: "done" }), true, "the answer ending doesn't cover the page again");
+  assert.equal(now({ ...asked, status: "waiting" }), false, "it needs a yes or no");
+  assert.equal(now({ id: "t2", status: "running" }), false, "a new question");
+  assert.equal(now(asked, { showing: false }), false);
+  assert.equal(now(asked, { listening: true }), false);
+  assert.equal(isTucked({ showing: true, tuckedAt: null, now: at }), false);
+});
+
+test("a scroll is the person's only when the page itself didn't change size", () => {
+  assert.equal(scrolledByHand(undefined, { top: 40, height: 2000 }), false, "nothing to compare with yet");
+  assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 90, height: 2000 }), true);
+  assert.equal(scrolledByHand({ top: 900, height: 2000 }, { top: 300, height: 1200 }), false, "the page got shorter under it");
+  assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 40, height: 2000 }), false);
 });

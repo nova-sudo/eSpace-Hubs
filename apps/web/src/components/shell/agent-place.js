@@ -45,3 +45,20 @@ export function keepState(suggestion, blocked) {
   if (!suggestion) return null;
   return { ready: suggestion.from !== undefined && !blocked, saving: suggestion.status === "saving", line: blocked };
 }
+
+/** What the dock was last opened for: a question, or the agent waiting for a yes or no. */
+export const dockMoment = (turn) => `${turn?.id ?? ""}${turn?.status === "waiting" ? " waiting" : ""}`;
+
+/**
+ * Whether the dock is only a small bar, because the person went on to use the
+ * page under it. `tuckedAt` is the moment they did (dockMoment), or null: a
+ * new moment opens the dock again.
+ */
+export const isTucked = ({ showing, listening = false, tuckedAt, now }) => showing && !listening && tuckedAt === now;
+
+/**
+ * Whether the person scrolled, from what a scroller was (`{ top, height }`, or
+ * undefined when it wasn't seen yet) and is now. A page that changes size as an
+ * answer settles on it scrolls too, and that says nothing about the person.
+ */
+export const scrolledByHand = (was, now) => Boolean(was) && was.height === now.height && was.top !== now.top;

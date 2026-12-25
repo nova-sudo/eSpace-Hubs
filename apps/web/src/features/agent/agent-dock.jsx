@@ -10,11 +10,12 @@
  *   suggestion  a move waiting: `{ ready, saving, onUndo, onKeep }`, or null
  *   onPutBack   gives the page back, or null when nothing is showing
  *   notice      a line about what just happened to a suggestion
+ *   onOpen      opens the dock again when it is tucked into a bar, or null when it isn't
  *   inDock      the pieces, where the page has no room for them
  */
 
 import { useCallback, useRef, useState } from "react";
-import { History } from "lucide-react";
+import { ChevronUp, History } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { applyArrangement, getArrangement } from "@/lib/arrangement";
@@ -25,9 +26,11 @@ import { showExchange, useShownExchangeId } from "./presence-flags";
 import { PromptBar } from "./prompt-bar";
 import { useAgent } from "./use-agent";
 
-export function AgentDock({ open, suggestion = null, onPutBack = null, notice = null, inDock = null }) {
+export function AgentDock({ open, onOpen = null, suggestion = null, onPutBack = null, notice = null, inDock = null }) {
   const { hub, turns, latest, busy, say, answer, again, stop, reset } = useAgent();
-  const [listing, setListing] = useState(false);
+  const tucked = Boolean(onOpen);
+  const [listingWanted, setListing] = useState(false);
+  const listing = listingWanted && !tucked;
   const shown = shownExchange(turns, useShownExchangeId());
   const opener = useRef(null);
   // The picked row goes with the list, so the focus goes back to what opened it.
@@ -58,11 +61,12 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
       {listing ? (
         <HistoryList turns={turns} shownId={shown?.id} disabled={busy} onPick={pick} onStartOver={startOver} onClose={closeList} />
       ) : null}
+      {/* Tucked, everything is hidden and not removed: a half-typed message or form is still there. */}
       {shown || inDock ? (
-        <Exchange turn={shown} latest={shown === latest} hidden={listing} inDock={inDock} onSay={ask} onAnswer={answer} onRetry={again} />
+        <Exchange turn={shown} latest={shown === latest} hidden={listing || tucked} inDock={inDock} onSay={ask} onAnswer={answer} onRetry={again} />
       ) : null}
       {turns.length || onPutBack ? (
-        <div className="mt-2 flex min-h-11 flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className={cn("flex min-h-11 flex-wrap items-center gap-1.5 sm:gap-2", !tucked && "mt-2")}>
           {/* The logo stands here while something is on the page (agent-presence.jsx). */}
           {onPutBack ? <span data-logo-slot="" aria-hidden="true" className="h-[52px] w-[52px] shrink-0" /> : null}
           {suggestion ? (
@@ -81,10 +85,16 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
               Put it back
             </Button>
           ) : null}
-          <p role="status" className={cn("min-w-0 flex-1 text-[13px] text-muted-fg", notice && "max-sm:order-last max-sm:basis-full")}>
+          <p role="status" className={cn("min-w-0 text-[13px] text-muted-fg", !(tucked && !notice) && "flex-1", notice && "max-sm:order-last max-sm:basis-full")}>
             {notice}
           </p>
-          {turns.length ? (
+          {tucked ? (
+            <Button variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" onClick={onOpen}>
+              <ChevronUp size={16} aria-hidden="true" />
+              {/* Beside Undo and Keep a phone has no room for the words. */}
+              <span className={suggestion ? "sr-only sm:not-sr-only" : undefined}>{shown ? "Show answer" : "Ask"}</span>
+            </Button>
+          ) : turns.length ? (
             <Button ref={opener} variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
               <History size={16} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Earlier</span>
@@ -92,7 +102,9 @@ export function AgentDock({ open, suggestion = null, onPutBack = null, notice = 
           ) : null}
         </div>
       ) : null}
-      <PromptBar hub={hub} onSend={ask} onStop={stop} busy={busy} active={open} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
+      <div className={tucked ? "hidden" : "contents"}>
+        <PromptBar hub={hub} onSend={ask} onStop={stop} busy={busy} active={open && !tucked} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
+      </div>
     </>
   );
 }
