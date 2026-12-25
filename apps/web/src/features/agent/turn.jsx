@@ -37,7 +37,7 @@ function Choices({ content, onSay, disabled, small }) {
 /** Links that have taken the person along. One drawn again, on a note or in the dock, doesn't do it twice. */
 const gone = new Set();
 
-function PageLink({ id, content, fresh }) {
+function PageLink({ id, content, fresh, small }) {
   const router = useRouter();
   const page = pageFor(useActiveHub(), content.page);
   const href = page?.href;
@@ -53,14 +53,14 @@ function PageLink({ id, content, fresh }) {
   return (
     <Link
       href={href}
-      className="flex min-h-11 items-center gap-4 rounded-[var(--radius-xl)] bg-card px-6 py-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      className={cn("flex min-h-11 items-center gap-4 rounded-[var(--radius-xl)] bg-card px-6 py-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink", small && "gap-2 rounded-[var(--radius-md)] px-3 py-2.5")}
       style={{ boxShadow: "var(--shadow-card)" }}
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold">{page.label}</span>
-        <span className="block text-[13px] text-muted-fg">{content.reason}</span>
+        <span className={cn("block font-bold", small ? "text-[13px]" : "text-[15px]")}>{page.label}</span>
+        <span className={cn("block text-muted-fg", small ? "text-[12.5px] leading-[1.4]" : "text-[13px]")}>{content.reason}</span>
       </span>
-      <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+      <ArrowRight size={small ? 15 : 18} aria-hidden="true" className="shrink-0" />
     </Link>
   );
 }
@@ -76,7 +76,7 @@ export function Part({ part, latest, running, small, onSay }) {
     case "choices":
       return <Choices content={part.content} onSay={onSay} disabled={!latest || running} small={small} />;
     case "page":
-      return <PageLink id={part.id} content={part.content} fresh={latest && running} />;
+      return <PageLink id={part.id} content={part.content} fresh={latest && running} small={small} />;
     default:
       return null;
   }

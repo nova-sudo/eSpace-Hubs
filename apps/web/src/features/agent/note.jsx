@@ -63,7 +63,7 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
         )}
       </div>
       {picked ? (
-        <div tabIndex={0} role="group" aria-label="The agent's answer" className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-ink">
+        <div tabIndex={0} role="group" aria-label="The agent's answer" className="flex min-h-0 flex-col gap-3 *:shrink-0 overflow-y-auto overscroll-contain outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-ink">
           {words.map((p) => (
             <AgentText key={p.id} text={p.text} className="gap-2 text-[13px] leading-[1.5]" />
           ))}

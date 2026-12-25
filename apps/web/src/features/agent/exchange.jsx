@@ -59,7 +59,7 @@ export function Exchange({ turn, latest, hidden, inDock, onSay, onAnswer, onRetr
   return (
     <article
       ref={root}
-      className={cn("agent-exchange flex-col gap-4 overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-bg px-4 py-3.5", hidden ? "hidden" : "flex")}
+      className={cn("agent-exchange flex-col gap-4 *:shrink-0 overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-bg px-4 py-3.5", hidden ? "hidden" : "flex")}
     >
       <Fragment key="said">{turn ? <Said key={id} turn={turn} /> : null}</Fragment>
       <Fragment key="pieces">{inDock}</Fragment>
