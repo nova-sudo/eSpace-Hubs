@@ -205,3 +205,9 @@ test("pressing a note picks it, brings back what it lost, or puts a note in word
   assert.equal(press(words, { showing: true }), "unpick", "a used card of an earlier answer stays");
   assert.equal(press({ ...words, status: "waiting" }, { locked: true }), null);
 });
+
+test("a page linked twice in one answer is one link, with the last reason", () => {
+  const link = (id, page) => ({ id, kind: "page", content: { page, reason: id } });
+  const parts = [link("a", "plan"), { id: "b", kind: "text", text: "Next" }, link("c", "evidence"), link("d", "plan")];
+  assert.deepEqual(shownParts(parts).map((p) => p.id), ["b", "c", "d"]);
+});

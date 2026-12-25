@@ -215,11 +215,14 @@ export function shownExchange(turns, id) {
  * The parts in the order they are shown. The agent can only comment on a card
  * after it has read the data behind it, but a tall card would push that
  * comment off the screen, so the words go above the cards they follow.
+ * A page linked more than once is one link, the last.
  */
 export function shownParts(parts) {
   const shown = [];
+  const links = new Map(parts.filter((p) => p.kind === "page").map((p) => [p.content.page, p]));
   for (const part of parts) {
     if (part.kind === "step") continue;
+    if (part.kind === "page" && links.get(part.content.page) !== part) continue;
     let at = shown.length;
     if (part.kind === "text") while (at > 0 && isCard(shown[at - 1])) at--;
     shown.splice(at, 0, part);
