@@ -39,7 +39,7 @@ function Choices({ content, onSay, disabled, small }) {
 function PageLink({ id, content, small }) {
   const router = useRouter();
   const page = pageFor(useActiveHub(), content.page);
-  const href = page?.href;
+  const href = page && (content.do === "send_review" && content.page === "evidence" ? `${page.href}?submit=1` : page.href);
   useEffect(() => {
     if (href && takeArrival(id)) router.push(href);
   }, [id, href, router]);

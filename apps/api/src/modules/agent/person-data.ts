@@ -5,6 +5,7 @@
 
 import { readingSource, specVariant } from "../manager/goal-health.js";
 import type { McpData } from "../mcp/data.js";
+import type { McpManagerActions } from "../mcp/manager-actions.js";
 import { savedReadings } from "../mcp/timeline.js";
 import type { McpPrincipal } from "../mcp/tokens.js";
 import type { ChartAsk } from "./app-tools.js";
@@ -12,23 +13,13 @@ import { arrangeFacts, checkArrangement, dayIn, type Arrangement } from "./arran
 import { changeOf, undoOf } from "./changes.js";
 import { chartWords, deliveryChart, goalChart, type DeliveryMeasure } from "./charts.js";
 import type { RunInput } from "./input.js";
+import { goalTitles, namesFor } from "./names.js";
 import type { Chart, RunDeps } from "./run.js";
-import { actionTitles } from "./tools.js";
 
 /** Every saved week a person can have on the page: years of them. */
 const MAX_WEEKS = 200;
 /** More saves than a year of weekly entries with their corrections. */
 const CHART_ENTRIES = 2000;
-
-async function goalTitles(data: McpData, principal: McpPrincipal): Promise<Map<string, string>> {
-  const tree = await data.goalTree(principal);
-  const titles = new Map<string, string>();
-  for (const l1 of [...tree.l1s, ...tree.assigned]) {
-    titles.set(l1.id, l1.title);
-    for (const l2 of l1.l2s ?? []) titles.set(l2.id, l2.title);
-  }
-  return titles;
-}
 
 async function chart(data: McpData, principal: McpPrincipal, ask: ChartAsk, now: Date): Promise<Chart | string> {
   const { measure } = ask;
@@ -60,19 +51,13 @@ async function chart(data: McpData, principal: McpPrincipal, ask: ChartAsk, now:
 
 export function personData(
   data: McpData,
+  manager: McpManagerActions,
   principal: McpPrincipal,
   { timeZone, goalId: openGoal }: RunInput["forwardedProps"],
   now: () => Date = () => new Date(),
 ): Pick<RunDeps, "names" | "chart" | "changeOf" | "undoOf" | "checkArrangement"> {
   return {
-    names: async () => {
-      const none = () => new Map<string, string>();
-      const [goal, action] = await Promise.all([
-        goalTitles(data, principal).catch(none),
-        (async () => actionTitles((await data.guided?.(principal))?.plan ?? null))().catch(none),
-      ]);
-      return { goal, action };
-    },
+    names: (call) => namesFor(data, manager, principal, call),
     chart: (ask) => chart(data, principal, ask, now()),
     changeOf: (name, args) => changeOf(data, principal, name, args, now()),
     undoOf: (goalId, entryId) => undoOf(data, principal, goalId, entryId),

@@ -20,7 +20,7 @@ import type {
   GoalInputSource,
   GoalInputValue,
 } from "../../db/types.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit, type AuditActor } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { requireActiveAssignee } from "../../lib/assigned-goals.js";
 import { isAssignedGoalId } from "@espace-devhub/shared/goal-specs";
@@ -229,41 +229,30 @@ export async function deleteGoalInputHandler(
     if (typeof entryId !== "string" || !ObjectId.isValid(entryId)) {
       throw new HttpError(400, "validation_error", "Invalid entry id.");
     }
-    const _id = new ObjectId(entryId);
-    const col = await getGoalInputsCollection();
-    // Entries on a shared goal can be superseded (edit = a newer entry) but
-    // never deleted: the first save is the submission time the manager's
-    // lateness analytics rely on.
-    const existing = await col.findOne(
-      { _id, orgId: session.orgId, userId: session.userId },
-      { projection: { goalId: 1 } },
-    );
-    if (existing && isAssignedGoalId(existing.goalId)) {
-      throw new HttpError(
-        403,
-        "assigned_goal_entry_locked",
-        "Entries on a shared goal can be edited but not deleted.",
-      );
-    }
-    const result = await col.deleteOne({
-      _id,
-      orgId: session.orgId,
-      userId: session.userId,
-    });
-
-    if (result.deletedCount > 0) {
-      await writeAudit({
-        orgId: session.orgId,
-        actorUserId: session.userId,
-        actorRole: session.role,
-        action: "goal_inputs.delete",
-        targetType: "goal_input",
-        targetId: entryId,
-        ...networkMeta(req),
-      });
-    }
-    res.json({ ok: true, deleted: result.deletedCount });
+    const removed = await deleteGoalInput({ ...session, ...networkMeta(req) }, new ObjectId(entryId));
+    res.json({ ok: true, deleted: removed ? 1 : 0 });
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Delete one of the person's own entries, on `goalId` when given; false when
+ * there is none. Behind DELETE /goal-inputs/:entryId and the MCP
+ * delete_entry tool.
+ */
+export async function deleteGoalInput(actor: AuditActor, _id: ObjectId, goalId?: string): Promise<boolean> {
+  const col = await getGoalInputsCollection();
+  const mine = { _id, orgId: actor.orgId, userId: actor.userId, ...(goalId ? { goalId } : {}) };
+  // Entries on a shared goal can be superseded (edit = a newer entry) but
+  // never deleted: the first save is the submission time the manager's
+  // lateness analytics rely on.
+  const existing = await col.findOne(mine, { projection: { goalId: 1 } });
+  if (existing && isAssignedGoalId(existing.goalId)) {
+    throw new HttpError(403, "assigned_goal_entry_locked", "Entries on a shared goal can be edited but not deleted.");
+  }
+  const result = await col.deleteOne(mine);
+  if (result.deletedCount === 0) return false;
+  await auditBy(actor, { action: "goal_inputs.delete", targetType: "goal_input", targetId: _id.toHexString() });
+  return true;
 }

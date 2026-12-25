@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Badge,
@@ -178,6 +178,23 @@ export function EvidencePage() {
   // read off the last packet, so a first-timer was told "your manager, if
   // one is assigned to you"). undefined = still loading, null = none.
   const manager = useMyManager();
+  // `?submit=1` (the agent's "send my review") opens the question, once there is
+  // a packet to send. It leaves the address at once, so a reload doesn't ask again.
+  const askToSubmit = searchParams?.get("submit") === "1";
+  const [submitAsked, setSubmitAsked] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!askToSubmit) return;
+    setSubmitAsked(true);
+    setView("compile");
+    router.replace(`${pathname}?view=compile`, { scroll: false });
+  }, [askToSubmit, pathname, router]);
+  useEffect(() => {
+    if (!submitAsked || !ready) return;
+    setSubmitAsked(false);
+    setConfirmOpen(true);
+  }, [submitAsked, ready]);
   const managerName = manager?.displayName || lastPacket?.managerName || null;
 
   // The one document. The preview, the .md, the PDF and the packet all render

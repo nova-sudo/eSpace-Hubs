@@ -59,7 +59,7 @@ function toolBoxFor(principal: McpPrincipal, req: Request): Promise<ToolBox> {
       agents: appMcpAgents,
       manager: mongoMcpManagerActions,
     }),
-    (name, args) => rehearse({ principal, data: mongoMcpData, writes: mongoMcpWrites }, name, args),
+    (name, args) => rehearse({ principal, data: mongoMcpData, writes: mongoMcpWrites, manager: mongoMcpManagerActions }, name, args),
   );
 }
 
@@ -106,7 +106,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
           createHmac("sha256", env.SESSION_SECRET)
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
             .digest("base64url"),
-        ...personData(mongoMcpData, principal, input.forwardedProps),
+        ...personData(mongoMcpData, mongoMcpManagerActions, principal, input.forwardedProps),
         emit,
         signal: abort.signal,
       });

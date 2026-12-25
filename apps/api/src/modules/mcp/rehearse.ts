@@ -11,8 +11,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { HttpError } from "../../middleware/error-handler.js";
 import { goalsUpsertSchema } from "../goals/schemas.js";
 import type { McpData } from "./data.js";
+import type { McpManagerActions } from "./manager-actions.js";
 import { createMcpServer } from "./server.js";
 import type { McpPrincipal } from "./tokens.js";
 import type { McpWrites, TreeEditResult } from "./writes.js";
@@ -36,6 +38,10 @@ function dryWrites(real: McpWrites, data: McpData, reached: () => void): McpWrit
     async removeTracker(p, goalId) {
       return (await data.goalSpec(p, goalId)) ? save() : { deleted: false };
     },
+    async changePlan(p, change) {
+      change((await data.guided?.(p))?.plan);
+      return save();
+    },
     async tickPlanAction(p, actionId) {
       const goals = (await data.guided?.(p))?.plan?.goals ?? [];
       return goals.some((g) => g.actions.some((a) => a.id === actionId)) ? save() : false;
@@ -49,18 +55,52 @@ function dryWrites(real: McpWrites, data: McpData, reached: () => void): McpWrit
   });
 }
 
+const missing = (what: string) => new HttpError(404, "not_found", `No ${what} with that id.`);
+
+/** The manager's reads as they are, and each write stopping where it would store something. */
+function dryManager(real: McpManagerActions, reached: () => void): McpManagerActions {
+  const save = (): never => {
+    reached();
+    throw new WouldSave();
+  };
+  const findNote = async (p: McpPrincipal, userId: string, noteId: string | null) => {
+    const { notes } = await real.notes(p, userId);
+    if (noteId && !notes.some((n) => n.id === noteId)) throw missing("note");
+  };
+  return {
+    ...real,
+    decide: async () => save(),
+    grade: async () => save(),
+    assign: async () => save(),
+    async saveNote(p, userId, noteId) {
+      await findNote(p, userId, noteId);
+      return save();
+    },
+    async removeNote(p, userId, noteId) {
+      await findNote(p, userId, noteId);
+      return save();
+    },
+    async archiveSharedGoal(p, id) {
+      if (!(await real.sharedGoals(p)).some((g) => g.id === id)) throw missing("shared goal");
+      return save();
+    },
+  };
+}
+
 /** Why the call would be refused, in the tool's own words, or null when it would be saved. */
 export async function rehearse(
-  { principal, data, writes, now }: { principal: McpPrincipal; data: McpData; writes: McpWrites; now?: () => Date },
+  { principal, data, writes, manager, now }: { principal: McpPrincipal; data: McpData; writes: McpWrites; manager?: McpManagerActions; now?: () => Date },
   name: string,
   args: Record<string, unknown>,
 ): Promise<string | null> {
   let wouldSave = false;
+  const reached = () => {
+    wouldSave = true;
+  };
   const server = createMcpServer(principal, data, { clientName: null, ip: null, ua: null }, {
     audit: async () => {},
-    writes: dryWrites(writes, data, () => {
-      wouldSave = true;
-    }),
+    writes: dryWrites(writes, data, reached),
+    ...(manager ? { manager: dryManager(manager, reached) } : {}),
     ...(now ? { now } : {}),
   });
   const client = new Client({ name: "rehearsal", version: "1.0.0" });

@@ -23,6 +23,7 @@ import { runAgent, type ModelTurn } from "./run.js";
 import { ACTIONS } from "./changes.js";
 import { chartWords, type ChartBlock } from "./charts.js";
 import { actionTitles, describeCall, openToolBox, reasonForPerson, resultText, type AgentTool, type ToolBox } from "./tools.js";
+import { namesFor } from "./names.js";
 
 type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
 
@@ -330,6 +331,48 @@ test("confirmation names a plan action by its title, and only where an action is
   assert.deepEqual(facts({ note: "act-ask" }), [{ label: "Note", value: "act-ask" }]);
 });
 
+test("confirmation names what will go, in lists and inside items too", () => {
+  const names = { action: new Map([["a", "Ask two people"], ["b", "Write it up"]]), entry: new Map([["e1", "2026-11-24: 3 (by mistake)"]]) };
+  const facts = (args: Record<string, unknown>) => describeCall({ title: "T", destructive: true }, args, names).facts;
+  assert.deepEqual(facts({ action_ids: ["a", "b"] }), [{ label: "Actions", value: "Ask two people; Write it up" }]);
+  assert.deepEqual(facts({ edit: [{ action_id: "a", title: "Ask three" }] }), [
+    { label: "Edit 1: action", value: "Ask two people" },
+    { label: "Edit 1: title", value: "Ask three" },
+  ]);
+  assert.deepEqual(facts({ entry_id: "e1" }), [{ label: "Entry", value: "2026-11-24: 3 (by mistake)" }]);
+  assert.deepEqual(facts({ mute: ["goal_due_soon"] }), [{ label: "Mute", value: "goal due soon" }]);
+});
+
+test("a tool that adds unless told to replace warns only when it replaces", () => {
+  const tool = { title: "Note", destructive: true, inputSchema: { properties: { replace: {} } } };
+  assert.equal(describeCall(tool, { note: "x" }).destructive, false);
+  assert.equal(describeCall(tool, { note: "x", replace: true }).destructive, true);
+  assert.equal(describeCall({ title: "Delete", destructive: true }, {}).destructive, true);
+});
+
+test("the names in a confirmation come from the person's own reads, and only the ones the call needs", async () => {
+  const read: string[] = [];
+  const data = {
+    goalTree: async () => ({ l1s: [{ id: "o", title: "Growth", l2s: [{ id: "g1", title: "Ship" }] }], assigned: [], updatedAt: null }),
+    guided: async () => (read.push("plan"), { plan: { goals: [{ goalId: "g1", actions: [{ id: "a", title: "Ask", due: null }, { id: "b", title: "Write", due: null }] }] } }),
+    goalSpec: async () => ({ widget: "COUNTER" }),
+    goalInputs: async () => (read.push("entries"), [{ id: "e1", ts: new Date("2026-11-24T10:00:00Z"), value: 3, note: "by mistake", source: "manual" }]),
+    listEvidence: async () => { throw new Error("down"); },
+  } as unknown as McpData;
+  const manager = {
+    notes: async () => ({ report: "Mona", notes: [{ id: "n1", body: "Ask about the course" }] }),
+  } as unknown as McpManagerActions;
+  const names = (name: string, args: Record<string, unknown>) => namesFor(data, manager, {} as McpPrincipal, { name, args });
+
+  assert.match((await names("delete_entry", { goal_id: "g1", entry_id: "e1" })).entry!.get("e1")!, /2026-11-24.*3.*by mistake/);
+  assert.deepEqual(read, ["entries"]);
+  assert.equal((await names("remove_from_plan", { goal_ids: ["g1"] })).goal!.get("g1"), 'Ship, with "Ask", "Write"');
+  assert.equal((await names("tick_plan_action", { action_id: "a" })).goal!.get("g1"), "Ship");
+  const note = await names("delete_report_note", { user_id: "u", note_id: "n1" });
+  assert.deepEqual([note.user!.get("u"), note.note!.get("n1")], ["Mona", "Ask about the course"]);
+  assert.equal((await names("unstar_evidence", { evidence_id: "x" })).evidence, undefined);
+});
+
 test("actions with the same title can be told apart in a confirmation", () => {
   const titles = actionTitles(planOf({ id: "a", title: "Review", due: "2026-12-01" }, { id: "b", title: "Review", due: null }, { id: "c", title: "Ship", due: null }));
   assert.deepEqual([...titles.values()], ["Review (due 2026-12-01, a)", "Review (b)", "Ship"]);
@@ -390,22 +433,26 @@ test("with the real MCP server: every write needs approval, and people decisions
   };
   const server = createMcpServer(principal, { team: {} } as unknown as McpData, { clientName: "t", ip: null, ua: null }, {
     audit: async () => {},
-    // These three tools exist only when their write does.
-    writes: { acknowledgeGrade() {}, markNotificationsRead() {}, publishToGithub() {} } as unknown as McpWrites,
+    // These tools exist only when their write does.
+    writes: Object.fromEntries(
+      ["acknowledgeGrade", "markNotificationsRead", "publishToGithub", "deleteEntry", "unstarEvidence", "noteSnapshot", "setNotificationPrefs", "unlinkIssue", "republishIssue", "attachFile"].map((w) => [w, () => {}]),
+    ) as unknown as McpWrites,
     manager: {} as McpManagerActions,
   });
   const box = await openToolBox(server, async () => null);
   const names = box.tools.map((t) => t.name);
-  for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "save_tracker", "read_plan_document"]) {
+  for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "save_tracker", "read_plan_document", "attach_file"]) {
     assert.ok(!names.includes(n), n);
   }
   assert.ok(names.includes("team_overview") && names.includes("open_check_in"));
   assert.deepEqual(
     box.tools.filter((t) => t.needsApproval).map((t) => t.name).sort(),
     [
-      "acknowledge_grade", "answer_goal_context", "create_goal", "delete_goal", "draft_completion_plan", "fill_period", "import_goals",
-      "link_evidence", "log_evidence", "mark_notifications_read", "publish_to_github", "record_reading", "remove_tracker", "star_evidence",
-      "tick_plan_action", "update_checklist", "update_goal", "update_process",
+      "acknowledge_grade", "add_report_note", "add_snapshot_note", "answer_goal_context", "archive_shared_goal", "create_goal",
+      "delete_entry", "delete_goal", "delete_report_note", "draft_completion_plan", "fill_period", "import_goals", "link_evidence",
+      "log_evidence", "mark_notifications_read", "publish_to_github", "record_reading", "remove_from_plan", "remove_tracker",
+      "republish_github_issue", "star_evidence", "tick_plan_action", "unlink_github_issue", "unstar_evidence", "update_checklist",
+      "update_goal", "update_notification_settings", "update_plan_actions", "update_process", "update_report_note",
     ],
   );
   for (const t of box.tools.filter((x) => x.needsApproval)) assert.ok(ACTIONS[t.name], `${t.name} needs a title in plain words (changes.ts)`);

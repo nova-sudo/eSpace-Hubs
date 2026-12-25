@@ -176,6 +176,9 @@ export function appTools(hub: string | undefined): AppTool[] {
         page: z.enum(pages as [string, ...string[]]),
         reason: text(160).describe("What the user can do there, in a few words."),
         go: z.boolean().describe("true only when the user asked to go to this page; false shows a link."),
+        ...(hub === "dev"
+          ? { do: z.literal("send_review").optional().describe("With page evidence: opens it ready to send the review to their manager. They press Submit there.") }
+          : {}),
       }),
       activity: "page",
       endsTurn: (args) => args.go === true,

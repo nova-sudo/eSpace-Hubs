@@ -36,7 +36,8 @@ async function connect(scopes: McpPrincipal["scopes"], role = "dev") {
   const server = createMcpServer(principal, data, { clientName: null, ip: null, ua: null }, {
     now: () => now,
     audit: async () => {},
-    writes: {} as McpWrites,
+    // The file picker exists only when a file can be saved.
+    writes: { attachFile() {} } as unknown as McpWrites,
     manager: {} as McpManagerActions,
   });
   const client = new Client({ name: "test", version: "1" });

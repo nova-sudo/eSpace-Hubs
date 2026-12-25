@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { announceAgentChange } from "@/lib/agent-changes";
 import { apiGet, apiPost } from "@/lib/api-client";
 import { answerCard, hostContext, linkTarget } from "./card-host";
 import { noteFromCard } from "./agent-store";
@@ -32,6 +33,8 @@ const TOOL_TIMEOUT_MS = 5 * 60 * 1000;
 /** Call a tool because the person pressed something. */
 export async function callTool(name, args) {
   const r = await apiPost("/agent/tools/call", { name, arguments: args }, { signal: AbortSignal.timeout(TOOL_TIMEOUT_MS) });
+  // A card doesn't say whether its button read or saved, so both reload the page's data.
+  announceAgentChange();
   return r.ok ? r.data : { isError: true, content: [{ type: "text", text: r.error.message }] };
 }
 

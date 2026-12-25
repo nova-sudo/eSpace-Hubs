@@ -118,6 +118,29 @@ export async function loadReportSnapshots(session: SurfaceSession, userId: strin
   return reportSnapshots(session, userId, weeks, await liveDeps());
 }
 
+const NO_REQUEST = { ip: null, ua: null };
+
+async function mcpDeps(): Promise<SurfaceDeps> {
+  const deps = await liveDeps();
+  return { ...deps, audit: (row) => deps.audit({ ...row, after: { ...(row.after as object | undefined), via: "mcp" } }) };
+}
+/** My 1:1 notes on a report, for the MCP manager tools. */
+export async function loadReportNotes(session: SurfaceSession, userId: string) {
+  return (await listReportNotes(session, userId, await liveDeps())).notes;
+}
+/** Write a note, or change `noteId`. */
+export async function saveReportNote(session: SurfaceSession, userId: string, noteId: string | null, input: unknown) {
+  const deps = await mcpDeps();
+  return (
+    noteId
+      ? await updateReportNote(session, userId, noteId, input, NO_REQUEST, deps)
+      : await createReportNote(session, userId, input, NO_REQUEST, deps)
+  ).note;
+}
+export async function removeReportNote(session: SurfaceSession, userId: string, noteId: string) {
+  await deleteReportNote(session, userId, noteId, NO_REQUEST, await mcpDeps());
+}
+
 /** GET /manager/grading-progress?periodKey=2026 */
 export const getGradingProgressHandler = handler((req, deps) =>
   teamGradingProgress(req.session, req.query.periodKey, deps),

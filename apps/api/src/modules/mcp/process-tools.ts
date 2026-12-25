@@ -15,7 +15,10 @@ import { appOrigin } from "../../lib/app-url.js";
 import { effectiveCapabilities } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { cardMeta } from "./cards.js";
-import { livePlan, mergePlanGoals, PLAN_LIMITS, PLAN_TIERS, planGoalsView } from "../completion-plan/plan.js";
+import { day } from "../completion-plan/schemas.js";
+import {
+  editPlanActions, livePlan, mergeDraft, mergePlanGoals, PLAN_LIMITS, PLAN_TIERS, planGoalsView, removeFromPlan, type StoredPlan,
+} from "../completion-plan/plan.js";
 import { draftPlanGoals, loadPlanFacts } from "../completion-plan/service.js";
 import type { GoalTreeView, McpData } from "./data.js";
 import { PROCESS_IDS, STEP_IDS, TOOL_IDS, type ProcessId, type ProcessResult, type ToolId } from "./process-model.js";
@@ -33,6 +36,9 @@ const TESTS = { readOnlyHint: true, destructiveHint: false, openWorldHint: true 
 const goalId = z.string().min(1).max(200);
 const tier = z.enum(PLAN_TIERS);
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
+
+/** The stored plan's goals that still exist. */
+const liveGoals = (stored: StoredPlan | undefined, tree: GoalTreeView): CompletionPlanGoal[] => livePlan({ plan: stored }, tree)?.goals ?? [];
 
 /** The tools this user's hubs measure with, and the settings page that connects them. */
 export function toolsFor(user: McpPrincipal["user"]): { toolIds: ToolId[]; settingsUrl: string } {
@@ -59,7 +65,7 @@ export function registerProcessTools(
   }
 
   /** A write this server was started without (tests, older stubs). */
-  function need<K extends "linkEvidence" | "saveGuided" | "tickPlanAction" | "testIntegration">(name: K): NonNullable<McpWrites[K]> {
+  function need<K extends "linkEvidence" | "saveGuided" | "changePlan" | "tickPlanAction" | "testIntegration">(name: K): NonNullable<McpWrites[K]> {
     const fn = writes[name];
     if (!fn) throw new HttpError(503, "unavailable", "This isn't available on this server.");
     return fn.bind(writes) as NonNullable<McpWrites[K]>;
@@ -176,27 +182,24 @@ export function registerProcessTools(
     {
       title: "Draft completion plan",
       description:
-        "Start the user's Goal Completion Plan: for each goal and the tier they want, draft actions with dates from what the goal's data says is missing. Kept as a draft until save_completion_plan. Goals already in the plan with the same tier keep their actions; goals left out leave the plan. If the user already has an active plan, show them that one first (open_process, process plan) and suggest changes to it: a draft takes its place.",
+        "Start the user's Goal Completion Plan: for each goal and the tier they want, draft actions with dates from what the goal's data says is missing. Goals you don't name stay as they are, and so do goals already in the plan for the same tier; a goal named with another tier gets new actions. The plan is then a draft until the user saves it. To add, reword or move single actions use update_plan_actions, and remove_from_plan to take something out.",
       inputSchema: {
         targets: z.array(z.object({ goal_id: goalId, tier })).min(1).max(PLAN_LIMITS.goals),
-        replace_active: z.boolean().default(false).describe("true only when the user has an active plan and asked to start a new one in its place."),
+        leave_out: z.array(goalId).max(PLAN_LIMITS.goals).optional().describe("Goals to take out of the plan, only when the user asked for that."),
       },
       annotations: REPLACES,
     },
-    run("draft_completion_plan", async ({ targets, replace_active }: { targets: Array<{ goal_id: string; tier: GoalTier }>; replace_active: boolean }) => {
+    run("draft_completion_plan", async ({ targets, leave_out }: { targets: Array<{ goal_id: string; tier: GoalTier }>; leave_out?: string[] }) => {
       const f = await facts();
-      const current = livePlan(f.guided, f.tree);
-      if (current?.status === "active" && !replace_active) {
-        const open = current.goals.flatMap((g) => g.actions).filter((a) => !a.doneAt).length;
-        throw new HttpError(
-          409,
-          "plan_active",
-          `The user already has an active plan with ${open} open ${open === 1 ? "action" : "actions"}. Read it with open_process (process: plan) and work from it. Pass replace_active: true only if they asked for a new plan in its place.`,
-        );
-      }
-      const goals = await draftPlanGoals(data, principal, f, targets.map((t) => ({ goalId: t.goal_id, tier: t.tier })), "Use plan.candidates from open_process.");
-      await need("saveGuided")(principal, { plan: { status: "draft", goals } });
-      return planView(goals, f.tree, "draft");
+      const drafted = await draftPlanGoals(data, principal, f, targets.map((t) => ({ goalId: t.goal_id, tier: t.tier })), "Use plan.candidates from open_process.");
+      const plan = await need("changePlan")(principal, (stored) => {
+        const current = liveGoals(stored, f.tree);
+        const goals = mergeDraft(current, drafted, leave_out);
+        // Naming only what is planned already changes nothing, so a saved plan stays saved.
+        const same = goals.length === current.length && goals.every((g, i) => g === current[i] || JSON.stringify(g) === JSON.stringify(current[i]));
+        return { status: same && stored ? stored.status : "draft", goals };
+      });
+      return planView(plan.goals, f.tree, plan.status);
     }),
   );
 
@@ -223,10 +226,80 @@ export function registerProcessTools(
     run("save_completion_plan", async (args: {
       goals: Array<{ goal_id: string; tier: GoalTier; actions: Array<{ id?: string; title: string; due?: string; done?: boolean }> }>;
     }) => {
-      const [tree, guided] = await Promise.all([data.goalTree(principal), data.guided?.(principal)]);
-      const goals = mergePlanGoals(args.goals.map((g) => ({ goalId: g.goal_id, tier: g.tier, actions: g.actions })), guided?.plan, tree, now());
-      await need("saveGuided")(principal, { plan: { status: "active", goals } });
+      const tree = await data.goalTree(principal);
+      const wanted = args.goals.map((g) => ({ goalId: g.goal_id, tier: g.tier, actions: g.actions }));
+      const { goals } = await need("changePlan")(principal, (stored) => ({ status: "active", goals: mergePlanGoals(wanted, stored, tree, now()) }));
       return { saved: true, ...planView(goals, tree, "active") };
+    }),
+  );
+
+  const planned = (stored: StoredPlan | undefined, tree: GoalTreeView) => {
+    const goals = liveGoals(stored, tree);
+    if (!stored || goals.length === 0) throw new HttpError(404, "not_found", "There is no completion plan yet. Start one with draft_completion_plan.");
+    return { status: stored.status, goals };
+  };
+
+  server.registerTool(
+    "update_plan_actions",
+    {
+      title: "Update plan actions",
+      description:
+        "Change single actions of the user's Goal Completion Plan, draft or saved: add some, or change the wording or date of others (ids from open_process, process plan). Nothing else in the plan changes, and it stays a draft or saved as it was. An action for a goal that isn't in the plan yet needs that goal's tier. due null clears a date. Use remove_from_plan to take an action out.",
+      inputSchema: {
+        add: z.array(z.object({
+          goal_id: goalId,
+          title: z.string().trim().min(1).max(PLAN_LIMITS.title),
+          due: day.optional(),
+          tier: tier.optional().describe("Only for a goal that isn't in the plan yet."),
+        })).max(PLAN_LIMITS.actionsPerGoal).optional(),
+        edit: z.array(z.object({
+          action_id: z.string().min(1).max(64),
+          title: z.string().trim().min(1).max(PLAN_LIMITS.title).optional(),
+          due: day.nullable().optional(),
+        })).max(100).optional(),
+      },
+      annotations: { ...SAVES, idempotentHint: false },
+    },
+    run("update_plan_actions", async ({ add = [], edit = [] }: {
+      add?: Array<{ goal_id: string; title: string; due?: string; tier?: GoalTier }>;
+      edit?: Array<{ action_id: string; title?: string; due?: string | null }>;
+    }) => {
+      if (add.length + edit.length === 0 || edit.some((e) => e.title === undefined && e.due === undefined)) {
+        throw new HttpError(400, "validation_error", "Say what to add, or the new title or date of each action to change.");
+      }
+      const tree = await data.goalTree(principal);
+      const changes = {
+        add: add.map((a) => ({ goalId: a.goal_id, tier: a.tier, title: a.title, due: a.due })),
+        edit: edit.map((e) => ({ actionId: e.action_id, title: e.title, due: e.due })),
+      };
+      const plan = await need("changePlan")(principal, (stored) => {
+        const { status, goals } = planned(stored, tree);
+        return { status, goals: editPlanActions(goals, changes, tree) };
+      });
+      return { saved: true, ...planView(plan.goals, tree, plan.status) };
+    }),
+  );
+
+  server.registerTool(
+    "remove_from_plan",
+    {
+      title: "Remove from the plan",
+      description:
+        "Take actions, or whole goals with all their actions, out of the user's Goal Completion Plan, draft or saved. Only what you name goes; a goal whose last action goes leaves the plan too. The goals themselves are not deleted. Action ids are in open_process (process: plan). If the user finished an action, tick it with tick_plan_action instead.",
+      inputSchema: {
+        action_ids: z.array(z.string().min(1).max(64)).max(100).optional(),
+        goal_ids: z.array(goalId).max(PLAN_LIMITS.goals).optional(),
+      },
+      annotations: REPLACES,
+    },
+    run("remove_from_plan", async ({ action_ids = [], goal_ids = [] }: { action_ids?: string[]; goal_ids?: string[] }) => {
+      if (action_ids.length + goal_ids.length === 0) throw new HttpError(400, "validation_error", "Say which actions or goals to take out.");
+      const tree = await data.goalTree(principal);
+      const plan = await need("changePlan")(principal, (stored) => {
+        const { status, goals } = planned(stored, tree);
+        return { status, goals: removeFromPlan(goals, { actionIds: action_ids, goalIds: goal_ids }) };
+      });
+      return { saved: true, ...planView(plan.goals, tree, plan.status) };
     }),
   );
 

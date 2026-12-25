@@ -208,5 +208,5 @@ export async function undoOf(data: McpData, principal: McpPrincipal, goalId: str
   const [tree, spec, entries] = await Promise.all([data.goalTree(principal), data.goalSpec(principal, goalId), data.goalInputs(principal, goalId, ENTRIES)]);
   const entry = entries.find((e) => e.id === entryId);
   const goal = findGoal(tree.l1s, goalId);
-  return entry && goal ? { goalId, entryId, what: entryInWords(spec, entry).replace(/^\d{4}-\d{2}-\d{2}/, dated), goal: goal.title } : null;
+  return entry && entry.source !== "github" && goal ? { goalId, entryId, what: entryInWords(spec, entry).replace(/^\d{4}-\d{2}-\d{2}/, dated), goal: goal.title } : null;
 }

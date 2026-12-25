@@ -26,7 +26,9 @@ export type FieldControl =
   /** One entry per line; sends an array. */
   | "lines"
   /** A file, read by read_plan_document; sends its text. */
-  | "document";
+  | "document"
+  /** A file to keep; sends `{ filename, content_base64 }`. */
+  | "file";
 
 /** Largest plan document a card sends: it travels inside one chat message. */
 export const MAX_CARD_DOCUMENT_BYTES = 4 * 1024 * 1024;
@@ -76,7 +78,7 @@ export interface FormAction {
 }
 
 export interface FormModel {
-  kind: "log" | "goal" | "context" | "tracker" | "tracker_preview" | "notice";
+  kind: "log" | "goal" | "context" | "tracker" | "tracker_preview" | "file" | "notice";
   goalId: string | null;
   title: string;
   subtitle: string | null;
@@ -110,6 +112,26 @@ export function trackerSaveForm(goal: { id: string; title: string }, preview: Tr
       },
       { label: "Try something else", tool: "open_tracker_setup", args: { goal_id: goal.id }, style: "secondary" },
     ],
+  };
+}
+
+// ─── files ───────────────────────────────────────────────────────────
+
+/** Pick a file and the plan period it belongs to. `periods` is empty when the plan has none. */
+export function attachForm(goal: { id: string; title: string }, periods: FieldOption[], selected: string | null): FormModel {
+  return {
+    kind: "file",
+    goalId: goal.id,
+    title: goal.title,
+    subtitle: null,
+    message: null,
+    fields: [
+      ...(periods.length > 0
+        ? [{ path: ["period_key"], label: "Period", control: "select" as const, value: selected, options: periods, required: true, always: true }]
+        : []),
+      { path: ["file"], label: "File", control: "file", value: null, required: true },
+    ],
+    actions: [{ label: "Attach file", tool: "attach_file", args: { goal_id: goal.id }, style: "primary" }],
   };
 }
 

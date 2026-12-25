@@ -18,7 +18,7 @@ import { z } from "zod";
 import { getEvidenceCollection } from "../../db/collections.js";
 import type { EvidenceItem, EvidenceKind } from "../../db/types.js";
 import { ALL_EVIDENCE_KINDS } from "../../db/types.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit, type AuditActor } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 
 // ─── schemas ─────────────────────────────────────────────────────────
@@ -226,29 +226,23 @@ export async function deleteEvidenceHandler(
     if (!session) {
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
-    const id = idParam(req);
-    const col = await getEvidenceCollection();
-    const result = await col.deleteOne({
-      orgId: session.orgId,
-      userId: session.userId,
-      id,
-    });
-    if (result.deletedCount === 0) {
-      // 404 is more useful than 200 here — the frontend can confirm
-      // whether the unstar actually removed something.
-      throw new HttpError(404, "not_found", "Evidence item not found.");
-    }
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "evidence.unstar",
-      targetType: "evidence",
-      targetId: id,
-      ...networkMeta(req),
-    });
+    await unstarEvidence({ ...session, ...networkMeta(req) }, idParam(req));
     res.json({ ok: true });
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Take one item off the starred evidence and return what it was. Behind
+ * DELETE /evidence/:id and the MCP unstar_evidence tool.
+ */
+export async function unstarEvidence(actor: AuditActor, id: string): Promise<PublicEvidence> {
+  const col = await getEvidenceCollection();
+  const removed = await col.findOneAndDelete({ orgId: actor.orgId, userId: actor.userId, id });
+  // 404 is more useful than 200 here — the caller can confirm whether the
+  // unstar actually removed something.
+  if (!removed) throw new HttpError(404, "not_found", "Evidence item not found.");
+  await auditBy(actor, { action: "evidence.unstar", targetType: "evidence", targetId: id });
+  return toPublic(removed);
 }

@@ -7,6 +7,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { isAssignedGoalId } from "@espace-devhub/shared/goal-specs";
 import { z } from "zod";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { McpData } from "./data.js";
@@ -21,6 +22,10 @@ import {
   pickWindow,
   planGrid,
 } from "./entries.js";
+import { AgentBudget } from "./agents.js";
+import { cardMeta, cardOnlyMeta } from "./cards.js";
+import { attachForm, MAX_CARD_DOCUMENT_BYTES } from "./form-model.js";
+import { entryInWords } from "./submissions.js";
 import type { McpPrincipal } from "./tokens.js";
 import { findGoal } from "./tree-edit.js";
 import type { McpWrites } from "./writes.js";
@@ -29,6 +34,14 @@ type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) =
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+
+const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
+
+/** The website's own limit on uploads. */
+const uploads = new AgentBudget(60, 60 * 60 * 1000, "Attaching files");
+
+/** Every entry of a goal, the same cap the website uses. */
+const ALL_ENTRIES = 2000;
 
 /** Entries read to rebuild a plan's grid or a checklist. */
 const ENTRY_LIMIT = 500;
@@ -44,10 +57,15 @@ const trackArg = z
   .describe('"management" is the team-facing half of a lead\'s plan, when it has one.');
 type Track = "own" | "management";
 
-async function goalAndSpec(data: McpData, principal: McpPrincipal, goalId: string) {
+async function goalOf(data: McpData, principal: McpPrincipal, goalId: string) {
   const tree = await data.goalTree(principal);
   const goal = findGoal([...tree.l1s, ...tree.assigned], goalId);
   if (!goal) throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
+  return goal;
+}
+
+async function goalAndSpec(data: McpData, principal: McpPrincipal, goalId: string) {
+  const goal = await goalOf(data, principal, goalId);
   const spec = await data.goalSpec(principal, goalId);
   if (!spec) {
     throw new HttpError(400, "no_tracker", "This goal has no tracker yet. Set one up with preview_tracker and save_tracker.");
@@ -67,6 +85,30 @@ function assertLive(spec: Record<string, unknown>): void {
 }
 
 export function registerLogReadTools(server: McpServer, principal: McpPrincipal, data: McpData, run: Run, now: () => Date): void {
+  server.registerTool(
+    "list_entries",
+    {
+      title: "List logged entries",
+      description:
+        "Every save on one goal, newest first, with its id, day, what it says and where it came from. Use it to find the entry a user wants to delete or correct; for what they submitted overall use get_goal.",
+      inputSchema: { goal_id: z.string().min(1).max(200), limit: z.number().int().min(1).max(100).default(20) },
+      annotations: READ_ONLY,
+    },
+    run("list_entries", async ({ goal_id, limit }: { goal_id: string; limit: number }) => {
+      const goal = await goalOf(data, principal, goal_id);
+      const [spec, entries] = await Promise.all([
+        data.goalSpec(principal, goal_id),
+        data.goalInputs(principal, goal_id, limit + 1),
+      ]);
+      return {
+        goal: goal.title,
+        canDelete: !isAssignedGoalId(goal_id),
+        entries: entries.slice(0, limit).map((e) => ({ id: e.id, entry: entryInWords(spec, e), source: e.source })),
+        more: entries.length > limit,
+      };
+    }),
+  );
+
   server.registerTool(
     "get_period",
     {
@@ -190,6 +232,100 @@ export function registerLogWriteTools(
       },
     ),
   );
+
+  const deleteEntry = writes.deleteEntry?.bind(writes);
+  if (deleteEntry) {
+    server.registerTool(
+      "delete_entry",
+      {
+        title: "Delete a logged entry",
+        description:
+          "Delete one entry the user logged by mistake (ids from list_entries). It can't be undone. On a plan or a checklist each save holds the whole record, so deleting the newest brings back the one before it; to change one value use fill_period or update_checklist instead. To correct a reading, log the right one and delete the wrong one. Entries on a goal shared by a manager, or that came from GitHub, can't be deleted.",
+        inputSchema: { goal_id: z.string().min(1).max(200), entry_id: z.string().min(1).max(64) },
+        annotations: REMOVES,
+      },
+      run("delete_entry", async ({ goal_id, entry_id }: { goal_id: string; entry_id: string }) => {
+        const goal = await goalOf(data, principal, goal_id);
+        const [spec, entries] = await Promise.all([
+          data.goalSpec(principal, goal_id),
+          data.goalInputs(principal, goal_id, ALL_ENTRIES),
+        ]);
+        const entry = entries.find((e) => e.id === entry_id);
+        if (entry?.source === "github") {
+          throw new HttpError(409, "entry_from_github", "That entry came from a closed GitHub issue, so it can't be deleted here.");
+        }
+        if (!entry || !(await deleteEntry(principal, goal_id, entry_id))) {
+          throw new HttpError(404, "not_found", "No entry with that id on this goal. Use list_entries to find it.");
+        }
+        return { deleted: true, goal: goal.title, entry: entryInWords(spec, entry) };
+      }),
+    );
+  }
+
+  const attachFile = writes.attachFile?.bind(writes);
+  if (attachFile) {
+    /** A plan's periods that can take a file: those that have begun. */
+    const planPeriods = async (goalId: string) => {
+      const { goal, spec } = await goalAndSpec(data, principal, goalId);
+      if (spec.widget !== "COMPOSED") {
+        throw new HttpError(400, "validation_error", "Files go with a plan's periods, and this goal has no plan. Put a link in the entry's note instead.");
+      }
+      assertLive(spec);
+      const entries = await data.goalInputs(principal, goalId, ENTRY_LIMIT);
+      const grid = planGrid(spec, entries, now().getTime());
+      return { goal, grid, begun: grid.windows.filter((w) => w.start <= now().toISOString().slice(0, 10)) };
+    };
+
+    server.registerTool(
+      "open_file_picker",
+      {
+        title: "Open file picker",
+        description:
+          "Open a form to attach a file (a document, sheet, screenshot or zip, up to 4 MB) to one period of a plan as evidence. The user picks the file there; you can't attach one yourself. If the app shows no form, tell them to open the goal on the website and attach it to the period. Larger files, up to 10 MB, go there too.",
+        inputSchema: { goal_id: z.string().min(1).max(200), period: periodArg },
+        annotations: READ_ONLY,
+        _meta: cardMeta("file-picker"),
+      },
+      run("open_file_picker", async ({ goal_id, period }: { goal_id: string; period?: string | number }) => {
+        const { goal, grid, begun } = await planPeriods(goal_id);
+        const picked = grid.periodic ? grid.windows[pickWindow(grid, period)]! : null;
+        if (picked && !begun.includes(picked)) throw new HttpError(400, "validation_error", `${picked.label} hasn't started yet.`);
+        const form = attachForm(goal, begun.map((w) => ({ value: w.key, label: w.label })), picked?.key ?? null);
+        return { heading: "Attach a file", forms: [form] };
+      }),
+    );
+
+    server.registerTool(
+      "attach_file",
+      {
+        title: "Attach file",
+        description: "Keep the file the user picked in the open_file_picker form with the plan period.",
+        inputSchema: {
+          goal_id: z.string().min(1).max(200),
+          period_key: z.string().min(1).max(200).optional(),
+          file: z.object({
+            filename: z.string().trim().min(1).max(300),
+            content_base64: z.string().min(1).max(Math.ceil(MAX_CARD_DOCUMENT_BYTES / 3) * 4),
+          }),
+        },
+        annotations: ADDS,
+        _meta: cardOnlyMeta(),
+      },
+      run("attach_file", async (args: { goal_id: string; period_key?: string; file: { filename: string; content_base64: string } }) => {
+        const { goal, grid, begun } = await planPeriods(args.goal_id);
+        const window = begun.find((w) => w.key === args.period_key) ?? null;
+        if (grid.periodic && !window) throw new HttpError(400, "validation_error", "Pick the period the file belongs to.");
+        uploads.spend(principal.userId.toHexString());
+        const saved = await attachFile(principal, {
+          goalId: args.goal_id,
+          periodKey: window?.key ?? null,
+          name: args.file.filename,
+          bytes: Buffer.from(args.file.content_base64, "base64"),
+        });
+        return { saved: true, goal: goal.title, period: window?.label ?? null, file: saved.name };
+      }),
+    );
+  }
 
   server.registerTool(
     "update_checklist",

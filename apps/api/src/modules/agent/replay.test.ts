@@ -11,6 +11,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { ObjectId } from "mongodb";
 import type { GoalL1, GoalL2, User } from "../../db/types.js";
 import type { GuidedView, McpData, RawEntry } from "../mcp/data.js";
+import type { McpManagerActions } from "../mcp/manager-actions.js";
 import { rehearse } from "../mcp/rehearse.js";
 import { createMcpServer } from "../mcp/server.js";
 import type { McpPrincipal } from "../mcp/tokens.js";
@@ -109,6 +110,10 @@ function person({ breaks = null as string | null, guided = { plan: plan() } as G
       entries[input.goalId] = [{ id, ts: input.ts.getTime(), value: input.value, note: input.note ?? null, source: "mcp" }, ...(entries[input.goalId] ?? [])];
       return { id };
     },
+    changePlan: async (_p, change) => {
+      guided = { ...guided, plan: change(guided.plan) } as GuidedView;
+      return guided.plan!;
+    },
     tickPlanAction: async (_p, id) => {
       ticked.push(id);
       return true;
@@ -145,7 +150,7 @@ function person({ breaks = null as string | null, guided = { plan: plan() } as G
     };
     await runAgent(input, {
       model, toolBox, appTools: appTools("dev"), system: "s", note: contextNote(input, NOW),
-      ...personData(data, principal, input.forwardedProps, () => NOW),
+      ...personData(data, {} as McpManagerActions, principal, input.forwardedProps, () => NOW),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
       emit: (e) => events.push(e),
       signal: new AbortController().signal,
@@ -374,12 +379,19 @@ test("What's missing here for my review?, with a card and a view of the same thi
 test("Plan the rest of the cycle", async () => {
   const p = person();
   const r = await p.ask("Plan the rest of the cycle", [
-    call("draft_completion_plan", { targets: [{ goal_id: "ci", tier: "achieved" }] }),
     call("open_process", { process: "plan", show: true }),
     "Two actions are left in your plan.",
   ]);
-  assert.match(r.results[0]!, /The user was not asked.*already has an active plan with 2 open actions/);
   assert.deepEqual([r.asked, r.sees], [[], ["process"]]);
+});
+
+test("a plan change that can't work goes back to the agent, and one that can asks", async () => {
+  const p = person();
+  const no = await p.ask("take the flaky one out", [call("remove_from_plan", { action_ids: ["nope"] }), "I couldn't find that one."]);
+  assert.match(no.results[0]!, /The user was not asked/);
+  assert.deepEqual(no.asked, []);
+  const yes = await p.ask("the flaky tests one", [call("remove_from_plan", { action_ids: ["act-flaky"] })]);
+  assert.equal(yes.asked.length, 1);
 });
 
 test("What's overdue in my plan?, with no plan yet", async () => {

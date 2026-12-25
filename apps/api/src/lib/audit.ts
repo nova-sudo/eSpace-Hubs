@@ -75,3 +75,30 @@ export function networkMeta(req: Request): { ip: string | null; ua: string | nul
     ua: req.get("user-agent") ?? null,
   };
 }
+
+/** Who did something: a website session, or a caller without a request (the MCP tools). */
+export interface AuditActor {
+  orgId: ObjectId;
+  userId: ObjectId;
+  role: UserRole;
+  ip?: string | null;
+  ua?: string | null;
+  /** Extra fields for the audit row's `after`, e.g. `{ via: "mcp" }`. */
+  auditExtra?: Record<string, unknown>;
+}
+
+/** The audit row for something `actor` did. */
+export function auditBy(
+  actor: AuditActor,
+  row: Pick<AuditInput, "action" | "targetType" | "targetId" | "before" | "after">,
+): Promise<void> {
+  return writeAudit({
+    ...row,
+    ...(actor.auditExtra ? { after: { ...(row.after as object | undefined), ...actor.auditExtra } } : {}),
+    orgId: actor.orgId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    ip: actor.ip ?? null,
+    ua: actor.ua ?? null,
+  });
+}

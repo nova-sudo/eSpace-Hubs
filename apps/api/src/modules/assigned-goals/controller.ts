@@ -28,7 +28,7 @@ import {
   getUsersCollection,
 } from "../../db/collections.js";
 import type { AssignedGoal, User, UserRole } from "../../db/types.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit } from "../../lib/audit.js";
 import { canFillGoals } from "../../lib/assigned-goals.js";
 import { createNotification } from "../../lib/notifications.js";
 import { effectiveRoles } from "../../lib/user-roles.js";
@@ -59,8 +59,9 @@ function notFound(): never {
   throw new HttpError(404, "not_found", "No such shared goal.");
 }
 
-async function loadGoal(req: Request, orgId: ObjectId): Promise<AssignedGoal> {
-  const raw = req.params.id;
+const loadGoal = (req: Request, orgId: ObjectId) => goalById(req.params.id, orgId);
+
+async function goalById(raw: unknown, orgId: ObjectId): Promise<AssignedGoal> {
   if (typeof raw !== "string" || !ObjectId.isValid(raw)) notFound();
   const col = await getAssignedGoalsCollection();
   const doc = await col.findOne({ _id: new ObjectId(raw), orgId });
@@ -712,26 +713,7 @@ export async function requestGithubPublishHandler(req: Request, res: Response, n
 
 export async function archiveAssignedGoalHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const session = requireSession(req);
-    const doc = await loadGoal(req, session.orgId);
-    if (!isCreator(doc, session.userId)) notFound();
-    const now = new Date();
-    const col = await getAssignedGoalsCollection();
-    const updated = await col.findOneAndUpdate(
-      { _id: doc._id, orgId: session.orgId },
-      { $set: { status: "archived", archivedAt: now, updatedAt: now } },
-      { returnDocument: "after" },
-    );
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "assigned_goal.archive",
-      targetType: "assigned_goal",
-      targetId: doc._id.toHexString(),
-      ...networkMeta(req),
-    });
-    res.json({ goal: await toPublic(updated ?? doc) });
+    res.json({ goal: await toPublic(await archiveAssignedGoal(actorOf(req), req.params.id)) });
   } catch (err) {
     next(err);
   }
@@ -976,4 +958,36 @@ export async function putVerdictHandler(req: Request, res: Response, next: NextF
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Archive a shared goal its creator no longer needs: it leaves every
+ * assignee's goals, and what they logged stays. Behind POST /:id/archive and
+ * the MCP archive_shared_goal tool.
+ */
+export async function archiveAssignedGoal(actor: AssignedGoalActor, id: unknown): Promise<AssignedGoal> {
+  const doc = await goalById(id, actor.orgId);
+  if (!isCreator(doc, actor.userId)) notFound();
+  const now = new Date();
+  const col = await getAssignedGoalsCollection();
+  const updated = await col.findOneAndUpdate(
+    { _id: doc._id, orgId: actor.orgId },
+    { $set: { status: "archived", archivedAt: now, updatedAt: now } },
+    { returnDocument: "after" },
+  );
+  await auditBy(actor, { action: "assigned_goal.archive", targetType: "assigned_goal", targetId: doc._id.toHexString() });
+  return updated ?? doc;
+}
+
+/** The active shared goals someone created, newest first. */
+export async function createdSharedGoals(orgId: ObjectId, createdBy: ObjectId) {
+  const col = await getAssignedGoalsCollection();
+  const docs = await col.find({ orgId, createdBy, status: "active" }).sort({ createdAt: -1 }).limit(200).toArray();
+  return docs.map((d) => ({
+    id: d._id.toHexString(),
+    title: d.title,
+    code: d.code || null,
+    people: d.assigneeIds.length,
+    createdAt: d.createdAt.toISOString(),
+  }));
 }

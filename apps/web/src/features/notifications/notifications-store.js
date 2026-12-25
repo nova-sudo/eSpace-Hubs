@@ -13,6 +13,7 @@
 
 import { toast } from "sonner";
 import { apiGet, apiPost } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 import { revalidateInbox } from "./inbox-keys";
 
 let state = { loading: true, items: [], unread: 0, error: null };
@@ -141,4 +142,5 @@ export function resetNotifications() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetNotifications);
+  onAgentChange(() => fetchedOnce && fetchNotifications());
 }

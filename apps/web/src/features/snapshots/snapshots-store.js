@@ -55,6 +55,7 @@
  */
 
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 import { compareWeekLabels, normaliseWeekLabel } from "@/lib/date";
 
 const CHANGE_EVENT = "snapshots:change";
@@ -132,6 +133,7 @@ export function resetSnapshots() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetSnapshots);
+  onAgentChange(() => state.fetched && fetchSnapshots());
 }
 
 /* ─────────────────────── reads ─────────────────────── */
@@ -216,7 +218,8 @@ function dedupeByWeek(rows) {
  */
 export async function fetchSnapshots() {
   if (inflightFetch) return inflightFetch;
-  setState({ loading: true, error: null });
+  // Loading is the first time; a reload keeps showing what is there.
+  setState({ loading: !state.fetched, error: null });
   inflightFetch = (async () => {
     const r = await apiGet(`/snapshots?limit=${SNAPSHOTS_LIST_LIMIT}`);
     inflightFetch = null;

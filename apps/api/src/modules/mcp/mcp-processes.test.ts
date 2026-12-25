@@ -72,11 +72,14 @@ async function connect(over: Partial<World> = {}, scopes: McpPrincipal["scopes"]
       if (e) Object.assign(e, i.goalIds ? { goalIds: i.goalIds } : {}, i.impact !== undefined ? { impact: i.impact } : {});
       return e;
     }).map((i) => i.id),
-    saveGuided: async (_p, { tools, skip, plan }) => {
+    changePlan: async (_p, change) => {
+      w.guided = { ...w.guided, plan: change(w.guided.plan) };
+      return w.guided.plan!;
+    },
+    saveGuided: async (_p, { tools, skip }) => {
       w.guided = {
         ...w.guided,
         ...(tools ? { tools } : {}),
-        ...(plan ? { plan } : {}),
         ...(skip ? { skipped: { ...w.guided.skipped, [skip]: NOW } } : {}),
       };
     },
@@ -220,10 +223,7 @@ test("plan: draft from the goal's own gaps, save, tick off", async () => {
   assert.equal((await c.open("plan")).steps[2]!.note, "1 of 2 done");
 
   // Going back to add a goal keeps what is planned, and what is done.
-  const refused = await c.call("draft_completion_plan", { targets: [{ goal_id: "b", tier: "achieved" }] });
-  assert.equal(refused.isError, true, "an active plan isn't drafted over by accident");
-  assert.match(refused.text, /already has an active plan with 1 open action\b/);
-  const again = (await c.call("draft_completion_plan", { replace_active: true, targets: [{ goal_id: "a", tier: "over_achieved" }, { goal_id: "b", tier: "achieved" }] })).body;
+  const again = (await c.call("draft_completion_plan", { targets: [{ goal_id: "a", tier: "over_achieved" }, { goal_id: "b", tier: "achieved" }] })).body;
   assert.deepEqual(again.goals[0].actions.map((x: { title: string; done: boolean }) => [x.title, x.done]), [["Three sessions", true], ["Ask for feedback", false]]);
   // Editing the text keeps it done.
   const kept = (await c.call("save_completion_plan", { goals: [{ goal_id: "a", tier: "over_achieved", actions: [{ id: first.id, title: "Edited" }] }] })).body;
@@ -246,4 +246,79 @@ test("a plan for a goal due tomorrow or long past never asks for a date before t
   c.w.l1s[0]!.l2s[0]!.dueDate = "2026-06-30";
   const past = (await c.call("draft_completion_plan", { targets: [{ goal_id: "a", tier: "achieved" }] })).body;
   assert.ok(past.goals[0].actions.every((x: { due: string }) => x.due > "2027-02-15"));
+});
+
+const planned = (status: "draft" | "active" = "active"): GuidedView => ({
+  plan: {
+    status,
+    goals: [
+      { goalId: "a", tier: "achieved", actions: [{ id: "a1", title: "One", due: "2027-03-01", doneAt: NOW }, { id: "a2", title: "Two", due: null, doneAt: null }] },
+      { goalId: "b", tier: "achieved", actions: [{ id: "b1", title: "Star work that proves it", due: "2027-04-01", doneAt: null }] },
+    ],
+  },
+});
+const shape = (body: { goals: Array<{ goalId: string; actions: Array<{ title: string; done: boolean }> }> }) =>
+  body.goals.map((g) => [g.goalId, ...g.actions.map((x) => `${x.title}${x.done ? " (done)" : ""}`)]);
+
+test("drafting one goal leaves the rest of the plan alone", async () => {
+  const c = await connect({ specs: { a: COUNTER, b: COUNTER }, guided: planned() });
+  const { body } = await c.call("draft_completion_plan", { targets: [{ goal_id: "b", tier: "over_achieved" }] });
+  assert.deepEqual(shape(body)[0], ["a", "One (done)", "Two"]);
+  assert.equal(body.goals[1].tier, "over_achieved");
+  assert.equal(body.status, "draft");
+});
+
+test("drafting what is planned already changes nothing, and a goal leaves only when asked", async () => {
+  const c = await connect({ specs: { a: COUNTER, b: COUNTER }, guided: planned() });
+  const same = (await c.call("draft_completion_plan", { targets: [{ goal_id: "b", tier: "achieved" }] })).body;
+  assert.equal(same.status, "active");
+  assert.equal(same.goals.length, 2);
+  const less = (await c.call("draft_completion_plan", { targets: [{ goal_id: "b", tier: "achieved" }], leave_out: ["a"] })).body;
+  assert.deepEqual(shape(less), [["b", "Star work that proves it"]]);
+});
+
+test("one action comes out of a draft or a saved plan, and nothing else moves", async () => {
+  for (const status of ["draft", "active"] as const) {
+    const c = await connect({ guided: planned(status) });
+    const { body } = await c.call("remove_from_plan", { action_ids: ["a2"] });
+    assert.deepEqual(shape(body), [["a", "One (done)"], ["b", "Star work that proves it"]]);
+    assert.equal(body.status, status);
+    // The last action takes its goal along.
+    assert.deepEqual(shape((await c.call("remove_from_plan", { action_ids: ["b1"] })).body), [["a", "One (done)"]]);
+    assert.deepEqual(shape((await c.call("remove_from_plan", { goal_ids: ["a"] })).body), []);
+    assert.equal((await c.open("plan")).plan!.status, "none");
+  }
+});
+
+test("a wrong id removes nothing at all", async () => {
+  const c = await connect({ guided: planned() });
+  const out = await c.call("remove_from_plan", { action_ids: ["a2", "nope"] });
+  assert.match(out.text, /Not in the plan: nope/);
+  assert.equal(c.w.guided.plan!.goals[0]!.actions.length, 2);
+  assert.equal((await c.call("remove_from_plan", {})).isError, true);
+});
+
+test("actions are added, reworded and moved one by one", async () => {
+  const c = await connect({ guided: planned() });
+  const { body } = await c.call("update_plan_actions", {
+    add: [{ goal_id: "b", title: "Ask Sam for feedback", due: "2027-05-01" }],
+    edit: [{ action_id: "a1", title: "One, done well" }, { action_id: "b1", due: null }],
+  });
+  assert.deepEqual(shape(body), [["a", "One, done well (done)", "Two"], ["b", "Star work that proves it", "Ask Sam for feedback"]]);
+  assert.equal(body.goals[1].actions[0].due, null);
+  assert.equal(body.goals[0].actions[0].due, "2027-03-01");
+  assert.equal(body.status, "active");
+  assert.match((await c.call("update_plan_actions", { edit: [{ action_id: "zz", title: "x" }] })).text, /Not in the plan/);
+  assert.equal((await c.call("update_plan_actions", { edit: [{ action_id: "a1" }] })).isError, true);
+  assert.equal((await c.call("update_plan_actions", { edit: [{ action_id: "a1", due: "2027-02-31" }] })).isError, true);
+});
+
+test("a goal new to the plan needs its tier, and there must be a plan", async () => {
+  const c = await connect({ guided: planned() });
+  await c.call("remove_from_plan", { goal_ids: ["b"] });
+  assert.match((await c.call("update_plan_actions", { add: [{ goal_id: "b", title: "x" }] })).text, /isn't in the plan yet/);
+  const added = (await c.call("update_plan_actions", { add: [{ goal_id: "b", title: "x", tier: "achieved" }] })).body;
+  assert.deepEqual(shape(added)[1], ["b", "x"]);
+  const none = await connect();
+  assert.match((await none.call("update_plan_actions", { add: [{ goal_id: "b", title: "x", tier: "achieved" }] })).text, /no completion plan yet/);
 });
