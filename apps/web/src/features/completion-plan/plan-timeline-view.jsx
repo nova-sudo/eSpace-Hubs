@@ -10,7 +10,7 @@ import { focusAfterTick } from "./plan-checklist";
 import { movedLine } from "./move-action";
 import { PlanAnswer } from "./plan-answer";
 import { dayOf } from "./plan-editor";
-import { answerTarget, foldRows, namedActions } from "./plan-fold";
+import { answerTarget, besideNamed, foldRows, namedActions } from "./plan-fold";
 import { buildTimeline, dayLabel, nextLine, progressBlocks, timelineSummary } from "./plan-timeline";
 import { planCounts } from "./plan-view";
 import { ACTION, useArrangedTimeline } from "./use-arranged-timeline";
@@ -42,7 +42,6 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
   // Folds the person opened, for this answer: the next one folds afresh.
   const [opened, setOpened] = useState({ answer, keys: new Set() });
   const entries = foldRows(rows, named, opened.answer === answer ? opened.keys : new Set(), today);
-  const folded = entries.some((e) => e.kind === "fold");
   const root = useRef(null);
   // The pieces of the answer before this one.
   const known = useRef(new Set());
@@ -78,7 +77,7 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
     setOpened({ answer, keys });
   };
 
-  const drawRow = ({ row: r, kept }, fly) => (
+  const drawRow = (entry, fly, r = entry.row) => (
     <TimelineRow key={r.key} row={r} fly={fly}>
       {r.kind === "today" ? <TodayCard summary={summary} total={planCounts(goals).total} today={today} /> : null}
       {r.actions.length > 0 || r.ghost ? (
@@ -90,7 +89,7 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
               action={a}
               today={today}
               next={summary.next?.id === a.id}
-              dim={folded && kept && !named.has(a.id)}
+              dim={besideNamed(entry, a.id, named)}
               move={move?.actionId === a.id ? { ...move, late } : null}
               onTick={() => tick(a)}
             />

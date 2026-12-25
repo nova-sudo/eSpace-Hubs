@@ -13,6 +13,8 @@ export const measureCards = (root, attr) => new Map(cards(root, attr).map(([el, 
 /** Slide the cards from their places in `from` (measureCards) to where they are; a card that wasn't there fades in. */
 export function travelCards(root, attr, from) {
   if (reduced()) return;
+  // A slide still under way would give its own place, not where the card stands.
+  for (const [el] of cards(root, attr)) for (const a of el.getAnimations()) if (a.id === "travel") a.cancel();
   // All read before the first one moves.
   const now = cards(root, attr).map(([el, name]) => [el, from.get(name), el.getBoundingClientRect()]);
   for (const [el, a, b] of now) {

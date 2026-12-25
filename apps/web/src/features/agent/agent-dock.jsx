@@ -10,7 +10,7 @@
  *   suggestion  a move waiting: `{ ready, saving, onUndo, onKeep }`, or null
  *   onPutBack   gives the page back, or null when nothing is showing
  *   notice      a line about what just happened to a suggestion
- *   onOpen      opens the dock again when it is tucked into a bar, or null when it isn't
+ *   tucked      it is only a bar: `{ label(turn), onOpen }` of the button that opens it, or null
  *   inDock      the pieces, where the page has no room for them
  */
 
@@ -26,9 +26,8 @@ import { showExchange, useShownExchangeId } from "./presence-flags";
 import { PromptBar } from "./prompt-bar";
 import { useAgent } from "./use-agent";
 
-export function AgentDock({ open, onOpen = null, suggestion = null, onPutBack = null, notice = null, inDock = null }) {
+export function AgentDock({ open, tucked = null, suggestion = null, onPutBack = null, notice = null, inDock = null }) {
   const { hub, turns, latest, busy, say, answer, again, stop, reset } = useAgent();
-  const tucked = Boolean(onOpen);
   const [listingWanted, setListing] = useState(false);
   const listing = listingWanted && !tucked;
   const shown = shownExchange(turns, useShownExchangeId());
@@ -89,10 +88,10 @@ export function AgentDock({ open, onOpen = null, suggestion = null, onPutBack = 
             {notice}
           </p>
           {tucked ? (
-            <Button variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" onClick={onOpen}>
+            <Button variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" onClick={tucked.onOpen}>
               <ChevronUp size={16} aria-hidden="true" />
               {/* Beside Undo and Keep a phone has no room for the words. */}
-              <span className={suggestion ? "sr-only sm:not-sr-only" : undefined}>{shown ? "Show answer" : "Ask"}</span>
+              <span className={suggestion ? "sr-only sm:not-sr-only" : undefined}>{tucked.label(shown)}</span>
             </Button>
           ) : turns.length ? (
             <Button ref={opener} variant="ghost" size="lg" className="max-sm:ml-auto max-sm:px-3" aria-expanded={listing} onClick={() => setListing((v) => !v)}>
@@ -103,7 +102,7 @@ export function AgentDock({ open, onOpen = null, suggestion = null, onPutBack = 
         </div>
       ) : null}
       <div className={tucked ? "hidden" : "contents"}>
-        <PromptBar hub={hub} onSend={ask} onStop={stop} busy={busy} active={open && !tucked} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
+        <PromptBar hub={hub} onSend={ask} onStop={stop} busy={busy} active={open} hinting={open && !tucked} starters={!turns.length} placeholder={turns.length ? "Ask something else" : undefined} />
       </div>
     </>
   );

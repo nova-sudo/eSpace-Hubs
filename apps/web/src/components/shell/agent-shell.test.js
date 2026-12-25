@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { dockMoment, escapeStep, isTucked, scrolledByHand, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockMoment, escapeStep, barLabel, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -95,4 +95,26 @@ test("a scroll is the person's only when the page itself didn't change size", ()
   assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 90, height: 2000 }), true);
   assert.equal(scrolledByHand({ top: 900, height: 2000 }, { top: 300, height: 1200 }), false, "the page got shorter under it");
   assert.equal(scrolledByHand({ top: 40, height: 2000 }, { top: 40, height: 2000 }), false);
+});
+
+test("answering an approval leaves the dock open, though it was tucked before", () => {
+  let tuckedAt = dockMoment({ id: "t1", status: "running" });
+  const seen = ["running", "waiting", "running", "done"].map((status) => {
+    const now = dockMoment({ id: "t1", status });
+    tuckedAt = stillTucked(tuckedAt, now);
+    return isTucked({ showing: true, tuckedAt, now });
+  });
+  assert.deepEqual(seen, [true, false, false, false]);
+});
+
+test("the bar says when something needs the person", () => {
+  const label = (status) => barLabel(status && { id: "t1", status });
+  assert.deepEqual(["done", "running", "waiting", "error", null].map(label), ["Show answer", "Working…", "Needs your answer", "Something went wrong", "Ask"]);
+});
+
+test("scrolling doesn't take the field away from someone writing in it", () => {
+  assert.equal(writing({ focused: true, draft: "And what about", touch: false }), true);
+  assert.equal(writing({ focused: true, draft: "", touch: false }), false, "the field keeps the focus after a question");
+  assert.equal(writing({ focused: true, draft: "", touch: true }), true, "the keyboard coming up scrolls the page");
+  assert.equal(writing({ focused: false, draft: "And", touch: true }), false);
 });

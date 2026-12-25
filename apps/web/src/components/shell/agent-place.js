@@ -62,3 +62,17 @@ export const isTucked = ({ showing, listening = false, tuckedAt, now }) => showi
  * answer settles on it scrolls too, and that says nothing about the person.
  */
 export const scrolledByHand = (was, now) => Boolean(was) && was.height === now.height && was.top !== now.top;
+
+/** Once the moment has passed the dock isn't tucked again when it comes back, as after a yes or no. */
+export const stillTucked = (tuckedAt, now) => (tuckedAt === now ? tuckedAt : null);
+
+/**
+ * Whether the person is writing, so a scroll must not take the field away. On
+ * touch the focus alone says so: the keyboard coming up scrolls the page.
+ */
+export const writing = ({ focused, draft, touch }) => focused && (touch || draft.trim() !== "");
+
+const BAR_LABELS = { running: "Working…", waiting: "Needs your answer", error: "Something went wrong" };
+
+/** What the tucked bar's button says about the exchange behind it. */
+export const barLabel = (turn) => (turn ? (BAR_LABELS[turn.status] ?? "Show answer") : "Ask");

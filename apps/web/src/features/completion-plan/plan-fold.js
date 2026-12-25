@@ -18,6 +18,9 @@ export function namedActions(goals, { focus, actions, pieces }) {
 
 const hasNamed = (row, named) => row.actions.some((a) => named.has(a.id));
 
+/** Only near what the answer is about: in a row that was kept, but not named. */
+export const besideNamed = (entry, id, named) => Boolean(entry.kept) && !named.has(id);
+
 /** "3 more actions, 1 late · Nov 12 – 13" */
 function foldLine(actions, late, today) {
   const n = actions.length;

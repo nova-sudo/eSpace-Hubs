@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerTarget, foldRows, namedActions } from "./plan-fold.js";
+import { answerTarget, besideNamed, foldRows, namedActions } from "./plan-fold.js";
 import { buildTimeline } from "./plan-timeline.js";
 
 const TODAY = "2026-11-10"; // a Tuesday
@@ -60,4 +60,11 @@ test("the page goes to the move, else what stands above, else the first named ac
   // A form the person was filling in stays above, but the new answer is further down.
   const form = { pieces: [{ kind: "card", key: "card:c1" }], known: new Set(["card:c1"]) };
   assert.deepEqual([t(form), t({ ...form, focus: ["g1"] }), t({ ...form, known: new Set() }), t({ ...form, named: new Set() })], ["x", "x", "answer", null]);
+});
+
+test("on a day with a named action the others step back, folded or not", () => {
+  const goals = [goal(act("x", "2026-11-12"), act("y", "2026-11-12"))];
+  const beside = (named) => fold(named, { goals }).flatMap((e) => (e.row?.actions ?? []).filter((a) => besideNamed(e, a.id, new Set(named))).map((a) => a.id));
+  assert.deepEqual(beside(["x"]), ["y"]);
+  assert.deepEqual(beside(["gone"]), []);
 });

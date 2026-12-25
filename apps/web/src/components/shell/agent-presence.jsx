@@ -36,7 +36,7 @@ import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPiec
 import { shortDate } from "@/lib/date";
 import { AgentLayer } from "./agent-layer";
 import { PieceList } from "./agent-pieces";
-import { dockMoment, escapeStep, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand } from "./agent-place";
+import { barLabel, dockMoment, escapeStep, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
 
 const DOCK_ID = "agent-dock";
@@ -100,7 +100,8 @@ function showingLine({ focus, actions, pieces }) {
  * Read from layout and not from the screen, because the dock scales as it opens.
  */
 function useDockSpace(dock, logo, { open, showing, tucked }) {
-  useEffect(() => {
+  // Before paint, so the watcher of the open dock is gone when it shrinks.
+  useLayoutEffect(() => {
     const el = dock.current;
     if (!open || !el) return undefined;
     const look = () => {
@@ -142,9 +143,13 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
   }, [arrangement.focus, arrangement.actions, arrangement.pieces]);
   useEffect(() => {
     if (!on) return undefined;
+    const busyWriting = () => {
+      const input = dock.current?.querySelector("[data-agent-input]");
+      return Boolean(input) && writing({ focused: document.activeElement === input, draft: input.value, touch: !window.matchMedia("(pointer: fine)").matches });
+    };
     const outside = (el) => !dock.current?.contains(el) && !logo.current?.contains(el);
     const look = (e) => {
-      if (outside(e.target)) onUse();
+      if (outside(e.target) && !(e.type === "wheel" && busyWriting())) onUse();
     };
     const onBlur = () => {
       if (document.activeElement?.tagName === "IFRAME" && outside(document.activeElement)) onUse();
@@ -154,7 +159,7 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
       const now = { top: el.scrollTop, height: el.scrollHeight };
       const byHand = scrolledByHand(scrollers.current.get(el), now);
       scrollers.current.set(el, now);
-      if (byHand && Date.now() - changed.current > SETTLES_MS && outside(el)) onUse();
+      if (byHand && Date.now() - changed.current > SETTLES_MS && outside(el) && !busyWriting()) onUse();
     };
     const seen = { capture: true, passive: true };
     const kinds = ["pointerdown", "wheel", "focusin"];
@@ -201,9 +206,7 @@ function Presence({ home }) {
   useArrival();
   useDockSpace(dock, logo, { open, showing, tucked });
   useMakeWay(showing && !tucked, dock, logo, arrangement, useCallback(() => setTuckedAt(now), [now]));
-  useEffect(() => {
-    if (!showing) setTuckedAt(null);
-  }, [showing]);
+  useEffect(() => setTuckedAt((at) => (showing ? stillTucked(at, now) : null)), [showing, now]);
   useEffect(() => {
     if (open) setUsed(true);
   }, [open]);
@@ -380,7 +383,7 @@ function Presence({ home }) {
         {used || open ? (
           <AgentDock
             open={open}
-            onOpen={tucked ? untuck : null}
+            tucked={tucked ? { label: barLabel, onOpen: untuck } : null}
             suggestion={kept && { ...kept, onUndo: undo, onKeep: keep }}
             onPutBack={showing ? putBack : null}
             notice={line ?? (notice ? droppedLine(notice.dropped) : (kept?.line ?? null))}

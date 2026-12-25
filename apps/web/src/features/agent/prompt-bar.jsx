@@ -3,7 +3,8 @@
 /**
  * The way to talk to the agent: pick what it is about, then type, or press the
  * microphone and speak. It draws no surface of its own; the dock and the home
- * page put it on theirs. `active` is false while the dock is closed.
+ * page put it on theirs. `active` is false while the dock is closed,
+ * `hinting` also while the input is out of sight.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,7 +67,7 @@ function ModeChips({ modes, mode, onPick }) {
   );
 }
 
-export function PromptBar({ hub, onSend, onStop, busy, active = true, autoFocus = false, starters = false, placeholder }) {
+export function PromptBar({ hub, onSend, onStop, busy, active = true, hinting = active, autoFocus = false, starters = false, placeholder }) {
   const [draft, setDraft] = useState("");
   const [modeId, setModeId] = useState("ask");
   const input = useRef(null);
@@ -84,7 +85,7 @@ export function PromptBar({ hub, onSend, onStop, busy, active = true, autoFocus 
   );
   const voice = useVoice({ onWords: setDraft, onDone: (text) => submit(text, true) });
   const hints = placeholder && modeId === "ask" ? [placeholder] : [mode.hint, ...mode.starters];
-  useTypedHint(input, voice.listening ? ["Listening…"] : hints, active);
+  useTypedHint(input, voice.listening ? ["Listening…"] : hints, hinting);
 
   const { cancel, listening } = voice;
   const drop = useCallback(() => {
