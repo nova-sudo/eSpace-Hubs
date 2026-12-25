@@ -52,7 +52,9 @@ A plain answer stays in the box. When the agent has something to show, the
 page itself makes room for it. On Home the goals it is about come forward,
 the others step back into one row, and what it brings (an action from your
 plan, a goal's weeks, a form to fill) flies out of the logo and joins its
-goal. On other pages it covers the page, and on a phone it stays in the box.
+goal. On Plan the actions it is about stay in view and the time between
+them folds into one line each; press **Show** to open a fold. Other pages are
+covered while it shows, and on a phone it stays in the box there.
 Press **Put it back**, or Esc, to get the page back as you left it. A second
 Esc closes the box.
 

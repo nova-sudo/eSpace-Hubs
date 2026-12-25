@@ -57,4 +57,7 @@ test("the page goes to the move, else what stands above, else the first named ac
   assert.equal(t({ pieces: [{ kind: "weekly_trend" }] }), "answer");
   assert.equal(t({ pieces: [{ kind: "plan_action", actionId: "run" }] }), "x");
   assert.equal(t({ named: new Set() }), null);
+  // A form the person was filling in stays above, but the new answer is further down.
+  const form = { pieces: [{ kind: "card", key: "card:c1" }], known: new Set(["card:c1"]) };
+  assert.deepEqual([t(form), t({ ...form, focus: ["g1"] }), t({ ...form, known: new Set() }), t({ ...form, named: new Set() })], ["x", "x", "answer", null]);
 });

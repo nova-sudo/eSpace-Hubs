@@ -30,7 +30,7 @@ function foldLine(actions, late, today) {
 /**
  * What to draw, top to bottom: `{ kind: "row", key, row, kept }`, and in place
  * of each run of rows with nothing named in them, `{ kind: "fold", key,
- * rowKeys, open, count, line, late }`, followed by its rows (`kept: false`)
+ * rowKeys, open, count, line, late, past }`, followed by its rows (`kept: false`)
  * when open. `opened` holds the keys of rows the person opened. Today and the
  * day a move left always stay, and so does everything when nothing named is
  * on screen.
@@ -47,7 +47,7 @@ export function foldRows(rows, named, opened, today) {
       const rowKeys = run.map((r) => r.key);
       const open = rowKeys.some((k) => opened.has(k));
       const late = run.reduce((n, r) => n + r.late, 0);
-      out.push({ kind: "fold", key: `fold:${rowKeys[0]}`, rowKeys, open, count: actions.length, line: foldLine(actions, late, today), late });
+      out.push({ kind: "fold", key: `fold:${rowKeys[0]}`, rowKeys, open, count: actions.length, line: foldLine(actions, late, today), late, past: run.at(-1).kind === "past" });
       if (open) out.push(...run.map(asRow(false)));
     }
     run = [];
@@ -62,9 +62,14 @@ export function foldRows(rows, named, opened, today) {
   return out;
 }
 
-/** Where the page goes for a new answer: "move", "answer" (what stands above the timeline), an action's id, or null. */
-export function answerTarget({ move, focus, pieces, named, rows }) {
+/**
+ * Where the page goes for a new answer: "move", "answer" (what stands above
+ * the timeline), an action's id, or null. `known` holds the keys of pieces that
+ * were already there: a form kept from an earlier question is not the answer.
+ */
+export function answerTarget({ move, focus, pieces, known = new Set(), named, rows }) {
   if (move) return "move";
-  if (focus.length > 0 || pieces.some((p) => p.kind !== "plan_action")) return "answer";
-  return rows.flatMap((r) => r.actions).find((a) => named.has(a.id))?.id ?? null;
+  const above = pieces.filter((p) => p.kind !== "plan_action");
+  if (above.some((p) => !known.has(p.key)) || (focus.length > 0 && above.length === 0)) return "answer";
+  return rows.flatMap((r) => r.actions).find((a) => named.has(a.id))?.id ?? (focus.length > 0 ? "answer" : null);
 }

@@ -44,7 +44,12 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
   const entries = foldRows(rows, named, opened.answer === answer ? opened.keys : new Set(), today);
   const folded = entries.some((e) => e.kind === "fold");
   const root = useRef(null);
-  useArrangedTimeline(root, { target: answerTarget({ move, focus, pieces, named, rows }), answer, move });
+  // The pieces of the answer before this one.
+  const known = useRef(new Set());
+  useArrangedTimeline(root, { target: answerTarget({ move, focus, pieces, known: known.current, named, rows }), answer, move });
+  useEffect(() => {
+    known.current = new Set(pieces.map((p) => p.key));
+  }, [pieces]);
   const summary = timelineSummary(goals, today);
   const visible = entries.flatMap((e) => (e.kind === "row" ? e.row.actions.map((a) => a.id) : []));
 
@@ -98,7 +103,7 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
   );
 
   return (
-    <div ref={root} className="flex scroll-mt-[calc(var(--header-height)+16px)] flex-col gap-4">
+    <div ref={root} className="flex flex-col gap-4">
       <p role="status" className="sr-only">{said}</p>
       {focus.length > 0 || beside.length > 0 ? <PlanAnswer goals={goals} focus={focus} pieces={beside} /> : null}
       <Card padding={0}>
@@ -115,7 +120,7 @@ function Fold({ fold, onToggle }) {
   return (
     <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[118px_18px_minmax(0,1fr)]">
       <span aria-hidden="true" className="relative col-start-1 sm:col-start-2">
-        <span className="absolute inset-y-0 left-[7px] w-[3px] bg-track" />
+        <span className={cn("absolute inset-y-0 left-[7px] w-[3px]", fold.past ? "bg-ink" : "bg-track")} />
       </span>
       <div className="col-start-2 min-w-0 py-1 sm:col-start-3">
         <button
@@ -201,7 +206,7 @@ function ActionCard({ action: a, today, next, dim, move, onTick }) {
       onClick={(e) => {
         if (!e.target.closest("[role=checkbox]")) onTick(); // the box ticks itself
       }}
-      className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center scroll-mb-[var(--dock-space,0px)] gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
+      className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
       style={{ boxShadow: dim ? "none" : move ? "0 0 0 3px var(--spark-sky)" : next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
     >
       <Checkbox id={rowId(a.id)} checked={a.done} onChange={onTick} label={`${a.title}, ${a.goal}`} />

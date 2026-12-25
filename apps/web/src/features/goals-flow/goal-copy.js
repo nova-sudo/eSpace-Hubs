@@ -83,12 +83,13 @@ export function measuredLine(spec, cadence) {
   return one === "period" ? "You log it yourself." : `You log it yourself, once a ${one}.`;
 }
 
-/** "Goal weight 20% · due 31 Dec 2026", or null when neither is set. */
+/** "Due 31 Dec 2026", or null. */
 export function dueLine(goal) {
   const due = dayLabel(goal?.dueDate);
   return due ? `Due ${due}` : null;
 }
 
+/** "Goal weight 20% · due 31 Dec 2026", or null when neither is set. */
 export function weightLine(goal) {
   const due = dayLabel(goal?.dueDate);
   const parts = [goal?.weightage ? `Goal weight ${goal.weightage}%` : null, due ? `due ${due}` : null].filter(Boolean);
