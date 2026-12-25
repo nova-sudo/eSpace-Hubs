@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { escapeStep, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { escapeStep, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -65,4 +65,14 @@ test("Esc restores the page first and closes the dock second", () => {
 test("the logo stands in the dock while something is showing", () => {
   assert.equal(logoPlace({ onHome: true, showing: true }), "dock");
   assert.equal(logoPlace({ onHome: false, showing: true }), "dock");
+});
+
+test("Keep waits for the plan to be read, and for unsaved edits to be settled", () => {
+  const move = { actionId: "a1", to: "2026-12-30", from: "2026-12-23", status: "waiting" };
+  const line = "Save or cancel your changes first";
+  assert.equal(keepState(null, line), null);
+  assert.deepEqual(keepState(move, null), { ready: true, saving: false, line: null });
+  assert.equal(keepState({ ...move, from: undefined }, null).ready, false);
+  assert.deepEqual(keepState(move, line), { ready: false, saving: false, line });
+  assert.equal(keepState({ ...move, status: "saving" }, null).saving, true);
 });

@@ -7,9 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useFlyIn, useOffersArrangement, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useBlocksKeep, useFlyIn, useOffersArrangement, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
-import { setMovedFrom } from "@/lib/arrangement";
+import { dropMove, getArrangement, isShowing, revealPage, setMovedFrom } from "@/lib/arrangement";
 import { findAction, withMove } from "./move-action";
 import { NeedsLevels } from "./needs-levels";
 import { Notice } from "./notice";
@@ -63,6 +63,16 @@ export function CompletionPlanPage() {
   }, [move, movingFrom]);
   // The timeline folds around an answer; with the editor open there is none.
   useOffersArrangement(view === "checklist" && !editing);
+  // Saving the move would make these edits out of date.
+  useBlocksKeep(held ? "Save or cancel your changes first" : null);
+  const change = () => {
+    if (isShowing(getArrangement())) revealPage();
+    setChanging(true);
+  };
+  const tick = (id, done) => {
+    if (move?.actionId === id) dropMove();
+    ticks.tick(id, done);
+  };
   const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
   if (view === "loading") {
     return (
@@ -92,7 +102,7 @@ export function CompletionPlanPage() {
                   {hideDone ? `Show done (${left.done})` : "Hide done"}
                 </Button>
               ) : null}
-              <Button ref={changeRef} size="lg" disabled={ticks.saving} onClick={() => setChanging(true)}>Change plan</Button>
+              <Button ref={changeRef} size="lg" disabled={ticks.saving} onClick={change}>Change plan</Button>
             </div>
           ) : null}
         </header>
@@ -127,7 +137,7 @@ export function CompletionPlanPage() {
               ghost={move ? { id: moving.id, title: moving.title, due: movingFrom } : null}
               late={Boolean(move && lastDay && move.to > lastDay)}
               hideDone={hideDone}
-              onTick={ticks.tick}
+              onTick={tick}
             />
           ) : view === "error" ? (
             <PlanError error={error} refreshing={refreshing} reload={reload} />

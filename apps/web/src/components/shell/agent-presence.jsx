@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { LivingLogo, useArrangement, useCanRearrange, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
+import { LivingLogo, useArrangement, useCanRearrange, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
   exchangeAfterLeaving,
@@ -30,11 +30,11 @@ import {
   useSpokenAnswers,
 } from "@/features/agent";
 import { hasAgentHome, useActiveHub } from "@/features/hubs";
-import { arriveOnPage, clearArrangement, getArrangement, hasPieces, isShowing, setSuggestion, subscribeReveal } from "@/lib/arrangement";
+import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPieces, isShowing, setSuggestion, subscribeDrop, subscribeReveal } from "@/lib/arrangement";
 import { shortDate } from "@/lib/date";
 import { AgentLayer } from "./agent-layer";
 import { PieceList } from "./agent-pieces";
-import { escapeStep, logoPlace, logoState, piecesPlace } from "./agent-place";
+import { escapeStep, keepState, logoPlace, logoState, piecesPlace } from "./agent-place";
 import { useArrival, useGoing } from "./leave-page";
 
 const DOCK_ID = "agent-dock";
@@ -141,6 +141,7 @@ function Presence({ home }) {
   const open = (wanted || showing) && !onPage;
   const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, wide });
   const { suggestion, notice } = arrangement;
+  const kept = keepState(suggestion, useKeepBlocked());
 
   useSpokenAnswers();
   useArrival();
@@ -168,6 +169,17 @@ function Presence({ home }) {
         showExchange(exchangeAfterLeaving(last.current));
         setLine(null);
         setOpen(false);
+      }),
+    [],
+  );
+
+  // The page dropped the move because of what the person did there.
+  useEffect(
+    () =>
+      subscribeDrop((move) => {
+        noteFromPage(`The user ticked action ${move.actionId}, so its move to ${move.to} was dropped. The move was not saved.`);
+        if (isShowing(getArrangement())) setLine(droppedLine(move.to));
+        else toast(droppedLine(move.to));
       }),
     [],
   );
@@ -221,7 +233,7 @@ function Presence({ home }) {
 
   const keep = useCallback(async () => {
     const move = getArrangement().suggestion;
-    if (!move || move.status === "saving" || move.from === undefined) return;
+    if (!move || move.status === "saving" || !keepState(move, getKeepBlocked()).ready) return;
     setLine(null);
     setSuggestion({ status: "saving" });
     const r = await import("@/features/completion-plan")
@@ -302,11 +314,9 @@ function Presence({ home }) {
         {used || open ? (
           <AgentDock
             open={open}
-            suggestion={
-              suggestion && { ready: suggestion.from !== undefined, saving: suggestion.status === "saving", onUndo: undo, onKeep: keep }
-            }
+            suggestion={kept && { ...kept, onUndo: undo, onKeep: keep }}
             onPutBack={showing ? putBack : null}
-            notice={line ?? (notice ? droppedLine(notice.dropped) : null)}
+            notice={line ?? (notice ? droppedLine(notice.dropped) : (kept?.line ?? null))}
             inDock={where === "dock" ? <PieceList arrangement={arrangement} /> : null}
           />
         ) : null}

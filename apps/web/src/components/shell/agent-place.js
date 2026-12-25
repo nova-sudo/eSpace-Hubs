@@ -35,3 +35,13 @@ export function logoState({ page, running, listening }) {
   if (running || page === "loading") return "work";
   return page === "error" ? "error" : "rest";
 }
+
+/**
+ * What the dock's Keep can do with the waiting move, or null without one.
+ * `ready` once the plan it moves in was read, unless the page says why it
+ * can't be saved now (`blocked`, a line for the person).
+ */
+export function keepState(suggestion, blocked) {
+  if (!suggestion) return null;
+  return { ready: suggestion.from !== undefined && !blocked, saving: suggestion.status === "saving", line: blocked };
+}

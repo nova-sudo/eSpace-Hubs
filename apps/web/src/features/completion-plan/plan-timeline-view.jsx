@@ -59,6 +59,9 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
     if (hideDone && !a.done && document.activeElement?.id === rowId(a.id)) {
       const next = focusAfterTick(visible, a.id);
       focusNext.current = next ? rowId(next) : DONE_TOGGLE;
+    } else if (move?.actionId === a.id && document.activeElement?.id === rowId(a.id)) {
+      // Its move is dropped, so its card is drawn anew on the old day.
+      focusNext.current = rowId(a.id);
     }
     setSaid(`${a.title}: ${a.done ? "not done" : "done"}`);
     onTick(a.id, !a.done);
