@@ -57,6 +57,10 @@ surface (a Badge, a tinted row, `Card tone=…`).
 | peach | `--peach #ffe4d6` | `--peach-ink #9a3412` | `bg-peach text-peach-ink` | behind, overdue, not achieved, danger, negative delta |
 | lemon | `--lemon #fbf3c4` | `--lemon-ink #713f12` | `bg-lemon text-lemon-ink` | waiting, not logged, needs setup, pending |
 
+**The agent's sticky notes** follow this: lemon only for a note that waits for the
+person, peach only for one that failed. An answer takes sky, mint or lav in turn, for
+variety and nothing else (`features/agent/note-tint.js`).
+
 **Tint text on a plain surface.** When a state colour has no tint behind it
 (an inline error line, a destructive menu item, a status dot, a starred
 glyph, a diff line) use the theme-aware `-text` token — `text-peach-text`,

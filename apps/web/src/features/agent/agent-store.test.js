@@ -28,3 +28,49 @@ test("what became of an approved change stays in the dock after the run ends", a
   await settled();
   assert.equal(shownExchange(turns(), shownExchangeId())?.id, "u1");
 });
+
+test("cleared notes come back with the one that was picked, until something else is asked", async () => {
+  const { canUndoClear, clearNotes, isRunning, resetConversation, send, stop, undoClear } = await import("./agent-store.js");
+  const { shownExchangeId } = await import("./presence-flags.js");
+  const settled = async () => { while (isRunning()) await new Promise((r) => setTimeout(r, 5)); };
+  const kept = () => JSON.parse(saved.get("espace-devhub:agent") ?? "null");
+
+  resetConversation();
+  send("One", { hub: "dev" });
+  await settled();
+  const before = kept();
+  const picked = shownExchangeId();
+
+  clearNotes();
+  assert.equal(kept(), null);
+  assert.equal(shownExchangeId(), null);
+  assert.equal(canUndoClear(), true);
+  undoClear();
+  assert.deepEqual(kept(), before);
+  assert.equal(shownExchangeId(), picked);
+  assert.equal(canUndoClear(), false);
+
+  clearNotes();
+  send("Two", { hub: "dev" });
+  assert.equal(canUndoClear(), false);
+  undoClear();
+  await settled();
+  assert.deepEqual(kept().turns.map((t) => t.text), ["Two"]);
+
+  // An answer that was still coming comes back as stopped.
+  send("Three", { hub: "dev" });
+  clearNotes();
+  undoClear();
+  assert.equal(kept().turns.at(-1).status, "stopped");
+  stop();
+});
+
+test("signing out leaves no cleared notes to bring back", async () => {
+  const { canUndoClear, clearNotes, isRunning, send } = await import("./agent-store.js");
+  send("Private", { hub: "dev" });
+  while (isRunning()) await new Promise((r) => setTimeout(r, 5));
+  clearNotes();
+  assert.equal(canUndoClear(), true);
+  window.dispatchEvent(new Event("auth:user-storage-cleared"));
+  assert.equal(canUndoClear(), false);
+});

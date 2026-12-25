@@ -140,7 +140,7 @@ export function AgentNotes({ stage, min, onRoom }) {
           data-agent-notes=""
           className={strip ? "fixed inset-x-0 top-[var(--header-height)] z-[4] isolate bg-bg px-4 pb-3 pt-1 sm:px-6" : "pointer-events-none absolute inset-0 z-[4] isolate"}
         >
-          <ol aria-label="Your questions" className={cn(strip && "flex flex-col gap-2.5", listing && "max-h-[60dvh] overflow-y-auto overscroll-contain")}>
+          <ol aria-label="Your questions" className={cn(strip && "flex flex-col gap-2.5", listing && "-m-1.5 max-h-[60dvh] p-1.5 overflow-y-auto overscroll-contain")}>
             {notes.map((t, i) => {
               const picked = t.id === shown?.id;
               return (
@@ -164,7 +164,7 @@ export function AgentNotes({ stage, min, onRoom }) {
           </ol>
           {/* One note that is already in full has no list to open. */}
           {strip && !(shown && notes.length === 1) ? (
-            <Button variant="soft" size="sm" aria-expanded={listing} className={shown || listing ? "mt-2.5" : undefined} onClick={() => setListing((v) => !v)}>
+            <Button variant="soft" size="sm" aria-expanded={listing} className={cn("max-sm:h-[44px]", (shown || listing) && "mt-2.5")} onClick={() => setListing((v) => !v)}>
               {listing ? "Hide notes" : count(notes.length)}
             </Button>
           ) : null}

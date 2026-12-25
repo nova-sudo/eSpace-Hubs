@@ -33,7 +33,7 @@ import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent, type GoalChart } from "./run.js";
-import { openToolBox, type ToolBox } from "./tools.js";
+import { actionTitles, openToolBox, type ToolBox } from "./tools.js";
 
 /** The signed-in person, with everything they may do on the website. */
 async function sessionPrincipal(req: Request): Promise<McpPrincipal> {
@@ -145,6 +145,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
             .digest("base64url"),
         goalTitles: () => goalTitles(principal),
+        actionTitles: async () => actionTitles((await mongoMcpData.guided!(principal)).plan ?? null),
         goalChart: (goalId) => goalChart(principal, goalId),
         checkArrangement: (a) => arrangementProblem(principal, a, input.forwardedProps.timeZone),
         emit,

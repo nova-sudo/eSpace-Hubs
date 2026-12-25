@@ -20,7 +20,7 @@ import type { AgentEvent } from "./events.js";
 import { runInputSchema, toClaude, type RunInput } from "./input.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent, type ModelTurn } from "./run.js";
-import { describeCall, openToolBox, resultText, type AgentTool, type ToolBox } from "./tools.js";
+import { actionTitles, describeCall, openToolBox, resultText, type AgentTool, type ToolBox } from "./tools.js";
 
 type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
 
@@ -41,7 +41,7 @@ const TOOLS = [
   tool("record_reading", { needsApproval: true }),
 ];
 
-function harness(turns: Block[][], stop?: string, refuse: string | null = null) {
+function harness(turns: Block[][], stop?: string, refuse: string | null = null, actions = new Map<string, string>()) {
   const events: AgentEvent[] = [];
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const seen: Anthropic.MessageParam[][] = [];
@@ -72,6 +72,7 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null) 
       system: "s",
       note: "NOTE",
       goalTitles: async () => new Map([["g1", "Ship the API"]]),
+      actionTitles: async () => actions,
       checkArrangement: async () => refuse,
       goalChart: async (id) => (id === "g1" ? { title: "Ship the API", unit: "Entries logged", points: [{ label: "W44", value: 2 }, { label: "W45", value: 0 }] } : "Nothing is logged for that goal yet."),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
@@ -207,6 +208,37 @@ test("confirmation leaves no argument out", () => {
     { label: "Entry: items 1: done", value: "Yes" },
     { label: "Entry: items 1: name", value: "A" },
   ]);
+});
+
+const planOf = (...actions: Array<{ id: string; title: string; due: string | null }>) => ({ goals: [{ actions }] });
+
+test("confirmation names a plan action by its title, and only where an action is meant", () => {
+  const titles = actionTitles(planOf({ id: "act-ask", title: "Ask two people for feedback", due: "2026-12-28" }));
+  const facts = (args: Record<string, unknown>) => describeCall({ title: "T", destructive: false }, args, new Map(), titles).facts;
+  assert.deepEqual(facts({ action_id: "act-ask", done: true }), [
+    { label: "Action", value: "Ask two people for feedback" },
+    { label: "Done", value: "Yes" },
+  ]);
+  assert.deepEqual(facts({ action_id: "gone" }), [{ label: "Action id", value: "gone" }]);
+  assert.deepEqual(facts({ note: "act-ask" }), [{ label: "Note", value: "act-ask" }]);
+});
+
+test("actions with the same title can be told apart in a confirmation", () => {
+  const titles = actionTitles(planOf({ id: "a", title: "Review", due: "2026-12-01" }, { id: "b", title: "Review", due: null }, { id: "c", title: "Ship", due: null }));
+  assert.deepEqual([...titles.values()], ["Review (due 2026-12-01, a)", "Review (b)", "Ship"]);
+  assert.equal(actionTitles(null).size, 0);
+});
+
+test("naming an action changes the words only: the approval still signs the exact call", async () => {
+  const call = { type: "tool_use" as const, id: "a", name: "record_reading", input: { action_id: "act-ask", done: true } };
+  const waiting = async (actions?: Map<string, string>) => {
+    const events = await harness([[call]], undefined, null, actions).run({ messages: [user("tick it")] });
+    return (of(events, "RUN_FINISHED")[0]!.outcome as { interrupts: Array<{ id: string; metadata: { approval: { facts: unknown[] } } }> }).interrupts[0]!;
+  };
+  const named = await waiting(new Map([["act-ask", "Ask two people"]]));
+  assert.deepEqual(named.metadata.approval.facts[0], { label: "Action", value: "Ask two people" });
+  assert.equal(named.id, (await waiting()).id);
+  assert.ok(named.id.includes(JSON.stringify(call.input)));
 });
 
 test("a long result says that it was cut", () => {

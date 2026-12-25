@@ -4,12 +4,13 @@
 
 import { useCallback, useRef } from "react";
 import { useActiveHubStrict } from "@/features/hubs";
-import { answerApproval, resetConversation, retry, send, stop, useConversation } from "./agent-store";
+import { answerApproval, clearNotes, resetConversation, retry, send, stop, undoClear, useCanUndoClear, useConversation } from "./agent-store";
 import { stopSpeaking } from "./use-voice";
 
 export function useAgent() {
   const hub = useActiveHubStrict().id;
   const { turns } = useConversation();
+  const cleared = useCanUndoClear();
   const latest = turns.at(-1);
   // Something was said here, as opposed to a conversation restored from earlier.
   const asked = useRef(false);
@@ -25,5 +26,5 @@ export function useAgent() {
   const answer = useCallback((approved) => answerApproval(approved, { hub }), [hub]);
   const again = useCallback(() => retry({ hub }), [hub]);
 
-  return { hub, turns, latest, busy: latest?.status === "running", asked, say, answer, again, stop, reset: resetConversation };
+  return { hub, turns, latest, busy: latest?.status === "running", asked, say, answer, again, stop, reset: resetConversation, clear: clearNotes, cleared, undoClear };
 }

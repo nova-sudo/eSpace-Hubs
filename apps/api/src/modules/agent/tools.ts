@@ -120,14 +120,28 @@ const words = (key: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+/** Action id → what the person knows it by. Actions with the same title also carry their due date and id. */
+export function actionTitles(
+  plan: { goals: ReadonlyArray<{ actions: ReadonlyArray<{ id: string; title: string; due: string | null }> }> } | null,
+): Map<string, string> {
+  const actions = plan?.goals.flatMap((g) => g.actions) ?? [];
+  const uses = new Map<string, number>();
+  for (const a of actions) uses.set(a.title, (uses.get(a.title) ?? 0) + 1);
+  return new Map(
+    actions.map((a) => [a.id, uses.get(a.title) === 1 ? a.title : `${a.title} (${a.due ? `due ${a.due}, ` : ""}${a.id})`]),
+  );
+}
+
 /**
- * Every argument in words, with goal ids shown as titles. Nothing is left
- * out: the person must be able to see all of what they allow.
+ * Every argument in words, with the ids of goals and plan actions shown as
+ * titles. Nothing is left out: the person must be able to see all of what they
+ * allow. An action's title only stands in for an argument that names an action.
  */
 export function describeCall(
   tool: Pick<AgentTool, "title" | "destructive">,
   args: Record<string, unknown>,
   goalTitles: Map<string, string>,
+  planActions: ReadonlyMap<string, string> = new Map(),
 ): Approval {
   const facts: Approval["facts"] = [];
   const add = (label: string, value: unknown): void => {
@@ -142,10 +156,10 @@ export function describeCall(
       for (const [k, v] of Object.entries(value)) add(label ? `${label}: ${words(k).toLowerCase()}` : words(k), v);
       return;
     }
-    const goal = goalTitles.get(String(value));
+    const title = goalTitles.get(String(value)) ?? (/action id$/i.test(label) ? planActions.get(String(value)) : undefined);
     facts.push({
-      label: goal ? label.replace(/ id$/i, "") : label,
-      value: goal ?? (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)),
+      label: title ? label.replace(/ id$/i, "") : label,
+      value: title ?? (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)),
     });
   };
   add("", args);
