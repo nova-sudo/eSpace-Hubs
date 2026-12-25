@@ -1,6 +1,6 @@
 # Answers become sticky notes on Home
 
-Date: 2026-12-25 · Status: draft, waiting for approval
+Date: 2026-12-25 · Status: approved in chat
 
 Builds on [the page is the agent's playground](2026-12-24-page-as-playground-design.md).
 Everything there still holds unless this document says otherwise. Home of the dev
@@ -70,9 +70,14 @@ One note is one question with its reply under it.
 
 - The middle takes the width that is left and centres in it. With one to three notes
   only the left side is used; the middle slides over once, when the right side starts.
-- **Under about 1200px wide**, and on phones, there are no sides. The notes are one
-  pile at the top left, newest in front, with how many there are. Pressing it opens
-  the list in place.
+- **The goals map needs 1100px.** When an answer is only words, or nothing is picked,
+  the map is in the middle. A side is used only if the map still fits beside it: at
+  1440px the notes then all stand on the left, and from about 1650px on both sides.
+- **Under 1200px wide**, on phones, and where the map leaves no room for a side, the
+  notes are one strip at the top: the picked note in full, up to 30% of the window,
+  and a button with how many there are, which opens the list in place.
+- While there are notes the logo stands in the dock, which stays open. Using the page
+  tucks it into the small bar, as now.
 - With no notes, Home is exactly as it is now, logo in the centre.
 
 ## How it works
@@ -88,7 +93,8 @@ One note is one question with its reply under it.
   answer isn't offered again.
 - The shell draws the notes, since `goals-flow` may not import `agent`. Home says it
   has room for them the way it says it can rearrange.
-- Moving uses `lib/travel.js`. No new endpoint, tool or stored data; the agent's
+- Notes fly out of the logo with `lib/fly-out.js` and slide the way the goal cards on
+  Home do. No new endpoint, tool or stored data; the agent's
   guide doesn't change.
 
 ## Accessibility and motion
