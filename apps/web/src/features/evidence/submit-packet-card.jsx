@@ -21,7 +21,7 @@ export function SubmitPacketCard({
   packetHref,
 }) {
   return (
-    <Card data-fly tone="sky" className="flex flex-col gap-3">
+    <Card tone="sky" className="flex flex-col gap-3">
       <div className="text-[14px] font-bold">Submit for review</div>
       <p className="text-[13px] leading-[1.5] opacity-85">
         Freezes the document as it stands into a review packet{" "}

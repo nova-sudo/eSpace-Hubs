@@ -18,8 +18,8 @@ import { elbow } from "./map-layout";
 import { goalPath } from "./use-goal-rows";
 import { useTravel } from "./use-travel";
 
-/** Room for the dock; `--dock-space` (set by the shell) adds what a tall one needs. */
-const DOCK_ROOM = 200;
+/** Room for the agent's box; `--dock-space` (set by the shell) adds what a tall one needs. */
+const DOCK_ROOM = 180;
 const MOVES = "transition-[left,top,width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
 
 export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory }) {
@@ -47,7 +47,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
   const onHeight = useCallback((key, h) => setHeights((all) => (all[key] === h ? all : { ...all, [key]: h })), []);
   const onGoal = useCallback((key, goalId) => setOwners((all) => (all[key] === goalId ? all : { ...all, [key]: goalId })), []);
 
-  // A piece that joins the ones already here may stand under the dock or below the window.
+  // A piece that joins the ones already here may stand under the box or below the window.
   const newest = firstOfAnswer(arrangement) ?? undefined;
   const seen = useRef(newest);
   const { y: top, h: tall } = layout.rects[newest] ?? {};
@@ -64,7 +64,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
 
   return (
     <div ref={root} className="absolute inset-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
-      <div className="pb-[max(0px,calc(var(--dock-space,200px)-200px))]">
+      <div className="pb-[max(0px,calc(var(--dock-space,180px)-180px))]">
         <div className="relative" style={{ height: layout.height }}>
           <svg aria-hidden="true" width="100%" height={layout.height} className="pointer-events-none absolute inset-0 animate-[ui-fade_500ms_ease-out_500ms_both] motion-reduce:animate-none">
             {layout.links.map((l) => (

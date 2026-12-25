@@ -197,8 +197,8 @@ export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
 }
 
 /**
- * The notes while they are put away: a tab in the page's own margin, or beside
- * the logo on a phone, which has none.
+ * The notes while they are put away: a tab in the page's own margin, or
+ * above the bar on a phone, which has none.
  */
 export function NotesTab({ onOpen }) {
   const conversation = useConversation();
@@ -211,7 +211,7 @@ export function NotesTab({ onOpen }) {
       data-notes-tab=""
       aria-label={`Show your ${count(notes.length)}`}
       onClick={onOpen}
-      className="fixed bottom-[32px] left-[94px] z-[5] flex h-[44px] items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-bold leading-none text-fg shadow-[var(--shadow-float)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-auto sm:left-0 sm:top-[calc(var(--header-height)+40px)] sm:h-auto sm:w-[28px] sm:flex-col sm:gap-2.5 sm:rounded-l-none sm:rounded-r-[12px] sm:px-0 sm:py-3 sm:text-[12.5px]"
+      className="fixed bottom-[var(--bar-space)] left-4 z-[5] flex h-[44px] items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-bold leading-none text-fg shadow-[var(--shadow-float)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-auto sm:left-0 sm:top-[calc(var(--header-height)+40px)] sm:h-auto sm:w-[28px] sm:flex-col sm:gap-2.5 sm:rounded-l-none sm:rounded-r-[12px] sm:px-0 sm:py-3 sm:text-[12.5px]"
     >
       <span aria-hidden="true" className="flex gap-1 sm:flex-col">
         {tints.map((tint, i) => (

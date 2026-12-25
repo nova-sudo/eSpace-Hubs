@@ -44,21 +44,28 @@ The logo is the agent. Click it to open the box, then type and press
 Enter, or press the microphone and speak. Pick **Ask**, **Log work** or
 **Get ready** first if you like. The agent brings up what fits: your
 goals, a form to log your week, a chart, or a page. Click the logo again
-to close the box. On every other page the logo sits at the bottom left
-and works the same way, and the agent knows which page or goal you have
+to close the box. The agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
+
+The bar at the bottom of every page has your main pages as icons (point at one
+to see its name) with the box between them. On Home the logo stands in the
+middle of the map and drops into the box when you ask or go to another page.
+The name **eSpace Hubs** at the top takes you back to Home. The box's colour says what is
+going on: blue while you ask or it works, green when you log work or something
+was saved, purple to get ready, black while it listens, yellow when it needs
+your answer, and orange when something failed.
 
 Your question flies out of the box and becomes a **sticky note** with
 its reply under it. Notes fill the left side of the page first, then the
 right; when both are full, the older ones pile up on the left, and pointing at
 one lifts it. Press a note to read its whole reply and bring back what it
 showed. A yellow note needs your answer and an orange one failed; the other
-colours are only for variety. **Clear notes** in the box starts over, and
+colours are only for variety. **Clear notes** above the box starts over, and
 **Undo** brings the notes back until you ask something new. Where the page has no room at
 its sides, and on a phone, the notes are in one strip at the top.
 
 When you go to another page your notes come along, put away as a small tab
-at the left edge (beside the logo on a phone), so the page keeps its full
+at the left edge (above the bar on a phone), so the page keeps its full
 width. Press the tab, or ask something, to bring them out. **Put away**
 tucks them back.
 
@@ -69,8 +76,8 @@ form to fill) flies out of the logo and joins its
 goal. On Plan the actions it is about stay in view and the time between
 them folds into one line each; press **Show** to open a fold. On other pages it
 stands on top, above the title, and pushes the page down; you can keep using the page.
-Once you press or scroll the page, the box shrinks to a small bar so it isn't
-in your way (on a phone it does so by itself once the answer is in); **Ask**, the logo or `/` opens it again. Press **Put it
+Once you press or scroll the page, the box closes to its small size so it isn't
+in your way (on a phone it does so by itself once the answer is in); press it or `/` to open it again. Press **Put it
 back**, or Esc, to get the page back as you left it. A second
 Esc closes the box.
 

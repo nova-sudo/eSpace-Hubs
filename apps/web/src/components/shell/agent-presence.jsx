@@ -2,22 +2,22 @@
 
 /**
  * The agent, present on every page of a hub that has one: its logo, and the
- * dock that opens out of it. Mounted once per hub, in app/[hub]/layout.jsx and
- * not in <AppShell>, because each page brings its own AppShell: up here the
- * logo survives a change of page and can travel, a spoken answer is heard to
- * its end, and a half-typed message is still there on the next page.
+ * bar at the bottom with its box between the page icons. Mounted once per hub,
+ * in app/[hub]/layout.jsx and not in <AppShell>, because each page brings its
+ * own AppShell: up here the bar stands still while pages change, the logo can
+ * travel between the map and the box, a spoken answer is heard to its end, and
+ * a half-typed message is still there on the next page.
  *
- * The logo toggles the dock. What the agent shows goes on the page
+ * On Home the logo stands in the middle of the map; elsewhere, and while the
+ * person asks, it is in the box. What the agent shows goes on the page
  * (lib/arrangement.js): Home and Plan rearrange themselves, other pages get it
- * on top of their content. While something is showing the dock stays
- * open with the way back, and the logo stands in it. Once the person uses the
- * page it tucks into a small bar (useMakeWay), so it isn't in their way. The
- * questions and replies are notes on the page (features/agent AgentNotes): Home
- * draws them itself, the others in the place PageContainer gives, where they
- * are put away on every new page. The dock stays beside them with only its
- * input. Where the page itself is
- * the conversation (features/agent AgentHome) there is no dock, and the logo
- * leads to its input.
+ * on top of their content. While something is showing the box stays open with
+ * the way back above it. Once the person uses the page it closes to its small
+ * size (useMakeWay), so it isn't in their way. The questions and replies are
+ * notes on the page (features/agent AgentNotes): Home draws them itself, the
+ * others in the place PageContainer gives, where they are put away on every
+ * new page. Where the page itself is the conversation (features/agent
+ * AgentHome) the box is its input, and nothing is said twice.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -43,8 +43,10 @@ import { isAgentData, onAgentChange } from "@/lib/agent-changes";
 import { shortDate } from "@/lib/date";
 import { PageNotes } from "./agent-page-notes";
 import { PieceList, TopPieces } from "./agent-pieces";
-import { barLabel, dockHas, dockMoment, escapeStep, foldsByItself, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
+import { boxSize, dockHas, dockMoment, escapeStep, foldsByItself, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
+import { AgentBar } from "./agent-bar";
 import { useArrival, useGoing } from "./leave-page";
+import { useLogoPath } from "./logo-path";
 import { subscribeMessageBox } from "./message-box";
 
 const DOCK_ID = "agent-dock";
@@ -83,7 +85,7 @@ function useScrolledAway(watch) {
   return watch && away;
 }
 
-/** Under this the dock would lie over what it talks about. Matches the 960px rules in globals.css. */
+/** Under this the dock would lie over what it talks about. */
 function useWide() {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -111,36 +113,33 @@ function showingLine({ focus, actions, pieces }) {
   return what.length ? `Now on the page: ${what.join(", ")}.` : "";
 }
 
-/**
- * The logo's place in the dock, and how much of the window the dock covers.
- * Read from layout and not from the screen, because the dock scales as it opens.
- */
-function useDockSpace(dock, logo, { open, showing, tucked }) {
-  // Before paint, so the watcher of the open dock is gone when it shrinks.
+/** How much of the window the box and what stands above it cover (`--dock-space`), while it is open. */
+function useDockSpace(dock, { open, tucked }) {
+  // Before paint, so the watcher of the open box is gone when it closes.
   useLayoutEffect(() => {
     const el = dock.current;
-    if (!open || !el) return undefined;
-    const look = () => {
-      // A tucked dock keeps its room: the page must not shift under the press that tucked it.
-      if (!tucked) document.documentElement.style.setProperty("--dock-space", `${el.offsetHeight + 40}px`);
-      const slot = el.querySelector("[data-logo-slot]");
-      if (!slot || !logo.current) return;
-      logo.current.style.setProperty("--logo-x", `${el.offsetLeft + slot.offsetLeft + slot.offsetWidth / 2}px`);
-      logo.current.style.setProperty("--logo-y", `${el.offsetTop + slot.offsetTop + slot.offsetHeight / 2}px`);
-    };
+    // A tucked box keeps its room: the page must not shift under the press that tucked it.
+    if (!open || tucked || !el) return undefined;
+    const [tray, bar] = [el.querySelector(".agent-tray"), el.closest(".agent-bar")];
+    const look = () => document.documentElement.style.setProperty("--dock-space", `${bar.offsetHeight + tray.offsetHeight + 48}px`);
     look();
     const ro = new ResizeObserver(look);
-    ro.observe(el);
-    window.addEventListener("resize", look);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", look);
-    };
-  }, [dock, logo, open, showing, tucked]);
+    ro.observe(tray);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [dock, open, tucked]);
   useEffect(() => {
     if (!open) return undefined;
     return () => document.documentElement.style.removeProperty("--dock-space");
   }, [open]);
+}
+
+/** The size the bar came from, for the timing of its next move (globals.css `data-from`). */
+function useFrom(size) {
+  const [trip, setTrip] = useState({ from: size, to: size });
+  if (trip.to === size) return trip.from;
+  setTrip({ from: trip.to, to: size });
+  return trip.to;
 }
 
 /** The page scrolls by itself to a new answer; this long after one, a scroll says nothing about the person. */
@@ -151,7 +150,7 @@ const SETTLES_MS = 1200;
  * scrolling it, or the keyboard's focus. What happens inside a card's frame
  * isn't seen out here, only that the frame took the focus or the page scrolled.
  */
-function useMakeWay(on, dock, logo, arrangement, onUse) {
+function useMakeWay(on, dock, stage, arrangement, onUse) {
   const changed = useRef(0);
   const scrollers = useRef(new WeakMap());
   useEffect(() => {
@@ -163,7 +162,7 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
       const input = dock.current?.querySelector("[data-agent-input]");
       return Boolean(input) && writing({ focused: document.activeElement === input, draft: input.value, touch: !window.matchMedia("(pointer: fine)").matches });
     };
-    const outside = (el) => !dock.current?.contains(el) && !logo.current?.contains(el) && !el.closest?.("[data-agent-notes]");
+    const outside = (el) => !stage.current?.contains(el) && !el.closest?.("[data-agent-notes]");
     const look = (e) => {
       if (outside(e.target) && !(e.type === "wheel" && busyWriting())) onUse();
     };
@@ -187,7 +186,7 @@ function useMakeWay(on, dock, logo, arrangement, onUse) {
       document.removeEventListener("scroll", onScroll, seen);
       window.removeEventListener("blur", onBlur);
     };
-  }, [on, dock, logo, onUse]);
+  }, [on, dock, stage, onUse]);
 }
 
 function Presence({ home }) {
@@ -204,10 +203,10 @@ function Presence({ home }) {
   const arrangement = useArrangement();
   const canRearrange = useCanRearrange();
   const [wanted, setOpen] = useState(false);
-  // The conversation (and the cards in it) is only built once it is asked for.
-  const [used, setUsed] = useState(false);
   // What came of a suggestion, until the next question.
   const [line, setLine] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const stage = useRef(null);
   const logo = useRef(null);
   const dock = useRef(null);
   const wide = useWide();
@@ -218,18 +217,20 @@ function Presence({ home }) {
   const [away, setAway] = useState(true);
   const notes = drawsNotes && !(answerPlace && away) && openNotes(conversation).length > 0;
   const stays = dockHas({ showing, notes });
-  const open = (wanted || stays) && !onPage;
+  // The page is a conversation that has begun: the box is its input.
+  const talks = onPage && turns.length > 0;
+  const open = onPage ? talks : wanted || stays;
   const where = piecesPlace({ pieces: hasPieces(arrangement), onPage, canRearrange, hasPlace: answerPlace !== null });
   const { suggestion, notice } = arrangement;
   const [tuckedAt, setTuckedAt] = useState(null);
   const now = dockMoment(latest, notes);
-  const tucked = isTucked({ showing: stays, listening, tuckedAt, now });
+  const tucked = isTucked({ showing: stays && !onPage, listening, tuckedAt, now });
   const kept = keepState(suggestion, useKeepBlocked());
 
   useSpokenAnswers();
   useArrival();
-  useDockSpace(dock, logo, { open, showing: stays, tucked });
-  useMakeWay(stays && !tucked, dock, logo, arrangement, useCallback(() => setTuckedAt(now), [now]));
+  useDockSpace(dock, { open, tucked });
+  useMakeWay(stays && !tucked && !onPage, dock, stage, arrangement, useCallback(() => setTuckedAt(now), [now]));
   useEffect(() => setTuckedAt((at) => (stays ? stillTucked(at, now) : null)), [stays, now]);
   // Coming back to notes that are already there, nobody asked for the dock.
   const moment = useRef(null);
@@ -258,7 +259,7 @@ function Presence({ home }) {
     answerPlace.dataset.busy = String(busy);
     return () => delete answerPlace.dataset.busy;
   }, [answerPlace, busy]);
-  /** Fold the dock, unless a message is half typed. */
+  /** Close the box to its small size, unless a message is half typed. */
   const fold = useCallback(() => {
     if (drafting(dock.current)) return;
     if (dock.current?.contains(document.activeElement)) logo.current?.focus({ preventScroll: true });
@@ -275,14 +276,16 @@ function Presence({ home }) {
   useEffect(() => {
     if (asks && !(wide && window.innerHeight >= 760)) fold();
   }, [asks, wide, fold]);
-  // On a phone the open box would lie over the action whose date it suggests; its bar has Undo and Keep.
+  // On a phone what stands above the box would lie over the action whose date it suggests; the box has Undo and Keep.
   const suggests = notes && Boolean(suggestion);
   useEffect(() => {
     if (suggests && window.innerWidth < 640) fold();
   }, [suggests, fold]);
   useEffect(() => {
-    if (open) setUsed(true);
-  }, [open]);
+    if (!saved) return undefined;
+    const timer = setTimeout(() => setSaved(null), 3000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   useEffect(() => setLine(null), [latest?.id]);
 
   // Before the new page is painted, so it never shows the last one's pieces.
@@ -319,30 +322,24 @@ function Presence({ home }) {
     [],
   );
 
-  const onHome = (going.moving ? going.href : pathname) === home;
-  const place = logoPlace({
-    onHome,
-    scrolled: useScrolledAway(onHome),
-    talking: turns.length > 0,
-    reading: open || onPage,
-    showing: stays,
-  });
+  const onHome = (going.href ?? pathname) === home;
+  // On the way out the box is what the next page will have.
+  const leaving = going.href !== null && going.href !== pathname;
+  const scrolled = useScrolledAway(onHome);
+  const inUse = open && !(leaving && !stays);
+  const place = logoPlace({ onHome, scrolled, open: inUse, reading: talks });
+  const size = boxSize({ place, open: inUse, tucked, suggestion: Boolean(suggestion) });
+  const from = useFrom(size);
+  useLogoPath(stage, logo);
+  // On the map its place stays marked while the logo is down in the box.
+  const seat = onHome && wanted && !stays && !onPage && !scrolled;
 
-  const state = logoState({ page, listening, running: latest?.status === "running" });
+  const state = logoState({ page, listening, running: latest?.status === "running", waiting: latest?.status === "waiting" || Boolean(suggestion) });
 
-  // The dock grows out of, and folds back into, wherever the logo is now.
-  const toggle = useCallback((next) => {
-    const el = dock.current;
-    const at = logo.current?.getBoundingClientRect();
-    if (el && at) {
-      el.style.transformOrigin = `${at.left + at.width / 2 - el.offsetLeft}px ${at.top + at.height / 2 - el.offsetTop}px`;
-    }
-    setOpen(next);
-  }, []);
   const close = useCallback(() => {
-    toggle(false);
+    setOpen(false);
     logo.current?.focus({ preventScroll: true });
-  }, [toggle]);
+  }, []);
 
   /** The whole dock again, ready to type in. */
   const untuck = useCallback(() => {
@@ -361,7 +358,7 @@ function Presence({ home }) {
     if (move) focusInput(dock.current, dock.current);
   }, []);
 
-  /** The page as it was. The dock stays, empty, unless it was tucked away. */
+  /** The page as it was. The box stays, empty, unless it was tucked away. */
   const putBack = useCallback(() => {
     undo();
     clearArrangement();
@@ -386,7 +383,7 @@ function Presence({ home }) {
     if (still) setSuggestion(r.status === "failed" ? { status: "failed" } : null);
     if (still && r.status !== "failed" && isShowing(getArrangement())) focusInput(dock.current, dock.current);
     // The dock says it, unless the page has moved on or the dock goes with the suggestion.
-    if (isShowing(getArrangement()) && still) setLine(said);
+    if (isShowing(getArrangement()) && still) (r.status === "kept" ? setSaved : setLine)(said);
     else toast(said);
     if (r.status === "kept") noteFromPage(`The user kept the move of action ${move.actionId} to ${move.to}. It is saved.`);
     if (r.status === "changed") noteFromPage(`The move of action ${move.actionId} to ${move.to} was not saved: ${r.line}`);
@@ -398,7 +395,7 @@ function Presence({ home }) {
   }, [wanted]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || onPage) return undefined;
     const onKey = (e) => {
       // The input keeps Escape while it listens or the agent works; other layers keep their own.
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -416,7 +413,7 @@ function Presence({ home }) {
     const onDown = (e) => {
       // While it stays, the page is what the person works on.
       if (stays) return;
-      if (!dock.current?.contains(e.target) && !logo.current?.contains(e.target)) toggle(false);
+      if (!stage.current?.contains(e.target)) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -424,14 +421,15 @@ function Presence({ home }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, showing, notes, stays, now, close, putBack, toggle]);
+  }, [open, onPage, showing, notes, stays, now, close, putBack]);
 
   const toMessageBox = useCallback(() => {
-    if (onPage) focusInput(document);
+    // Its own input, on the empty page; the box once there is a conversation.
+    if (onPage) focusInput(talks ? dock.current : document.querySelector("main"));
     else if (tucked) untuck();
     else if (open) focusInput(dock.current);
-    else toggle(true);
-  }, [onPage, open, tucked, untuck, toggle]);
+    else setOpen(true);
+  }, [onPage, talks, open, tucked, untuck]);
   useEffect(() => subscribeMessageBox(toMessageBox), [toMessageBox]);
 
   // "/" talks to the agent from anywhere.
@@ -455,47 +453,38 @@ function Presence({ home }) {
       <p aria-live="polite" className="sr-only">
         {where ? showingLine(arrangement) : ""}
       </p>
-      <div
-        ref={dock}
-        id={DOCK_ID}
-        role="dialog"
-        aria-label="Ask the agent"
-        tabIndex={-1}
-        inert={!open || undefined}
-        data-open={open}
-        data-place={place}
-        data-tucked={tucked}
-        data-notes={notes}
-        className="agent-dock rounded-[24px] border border-field-line bg-card p-3 text-fg outline-none focus-within:border-ink sm:p-4"
-      >
-        {used || open ? (
-          <AgentDock
-            open={open}
-            tucked={tucked ? { label: (turn) => barLabel(turn, notes), onOpen: untuck } : null}
-            suggestion={kept && { ...kept, onUndo: undo, onKeep: keep }}
-            onPutBack={showing ? putBack : null}
-            notice={line ?? (notice ? droppedLine(notice.dropped) : (kept?.line ?? null))}
-            notes={notes ? "shown" : drawsNotes ? "drawn" : null}
-            inDock={where === "dock" ? <PieceList arrangement={arrangement} /> : null}
-          />
-        ) : null}
+      <div ref={stage} className="agent-stage" data-size={size} data-from={from} data-raised={raised} data-seat={seat}>
+        <span aria-hidden="true" className="agent-seat" />
+        <AgentBar>
+          <section ref={dock} id={DOCK_ID} aria-label="Ask the agent" tabIndex={-1} data-open={open} data-tucked={tucked} className="agent-dock">
+            <AgentDock
+              size={size}
+              open={open}
+              tucked={tucked}
+              onOpen={toMessageBox}
+              suggestion={kept && { ...kept, onUndo: undo, onKeep: keep }}
+              onPutBack={showing ? putBack : null}
+              notice={line ?? (notice ? droppedLine(notice.dropped) : (kept?.line ?? null))}
+              saved={saved}
+              notes={notes ? "shown" : drawsNotes ? "drawn" : null}
+              onPage={onPage}
+              inDock={where === "dock" ? <PieceList arrangement={arrangement} /> : null}
+            />
+          </section>
+        </AgentBar>
+        <button
+          ref={logo}
+          type="button"
+          data-agent-logo=""
+          aria-label="Ask the agent"
+          aria-expanded={onPage ? undefined : open && !tucked}
+          aria-controls={onPage ? undefined : DOCK_ID}
+          onClick={() => (open && !tucked && !stays && !onPage ? close() : toMessageBox())}
+          className="agent-logo"
+        >
+          <LivingLogo size={96} state={state} glow={page === "loading"} />
+        </button>
       </div>
-      <button
-        ref={logo}
-        type="button"
-        data-agent-logo=""
-        data-place={place}
-        data-raised={raised}
-        data-on-page={onPage}
-        data-open={open}
-        aria-label="Ask the agent"
-        aria-expanded={onPage ? undefined : open && !tucked}
-        aria-controls={onPage ? undefined : DOCK_ID}
-        onClick={() => (onPage ? focusInput(document) : tucked ? untuck() : stays ? focusInput(dock.current) : open ? close() : toggle(true))}
-        className="agent-logo"
-      >
-        <LivingLogo size={96} state={state} glow={page === "loading"} />
-      </button>
     </div>
   );
 }

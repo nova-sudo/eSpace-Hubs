@@ -20,8 +20,6 @@ import { ACTION, useArrangedTimeline } from "./use-arranged-timeline";
 
 const rowId = (id) => `plan-tick-${id}`;
 export const DONE_TOGGLE = "plan-done-toggle";
-/** Rows that fly in; the rest of a long plan is off screen anyway. */
-const FLYING = 20;
 
 /**
  * The saved plan, to work through: a line from the past, through today, to the
@@ -87,8 +85,8 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
     setOpened({ answer, keys });
   };
 
-  const drawRow = (entry, fly, r = entry.row) => (
-    <TimelineRow key={r.key} row={r} fly={fly}>
+  const drawRow = (entry, r = entry.row) => (
+    <TimelineRow key={r.key} row={r}>
       {r.kind === "today" ? <TodayCard summary={summary} total={planCounts(goals).total} today={today} /> : null}
       {r.actions.length > 0 || r.ghost ? (
         <ul className="flex flex-wrap gap-2.5">
@@ -119,7 +117,7 @@ export function PlanTimeline({ goals, arrangement, move = null, ghost = null, la
       {focus.length > 0 || beside.length > 0 ? <PlanAnswer goals={goals} focus={focus} pieces={beside} /> : null}
       <Card padding={0}>
         <ol aria-label="Your plan by date" className="px-3 pb-3.5 pt-2.5 sm:px-[22px]">
-          {entries.map((e, i) => (e.kind === "fold" ? <Fold key={e.key} fold={e} onToggle={() => toggle(e)} /> : drawRow(e, i < FLYING)))}
+          {entries.map((e) => (e.kind === "fold" ? <Fold key={e.key} fold={e} onToggle={() => toggle(e)} /> : drawRow(e)))}
         </ol>
       </Card>
     </div>
@@ -161,13 +159,12 @@ function Ghost({ title }) {
 }
 
 /** Date · rail · actions. On a phone the date sits above the actions. */
-function TimelineRow({ row, fly, children }) {
+function TimelineRow({ row, children }) {
   const past = row.kind === "past";
   const now = row.kind === "today";
   const dot = now ? "bg-[var(--spark-alert)]" : row.late > 0 ? "bg-peach-text" : past || row.done ? "bg-ink" : "bg-field-line";
   return (
     <li
-      data-fly={fly ? "" : undefined}
       aria-current={now ? "date" : undefined}
       className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[118px_18px_minmax(0,1fr)]"
     >

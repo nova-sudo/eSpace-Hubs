@@ -40,7 +40,7 @@ export function MetricCards({ metrics, olderName, selected, onSelect }) {
           </>
         );
         return (
-          <Card key={m.id} data-fly padding={0} className="overflow-visible last:col-span-2 sm:last:col-span-1">
+          <Card key={m.id} padding={0} className="overflow-visible last:col-span-2 sm:last:col-span-1">
             {onSelect ? (
               <button
                 type="button"

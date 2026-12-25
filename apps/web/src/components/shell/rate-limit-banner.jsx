@@ -61,7 +61,7 @@ export function RateLimitBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-[90] mx-auto flex max-w-xl flex-col gap-2"
+      className="pointer-events-none fixed inset-x-4 bottom-[var(--bar-space,16px)] z-[90] mx-auto flex max-w-xl flex-col gap-2"
     >
       {rows.map((entry) => (
         <div

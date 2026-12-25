@@ -20,7 +20,7 @@ import { toast } from "sonner";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import { goalReadiness } from "@/features/goal-widgets";
-import { Badge, Button, Card, IconButton, PageContainer, PageLoading, useFlyIn, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, IconButton, PageContainer, PageLoading, useRiseIn, usePageStatus } from "@/components/ui";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { useIsContextComplete } from "@/features/goal-context";
 import { isInlineFillable } from "@/features/goal-editors";
@@ -93,7 +93,7 @@ export function GoalPage({ goalId }) {
   }
   return (
     <PageContainer
-      className="pb-[130px] lg:h-[calc(100dvh-var(--header-height))] lg:overflow-hidden lg:pb-4 lg:pt-4"
+      className="pb-[var(--page-end)] lg:h-[calc(100dvh-var(--header-height))] lg:overflow-hidden lg:pb-4 lg:pt-4"
       innerClassName="lg:h-full"
     >
       {/* Keyed: another goal starts with its own open periods and scroll. */}
@@ -108,7 +108,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
   const router = useRouter();
   const link = useHubLink();
   const analyst = useAnalystOptional();
-  const flyRef = useFlyIn(true);
+  const riseRef = useRiseIn(true);
 
   const readiness = goalReadiness(spec, useIsContextComplete(spec));
   const ready = readiness === "ready";
@@ -181,8 +181,8 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
   const next = all[index + 1]?.item;
 
   return (
-    <div ref={flyRef} className="rounded-[var(--radius-xl)] bg-card p-4 shadow-[var(--shadow-card)] sm:p-7 lg:flex lg:h-full lg:flex-col lg:pb-0">
-      <nav aria-label="Goals" className="mb-4 flex shrink-0 items-center gap-2 sm:mb-5 sm:flex-wrap" data-fly>
+    <div ref={riseRef} className="rounded-[var(--radius-xl)] bg-card p-4 shadow-[var(--shadow-card)] sm:p-7 lg:flex lg:h-full lg:flex-col lg:pb-0">
+      <nav aria-label="Goals" className="mb-4 flex shrink-0 items-center gap-2 sm:mb-5 sm:flex-wrap">
         <Button as={Link} href={back} variant="soft" size="lg" className="shrink-0 max-sm:h-11 max-sm:w-11 max-sm:px-0 sm:pl-4">
           <ArrowLeft size={16} aria-hidden="true" />
           <span className="max-sm:sr-only">{backLabel}</span>
@@ -218,7 +218,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
           readiness={readiness}
           className={COLUMN}
         />
-        <div className={`${SIDE} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-7`}>
+        <div className={`${SIDE} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-[var(--bar-space)]`}>
           <GoalWork
             item={item}
             ready={ready}
@@ -237,7 +237,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
           openKeys={kept}
           onPickWindow={pickWindow}
           onAsk={canAsk ? openAgent : null}
-          className={`${SIDE} lg:col-start-1 lg:mb-[78px] lg:pb-2`}
+          className={`${SIDE} lg:col-start-1 lg:pb-[var(--bar-space)]`}
         />
       </div>
     </div>

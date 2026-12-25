@@ -32,7 +32,7 @@ export function StarredEvidenceCard() {
   const hasJira = isConnected("jira");
 
   return (
-    <Card data-fly className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
         <span className="text-[15px] font-bold text-fg">Starred proof</span>
         <Badge>{starred.length}</Badge>

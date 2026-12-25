@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useBlocksKeep, useFlyIn, useOffersArrangement, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageLoading, useArrangement, useBlocksKeep, useRiseIn, useOffersArrangement, usePageStatus } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
 import { dropMove, getArrangement, isShowing, revealPage, setMovedFrom } from "@/lib/arrangement";
 import { findAction, withMove } from "./move-action";
@@ -78,7 +78,7 @@ export function CompletionPlanPage() {
     if (move?.actionId === id) dropMove();
     ticks.setDate(id, from, to);
   };
-  const flyRef = useFlyIn(view !== "loading", view === "error" ? "error" : "plan");
+  const riseRef = useRiseIn(view !== "loading", view === "error" ? "error" : "plan");
   if (view === "loading") {
     return (
       <PageContainer>
@@ -91,9 +91,9 @@ export function CompletionPlanPage() {
   return (
     // The agent's logo sits in the bottom-left corner: nothing may end under it.
     <PageContainer className="pb-[130px]">
-      <div ref={flyRef}>
+      <div ref={riseRef}>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div data-fly="" className="min-w-0">
+          <div className="min-w-0">
             <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em]">{TITLE}</h1>
             <p className="mt-1 max-w-[70ch] text-[13.5px] leading-[1.5] text-muted-fg">
               What is left to do, and by when, to reach the tier you want on each goal. Only you can see it.
@@ -214,7 +214,7 @@ function PlanBody({ view }) {
 function Empty({ title, children, action, role }) {
   return (
     <div className="grid min-h-[min(52vh,520px)] place-items-center">
-      <Card data-fly="" padding={28} role={role} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
+      <Card padding={28} role={role} className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
         <h2 className={role === "alert" ? "text-[18px] font-bold tracking-[-0.01em] text-peach-text" : "text-[18px] font-bold tracking-[-0.01em]"}>{title}</h2>
         <p className="max-w-[440px] break-words text-[13.5px] leading-[1.55] text-muted-fg">{children}</p>
         {action ? <div className="mt-2">{action}</div> : null}

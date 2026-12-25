@@ -25,7 +25,7 @@ export function HistoryList({ turns, shownId, disabled, onPick, onStartOver, onC
   }, [onClose]);
 
   return (
-    <section ref={root} aria-label="Earlier questions" className="rounded-[var(--radius-lg)] bg-bg p-2">
+    <section ref={root} aria-label="Earlier questions" className="rounded-[16px] bg-bg p-2">
       <ul className="max-h-[30vh] overflow-y-auto">
         {[...turns].reverse().map((t) => (
           <li key={t.id}>

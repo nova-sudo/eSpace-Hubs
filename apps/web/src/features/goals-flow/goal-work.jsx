@@ -49,7 +49,7 @@ export function GoalWork({ item, ready, fillable, kept, onDone, onClassify }) {
   return (
     <>
       {cyc && ready ? (
-        <div data-fly className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Focus lands here once a period is saved. */}
           <h2 id={HEADING_ID} tabIndex={-1} className="text-[17px] font-extrabold tracking-[-0.02em] text-fg outline-none">
             {toFillLine(cyc, { partly, target: status.target })}
@@ -64,7 +64,7 @@ export function GoalWork({ item, ready, fillable, kept, onDone, onClassify }) {
       ) : null}
 
       {open.slice(0, limit).map(({ window, index }) => (
-        <section key={window.key} id={periodId(window.key)} tabIndex={-1} data-fly className={PANEL} aria-label={`${window.label}, ${stateOf(window)}`}>
+        <section key={window.key} id={periodId(window.key)} tabIndex={-1} className={PANEL} aria-label={`${window.label}, ${stateOf(window)}`}>
           <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <Badge tone={window.state === "owed" ? "peach" : partly?.has(window.key) ? "lemon" : window.state === "filled" ? "mint" : "neutral"}>
               {stateOf(window)}
@@ -84,7 +84,7 @@ export function GoalWork({ item, ready, fillable, kept, onDone, onClassify }) {
         </Button>
       ) : null}
 
-      <section id={CURRENT_ID} tabIndex={-1} data-fly className={PANEL}>
+      <section id={CURRENT_ID} tabIndex={-1} className={PANEL}>
         {current && ready ? (
           <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <Badge tone="ink">This {one}</Badge>
@@ -116,7 +116,7 @@ function PeriodIssue({ goalId, index }) {
 
 function NoTracker({ invalid, onClassify }) {
   return (
-    <Card padding={24} className="flex flex-col items-start gap-3 bg-card-alt" data-fly>
+    <Card padding={24} className="flex flex-col items-start gap-3 bg-card-alt">
       <h2 className="text-[15px] font-bold text-fg">
         {invalid ? "Tracker data is invalid" : "This goal has no tracker yet"}
       </h2>

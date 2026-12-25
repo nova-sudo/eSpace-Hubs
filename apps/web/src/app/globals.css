@@ -57,7 +57,7 @@
 
   /* Sparks — the four bright tiles of the living logo (the agent), also used
      for its glow, the loading aurora and the boxes that fly out of it.
-     Decoration only, never text. Identical in dark. */
+     Decoration, and the fill of the agent's box; never text. Identical in dark. */
   --spark-peach: #fdba74;
   --spark-mint: #86efac;
   --spark-lav: #c4b5fd;
@@ -65,6 +65,8 @@
   --spark-lemon: #fde68a;
   --spark-rose: #f9a8d4;
   --spark-alert: #ea580c;
+  /* Text and buttons ON a spark (the agent's box). */
+  --spark-ink: #18181b;
 
   /* Tints — surface + ink pairs. Identical in dark. The *-ink colour is
      ONLY for text/icons ON its own tint surface. */
@@ -469,6 +471,7 @@ em.accent {
 .living-logo > .tiles > i:nth-child(4) { background: var(--spark-sky); animation-delay: 1.8s; }
 .living-logo[data-state="work"] { animation: logo-spin 2.4s cubic-bezier(0.6, 0, 0.4, 1) infinite; }
 .living-logo[data-state="hear"] > .tiles > i { animation: logo-hear 0.7s ease-in-out infinite alternate; }
+.living-logo[data-state="ask"] > .tiles > i { background: var(--spark-lemon); }
 .living-logo[data-state="error"] > .tiles > i { background: var(--spark-peach); animation: logo-beat 1.8s ease-in-out infinite; }
 .living-logo[data-state="error"] > .tiles > i:nth-child(1),
 .living-logo[data-state="error"] > .tiles > i:nth-child(4) { background: var(--spark-alert); }
@@ -498,48 +501,105 @@ em.accent {
 }
 
 /* shell */
-/* The agent's logo (components/shell/agent-presence.jsx): the middle of the
-   window on Home, the bottom left corner elsewhere. One 96px button that is
-   moved and scaled, so the trip between the two is a plain transition. */
-.agent-logo { position: fixed; z-index: 31; left: 50%; top: calc(50% + 30px); width: 96px; height: 96px; border-radius: 32%; translate: -50% -50%; scale: 1; cursor: pointer; transition: left 700ms cubic-bezier(0.16, 1, 0.3, 1), top 700ms cubic-bezier(0.16, 1, 0.3, 1), scale 700ms cubic-bezier(0.16, 1, 0.3, 1); }
-.agent-logo[data-place="center"][data-raised="true"] { top: calc(50% + 30px - 150px); }
-.agent-logo[data-place="corner"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
-/* In the corner it is 60px, 24px from both edges: a page and the footer end clear of it. */
-:root:has(.agent-logo) { --page-end: 100px; }
-:root:has(.agent-logo) .shell-footer { justify-content: flex-end; gap: 1rem; }
-/* In the dock's left slot; the shell measures where that is. */
-.agent-logo[data-place="dock"] { left: var(--logo-x, 54px); top: var(--logo-y, calc(100% - 54px)); scale: 0.48; }
+/* The agent's bar (components/shell/agent-bar.jsx, agent-presence.jsx). One point, 24px over the
+   middle of the window's bottom edge, that everything hangs off. What moves are these numbers;
+   every size and place in the bar is worked out from them, so nothing can drift apart:
+     --fall   0 the logo is on the map, 1 it is in the box
+     --nest   the round place for the logo (-20px: no box, the icons stand together)
+     --wide   what the box has beside it
+     --pages  1 the page icons are there, 0 the box took their place (narrow windows) */
+@property --fall { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --nest { syntax: "<length>"; inherits: true; initial-value: 56px; }
+@property --wide { syntax: "<length>"; inherits: true; initial-value: 116px; }
+@property --pages { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --home-y { syntax: "<length>"; inherits: true; initial-value: 30px; }
+:root { --out: cubic-bezier(0.32, 0.72, 0, 1); --soft: cubic-bezier(0.4, 0, 0.3, 1); --drop: cubic-bezier(0.5, 0, 0.12, 1); }
+.agent-stage { --fall: 1; --nest: 56px; --wide: 116px; --pages: 1; --home-y: 30px; --full: 540px; --box: calc(var(--nest) + var(--wide)); position: fixed; z-index: 30; left: 50%; bottom: 24px; width: 0; height: 72px; transition: --fall 520ms var(--drop) 130ms, --nest 360ms var(--soft) 250ms, --wide 360ms var(--out) 600ms, --pages 200ms var(--soft) 240ms, --home-y 500ms var(--out); }
+.agent-stage[data-size="rest"][data-from="open"] { transition: --fall 520ms var(--drop), --nest 360ms var(--soft), --wide 440ms var(--out), --pages 200ms var(--soft) 240ms, --home-y 500ms var(--out); }
+.agent-stage[data-size="open"] { --wide: calc(var(--full) - 56px); transition: --fall 480ms var(--drop), --nest 340ms var(--soft) 120ms, --wide 480ms var(--out) 430ms, --pages 140ms var(--soft), --home-y 500ms var(--out); }
+.agent-stage[data-size="open"][data-from="rest"] { transition: --fall 480ms var(--drop), --nest 340ms var(--soft), --wide 520ms var(--out), --pages 140ms var(--soft), --home-y 500ms var(--out); }
+.agent-stage[data-size="shut"] { --fall: 0; --nest: -20px; --wide: 0px; transition: --fall 560ms var(--drop) 170ms, --nest 340ms var(--soft) 250ms, --wide 240ms var(--out), --pages 200ms var(--soft) 200ms, --home-y 500ms var(--out); }
+.agent-stage[data-raised="true"] { --home-y: -120px; }
+.agent-bar { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; width: calc(var(--box) + 16px + 216px * var(--pages)); min-height: 72px; padding-block: 8px; translate: -50% 0; border-radius: 36px; background: var(--card); box-shadow: var(--shadow-float), 0 0 0 1px var(--line); }
+/* A page: 44px round, its middle 34px from the box and 48px from the next one. */
+.agent-page { position: absolute; bottom: 14px; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; translate: calc(var(--side) * (var(--box) / 2 + 34px + 48px * var(--step)) - 50%) 0; border-radius: 50%; color: var(--muted-fg); opacity: var(--pages); outline: none; transition: background 300ms, color 300ms; }
+.agent-page:hover, .agent-page:focus-visible { background: var(--card-alt); color: var(--fg); }
+.agent-page:active > svg { scale: 0.92; }
+.agent-page[aria-current] { background: var(--ink); color: var(--ink-on); }
+.agent-page:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.agent-page > span { position: absolute; left: 50%; bottom: calc(100% + 22px); padding: 8px 13px; border-radius: 99px; background: var(--ink); color: var(--ink-on); font-size: 13.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 8px) scale(0.92); transform-origin: 50% 100%; transition: opacity 120ms, transform 200ms var(--out); }
+.agent-page:focus-visible > span { opacity: 1; transform: translate(-50%, 0); }
+@media (hover: hover) { .agent-page:hover > span { opacity: 1; transform: translate(-50%, 0); } }
+/* What stands above the box while it is used has the place of the names. */
+.agent-bar:has(.agent-tray[data-on="true"]) .agent-page > span { z-index: 1; }
+.agent-dock { outline: none; }
+/* The box. A state is a bright colour in both themes, so what stands on it takes its ink from here. */
+.agent-box { position: relative; overflow: hidden; width: max(var(--box), 0px); min-height: clamp(0px, var(--box), 56px); max-height: max(var(--box), 0px); border-radius: 28px; background: var(--card-alt); color: var(--fg); transition: background 400ms, color 400ms; }
+.agent-box:not([data-tone="rest"]) { --fg: var(--spark-ink); --muted-fg: var(--spark-ink); --placeholder-fg: var(--spark-ink); --ink: var(--spark-ink); --ink-on: white; --card: white; --card-alt: color-mix(in srgb, white 62%, transparent); background: var(--tone); }
+.agent-box:is([data-tone="ask"], [data-tone="work"]) { --tone: var(--spark-sky); }
+.agent-box:is([data-tone="log"], [data-tone="saved"]) { --tone: var(--spark-mint); }
+.agent-box[data-tone="ready"] { --tone: var(--spark-lav); }
+.agent-box[data-tone="yes"] { --tone: var(--spark-lemon); }
+.agent-box[data-tone="fail"] { --tone: var(--spark-peach); }
+.agent-box[data-tone="hear"] { --tone: var(--spark-ink); --fg: white; --placeholder-fg: white; --ink: white; --ink-on: var(--spark-ink); --card-alt: color-mix(in srgb, white 18%, transparent); }
+.agent-rest { position: absolute; bottom: 0; left: 56px; width: 116px; height: 56px; padding-left: 4px; text-align: left; font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--muted-fg); cursor: pointer; opacity: 0; translate: -8px 0; transition: opacity 110ms var(--soft), translate 110ms var(--soft); }
+.agent-stage[data-size="rest"] .agent-rest { opacity: 1; translate: 0 0; transition: opacity 220ms var(--soft) 180ms, translate 220ms var(--soft) 180ms; }
+.agent-stage[data-size="rest"][data-from="shut"] .agent-rest { transition-delay: 760ms; }
+.agent-stage[data-size="shut"] .agent-rest { visibility: hidden; }
+/* As wide as the open box from the start, so its words don't move while it opens. */
+.agent-say { position: absolute; bottom: 6px; left: 62px; display: flex; align-items: flex-end; gap: 6px; width: calc(var(--full) - 68px); min-height: 44px; opacity: 0; visibility: hidden; translate: -8px 0; transition: opacity 160ms, translate 200ms, visibility 0s 160ms; }
+.agent-stage[data-size="open"] .agent-say { position: relative; margin-top: 12px; opacity: 1; visibility: visible; translate: 0 0; transition: opacity 300ms 160ms, translate 460ms var(--out) 120ms, visibility 0s; }
+.agent-stage[data-size="open"][data-from="shut"] .agent-say { transition-delay: 520ms, 480ms, 0s; }
+.agent-bars { display: flex; align-items: center; gap: 3px; height: 44px; }
+.agent-bars > i { width: 4px; height: 22px; border-radius: 4px; background: var(--spark-peach); animation: logo-hear 0.5s ease-in-out infinite alternate; }
+.agent-bars > i:nth-child(2) { background: var(--spark-mint); animation-delay: 0.18s; }
+.agent-bars > i:nth-child(3) { background: var(--spark-lav); animation-delay: 0.32s; }
+.agent-bars > i:nth-child(4) { background: var(--spark-sky); animation-delay: 0.1s; }
+.agent-bars > i:nth-child(5) { background: var(--spark-lemon); animation-delay: 0.26s; }
+/* Above the box: rounds of their own on the page, not a panel. */
+.agent-tray { position: absolute; bottom: calc(100% + 12px); left: 50%; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(720px, 100vw - 24px); translate: -50% 10px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 140ms, translate 200ms, visibility 0s 140ms; }
+.agent-tray[data-on="true"] { translate: -50% 0; opacity: 1; visibility: visible; transition: opacity 260ms 160ms, translate 420ms var(--out) 120ms, visibility 0s; }
+.agent-stage[data-from="shut"] .agent-tray[data-on="true"] { transition-delay: 560ms, 520ms, 0s; }
+.agent-tray[data-on="true"] > * > *, .agent-tray[data-on="true"] > p { pointer-events: auto; }
+/* The logo: one 96px button that is moved and scaled. A square on the map, round in the box. */
+.agent-logo { position: absolute; left: 0; bottom: -12px; width: 96px; height: 96px; border-radius: calc(32% + 18% * var(--fall)); translate: calc(28px - 50% - max(var(--box), 56px) / 2) calc((var(--fall) - 1) * (50dvh - 60px - var(--home-y))); scale: calc(1 - 0.54167 * var(--fall)); cursor: pointer; outline: none; }
+.agent-logo .living-logo { border-radius: calc(32% + 18% * var(--fall)); }
+.agent-logo:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
 .agent-logo > span { transition: scale 300ms cubic-bezier(0.16, 1, 0.3, 1); }
-.agent-logo:hover > span { scale: 1.07; }
+.agent-logo:hover > span { scale: calc(1.07 - 0.03 * var(--fall)); }
 .agent-logo:active > span { scale: 0.96; }
-/* Beside "Start over", under the input of a conversation page too narrow to leave the corner free. */
-@media (max-width: 959px) {
-  .agent-logo[data-place="corner"][data-on-page="true"] { left: 40px; top: calc(100% - 30px); scale: 0.46; }
+/* Its place on the map, while it is down in the box. */
+.agent-seat { position: absolute; left: -48px; bottom: calc(50dvh - 24px - var(--home-y) - 48px); width: 96px; height: 96px; border-radius: 32%; background: var(--track); opacity: 0; pointer-events: none; transition: opacity 160ms var(--soft); }
+.agent-stage[data-seat="true"] .agent-seat { opacity: 0.5; transition: opacity 260ms var(--soft) 60ms; }
+.agent-stage[data-size="shut"] .agent-seat { transition: opacity 240ms var(--soft) 420ms; }
+/* No room for the box beside the icons: open, it takes their place. */
+@media (max-width: 819px) {
+  .agent-stage { --full: min(540px, 100vw - 40px); }
+  .agent-stage[data-size="open"] { --pages: 0; }
+  .agent-stage[data-size="open"] .agent-page { visibility: hidden; transition: visibility 0s 140ms; }
 }
-/* The dock that opens out of it. `transform-origin` is set to the logo's place as it opens and closes. */
-.agent-dock { position: fixed; z-index: 30; inset-inline: 12px; bottom: 24px; margin-inline: auto; max-width: 720px; box-shadow: var(--shadow-float); transform: scale(0.06); opacity: 0; visibility: hidden; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out, border-color 200ms, visibility 0s 420ms; }
-.agent-dock[data-open="true"] { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
-/* The person is using the page: only the logo and what can be done with the answer. */
-.agent-dock[data-tucked="true"] { width: fit-content; max-width: calc(100% - 24px); }
-@media (min-width: 640px) { .agent-dock[data-tucked="true"] { padding: 8px; } }
-/* Beside notes it stays clear of both sides from 1200px. */
-.agent-dock[data-notes="true"] { max-width: 640px; }
-.agent-dock[data-notes="true"][data-tucked="true"] { max-width: calc(100% - 24px); }
+/* A phone has only the logo in it at rest; its colour is a ring around it. */
+@media (max-width: 519px) {
+  .agent-stage[data-size="rest"] { --wide: 0px; }
+  .agent-rest { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-stage, .agent-stage * { transition: none !important; }
+  .agent-bars > i { animation: none; }
+}
+@media print { .agent-stage { display: none; } }
+/* What sticks to the bottom of the window stands above the bar, and pages end clear of it. */
+:root:has(.agent-stage) { --bar-space: 108px; --page-end: 132px; }
+:root:has(.agent-stage):has(.shell-footer) { --page-end: 4rem; }
+:root:has(.agent-stage) .shell-footer { padding-bottom: 120px; }
 /* A sticky note: its own tint in both themes, so everything in it takes that tint's ink. */
 .agent-note { --fg: var(--note-ink); --muted-fg: var(--note-ink); --ink: var(--note-ink); --ink-on: white; --peach-text: var(--peach-ink); --card: color-mix(in srgb, white 72%, var(--note)); --card-alt: var(--card); --line: color-mix(in srgb, var(--note-ink) 16%, transparent); background: var(--note); color: var(--note-ink); color-scheme: light; }
 /* Reached with the keyboard: a thin line in the note's own colour and a soft glow that hugs it. */
 .agent-note { --note-line: color-mix(in srgb, var(--note-ink) 60%, var(--note)); }
 .agent-note:has([data-note-pick]:focus-visible) { box-shadow: 0 0 0 1.5px var(--note-line), 0 0 0 5px color-mix(in srgb, var(--note-line) 35%, transparent); }
 /* The one exchange in it: as tall as what was said, up to the room there is. */
-.agent-exchange { max-height: clamp(150px, calc(100dvh - 380px), 600px); }
-/* While the agent's notes or pieces are on a page: its end stays clear of the dock, and a page that
+.agent-exchange { max-height: clamp(150px, calc(100dvh - 320px), 600px); }
+/* While the agent's notes or pieces are on a page: its end stays clear of the box, and a page that
    fills the window and scrolls inside (a goal's) scrolls as a whole, so nothing is cut off. */
 [data-page-container]:has(> [data-agent-place][data-busy="true"]) { height: auto; overflow: visible; }
-[data-page-container]:has(> [data-agent-place][data-busy="true"])::after { content: ""; display: block; height: var(--dock-space, 0px); }
-/* No room for the dock beside the corner logo: stand above it. */
-@media (max-width: 959px) { .agent-dock[data-place="corner"] { bottom: 96px; } }
-/* No room for the dock under the centred logo: the logo steps into the corner while it is open. */
-@media (max-height: 699px) {
-  .agent-logo[data-place="center"][data-open="true"] { left: 54px; top: calc(100% - 54px); scale: 0.625; }
-  .agent-dock[data-place="center"] { bottom: 96px; }
-}
+[data-page-container]:has(> [data-agent-place][data-busy="true"])::after { content: ""; display: block; height: max(0px, var(--dock-space, 0px) - var(--bar-space, 0px)); }

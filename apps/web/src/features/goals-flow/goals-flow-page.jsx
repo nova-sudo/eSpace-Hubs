@@ -46,7 +46,7 @@ import {
   PageHeader,
   PageLoading,
   SegmentedControl,
-  useFlyIn,
+  useRiseIn,
   usePageStatus,
 } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
@@ -106,7 +106,7 @@ export function GoalsFlowPage({ mapView = null }) {
 
   const objectiveCount = rows.length;
   usePageStatus(ready ? "rest" : loadError ? "error" : "loading");
-  const flyRef = useFlyIn(ready);
+  const riseRef = useRiseIn(ready);
 
   // "Owed only" HIDES (not dims) and drops objectives that empty out — a dim
   // filter isn't a filter once a tree has 30+ goals. An unclassified goal has
@@ -388,7 +388,7 @@ export function GoalsFlowPage({ mapView = null }) {
           }
         />
 
-      <div ref={flyRef} onKeyDown={handleTreeKeyDown}>
+      <div ref={riseRef} onKeyDown={handleTreeKeyDown}>
         {loadError && !ready ? (
           <Card padding={24} className="flex flex-col items-start gap-3">
             <span className="text-[13px] text-fg">
@@ -415,7 +415,7 @@ export function GoalsFlowPage({ mapView = null }) {
         ) : (
           <div className="flex flex-col gap-4">
             {mapView ? <GoalsViewSwitch view={view} className="self-start" /> : null}
-            <div data-fly>
+            <div>
               <GoalsSummary weighted={weighted} logged={logged} unmeasured={unmeasured} counts={counts} />
             </div>
 

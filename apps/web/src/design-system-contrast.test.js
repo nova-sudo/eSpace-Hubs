@@ -117,6 +117,12 @@ for (const theme of ["light", "dark"]) {
     }
   });
 
+  test(`${theme}: the agent's box is readable in each of its colours`, () => {
+    for (const spark of ["mint", "sky", "lav", "peach", "lemon"]) {
+      check(theme, "spark-ink", `spark-${spark}`, BODY_TEXT, "text on the box");
+    }
+  });
+
   test(`${theme}: a card is distinguishable from the canvas behind it`, () => {
     // Not a WCAG threshold — cards are separated by shadow in light and by
     // fill in dark — but it pins the relationship so a token edit can't

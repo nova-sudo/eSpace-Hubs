@@ -24,7 +24,7 @@ export function DocumentPreview({ payload: raw, filename = "performance-review",
   const sections = [showSummary, objectives.length, untracked.length, starred.length].filter(Boolean).length;
 
   return (
-    <Card data-fly padding={0}>
+    <Card padding={0}>
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <Label className="min-w-0 truncate">Document preview · {filename}</Label>
         <Label className="shrink-0">
