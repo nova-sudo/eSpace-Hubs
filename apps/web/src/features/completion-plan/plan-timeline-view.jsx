@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Badge, Card, Checkbox, LivingLogo } from "@/components/ui";
 import { TIER_LABELS, tierTone } from "@/features/goal-tiers";
+import { hasPieces } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { focusAfterTick } from "./plan-checklist";
 import { movedLine } from "./move-action";
+import { PlanAnswer } from "./plan-answer";
 import { dayOf } from "./plan-editor";
+import { answerTarget, foldRows, namedActions } from "./plan-fold";
 import { buildTimeline, dayLabel, nextLine, progressBlocks, timelineSummary } from "./plan-timeline";
 import { planCounts } from "./plan-view";
+import { ACTION, useArrangedTimeline } from "./use-arranged-timeline";
 
 const rowId = (id) => `plan-tick-${id}`;
 export const DONE_TOGGLE = "plan-done-toggle";
@@ -17,15 +22,31 @@ const FLYING = 20;
 
 /**
  * The saved plan, to work through: a line from the past, through today, to the
- * end of the cycle. `move` is a date the agent suggests; `goals` already has it.
+ * end of the cycle. `move` is a date the agent suggests; `goals` already has it,
+ * `ghost` is the action on its old day, and `late` says the new day is after the
+ * goal's own due date. While the agent's answer is about some of the actions
+ * (`arrangement`), the time between them is folded away.
  */
-export function PlanTimeline({ goals, move = null, hideDone, onTick }) {
+export function PlanTimeline({ goals, arrangement, move = null, ghost = null, late = false, hideDone, onTick }) {
   const [said, setSaid] = useState("");
   const focusNext = useRef(null);
   const today = dayOf();
-  const rows = buildTimeline(goals, today, { hideDone });
+  const rows = buildTimeline(goals, today, { hideDone, ghost });
+  const { focus, actions, pieces } = arrangement;
+  const beside = useMemo(() => pieces.filter((p) => p.kind !== "plan_action"), [pieces]);
+  const answer = hasPieces(arrangement) ? JSON.stringify([focus, actions, pieces.map((p) => p.key)]) : "";
+  // One of them that is ticked now stays in view, and doesn't fold away under the pointer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- what the answer was about when it came
+  const atFirst = useMemo(() => namedActions(goals, arrangement), [answer]);
+  const named = answer ? new Set([...atFirst, ...namedActions(goals, arrangement)]) : new Set();
+  // Folds the person opened, for this answer: the next one folds afresh.
+  const [opened, setOpened] = useState({ answer, keys: new Set() });
+  const entries = foldRows(rows, named, opened.answer === answer ? opened.keys : new Set(), today);
+  const folded = entries.some((e) => e.kind === "fold");
+  const root = useRef(null);
+  useArrangedTimeline(root, { target: answerTarget({ move, focus, pieces, named, rows }), answer, move });
   const summary = timelineSummary(goals, today);
-  const visible = rows.flatMap((r) => r.actions.map((a) => a.id));
+  const visible = entries.flatMap((e) => (e.kind === "row" ? e.row.actions.map((a) => a.id) : []));
 
   useEffect(() => {
     if (!focusNext.current) return;
@@ -43,28 +64,80 @@ export function PlanTimeline({ goals, move = null, hideDone, onTick }) {
     onTick(a.id, !a.done);
   };
 
+  const toggle = ({ open, rowKeys }) => {
+    const keys = new Set(opened.answer === answer ? opened.keys : []);
+    rowKeys.forEach((k) => (open ? keys.delete(k) : keys.add(k)));
+    setOpened({ answer, keys });
+  };
+
+  const drawRow = ({ row: r, kept }, fly) => (
+    <TimelineRow key={r.key} row={r} fly={fly}>
+      {r.kind === "today" ? <TodayCard summary={summary} total={planCounts(goals).total} today={today} /> : null}
+      {r.actions.length > 0 || r.ghost ? (
+        <ul className="flex flex-wrap gap-2.5">
+          {r.ghost ? <Ghost title={r.ghost.title} /> : null}
+          {r.actions.map((a) => (
+            <ActionCard
+              key={a.id}
+              action={a}
+              today={today}
+              next={summary.next?.id === a.id}
+              dim={folded && kept && !named.has(a.id)}
+              move={move?.actionId === a.id ? { ...move, late } : null}
+              onTick={() => tick(a)}
+            />
+          ))}
+        </ul>
+      ) : r.kind === "end" ? (
+        <p className="text-[13px] text-muted-fg">{hideDone ? "Nothing left to do on the last day." : "Nothing is due on the last day."}</p>
+      ) : null}
+    </TimelineRow>
+  );
+
   return (
-    <>
+    <div ref={root} className="flex scroll-mt-[calc(var(--header-height)+16px)] flex-col gap-4">
       <p role="status" className="sr-only">{said}</p>
+      {focus.length > 0 || beside.length > 0 ? <PlanAnswer goals={goals} focus={focus} pieces={beside} /> : null}
       <Card padding={0}>
         <ol aria-label="Your plan by date" className="px-3 pb-3.5 pt-2.5 sm:px-[22px]">
-          {rows.map((r, i) => (
-            <TimelineRow key={r.key} row={r} fly={i < FLYING}>
-              {r.kind === "today" ? <TodayCard summary={summary} total={planCounts(goals).total} today={today} /> : null}
-              {r.actions.length > 0 ? (
-                <ul className="flex flex-wrap gap-2.5">
-                  {r.actions.map((a) => (
-                    <ActionCard key={a.id} action={a} today={today} next={summary.next?.id === a.id} move={move?.actionId === a.id ? move : null} onTick={() => tick(a)} />
-                  ))}
-                </ul>
-              ) : r.kind === "end" ? (
-                <p className="text-[13px] text-muted-fg">{hideDone ? "Nothing left to do on the last day." : "Nothing is due on the last day."}</p>
-              ) : null}
-            </TimelineRow>
-          ))}
+          {entries.map((e, i) => (e.kind === "fold" ? <Fold key={e.key} fold={e} onToggle={() => toggle(e)} /> : drawRow(e, i < FLYING)))}
         </ol>
       </Card>
-    </>
+    </div>
+  );
+}
+
+/** A stretch of the plan the answer isn't about, in one line that opens it. */
+function Fold({ fold, onToggle }) {
+  return (
+    <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[118px_18px_minmax(0,1fr)]">
+      <span aria-hidden="true" className="relative col-start-1 sm:col-start-2">
+        <span className="absolute inset-y-0 left-[7px] w-[3px] bg-track" />
+      </span>
+      <div className="col-start-2 min-w-0 py-1 sm:col-start-3">
+        <button
+          type="button"
+          aria-expanded={fold.open}
+          onClick={onToggle}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[14px] bg-card-alt px-3.5 py-2 text-left text-[13px] transition-opacity hover:opacity-80"
+        >
+          <span className={cn("min-w-0 tabular-nums", fold.late > 0 ? "font-semibold text-peach-text" : "text-muted-fg")}>{fold.line}</span>
+          <span className="flex shrink-0 items-center gap-1 font-bold text-fg">
+            {fold.open ? "Hide" : "Show"}
+            <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", fold.open && "rotate-180")} />
+          </span>
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Where a suggested move takes an action away from. The moved card says so in words. */
+function Ghost({ title }) {
+  return (
+    <li aria-hidden="true" className="flex min-w-0 max-w-full flex-[1_1_250px] items-center rounded-[16px] px-3.5 py-3 text-[14px] text-muted-fg shadow-[0_0_0_1px_var(--line)] sm:max-w-[380px]">
+      <span className="min-w-0 break-words">{title}</span>
+    </li>
   );
 }
 
@@ -116,31 +189,27 @@ function TodayCard({ summary, total, today }) {
   );
 }
 
-/** One action. The box is small, so the whole card ticks it. */
-function ActionCard({ action: a, today, next, move, onTick }) {
+/** One action. The box is small, so the whole card ticks it. `dim`: only near what the answer is about. */
+function ActionCard({ action: a, today, next, dim, move, onTick }) {
   const late = a.group === "late";
-  const card = useRef(null);
-  const to = move?.to;
-  useEffect(() => {
-    if (to) card.current?.scrollIntoView({ block: "center" });
-  }, [to]);
   return (
     <li
-      ref={card}
+      {...{ [ACTION]: a.id }}
       onClick={(e) => {
         if (!e.target.closest("[role=checkbox]")) onTick(); // the box ticks itself
       }}
-      className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
-      style={{ boxShadow: move ? "0 0 0 3px var(--spark-sky)" : next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
+      className="flex min-w-0 max-w-full flex-[1_1_250px] cursor-pointer items-center scroll-mb-[var(--dock-space,0px)] gap-3 rounded-[16px] bg-card px-3.5 py-3 transition-shadow duration-300 sm:max-w-[380px]"
+      style={{ boxShadow: dim ? "none" : move ? "0 0 0 3px var(--spark-sky)" : next ? "0 0 0 2px var(--spark-peach)" : "0 0 0 1px var(--line)" }}
     >
       <Checkbox id={rowId(a.id)} checked={a.done} onChange={onTick} label={`${a.title}, ${a.goal}`} />
       <div className="min-w-0 flex-1">
-        <div className={cn("break-words text-[14px] font-bold leading-[1.35] transition-colors", a.done && "text-muted-fg line-through")}>{a.title}</div>
+        <div className={cn("break-words text-[14px] font-bold leading-[1.35] transition-colors", dim && "font-medium text-muted-fg", a.done && "text-muted-fg line-through")}>{a.title}</div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-fg">
-          <Badge tone={tierTone(a.tier)} className="max-w-full whitespace-normal rounded-[12px]">
+          <Badge tone={dim ? "neutral" : tierTone(a.tier)} className="max-w-full whitespace-normal rounded-[12px]">
             <span className="min-w-0 break-words">{a.goal}</span>
           </Badge>
           {move && move.from !== undefined ? <Badge tone="sky">{movedLine(move.from, today)}</Badge> : null}
+          {move?.late ? <Badge tone="lemon">After the goal&apos;s due date</Badge> : null}
           {next ? <Badge tone="lemon">Do next</Badge> : null}
           {late ? <Badge tone="peach">Late</Badge> : null}
           <span className={cn("tabular-nums", late && "font-semibold text-peach-text")}>

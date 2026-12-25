@@ -6,13 +6,12 @@
  * lib/arrangement.js for the renderer set here. They load when first needed.
  */
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
-import { PieceCard, PieceNote, Loader } from "@/components/ui";
+import { Flown, Loader, PieceCard, PieceNote } from "@/components/ui";
 import { CardPiece } from "@/features/agent";
 import { piecesElsewhere, setPieceRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
-import { flyParts } from "@/lib/fly-out";
 
 const loading = (source) =>
   function PieceLoading() {
@@ -43,21 +42,6 @@ export function AgentPiece({ piece, onGoal }) {
 }
 
 setPieceRenderer(AgentPiece);
-
-/** Comes out of the logo, like every part of a page. */
-function Flown({ children, className }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    flyParts(ref.current, 1);
-  }, []);
-  return (
-    <div ref={ref} className={className}>
-      <div data-fly="" className="rounded-[var(--radius-xl)]">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /** Goals in focus, then the pieces, for a page that can't give them a place of its own. */
 export function PieceList({ arrangement }) {
