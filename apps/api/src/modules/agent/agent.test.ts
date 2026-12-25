@@ -290,6 +290,15 @@ test("an arrangement names only what is there", () => {
   assert.match(problem({})!, /focus|pieces/);
 });
 
+test("named actions must be open ones in the active plan", () => {
+  assert.equal(problem({ actions: ["a1"] }), null);
+  assert.match(problem({ actions: ["a1", "nope"] })!, /no action.*nope/i);
+  assert.match(problem({ actions: ["a2"] })!, /done/i);
+  assert.match(problem({ actions: ["a1"] }, { ...FACTS, plan: null })!, /plan/i);
+  assert.match(problem({ actions: ["a1"] }, { ...FACTS, plan: { ...FACTS.plan!, status: "draft" } })!, /draft/i);
+  assert.equal(arrangeSchema.safeParse({ actions: Array(9).fill("a1") }).success, false);
+});
+
 test("a move needs an active plan, an open action and a day from today on", () => {
   const move = (action_id: string, move_to: string) => ({ pieces: [{ kind: "plan_action", action_id, move_to }] });
   assert.equal(problem(move("a1", "2026-11-24")), null);
@@ -342,7 +351,7 @@ test("a refused arrangement moves nothing and goes back to the model", async () 
 test("an accepted arrangement is streamed with its ids and never writes", async () => {
   const h = harness([[arranges({ focus: ["g1"] })]]);
   const shown = of(await h.run({ messages: [user("show g1")] }), "ACTIVITY_SNAPSHOT");
-  assert.deepEqual(shown.map((e) => [e.activityType, e.content]), [["arrange", { focus: ["g1"], pieces: [], keep_cards: false }]]);
+  assert.deepEqual(shown.map((e) => [e.activityType, e.content]), [["arrange", { focus: ["g1"], actions: [], pieces: [], keep_cards: false }]]);
   assert.deepEqual(h.calls, []);
 });
 
@@ -354,6 +363,7 @@ test("only the dev hub can be arranged", () => {
 test("the instructions put the page first and never call a suggestion saved", () => {
   const p = systemPrompt(false);
   assert.match(p, /arrange_page/);
+  assert.match(p, /On Plan, name the actions/);
   assert.match(p, /not saved until they press Keep/);
   assert.doesNotMatch(p, /beside the conversation/);
 });
