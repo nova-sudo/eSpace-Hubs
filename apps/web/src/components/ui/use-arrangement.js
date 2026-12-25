@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   EMPTY,
   carrySuggestion,
+  getAnswerPlace,
   getArrangement,
   getCanRearrange,
   getDrawsNotes,
@@ -35,6 +36,9 @@ export function useOffersArrangement(on = true) {
 
 /** Does the page on screen draw the questions and replies as notes? */
 export const useDrawsNotes = () => useSyncExternalStore(subscribeDrawsNotes, getDrawsNotes, () => false);
+
+/** Where the shell draws the notes and pieces on a page that doesn't itself: an element, or null. */
+export const useAnswerPlace = () => useSyncExternalStore(subscribeDrawsNotes, getAnswerPlace, () => null);
 
 /** While mounted and `on`, this page draws them, and the dock leaves them out. */
 export function useOffersNotes(on = true) {

@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * The conversation on Home as sticky notes: down the left side first, then
+ * The conversation as sticky notes on the page: down the left side first, then
  * down the right (notes-layout.js), or a strip on top where there is no room
  * beside the page. Home gives them its stage and lays itself out in the room
  * they leave (`onRoom`); the shell hands this component over, because
- * goals-flow doesn't know the agent.
+ * goals-flow doesn't know the agent. On the other pages the shell draws them
+ * itself (agent-page-notes.jsx), and there they can be put away (`onPutAway`),
+ * which leaves only <NotesTab>.
  *
  * The notes keep their order and their place in the tree in every form.
  */
@@ -18,6 +20,7 @@ import { flyParts } from "@/lib/fly-out";
 import { closeTurnNote, pickTurn, useConversation } from "./agent-store";
 import { bringsPage, canPick, openNotes, pressNote, shownExchange, spokenText } from "./conversation";
 import { Note, tintOf } from "./note";
+import { noteTint } from "./note-tint";
 import { NOTE_W, notesLayout } from "./notes-layout";
 import { showExchange, shownExchangeId, useShownExchangeId } from "./presence-flags";
 import { useAgent } from "./use-agent";
@@ -44,7 +47,10 @@ function useAnnounced(latest) {
   return line;
 }
 
-export function AgentNotes({ stage, min, onRoom }) {
+/** Under the notes when they can be put away. */
+const PUT_AWAY = 40;
+
+export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
   const conversation = useConversation();
   const { turns, latest, say, answer, again } = useAgent();
   const notes = useMemo(() => openNotes(conversation), [conversation]);
@@ -56,9 +62,10 @@ export function AgentNotes({ stage, min, onRoom }) {
   const root = useRef(null);
   const spoken = useAnnounced(latest);
 
+  const height = stage.height - (onPutAway ? PUT_AWAY : 0);
   const layout = useMemo(
-    () => notesLayout({ ids: notes.map((t) => t.id), heights, picked: shown?.id ?? null, width: stage.width, height: stage.height, min }),
-    [notes, heights, shown?.id, stage.width, stage.height, min],
+    () => notesLayout({ ids: notes.map((t) => t.id), heights, picked: shown?.id ?? null, width: stage.width, height, min }),
+    [notes, heights, shown?.id, stage.width, height, min],
   );
   const strip = layout.mode === "strip";
   const listing = strip && listingWanted;
@@ -129,6 +136,14 @@ export function AgentNotes({ stage, min, onRoom }) {
     });
   };
 
+  // One that is still coming, or waits for the person, stays in sight.
+  const putAway =
+    onPutAway && !locked ? (
+      <Button variant="ghost" size="sm" className="max-sm:h-[44px]" onClick={onPutAway}>
+        Put away
+      </Button>
+    ) : null;
+
   return (
     <>
       <p aria-live="polite" className="sr-only">
@@ -138,7 +153,7 @@ export function AgentNotes({ stage, min, onRoom }) {
         <div
           ref={root}
           data-agent-notes=""
-          className={strip ? "fixed inset-x-0 top-[var(--header-height)] z-[4] isolate bg-bg px-4 pb-3 pt-1 sm:px-6" : "pointer-events-none absolute inset-0 z-[4] isolate"}
+          className={strip ? "pointer-events-auto fixed inset-x-0 top-[calc(var(--header-height)+var(--notes-down,0px))] z-[4] isolate bg-bg px-4 pb-3 pt-1 sm:px-6" : "pointer-events-none absolute inset-0 z-[4] isolate"}
         >
           <ol aria-label="Your questions" className={cn(strip && "flex flex-col gap-2.5", listing && "-m-1.5 max-h-[60dvh] p-1.5 overflow-y-auto overscroll-contain")}>
             {notes.map((t, i) => {
@@ -151,7 +166,7 @@ export function AgentNotes({ stage, min, onRoom }) {
                     picked={picked}
                     latest={t === latest}
                     locked={locked}
-                    maxHeight={t.status === "waiting" ? (strip ? "60dvh" : stage.height - 48) : strip ? "30dvh" : "40vh"}
+                    maxHeight={t.status === "waiting" ? (strip ? "60dvh" : height - 48) : strip ? "30dvh" : "40vh"}
                     onPick={() => pick(t)}
                     onClose={() => close(t, i)}
                     onSay={choose}
@@ -163,14 +178,48 @@ export function AgentNotes({ stage, min, onRoom }) {
             })}
           </ol>
           {/* One note that is already in full has no list to open. */}
-          {strip && !(shown && notes.length === 1) ? (
-            <Button variant="soft" size="sm" aria-expanded={listing} className={cn("max-sm:h-[44px]", (shown || listing) && "mt-2.5")} onClick={() => setListing((v) => !v)}>
-              {listing ? "Hide notes" : count(notes.length)}
-            </Button>
+          {strip ? (
+            <div className={cn("flex items-center gap-2 empty:hidden", (shown || listing) && "mt-2.5")}>
+              {shown && notes.length === 1 ? null : (
+                <Button variant="soft" size="sm" aria-expanded={listing} className="max-sm:h-[44px]" onClick={() => setListing((v) => !v)}>
+                  {listing ? "Hide notes" : count(notes.length)}
+                </Button>
+              )}
+              {putAway}
+            </div>
+          ) : putAway ? (
+            <div className="pointer-events-auto absolute bottom-3 left-6">{putAway}</div>
           ) : null}
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The notes while they are put away: a tab in the page's own margin, or beside
+ * the logo on a phone, which has none.
+ */
+export function NotesTab({ onOpen }) {
+  const conversation = useConversation();
+  const notes = openNotes(conversation);
+  if (notes.length === 0) return null;
+  const tints = notes.slice(-3).map((t) => noteTint(t.status, tintOf(conversation.turns.indexOf(t))));
+  return (
+    <button
+      type="button"
+      data-notes-tab=""
+      aria-label={`Show your ${count(notes.length)}`}
+      onClick={onOpen}
+      className="fixed bottom-[32px] left-[94px] z-[5] flex h-[44px] items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-bold leading-none text-fg shadow-[var(--shadow-float)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-auto sm:left-0 sm:top-[calc(var(--header-height)+40px)] sm:h-auto sm:w-[28px] sm:flex-col sm:gap-2.5 sm:rounded-l-none sm:rounded-r-[12px] sm:px-0 sm:py-3 sm:text-[12.5px]"
+    >
+      <span aria-hidden="true" className="flex gap-1 sm:flex-col">
+        {tints.map((tint, i) => (
+          <span key={i} className="h-3 w-3 rounded-[4px]" style={{ background: `var(--${tint})`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, var(--${tint}-ink) 30%, transparent)` }} />
+        ))}
+      </span>
+      <span className="sm:rotate-180 sm:[writing-mode:vertical-rl]">{count(notes.length)}</span>
+    </button>
   );
 }
 

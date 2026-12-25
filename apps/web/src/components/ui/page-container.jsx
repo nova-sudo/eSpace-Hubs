@@ -1,3 +1,6 @@
+"use client";
+
+import { setAnswerPlace } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 
 /**
@@ -10,6 +13,11 @@ import { cn } from "@/lib/cn";
  *
  * The shell header and footer use <PageWidth> — the same gutter + width
  * without the vertical rhythm — so page edges line up with the header's.
+ * The page also makes room for the agent. The shell draws its sticky notes and
+ * what it made into the two slots above the content (agent-presence.jsx), and
+ * says with `--notes-left/-right/-top` how much of the sides or the top the
+ * notes take. With nothing from the agent the slots are empty.
+ *
  * Long paragraphs cap themselves at a readable measure (max-w-[70ch]);
  * tables, boards, grids and cards use the full container width.
  */
@@ -21,16 +29,18 @@ export function PageWidth({ as: Tag = "div", className, innerClassName, children
   );
 }
 
-export function PageContainer({ as = "main", className, innerClassName, children, ...rest }) {
+const GUTTERS =
+  "pl-[max(1rem,var(--notes-left,0px))] pr-[max(1rem,var(--notes-right,0px))] sm:pl-[max(2.5rem,var(--notes-left,0px))] sm:pr-[max(2.5rem,var(--notes-right,0px))] transition-[padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
+
+export function PageContainer({ as: Tag = "main", className, innerClassName, children, ...rest }) {
   return (
-    <PageWidth
-      as={as}
-      data-page-container=""
-      className={cn("relative z-[2] pb-16 pt-7", className)}
-      innerClassName={innerClassName}
-      {...rest}
-    >
-      {children}
-    </PageWidth>
+    <Tag data-page-container="" className={cn("relative z-[2] pb-16 pt-7", GUTTERS, className)} {...rest}>
+      <div ref={setAnswerPlace} data-agent-place="" className="mx-auto w-full max-w-page pt-[var(--notes-top,0px)]">
+        {/* First in the page, so first for the keyboard: the notes, then the pieces, then the page. */}
+        <div data-notes-slot="" />
+        <div data-pieces-slot="" />
+      </div>
+      <div className={cn("mx-auto w-full max-w-page", innerClassName)}>{children}</div>
+    </Tag>
   );
 }

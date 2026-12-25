@@ -9,7 +9,7 @@
 export { AgentHome } from "./agent-home";
 export { AgentDock } from "./agent-dock";
 export { CardPiece } from "./card-piece";
-export { AgentNotes } from "./agent-notes";
+export { AgentNotes, NotesTab } from "./agent-notes";
 export { openNotes, shownExchange } from "./conversation";
 export { noteFromPage, useConversation } from "./agent-store";
 export { exchangeAfterLeaving, showExchange, useAgentListening, useConversationOnPage, useShownExchangeId } from "./presence-flags";

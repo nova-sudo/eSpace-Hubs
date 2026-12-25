@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
-import { dockHas, dockMoment, escapeStep, barLabel, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockHas, dockMoment, escapeStep, barLabel, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
 const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
@@ -46,14 +46,25 @@ test("the logo shows one thing at a time", () => {
   assert.equal(logoState({ page: "rest", running: true, listening: true }), "hear");
 });
 
-test("pieces go on a page that can be rearranged, else over it, else in the dock", () => {
-  const at = (over) => piecesPlace({ pieces: true, onPage: false, canRearrange: false, wide: true, ...over });
+test("pieces go on a page that can be rearranged, else on top of it, else in the dock", () => {
+  const at = (over) => piecesPlace({ pieces: true, onPage: false, canRearrange: false, hasPlace: true, ...over });
   assert.equal(at({ canRearrange: true }), "page");
-  assert.equal(at({ canRearrange: true, wide: false }), "page");
-  assert.equal(at({}), "layer");
-  assert.equal(at({ wide: false }), "dock");
-  assert.equal(at({ pieces: false }), null); // a move carried to Plan leaves the page uncovered
+  assert.equal(at({ canRearrange: true, hasPlace: false }), "page");
+  assert.equal(at({}), "top");
+  assert.equal(at({ hasPlace: false }), "dock");
+  assert.equal(at({ pieces: false }), null); // a move carried to Plan leaves the page as it is
   assert.equal(at({ onPage: true }), null);
+});
+
+test("on a small window the dock folds once the answer is in, but not over a half-typed question", () => {
+  const folds = (over) => foldsByItself({ was: "running", status: "done", small: true, drafting: false, ...over });
+  assert.equal(folds({}), true);
+  assert.equal(folds({ status: "error" }), true);
+  assert.equal(folds({ status: "running" }), false);
+  assert.equal(folds({ status: "stopped" }), false, "they stopped it to say something else");
+  assert.equal(folds({ small: false }), false);
+  assert.equal(folds({ drafting: true }), false);
+  assert.equal(folds({ was: undefined }), false, "an old answer after a reload");
 });
 
 test("Esc restores the page first and closes the dock second", () => {
