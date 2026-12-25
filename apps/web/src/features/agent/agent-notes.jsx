@@ -90,6 +90,11 @@ export function AgentNotes({ stage, min, onRoom }) {
     pickTurn(turn);
     setListing(false);
   };
+  /** The button it was pressed with goes, so the focus goes to the note it is in. */
+  const settle = (turn, act) => {
+    root.current?.querySelector(`[data-note-pick="${turn.id}"]`)?.focus({ preventScroll: true });
+    act();
+  };
   const close = (turn, i) => {
     // What it put on the page goes with it.
     if (turn.id === shown?.id) revealPage();
@@ -126,14 +131,15 @@ export function AgentNotes({ stage, min, onRoom }) {
                     onPick={() => pick(t)}
                     onClose={() => close(t, i)}
                     onSay={say}
-                    onAnswer={answer}
-                    onRetry={again}
+                    onAnswer={(approved) => settle(t, () => answer(approved))}
+                    onRetry={() => settle(t, again)}
                   />
                 </Placed>
               );
             })}
           </ol>
-          {strip ? (
+          {/* One note that is already in full has no list to open. */}
+          {strip && !(shown && notes.length === 1) ? (
             <Button variant="soft" size="sm" aria-expanded={listing} className={shown || listing ? "mt-2.5" : undefined} onClick={() => setListing((v) => !v)}>
               {listing ? "Hide notes" : count(notes.length)}
             </Button>

@@ -45,7 +45,7 @@ export function Asks({ turn, latest, small, onSay, onAnswer, onRetry }) {
         <Part key={p.id} part={p} latest={latest} running={turn.status === "running"} small={small} onSay={onSay} />
       ))}
       {turn.status === "waiting" ? <Approval small={small} interrupts={turn.interrupts} onAnswer={onAnswer} /> : null}
-      <TurnStatus turn={turn} latest={latest} onRetry={onRetry} />
+      <TurnStatus turn={turn} latest={latest} small={small} onRetry={onRetry} />
     </>
   );
 }

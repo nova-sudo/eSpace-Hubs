@@ -36,7 +36,7 @@ export function Note({ turn, tint, picked, latest, locked, maxHeight, onPick, on
       <div className="flex shrink-0 items-start gap-1.5">
         <button
           type="button"
-          data-note-pick=""
+          data-note-pick={turn.id}
           aria-pressed={picked}
           aria-disabled={(locked && !picked) || undefined}
           onClick={onPick}

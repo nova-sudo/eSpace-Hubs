@@ -48,7 +48,14 @@ to close the box. On every other page the logo sits at the bottom left
 and works the same way, and the agent knows which page or goal you have
 open, so "fill this in" on a goal's page means that goal.
 
-A plain answer stays in the box. When the agent has something to show, the
+On Home your question flies out of the box and becomes a **sticky note** with
+its reply under it. Notes fill the left side of the page first, then the
+right; when both are full, the older ones pile up on the left, and pointing at
+one lifts it. Press a note to read its whole reply and bring back what it
+showed. **Clear notes** in the box starts over. Where the page has no room at
+its sides, and on a phone, the notes are in one strip at the top.
+
+On other pages a plain answer stays in the box. When the agent has something to show, the
 page itself makes room for it. On Home the goals it is about come forward,
 the others step back into one row, and what it brings (an action from your
 plan, a goal's weeks, a form to fill) flies out of the logo and joins its
@@ -56,7 +63,7 @@ goal. On Plan the actions it is about stay in view and the time between
 them folds into one line each; press **Show** to open a fold. Other pages are
 covered while it shows, and on a phone it stays in the box there.
 Once you press or scroll the page, the box shrinks to a small bar so it isn't
-in your way; **Show answer**, the logo or `/` opens it again. Press **Put it
+in your way; **Show answer** (**Ask** on Home), the logo or `/` opens it again. Press **Put it
 back**, or Esc, to get the page back as you left it. A second
 Esc closes the box.
 
@@ -65,8 +72,11 @@ Esc closes the box.
   **Keep** to save it to your plan or **Undo** to drop it. Nothing is saved
   until you press Keep, and typing "keep it" doesn't count. **Open in Plan**
   takes the suggestion along; leaving the page any other way drops it.
-- **Earlier questions.** The box shows one question and its answer.
-  **Earlier** lists the others from this tab; pick one to see it again.
+- **Closing a note.** The cross takes a note off the page; the agent still
+  remembers what was said. A note that waits for your yes or no stays until you
+  answer. Notes last until you close the tab.
+- **Earlier questions.** On pages other than Home the box shows one question
+  and its answer. **Earlier** lists the others from this tab; pick one to see it again.
 - **It asks before it changes anything.** You see exactly what will be
   saved, then press **Yes, go ahead** or **No, leave it**. Buttons inside
   a form or card save directly, because you pressed them yourself.

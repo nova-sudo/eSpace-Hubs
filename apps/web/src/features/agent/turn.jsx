@@ -83,7 +83,7 @@ export function Part({ part, latest, running, small, onSay }) {
 }
 
 /** Where the answer stands: the step the agent is on, stopped, or failed. */
-export function TurnStatus({ turn, latest, onRetry }) {
+export function TurnStatus({ turn, latest, small, onRetry }) {
   const running = turn.status === "running";
   const step = currentStep(turn);
   const writing = turn.parts.at(-1)?.kind === "text";
@@ -99,7 +99,7 @@ export function TurnStatus({ turn, latest, onRetry }) {
         {turn.status === "stopped" ? <span className="text-[13px] text-muted-fg">Stopped.</span> : null}
       </div>
       {turn.status === "error" ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-peach px-4 py-3 text-[14px] text-peach-ink">
+        <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-peach px-4 py-3 text-[14px] text-peach-ink", small && "flex-col items-start gap-2 px-3 py-2.5 text-[13px]")}>
           <span className="min-w-0 flex-1">{turn.error}</span>
           {latest ? (
             <Button size="sm" variant="soft" onClick={onRetry}>
