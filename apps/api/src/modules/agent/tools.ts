@@ -132,23 +132,41 @@ export function actionTitles(
   );
 }
 
+/** Id → name, by what the argument that holds the id is called: `goal` for goal_id, goalIds or goal_ids. */
+export type Names = Readonly<Record<string, ReadonlyMap<string, string>>>;
+
+/** "Edit 1: action id" → "action". Null when the argument doesn't hold an id. */
+function kindOf(label: string): string | null {
+  const last = label.toLowerCase().split(": ").at(-1)!.replace(/ \d+$/, "");
+  return / ids?$/.test(last) ? last.replace(/ ids?$/, "") : null;
+}
+
+/** Kinds of notification, the one place where a word of ours is a value. */
+const spoken = (label: string, value: string) => (/^(un)?mute$/i.test(label) ? value.replaceAll("_", " ") : value);
+
 /**
- * Every argument in words, with the ids of goals and plan actions shown as
- * titles. Nothing is left out: the person must be able to see all of what they
- * allow. An action's title only stands in for an argument that names an action.
+ * Every argument in words, with ids shown as names. Nothing is left out: the
+ * person must be able to see all of what they allow. A name only stands in for
+ * an argument that is called an id of that kind, so a text that happens to
+ * look like an id stays as it was written.
  */
 export function describeCall(
-  tool: Pick<AgentTool, "title" | "destructive">,
+  tool: Pick<AgentTool, "title" | "destructive"> & { inputSchema?: AgentTool["inputSchema"] },
   args: Record<string, unknown>,
-  goalTitles: Map<string, string>,
-  planActions: ReadonlyMap<string, string> = new Map(),
+  names: Names = {},
 ): Approval {
   const facts: Approval["facts"] = [];
+  const nameOf = (label: string, value: unknown) => names[kindOf(label) ?? ""]?.get(String(value));
   const add = (label: string, value: unknown): void => {
     if (value === undefined || value === null || value === "") return;
     if (Array.isArray(value)) {
       if (value.every((v) => typeof v !== "object")) {
-        if (value.length) facts.push({ label, value: value.map((v) => goalTitles.get(String(v)) ?? String(v)).join(", ") });
+        if (value.length === 0) return;
+        const named = value.map((v) => nameOf(label, v));
+        facts.push({
+          label: named.every(Boolean) ? label.replace(/ ids?$/i, "s") : label,
+          value: value.map((v, i) => named[i] ?? spoken(label, String(v))).join(value.length > 1 && named.some(Boolean) ? "; " : ", "),
+        });
       } else value.forEach((v, i) => add(`${label} ${i + 1}`, v));
       return;
     }
@@ -156,12 +174,14 @@ export function describeCall(
       for (const [k, v] of Object.entries(value)) add(label ? `${label}: ${words(k).toLowerCase()}` : words(k), v);
       return;
     }
-    const title = goalTitles.get(String(value)) ?? (/action id$/i.test(label) ? planActions.get(String(value)) : undefined);
+    const name = nameOf(label, value);
     facts.push({
-      label: title ? label.replace(/ id$/i, "") : label,
-      value: title ?? (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)),
+      label: name ? label.replace(/ id$/i, "") : label,
+      value: name ?? (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)),
     });
   };
   add("", args);
-  return { title: tool.title, destructive: tool.destructive, facts };
+  // A tool that adds unless told to replace only takes something away when told to.
+  const asks = "replace" in ((tool.inputSchema?.properties as object | undefined) ?? {});
+  return { title: tool.title, destructive: tool.destructive && (!asks || args.replace === true), facts };
 }

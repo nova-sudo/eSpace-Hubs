@@ -176,3 +176,76 @@ export function mergePlanGoals(input: readonly PlanGoalInput[], stored: StoredPl
     }),
   }));
 }
+
+/** Drafted goals take their place in the plan; every goal not drafted stays as it is. */
+export function mergeDraft(
+  current: readonly CompletionPlanGoal[],
+  drafted: readonly CompletionPlanGoal[],
+  leaveOut: readonly string[] = [],
+): CompletionPlanGoal[] {
+  const byId = new Map(drafted.map((g) => [g.goalId, g]));
+  const out = new Set(leaveOut.filter((id) => !byId.has(id)));
+  const had = new Set(current.map((g) => g.goalId));
+  const goals = [
+    ...current.filter((g) => !out.has(g.goalId)).map((g) => byId.get(g.goalId) ?? g),
+    ...drafted.filter((g) => !had.has(g.goalId)),
+  ];
+  if (goals.length > PLAN_LIMITS.goals) throw new HttpError(400, "validation_error", `A plan holds at most ${PLAN_LIMITS.goals} goals.`);
+  return goals;
+}
+
+const noSuchAction = (ids: readonly string[]) =>
+  new HttpError(404, "not_found", `Not in the plan: ${ids.join(", ")}. Read the plan again with open_process (process: plan).`);
+
+/** Add actions and change the wording or date of others. Everything else stays, done or not. */
+export function editPlanActions(
+  current: readonly CompletionPlanGoal[],
+  changes: {
+    add?: ReadonlyArray<{ goalId: string; tier?: GoalTier; title: string; due?: string | null }>;
+    edit?: ReadonlyArray<{ actionId: string; title?: string; due?: string | null }>;
+  },
+  tree: GoalTreeView,
+): CompletionPlanGoal[] {
+  const edits = new Map((changes.edit ?? []).map((e) => [e.actionId, e]));
+  const known = new Set(current.flatMap((g) => g.actions).map((a) => a.id));
+  const missing = [...edits.keys()].filter((id) => !known.has(id));
+  if (missing.length > 0) throw noSuchAction(missing);
+  const goals = current.map((g) => ({
+    ...g,
+    actions: g.actions.map((a) => {
+      const e = edits.get(a.id);
+      return e ? { ...a, ...(e.title !== undefined ? { title: e.title } : {}), ...(e.due !== undefined ? { due: e.due } : {}) } : a;
+    }),
+  }));
+  const titles = goalTitles(tree);
+  for (const a of changes.add ?? []) {
+    const title = titles.get(a.goalId);
+    if (title === undefined) throw new HttpError(404, "not_found", `Not one of your goals: ${a.goalId}.`);
+    let goal = goals.find((g) => g.goalId === a.goalId);
+    if (!goal) {
+      if (!a.tier) throw new HttpError(400, "validation_error", `"${title}" isn't in the plan yet. Say which tier it aims for.`);
+      if (goals.length >= PLAN_LIMITS.goals) throw new HttpError(400, "validation_error", `A plan holds at most ${PLAN_LIMITS.goals} goals.`);
+      goal = { goalId: a.goalId, tier: a.tier, actions: [] };
+      goals.push(goal);
+    }
+    if (goal.actions.length >= PLAN_LIMITS.actionsPerGoal) {
+      throw new HttpError(400, "validation_error", `"${title}" already has ${PLAN_LIMITS.actionsPerGoal} actions, the most a goal can have.`);
+    }
+    goal.actions.push({ id: randomUUID(), title: a.title, due: a.due ?? null, doneAt: null });
+  }
+  return goals;
+}
+
+/** Take actions, or whole goals, out. A goal whose last action goes leaves with it. */
+export function removeFromPlan(
+  current: readonly CompletionPlanGoal[],
+  { actionIds = [], goalIds = [] }: { actionIds?: readonly string[]; goalIds?: readonly string[] },
+): CompletionPlanGoal[] {
+  const noAction = actionIds.filter((id) => !current.some((g) => g.actions.some((a) => a.id === id)));
+  const noGoal = goalIds.filter((id) => !current.some((g) => g.goalId === id));
+  if (noAction.length + noGoal.length > 0) throw noSuchAction([...noAction, ...noGoal]);
+  return current
+    .filter((g) => !goalIds.includes(g.goalId))
+    .map((g) => ({ ...g, actions: g.actions.filter((a) => !actionIds.includes(a.id)) }))
+    .filter((g) => g.actions.length > 0);
+}

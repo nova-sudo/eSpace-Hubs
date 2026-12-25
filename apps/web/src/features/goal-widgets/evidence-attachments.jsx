@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, Paperclip, Upload, X } from "lucide-react";
 import { Badge, IconButton } from "@/components/ui";
+import { onAgentChange } from "@/lib/agent-changes";
 import {
   EVIDENCE_ACCEPT,
   EVIDENCE_MAX_BYTES,
@@ -61,6 +62,10 @@ export function EvidenceAttachments({ goalId, periodKey, className = "" }) {
   useEffect(() => {
     if (open && files === null) void refresh();
   }, [open, files, refresh]);
+
+  // Once loaded, a file attached through the agent shows here too.
+  const loaded = files !== null;
+  useEffect(() => (loaded ? onAgentChange(refresh) : undefined), [loaded, refresh]);
 
   const doUpload = useCallback(
     async (fileList) => {

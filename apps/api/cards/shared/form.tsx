@@ -87,6 +87,10 @@ function outcome(action: FormAction, model: FormModel, result: Result): Summary 
         detail: result.approval === "pending" ? "You can log it once it's approved." : null,
         note: `Saved a tracker on "${model.title}" (${model.goalId}).${result.approval === "pending" ? " It waits for approval." : ""}`,
       };
+    case "attach_file": {
+      const to = result.period ? ` to ${text(result.period)}` : "";
+      return { title: "File attached", detail: text(result.file), note: `Attached "${text(result.file)}"${to} on "${model.title}" (${model.goalId}).` };
+    }
     default:
       return { title: "Saved", detail: null, note: `Saved "${model.title}".` };
   }
@@ -351,6 +355,8 @@ function FieldControl({ field: f, about, value: entered, error, onChange }: Cont
       return <Lines field={f} value={list(value)} error={error} onChange={onChange} />;
     case "document":
       return <DocumentField field={f} about={about} value={text(value)} error={error} onChange={onChange} />;
+    case "file":
+      return <FileField field={f} value={value as PickedFile | null} error={error} onChange={onChange} />;
     default:
       return <TextField {...base} value={text(value)} onChange={onChange} maxLength={f.maxLength} />;
   }
@@ -436,6 +442,47 @@ function DocumentField({ field: f, about, value, error, onChange }: Omit<Control
               {ask.done ? "Asked in the chat" : "Attach it in the chat instead"}
             </button>
           )}
+        </>
+      )}
+    </Field>
+  );
+}
+
+interface PickedFile {
+  filename: string;
+  content_base64: string;
+}
+
+/** Pick a file to keep. The form sends the file itself, and the server decides whether it may be kept. */
+function FileField({ field: f, value, error, onChange }: Omit<ControlProps, "value" | "about"> & { value: PickedFile | null }) {
+  const input = useRef<HTMLInputElement | null>(null);
+  const read = useAction(async (file: File) => {
+    onChange(null);
+    if (file.size === 0) throw new Error("That file is empty.");
+    if (file.size > MAX_CARD_DOCUMENT_BYTES) {
+      throw new Error(`That file is over ${MAX_CARD_DOCUMENT_BYTES / 1024 / 1024} MB. Attach it on the goal's own page instead.`);
+    }
+    onChange({ filename: file.name, content_base64: await base64(file) });
+  });
+  return (
+    <Field label={f.label} hint={f.help ?? "A document, sheet, image or zip, up to 4 MB."} error={read.error ?? error}>
+      {(p) => (
+        <>
+          <input {...p} ref={input} type="file" class="sr-only" tabIndex={-1}
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.zip"
+            onChange={(e) => {
+              const el = e.currentTarget as HTMLInputElement;
+              const file = el.files?.[0];
+              // Cleared so picking the same file again counts as a change.
+              el.value = "";
+              if (file) void read.run(file);
+            }} />
+          <div class="file">
+            {value && <strong class="grow">{value.filename}</strong>}
+            <Button kind="secondary" busy={read.busy} onClick={() => input.current?.click()}>
+              {value ? "Change file" : "Choose file"}
+            </Button>
+          </div>
         </>
       )}
     </Field>

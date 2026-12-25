@@ -341,13 +341,13 @@ function parse(result: unknown): unknown {
   return JSON.parse(r.content.at(-1)!.text);
 }
 
-test("without agents, lists the fifteen read-only tools", async () => {
+test("without agents, lists the sixteen read-only tools", async () => {
   const { client, close } = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
     [
-      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "get_period", "goal_health", "list_evidence",
+      "check_goal_plan", "compare_cycles", "gap_to_next_tier", "get_goal", "get_period", "goal_health", "list_entries", "list_evidence",
       "list_goals", "list_notifications", "list_past_cycles", "list_snapshots", "preview_tracker", "progress_report", "read_plan_document", "whats_next",
     ],
   );

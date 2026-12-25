@@ -30,6 +30,7 @@ import {
   isMutableKind,
   readNotificationPrefs,
   UNMUTABLE_NOTIFICATION_KINDS,
+  type ResolvedNotificationPrefs,
 } from "../../lib/notifications.js";
 import { HttpError } from "../../middleware/error-handler.js";
 
@@ -189,23 +190,12 @@ export async function putPreferencesHandler(
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
     const body = preferencesSchema.parse(req.body ?? {});
-    const current = await readNotificationPrefs(session.orgId, session.userId);
-    // Unmutable kinds are dropped silently (not a 400): an older client
-    // may still hold them in its list from before the floor existed.
-    const muted = (
-      body.muted ? ([...new Set(body.muted)] as NotificationKind[]) : current.muted
-    ).filter(isMutableKind);
-    const email = body.email ?? current.email;
-    const col = await getNotificationPrefsCollection();
-    await col.updateOne(
-      { orgId: session.orgId, userId: session.userId },
-      {
-        $set: { muted, email, updatedAt: new Date() },
-        $setOnInsert: { orgId: session.orgId, userId: session.userId },
-      },
-      { upsert: true },
+    res.json(
+      await updateNotificationPrefs(session.orgId, session.userId, () => ({
+        muted: body.muted as NotificationKind[] | undefined,
+        email: body.email,
+      })),
     );
-    res.json({ muted, email });
   } catch (err) {
     next(err);
   }
@@ -287,4 +277,29 @@ export async function markAllReadHandler(
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Change what someone is notified about; what `change` leaves out stays.
+ * Behind PUT /notifications/preferences and the MCP
+ * update_notification_settings tool.
+ */
+export async function updateNotificationPrefs(
+  orgId: ObjectId,
+  userId: ObjectId,
+  change: (current: ResolvedNotificationPrefs) => Partial<ResolvedNotificationPrefs>,
+): Promise<ResolvedNotificationPrefs> {
+  const current = await readNotificationPrefs(orgId, userId);
+  const next = change(current);
+  // Unmutable kinds are dropped silently (not a 400): an older client
+  // may still hold them in its list from before the floor existed.
+  const muted = [...new Set(next.muted ?? current.muted)].filter(isMutableKind);
+  const email = next.email ?? current.email;
+  const col = await getNotificationPrefsCollection();
+  await col.updateOne(
+    { orgId, userId },
+    { $set: { muted, email, updatedAt: new Date() }, $setOnInsert: { orgId, userId } },
+    { upsert: true },
+  );
+  return { muted, email };
 }

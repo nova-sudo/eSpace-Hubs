@@ -31,7 +31,7 @@ import { GridFSBucket, ObjectId, type Db } from "mongodb";
 import { z } from "zod";
 import { getDb } from "../../db/client.js";
 import { getUsersCollection } from "../../db/collections.js";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { auditBy, networkMeta, writeAudit, type AuditActor } from "../../lib/audit.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { BUCKET_NAME, MAX_FILES_PER_GOAL, listEvidenceFiles, type PublicEvidenceFile } from "./files.js";
 
@@ -220,80 +220,13 @@ export async function uploadEvidenceFileHandler(
       periodKey = parsed.data;
     }
 
-    const originalName = safeName(file.originalname || "evidence");
-    const ext = extensionOf(originalName);
-    const allowedType = ALLOWED.get(ext);
-    if (!allowedType) {
-      throw new HttpError(
-        400,
-        "unsupported_file_type",
-        `Can't attach a .${ext || "?"} file. Allowed: ${[...new Set(ALLOWED.keys())].join(", ")}.`,
-      );
-    }
-    // The extension decides the stored type, not the browser's claim — a
-    // .txt announced as text/html stays text/plain.
-    const contentType = allowedType;
-
-    const db = await getDb();
-    const files = db.collection(`${BUCKET_NAME}.files`);
-    const existing = await files.countDocuments({
-      "metadata.orgId": session.orgId,
-      "metadata.userId": session.userId,
-      "metadata.goalId": goalId,
-    });
-    if (existing >= MAX_FILES_PER_GOAL) {
-      throw new HttpError(
-        409,
-        "too_many_files",
-        `This goal already has ${MAX_FILES_PER_GOAL} attachments. Delete one first.`,
-      );
-    }
-
-    const metadata: EvidenceFileMeta = {
-      orgId: session.orgId,
-      userId: session.userId,
+    const stored = await storeEvidenceFile({ ...session, ...networkMeta(req) }, {
       goalId,
       periodKey,
-      contentType,
-      originalName,
-    };
-
-    const fileId = await new Promise<ObjectId>((resolve, reject) => {
-      const stream = bucket(db).openUploadStream(originalName, {
-        contentType,
-        metadata,
-      });
-      stream.on("error", reject);
-      stream.on("finish", () => resolve(stream.id as ObjectId));
-      stream.end(file.buffer);
+      name: file.originalname,
+      bytes: file.buffer,
     });
-
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "goal_evidence.upload",
-      targetType: "goal",
-      targetId: goalId,
-      after: {
-        fileId: fileId.toHexString(),
-        periodKey,
-        size: file.size,
-        contentType,
-      },
-      ...networkMeta(req),
-    });
-
-    res.status(201).json({
-      file: {
-        id: fileId.toHexString(),
-        name: originalName,
-        contentType,
-        size: file.size,
-        periodKey,
-        uploadedAt: new Date().toISOString(),
-      } satisfies PublicEvidenceFile,
-    });
+    res.status(201).json({ file: stored });
   } catch (err) {
     next(err);
   }
@@ -583,4 +516,72 @@ export async function deleteEvidenceFileHandler(
   } catch (err) {
     next(err);
   }
+}
+
+/**
+ * Keep one file with a goal, or with one period of it. Behind POST
+ * /goal-evidence/:goalId and the MCP attach_file tool; the caller has checked
+ * the byte cap.
+ */
+export async function storeEvidenceFile(
+  actor: AuditActor,
+  input: { goalId: string; periodKey: string | null; name: string; bytes: Buffer },
+): Promise<PublicEvidenceFile> {
+  const { goalId, periodKey, bytes } = input;
+  const originalName = safeName(input.name || "evidence");
+  const ext = extensionOf(originalName);
+  // The extension decides the stored type, not the browser's claim — a
+  // .txt announced as text/html stays text/plain.
+  const contentType = ALLOWED.get(ext);
+  if (!contentType) {
+    throw new HttpError(
+      400,
+      "unsupported_file_type",
+      `Can't attach a .${ext || "?"} file. Allowed: ${[...ALLOWED.keys()].join(", ")}.`,
+    );
+  }
+
+  const db = await getDb();
+  const existing = await db.collection(`${BUCKET_NAME}.files`).countDocuments({
+    "metadata.orgId": actor.orgId,
+    "metadata.userId": actor.userId,
+    "metadata.goalId": goalId,
+  });
+  if (existing >= MAX_FILES_PER_GOAL) {
+    throw new HttpError(
+      409,
+      "too_many_files",
+      `This goal already has ${MAX_FILES_PER_GOAL} attachments. Delete one first.`,
+    );
+  }
+
+  const metadata: EvidenceFileMeta = {
+    orgId: actor.orgId,
+    userId: actor.userId,
+    goalId,
+    periodKey,
+    contentType,
+    originalName,
+  };
+  const fileId = await new Promise<ObjectId>((resolve, reject) => {
+    const stream = bucket(db).openUploadStream(originalName, { contentType, metadata });
+    stream.on("error", reject);
+    stream.on("finish", () => resolve(stream.id as ObjectId));
+    stream.end(bytes);
+  });
+
+  await auditBy(actor, {
+    action: "goal_evidence.upload",
+    targetType: "goal",
+    targetId: goalId,
+    after: { fileId: fileId.toHexString(), periodKey, size: bytes.length, contentType },
+  });
+  return {
+    id: fileId.toHexString(),
+    name: originalName,
+    contentType,
+    size: bytes.length,
+    periodKey,
+    uploadedAt: new Date().toISOString(),
+  };
 }

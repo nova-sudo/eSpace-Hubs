@@ -8,6 +8,7 @@
 
 import { useSyncExternalStore } from "react";
 import { apiPost } from "@/lib/api-client";
+import { announceAgentChange } from "@/lib/agent-changes";
 import { afterWords, applyArrangement, clearArrangement, clearNotice, describeShowing, getArrangement, getDrawsNotes } from "@/lib/arrangement";
 import {
   applyEvent,
@@ -147,6 +148,8 @@ async function run(hub, resume) {
   } catch {
     if (mine()) set(failTurn(get(), OFFLINE));
   } finally {
+    // Even when the answer was lost or stopped: the change may have been saved.
+    if (resume?.some((r) => r.payload.approved)) announceAgentChange();
     if (mine()) {
       running = null;
       save();

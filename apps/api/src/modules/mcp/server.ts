@@ -43,6 +43,7 @@ import { registerReviewReadTools, registerReviewWriteTools } from "./review-tool
 import { registerTrackerTools } from "./tracker-tools.js";
 import { registerWorkflowPrompts } from "./workflow-prompts.js";
 import { registerManagerActionTools } from "./manager-action-tools.js";
+import { registerManagerNoteTools } from "./manager-note-tools.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import { canWriteTeam } from "./team-access.js";
 import type { McpWrites } from "./writes.js";
@@ -66,9 +67,12 @@ If their goals are in Zoho, offer to read them there with your browser tools, in
 Unless a tool says otherwise, data belongs to the signed-in user. With a read-and-write token you can also add, edit, import and delete goals,
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
+To undo: list_entries then delete_entry, unstar_evidence, remove_from_plan; read the exact item first, and remove only what the user asked for.
+Files go with a plan's period through open_file_picker. add_snapshot_note writes on a saved week,
+my_manager_notes shows what their manager shared, update_notification_settings mutes kinds or turns emails off.
 import_goals archives the current goals under Past cycles first. my_grades shows the manager's grades;
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
-and github_status reads them back. Prompts onboard_me, check_and_fill, catch_up,
+and github_status reads them back; unlink_github_issue and republish_github_issue fix a wrong link. Prompts onboard_me, check_and_fill, catch_up,
 evidence_sweep and start_new_cycle run the common developer workflows.
 For anything with several steps, start with open_process: it opens a guided process the user clicks through and can come back to.
 connect = connect their tools, goals = add goals and analyze them, evidence = prepare evidence, plan = Goal Completion Plan.
@@ -87,6 +91,8 @@ const MANAGER_INSTRUCTIONS = `
 This user is a manager. For anything about their team or a person in it, start with team_overview (who needs
 them first, and why), then team_member for one person and team_goal for one goal. waiting_on_me lists what is
 waiting on them: disputed grades, approvals, review packets and goals to judge.
+add_report_note keeps a 1:1 note, private unless they say to share it. list_shared_goals then archive_shared_goal
+retires a goal they assigned.
 Team data is about other people: share it only with this user, and don't add it to their own goals.`;
 
 const MANAGER_WITHOUT_ACCESS = `
@@ -387,6 +393,7 @@ export function createMcpServer(
   }
 
   if (options.manager) {
+    registerManagerNoteTools(server, principal, run, options.manager);
     registerManagerActionTools(server, principal, run, {
       actions: options.manager,
       agents: options.agents,

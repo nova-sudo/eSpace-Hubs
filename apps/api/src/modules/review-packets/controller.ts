@@ -167,52 +167,7 @@ export async function listMyReviewPacketsHandler(
     if (!session) {
       throw new HttpError(401, "unauthenticated", "Login required.");
     }
-    const col = await getReviewPacketsCollection();
-    // Meta only — the dev's own status line doesn't need the 400KB blob.
-    const rows = await col
-      .find(
-        { orgId: session.orgId, userId: session.userId },
-        {
-          projection: { markdown: 0, goals: 0, narrative: 0, payload: 0 },
-          sort: { submittedAt: -1 },
-          limit: MAX_VERSIONS,
-        },
-      )
-      .toArray();
-    // The dev's status line names who can read the packet. One lookup for
-    // the (usually single) manager across all versions.
-    const managerIds = [
-      ...new Set(
-        rows.flatMap((r) => (r.managerId ? [r.managerId.toHexString()] : [])),
-      ),
-    ].map((id) => new ObjectId(id));
-    const managerNames = new Map<string, string>();
-    if (managerIds.length > 0) {
-      const users = await getUsersCollection();
-      const managers = await users
-        .find(
-          { _id: { $in: managerIds } },
-          { projection: { displayName: 1, email: 1 } },
-        )
-        .toArray();
-      for (const m of managers) {
-        managerNames.set(m._id.toHexString(), m.displayName || m.email);
-      }
-    }
-    res.json({
-      packets: rows.map((r) => ({
-        id: r._id.toHexString(),
-        submittedAt: r.submittedAt.toISOString(),
-        level: r.level,
-        rangeLabel: r.rangeLabel,
-        goalCount: r.goalCount,
-        starredCount: r.starredCount,
-        hasManager: r.managerId != null,
-        managerName: r.managerId
-          ? (managerNames.get(r.managerId.toHexString()) ?? null)
-          : null,
-      })),
-    });
+    res.json({ packets: await listMyReviewPackets(session.orgId, session.userId) });
   } catch (err) {
     next(err);
   }
@@ -342,4 +297,52 @@ export async function getReviewPacketHandler(
   } catch (err) {
     next(err);
   }
+}
+
+/** The review packets someone has sent, newest first, without their contents. Also behind MCP. */
+export async function listMyReviewPackets(orgId: ObjectId, userId: ObjectId) {
+  const col = await getReviewPacketsCollection();
+  // Meta only — the dev's own status line doesn't need the 400KB blob.
+  const rows = await col
+    .find(
+      { orgId, userId },
+      {
+        projection: { markdown: 0, goals: 0, narrative: 0, payload: 0 },
+        sort: { submittedAt: -1 },
+        limit: MAX_VERSIONS,
+      },
+    )
+    .toArray();
+  // The dev's status line names who can read the packet. One lookup for
+  // the (usually single) manager across all versions.
+  const managerIds = [
+    ...new Set(
+      rows.flatMap((r) => (r.managerId ? [r.managerId.toHexString()] : [])),
+    ),
+  ].map((id) => new ObjectId(id));
+  const managerNames = new Map<string, string>();
+  if (managerIds.length > 0) {
+    const users = await getUsersCollection();
+    const managers = await users
+      .find(
+        { _id: { $in: managerIds } },
+        { projection: { displayName: 1, email: 1 } },
+      )
+      .toArray();
+    for (const m of managers) {
+      managerNames.set(m._id.toHexString(), m.displayName || m.email);
+    }
+  }
+  return rows.map((r) => ({
+    id: r._id.toHexString(),
+    submittedAt: r.submittedAt.toISOString(),
+    level: r.level,
+    rangeLabel: r.rangeLabel,
+    goalCount: r.goalCount,
+    starredCount: r.starredCount,
+    hasManager: r.managerId != null,
+    managerName: r.managerId
+      ? (managerNames.get(r.managerId.toHexString()) ?? null)
+      : null,
+  }));
 }

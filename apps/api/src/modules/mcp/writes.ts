@@ -18,10 +18,17 @@ import {
   getGoalsCollection,
   getGuidedProgressCollection,
 } from "../../db/collections.js";
+import type { StoredPlan } from "../completion-plan/plan.js";
 import { mongoPlanStore } from "../completion-plan/store.js";
 import { archiveGoalTree } from "../goals/archive.js";
 import { acknowledgeMyVerdict } from "../goal-verdicts/controller.js";
-import { runPublish, toPublic } from "../github-links/controller.js";
+import { unstarEvidence } from "../evidence/controller.js";
+import { republishLink, runPublish, toPublic, unlinkIssue } from "../github-links/controller.js";
+import { storeEvidenceFile } from "../goal-evidence/controller.js";
+import type { PublicEvidenceFile } from "../goal-evidence/files.js";
+import { deleteGoalInput } from "../goal-inputs/controller.js";
+import { updateNotificationPrefs } from "../notifications/controller.js";
+import { patchSnapshot } from "../snapshots/controller.js";
 import { getNotificationsCollection } from "../../db/collections.js";
 import { ObjectId } from "mongodb";
 import {
@@ -31,9 +38,9 @@ import {
   type GoalInputEntry,
   type GoalInputValue,
   type GoalL1,
-  type GuidedProgress,
 } from "../../db/types.js";
-import { writeAudit } from "../../lib/audit.js";
+import { writeAudit, type AuditActor } from "../../lib/audit.js";
+import type { ResolvedNotificationPrefs } from "../../lib/notifications.js";
 import {
   requireActiveAssignee,
   stripAssigned,
@@ -106,10 +113,26 @@ export interface McpWrites {
     repo: string,
     periodIndexes: number[] | undefined,
   ): Promise<{ created: number; adopted: number; skipped: number; remaining: number; links: unknown[] }>;
+  /** Delete one of my entries on a goal; false when there is none. */
+  deleteEntry?(p: McpPrincipal, goalId: string, entryId: string): Promise<boolean>;
+  /** Take an item off my starred evidence, and return it. */
+  unstarEvidence?(p: McpPrincipal, id: string): Promise<{ id: string; ref: string; title: string }>;
+  /** Write a saved week's note from the one it has. */
+  noteSnapshot?(p: McpPrincipal, week: string, note: (current: string) => string): Promise<{ week: string; note: string }>;
+  /** Change what I am notified about. */
+  setNotificationPrefs?(p: McpPrincipal, change: Parameters<typeof updateNotificationPrefs>[2]): Promise<ResolvedNotificationPrefs>;
+  /** Stop following a period's GitHub issue. The issue itself stays. */
+  unlinkIssue?(p: McpPrincipal, linkId: string): Promise<IssueLink>;
+  /** Open a new GitHub issue for a period in place of the one it has. */
+  republishIssue?(p: McpPrincipal, linkId: string): Promise<IssueLink>;
+  /** Keep a file with a goal's period. */
+  attachFile?(p: McpPrincipal, input: Parameters<typeof storeEvidenceFile>[1]): Promise<PublicEvidenceFile>;
   /** Say which goals starred work supports, or what it achieved. Returns the ids that exist. */
   linkEvidence?(p: McpPrincipal, items: Array<{ id: string; goalIds?: string[]; impact?: string }>): Promise<string[]>;
   /** Remember a choice in a guided process. */
-  saveGuided?(p: McpPrincipal, change: { tools?: string[]; skip?: string; plan?: NonNullable<GuidedProgress["plan"]> }): Promise<void>;
+  saveGuided?(p: McpPrincipal, change: { tools?: string[]; skip?: string }): Promise<void>;
+  /** Store the completion plan `change` makes of the current one. Runs it again when the plan moved on meanwhile. */
+  changePlan?(p: McpPrincipal, change: (plan: StoredPlan | undefined) => StoredPlan): Promise<StoredPlan>;
   /** Tick or untick one completion plan action; false when it isn't in the plan. */
   tickPlanAction?(p: McpPrincipal, actionId: string, doneAt: Date | null): Promise<boolean>;
   /** Try a provider with the stored credentials; the outcome lands on the integration. */
@@ -117,6 +140,12 @@ export interface McpWrites {
   /** Save a tracker through the website's own save path (goal-specs/save-spec). */
   saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
 }
+
+export type IssueLink = ReturnType<typeof toPublic>;
+
+const actorOf = (p: McpPrincipal): AuditActor => ({
+  orgId: p.orgId, userId: p.userId, role: primaryRole(p.user), auditExtra: { via: "mcp" },
+});
 
 const scopeOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId });
 
@@ -218,6 +247,35 @@ export const mongoMcpWrites: McpWrites = {
     return { created: res === null };
   },
 
+  async deleteEntry(p, goalId, entryId) {
+    return ObjectId.isValid(entryId) && deleteGoalInput(actorOf(p), new ObjectId(entryId), goalId);
+  },
+
+  unstarEvidence(p, id) {
+    return unstarEvidence(actorOf(p), id);
+  },
+
+  async noteSnapshot(p, week, note) {
+    const saved = await patchSnapshot(actorOf(p), week, (current) => ({ note: note(current.note ?? "") }));
+    return { week: saved.week, note: saved.note };
+  },
+
+  setNotificationPrefs(p, change) {
+    return updateNotificationPrefs(p.orgId, p.userId, change);
+  },
+
+  async unlinkIssue(p, linkId) {
+    return toPublic(await unlinkIssue(actorOf(p), linkId));
+  },
+
+  async republishIssue(p, linkId) {
+    return toPublic(await republishLink(actorOf(p), linkId));
+  },
+
+  attachFile(p, input) {
+    return storeEvidenceFile(actorOf(p), input);
+  },
+
   async linkEvidence(p, items) {
     const col = await getEvidenceCollection();
     const saved: string[] = [];
@@ -231,7 +289,7 @@ export const mongoMcpWrites: McpWrites = {
     return saved;
   },
 
-  async saveGuided(p, { tools, skip, plan }) {
+  async saveGuided(p, { tools, skip }) {
     const now = new Date();
     await getGuidedProgressCollection().then((c) =>
       c.updateOne(
@@ -240,7 +298,6 @@ export const mongoMcpWrites: McpWrites = {
           $set: {
             ...(tools ? { tools } : {}),
             ...(skip ? { [`skipped.${skip}`]: now } : {}),
-            ...(plan ? { plan } : {}),
             updatedAt: now,
           },
           $setOnInsert: scopeOf(p),
@@ -248,12 +305,22 @@ export const mongoMcpWrites: McpWrites = {
         { upsert: true },
       ),
     );
-    if (plan) {
-      await audit(p, "completion_plan.save", "completion_plan", p.userId.toHexString(), null, {
-        status: plan.status,
-        goals: plan.goals.length,
-      });
+  },
+
+  async changePlan(p, change) {
+    const size = (plan: StoredPlan) => ({
+      status: plan.status,
+      goals: plan.goals.length,
+      actions: plan.goals.reduce((n, g) => n + g.actions.length, 0),
+    });
+    for (let attempt = 0; attempt < TREE_RETRIES; attempt++) {
+      const stored = (await getGuidedProgressCollection().then((c) => c.findOne(scopeOf(p))))?.plan;
+      const next = change(stored);
+      if (!(await mongoPlanStore.replace(p, next, stored))) continue;
+      await audit(p, "completion_plan.save", "completion_plan", p.userId.toHexString(), stored ? size(stored) : null, size(next));
+      return next;
     }
+    throw new HttpError(409, "plan_changed", "Your plan kept changing somewhere else. Try again in a moment.");
   },
 
   async tickPlanAction(p, actionId, doneAt) {

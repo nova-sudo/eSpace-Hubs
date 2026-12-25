@@ -306,4 +306,22 @@ export function registerFormTools(
       },
     ),
   );
+
+  const unstar = writes.unstarEvidence?.bind(writes);
+  if (unstar) {
+    server.registerTool(
+      "unstar_evidence",
+      {
+        title: "Remove starred evidence",
+        description:
+          "Take one item off the user's starred evidence, with its impact note and the goals it was linked to (id from list_evidence). The pull request, ticket or review itself is not touched, and it can be starred again.",
+        inputSchema: { evidence_id: z.string().min(1).max(256) },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      },
+      run("unstar_evidence", async ({ evidence_id }: { evidence_id: string }) => {
+        const { ref, title } = await unstar(principal, evidence_id);
+        return { removed: true, ref, title };
+      }),
+    );
+  }
 }

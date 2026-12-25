@@ -28,6 +28,7 @@
  */
 
 import { apiDelete, apiGet, apiPut } from "@/lib/api-client";
+import { onAgentChange } from "@/lib/agent-changes";
 
 const CHANGE_EVENT = "goal-context:change";
 
@@ -89,6 +90,7 @@ export function resetContext() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:user-storage-cleared", resetContext);
+  onAgentChange(() => state.fetched && fetchContext());
 }
 
 /* ─────────────────────── reads ─────────────────────── */
@@ -141,7 +143,8 @@ function hasAnswer(value, kind) {
 
 export async function fetchContext() {
   if (inflightFetch) return inflightFetch;
-  setState({ loading: true, error: null });
+  // Loading is the first time; a reload keeps showing what is there.
+  setState({ loading: !state.fetched, error: null });
   inflightFetch = (async () => {
     const r = await apiGet("/goal-context");
     inflightFetch = null;

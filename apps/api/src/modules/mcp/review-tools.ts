@@ -8,6 +8,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { ALL_NOTIFICATION_KINDS, type NotificationKind } from "../../db/types.js";
+import { isMutableKind, UNMUTABLE_NOTIFICATION_KINDS, type ResolvedNotificationPrefs } from "../../lib/notifications.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { repoSchema } from "../github-links/schemas.js";
 import { cardMeta } from "./cards.js";
@@ -17,6 +19,9 @@ import { findGoal } from "./tree-edit.js";
 import type { McpWrites } from "./writes.js";
 
 type Run = <A>(tool: string, body: (args: A) => Promise<unknown>) => (args: A) => Promise<CallToolResult>;
+
+/** What a saved week keeps (snapshots/controller.ts). */
+const MAX_NOTE = 8_000;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -38,6 +43,13 @@ export function gradesView(view: MyGradesView, tree: GoalTreeView) {
   };
 }
 
+const settingsView = ({ email, muted }: ResolvedNotificationPrefs) => ({
+  email,
+  muted: muted.filter(isMutableKind),
+  canMute: ALL_NOTIFICATION_KINDS.filter((k) => isMutableKind(k) && !muted.includes(k)),
+  alwaysOn: UNMUTABLE_NOTIFICATION_KINDS,
+});
+
 export function registerReviewReadTools(server: McpServer, principal: McpPrincipal, data: McpData, run: Run): void {
   const myGrades = data.myGrades?.bind(data);
   if (myGrades) {
@@ -55,6 +67,53 @@ export function registerReviewReadTools(server: McpServer, principal: McpPrincip
         const [view, tree] = await Promise.all([myGrades(principal, goal_id ?? null), data.goalTree(principal)]);
         return gradesView(view, tree);
       }),
+    );
+  }
+
+  const managerNotes = data.managerNotes?.bind(data);
+  if (managerNotes) {
+    server.registerTool(
+      "my_manager_notes",
+      {
+        title: "Notes from my manager",
+        description:
+          "The 1:1 notes the user's manager shared with them, newest first, in the manager's words. For grades and their comments use my_grades. The user can't answer a note here.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      run("my_manager_notes", async () => ({
+        notes: (await managerNotes(principal)).map((n) => ({ from: n.managerName, note: n.body, date: n.createdAt, updated: n.updatedAt })),
+      })),
+    );
+  }
+
+  const reviewPackets = data.reviewPackets?.bind(data);
+  if (reviewPackets) {
+    server.registerTool(
+      "my_review_packets",
+      {
+        title: "Reviews I sent",
+        description:
+          "The review packets the user has sent to their manager, newest first: when, how many goals, and who can read it. Sending one happens on the website's Evidence page.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      run("my_review_packets", async () => ({ packets: await reviewPackets(principal) })),
+    );
+  }
+
+  const prefs = data.notificationPrefs?.bind(data);
+  if (prefs) {
+    server.registerTool(
+      "notification_settings",
+      {
+        title: "Notification settings",
+        description:
+          "What the user is notified about: whether emails are on, which kinds are muted, and which kinds can't be muted because someone waits for them. A muted kind reaches neither the inbox nor email.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      run("notification_settings", async () => settingsView(await prefs(principal))),
     );
   }
 
@@ -130,6 +189,92 @@ export function registerReviewWriteTools(
         const marked = await markRead(principal, all ? null : ids!);
         return { marked, unread: await data.countUnreadNotifications(principal) };
       }),
+    );
+  }
+
+  const setPrefs = writes.setNotificationPrefs?.bind(writes);
+  if (setPrefs) {
+    const kinds = z.array(z.enum(ALL_NOTIFICATION_KINDS as unknown as [NotificationKind, ...NotificationKind[]])).max(64).optional();
+    server.registerTool(
+      "update_notification_settings",
+      {
+        title: "Change notification settings",
+        description:
+          "Mute or unmute kinds of notification, or turn all emails off or on. Muting a kind stops it in the inbox and by email; there is no way to stop only the email of one kind, so say that when the user asks for it. Kinds are in notification_settings, and list_notifications gives the kind of a notification the user means.",
+        inputSchema: { mute: kinds, unmute: kinds, email: z.boolean().optional().describe("false turns off every email; the inbox keeps working.") },
+        annotations: CHANGES,
+      },
+      run("update_notification_settings", async ({ mute = [], unmute = [], email }: { mute?: NotificationKind[]; unmute?: NotificationKind[]; email?: boolean }) => {
+        if (mute.length + unmute.length === 0 && email === undefined) {
+          throw new HttpError(400, "validation_error", "Say what to mute or unmute, or whether emails are on.");
+        }
+        const fixed = mute.filter((k) => !isMutableKind(k));
+        if (fixed.length > 0) {
+          throw new HttpError(400, "validation_error", `Can't be muted, because someone waits for the user to act: ${fixed.join(", ")}.`);
+        }
+        const saved = await setPrefs(principal, (now) => ({
+          muted: [...now.muted, ...mute].filter((k) => !unmute.includes(k)),
+          email,
+        }));
+        return { saved: true, ...settingsView(saved) };
+      }),
+    );
+  }
+
+  const noteSnapshot = writes.noteSnapshot?.bind(writes);
+  if (noteSnapshot) {
+    server.registerTool(
+      "add_snapshot_note",
+      {
+        title: "Note on a weekly snapshot",
+        description:
+          'Add a note to a saved week, under the note it already has (week as in list_snapshots, for example "W48-2026"). Set replace: true only when the user wants the old note gone or reworded. A week with no snapshot yet has nowhere to keep a note: it is saved when the user opens the dashboard or presses "Snapshot now".',
+        inputSchema: {
+          week: z.string().trim().min(1).max(16),
+          note: z.string().trim().min(1).max(MAX_NOTE),
+          replace: z.boolean().optional(),
+        },
+        annotations: { ...CHANGES, destructiveHint: true, idempotentHint: false },
+      },
+      run("add_snapshot_note", async ({ week, note, replace }: { week: string; note: string; replace?: boolean }) => {
+        const saved = await noteSnapshot(principal, week, (current) => {
+          const next = replace || !current.trim() ? note : `${current.trimEnd()}\n${note}`;
+          if (next.length > MAX_NOTE) throw new HttpError(400, "validation_error", `A week's note holds ${MAX_NOTE} characters, and this one would be longer.`);
+          return next;
+        });
+        return { saved: true, ...saved };
+      }),
+    );
+  }
+
+  const linkId = z.string().min(1).max(64).describe("issue.linkId from github_status.");
+  const unlink = writes.unlinkIssue?.bind(writes);
+  if (unlink) {
+    server.registerTool(
+      "unlink_github_issue",
+      {
+        title: "Unlink a GitHub issue",
+        description:
+          "Stop following the GitHub issue of one plan period. The issue stays open or closed on GitHub, and readings it already logged stay. The period can be published again later.",
+        inputSchema: { link_id: linkId },
+        annotations: { ...CHANGES, destructiveHint: true, idempotentHint: false },
+      },
+      run("unlink_github_issue", async ({ link_id }: { link_id: string }) => ({ unlinked: true, issue: await unlink(principal, link_id) })),
+    );
+  }
+
+  const republish = writes.republishIssue?.bind(writes);
+  if (republish) {
+    server.registerTool(
+      "republish_github_issue",
+      {
+        title: "Publish a period again on GitHub",
+        description:
+          "Create a new GitHub issue for one plan period in the same repo, and follow it in place of the old one: for an issue that was deleted or moved, or a plan that changed after publishing. The old issue is not closed.",
+        inputSchema: { link_id: linkId },
+        annotations: { ...PUBLISHES, destructiveHint: true, idempotentHint: false },
+      },
+      run("republish_github_issue", async ({ link_id }: { link_id: string }) => ({ published: true, issue: await republish(principal, link_id) })),
     );
   }
 

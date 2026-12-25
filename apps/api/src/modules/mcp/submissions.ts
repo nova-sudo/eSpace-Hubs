@@ -86,6 +86,8 @@ function plain(v: unknown): string | null {
 /** One saved value as words. */
 function inWords(widget: string, value: unknown): string {
   const o = asObj(value);
+  // A date log's value is the day itself.
+  if (widget === "DATE_LOG" && typeof value === "string") return value.slice(0, 10);
   if (!o) return (widget === "SCALE" && typeof value === "number" ? `${value} of 5` : plain(value)) ?? "Entry";
   if ("baseline" in o || "current" in o) return `From ${plain(o.baseline) ?? "?"} to ${plain(o.current) ?? "?"}`;
   if (typeof o.deliverables === "number") return `${o.deliverables} ${o.deliverables === 1 ? "deliverable" : "deliverables"}`;
@@ -101,6 +103,17 @@ function inWords(widget: string, value: unknown): string {
 const itemOf = (widget: string, e: RawEntry): SubmissionItem => ({
   date: day(e.ts), text: inWords(widget, e.value), note: clip(e.note), done: null,
 });
+
+/** One saved entry in words: "2026-11-24: 3 (code reviews)". */
+export function entryInWords(spec: Obj | null, e: RawEntry): string {
+  const widget = typeof spec?.widget === "string" ? spec.widget : "";
+  const list = checklistOf(e);
+  const { date, text, note } = itemOf(widget, e);
+  const said = list ? list.map((i) => `${i.text}${i.done ? " (done)" : ""}`).join(", ") : text;
+  const key = asObj(e.value)?.periodKey;
+  const when = widget === "DATE_LOG" ? "" : `${date}: `;
+  return `${when}${typeof key === "string" ? `${key}, ` : ""}${said}${note ? ` (${note})` : ""}`;
+}
 
 const checklistOf = (e: RawEntry | undefined): SubmissionItem[] | null => {
   const items = asObj(e?.value)?.items;

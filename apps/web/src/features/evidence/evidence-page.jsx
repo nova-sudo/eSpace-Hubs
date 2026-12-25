@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Badge,
@@ -188,6 +188,23 @@ export function EvidencePage() {
       cancelled = true;
     };
   }, []);
+  // `?submit=1` (the agent's "send my review") opens the question, once there is
+  // a packet to send. It leaves the address at once, so a reload doesn't ask again.
+  const askToSubmit = searchParams?.get("submit") === "1";
+  const [submitAsked, setSubmitAsked] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!askToSubmit) return;
+    setSubmitAsked(true);
+    setView("compile");
+    router.replace(`${pathname}?view=compile`, { scroll: false });
+  }, [askToSubmit, pathname, router]);
+  useEffect(() => {
+    if (!submitAsked || !ready) return;
+    setSubmitAsked(false);
+    setConfirmOpen(true);
+  }, [submitAsked, ready]);
   const managerName = manager?.displayName || lastPacket?.managerName || null;
 
   function buildDocProps() {

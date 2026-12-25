@@ -40,7 +40,7 @@ const gone = new Set();
 function PageLink({ id, content, fresh, small }) {
   const router = useRouter();
   const page = pageFor(useActiveHub(), content.page);
-  const href = page?.href;
+  const href = page && (content.do === "send_review" && content.page === "evidence" ? `${page.href}?submit=1` : page.href);
   // Go there once, as it arrives; coming back to this conversation stays here.
   const go = useRef(fresh && content.go);
   useEffect(() => {
