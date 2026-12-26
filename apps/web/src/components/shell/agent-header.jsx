@@ -2,15 +2,17 @@
 
 /**
  * The top of the hubs that open on the agent: the name, which leads Home, the
- * bell and account, and the menu with everything that has no icon in the bar
- * at the bottom (agent-bar.jsx). It lets the loading aurora through.
+ * hubs, the bell and account, and the menu with everything that has no icon in
+ * the bar at the bottom (agent-bar.jsx). There is no strip behind them: each
+ * floats on the dotted ground, and what scrolls fades out before it reaches
+ * them (`.ground-edges`, globals.css).
  */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ellipsis, Search, X } from "lucide-react";
-import { IconButton, PageWidth, useReportedPageStatus } from "@/components/ui";
+import { IconButton } from "@/components/ui";
 import { AnalystActivator } from "@/features/analyst";
 import { UserChip } from "@/features/auth";
 import { openCommandPalette } from "@/features/command-palette";
@@ -24,6 +26,8 @@ import { searchPagesFor } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
 const MENU_ID = "shell-menu";
+/** What stands on the ground by itself. */
+const FLOATS = "h-11 w-11 shadow-[var(--shadow-card)]";
 
 function ShellMenu({ hub, items, onLeave }) {
   const pathname = usePathname();
@@ -69,7 +73,7 @@ function ShellMenu({ hub, items, onLeave }) {
         aria-expanded={open}
         aria-controls={open ? MENU_ID : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="relative h-11 w-11"
+        className={cn("relative", FLOATS)}
       >
         {open ? <X size={18} /> : <Ellipsis size={18} />}
         {companionOff ? (
@@ -85,8 +89,8 @@ function ShellMenu({ hub, items, onLeave }) {
           <div className="sm:hidden [&>button]:bg-card-alt">
             <UserChip />
           </div>
-          <div className="xl:hidden [&>button]:bg-card-alt">
-            <HubSwitcher />
+          <div className="lg:hidden">
+            <HubSwitcher spread />
           </div>
           <nav aria-label="More pages" className="flex flex-col gap-0.5">
             {items.map((item) => (
@@ -137,16 +141,13 @@ function ShellMenu({ hub, items, onLeave }) {
 export function AgentHeader({ hub }) {
   const pathname = usePathname();
   const going = useGoing();
-  const loading = useReportedPageStatus() === "loading";
   const leave = useLeavePage();
   const { menu } = agentNavFor(searchPagesFor(hub, going.href ?? pathname), hub.id);
 
   return (
-    <header className={cn("no-print sticky top-0 z-20 h-[var(--header-height)] transition-colors", loading ? "bg-transparent" : "bg-bg")}>
-      <PageWidth
-        className="h-full"
-        innerClassName="flex h-full items-center justify-between gap-2"
-      >
+    <>
+      <div aria-hidden="true" className="ground-edges no-print" />
+      <header className="no-print pointer-events-none sticky top-0 z-20 flex h-[var(--header-height)] items-center justify-between gap-2 px-4 sm:px-7 [&>*]:pointer-events-auto">
         <div className="flex min-w-0 items-center gap-4">
           <Link
             href={`/${hub.id}`}
@@ -157,21 +158,21 @@ export function AgentHeader({ hub }) {
             eSpace <span className="font-semibold text-muted-fg">Hubs</span>
           </Link>
           {/* Shows only to people with more than one hub. */}
-          <div className="hidden xl:block">
+          <div className="hidden lg:block">
             <HubSwitcher />
           </div>
         </div>
         <div className="flex items-center justify-end gap-1.5 sm:gap-2">
           <ShellMenu hub={hub} items={menu} onLeave={leave} />
-          <div className="[&>div>button]:h-11 [&>div>button]:w-11">
+          <div className="[&>div>button]:h-11 [&>div>button]:w-11 [&>div>button]:rounded-full [&>div>button]:shadow-[var(--shadow-card)]">
             <NotificationBell />
           </div>
           {/* The initials only; the name is in the menu they open. */}
-          <div className="hidden sm:block [&>button]:h-11 [&>button>span]:hidden">
+          <div className="hidden sm:block [&>button]:h-11 [&>button]:shadow-[var(--shadow-card)] [&>button>span]:hidden">
             <UserChip />
           </div>
         </div>
-      </PageWidth>
-    </header>
+      </header>
+    </>
   );
 }

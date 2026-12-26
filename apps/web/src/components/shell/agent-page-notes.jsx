@@ -2,17 +2,19 @@
 
 /**
  * The sticky notes on every page that isn't Home. They stand still beside the
- * page while it scrolls, and the page (PageContainer) gives way by the room
- * they take, which it reads from `--notes-left`, `--notes-right` and
- * `--notes-top` (and `--notes-gap`, for what reaches past its edge). Put away, they are a tab and the page has its full width.
+ * page while it scrolls, and the page (PageContainer) gives way by the same
+ * room on both sides, so its content stays in the middle of the window. It
+ * reads that from `--notes-left`, `--notes-right` and `--notes-top` (and
+ * `--notes-gap`, for what reaches past its edge). Put away, they are a tab and
+ * the page has its full width.
  */
 
 import { useCallback, useEffect, useState } from "react";
 import { AgentNotes, NotesTab } from "@/features/agent";
 
 /** The narrowest a page may get beside notes. */
-const PAGE_MIN = 900;
-const SIDES_FROM = 1200;
+const PAGE_MIN = 720;
+const SIDES_FROM = 1264;
 
 /**
  * The window under the header. `down` is how far a banner above the header
@@ -49,12 +51,13 @@ function useWindowStage() {
 
 function takeRoom({ left, right, top }) {
   const { style } = document.documentElement;
-  for (const [name, size] of Object.entries({ left, right, top })) {
+  const side = Math.max(left, right);
+  for (const [name, size] of Object.entries({ left: side, right: side, top })) {
     if (size) style.setProperty(`--notes-${name}`, `${size}px`);
     else style.removeProperty(`--notes-${name}`);
   }
   // How far something may reach past the page's edge before it is under a note.
-  if (left || right) style.setProperty("--notes-gap", "16px");
+  if (side) style.setProperty("--notes-gap", "16px");
   else style.removeProperty("--notes-gap");
 }
 

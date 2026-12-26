@@ -91,9 +91,10 @@ export function GoalPage({ goalId }) {
       </PageContainer>
     );
   }
+  // As tall as the window down to the bar, so the sheet and its scrollers end above it.
   return (
     <PageContainer
-      className="pb-[var(--page-end)] lg:h-[calc(100dvh-var(--header-height))] lg:overflow-hidden lg:pb-4 lg:pt-4"
+      className="pb-[var(--page-end)] lg:mb-[var(--bar-space)] lg:h-[calc(100dvh-var(--header-height)-var(--bar-space,0px))] lg:overflow-hidden lg:pb-7 lg:pt-4"
       innerClassName="lg:h-full"
     >
       {/* Keyed: another goal starts with its own open periods and scroll. */}
@@ -218,7 +219,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
           readiness={readiness}
           className={COLUMN}
         />
-        <div className={`${SIDE} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-[var(--bar-space)]`}>
+        <div className={`${SIDE} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-6`}>
           <GoalWork
             item={item}
             ready={ready}
@@ -228,7 +229,6 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
             onClassify={() => analyst?.requestOpen?.(ANALYST_MODES.ANALYSIS)}
           />
         </div>
-        {/* Its scroller ends above the agent's logo in the corner, so nothing in it is ever under it. */}
         <GoalDetails
           item={item}
           readiness={readiness}
@@ -237,7 +237,7 @@ function GoalView({ data, all, index, back, backLabel, canAsk }) {
           openKeys={kept}
           onPickWindow={pickWindow}
           onAsk={canAsk ? openAgent : null}
-          className={`${SIDE} lg:col-start-1 lg:pb-[var(--bar-space)]`}
+          className={`${SIDE} lg:col-start-1 lg:pb-6`}
         />
       </div>
     </div>

@@ -448,6 +448,7 @@ function Presence({ home }) {
 
   return (
     <div className="no-print">
+      <div aria-hidden="true" className="ground" />
       {slot("notes") ? createPortal(<PageNotes away={away} onAway={setAway} />, slot("notes")) : null}
       {slot("pieces") ? createPortal(<TopPieces arrangement={arrangement} showing={where === "top"} />, slot("pieces")) : null}
       <p aria-live="polite" className="sr-only">

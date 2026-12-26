@@ -89,8 +89,7 @@ export function CompletionPlanPage() {
   const working = view === "checklist" && !editing;
   const left = timelineSummary(ticks.goals, dayOf());
   return (
-    // The agent's logo sits in the bottom-left corner: nothing may end under it.
-    <PageContainer className="pb-[130px]">
+    <PageContainer>
       <div ref={riseRef}>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">

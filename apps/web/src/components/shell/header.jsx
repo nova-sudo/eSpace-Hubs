@@ -173,7 +173,7 @@ function TabsHeader() {
           )}
         >
           <div className="pb-1 md:hidden">
-            <HubSwitcher />
+            <HubSwitcher spread />
           </div>
           {navItems.map((item) => (
             <NavPill

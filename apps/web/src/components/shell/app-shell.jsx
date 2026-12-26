@@ -77,7 +77,10 @@ function AppShellInner({ children, hideFooter, quiet }) {
             snapshot store has every completed Sun → Thu week of the
             current year already covered. Gated to snapshot-tracking hubs
             (dev) so it never surfaces in admin/qa/manager. */}
-        {tracksSnapshots && !quiet ? <BackfillBannerGate /> : null}
+        {tracksSnapshots && !quiet ? (
+          // Over the ground's edge, which would fade it (globals.css).
+          <div className="relative z-[4]"><BackfillBannerGate /></div>
+        ) : null}
         <Header />
         <div>{children}</div>
         {hideFooter ? null : (

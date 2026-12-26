@@ -12,6 +12,9 @@
  * taller than the stage and scrolls. `grow` makes every card taller, for text
  * that is drawn larger than the design's. Under `MAP_MIN_WIDTH` there is no room
  * for four columns beside the logo, so the caller shows a list instead.
+ *
+ * Notes take the place of a side's goals (`folded`): those goals go into their
+ * objective and everything else stays exactly where it was.
  */
 
 /** Narrowest stage the four columns and the clear centre fit in. */
@@ -19,6 +22,8 @@ export const MAP_MIN_WIDTH = 1100;
 
 /** Clear width around the logo and its caption. */
 const CENTRE_GAP = 212;
+/** What stays clear at the top and the bottom, for the header and the bar. The same, so the rows are as far from the logo above it as below. */
+export const MAP_PAD = 124;
 /** How far from the logo's middle a connector starts (half the logo + air). */
 const LOGO_REACH = 60;
 
@@ -75,13 +80,14 @@ const sideHeight = (list, h) =>
  * @param {number} [o.padTop]
  * @param {number} [o.padBottom]  room for a bar at the bottom of the stage
  * @param {number} [o.grow]       extra height for every card, in px
+ * @param {{left:boolean, right:boolean}} [o.folded]  sides whose goals make way for notes
  * @returns {{ mode:"map"|"list", compact?:boolean, width:number, height:number, cards:Array, links:Array }}
- *   cards `{ key, kind, id, objectiveId, side, x, y, w, h }`;
- *   links `{ key, kind, id, objectiveId, x1, y1, x2, y2 }`. A "root" link has
+ *   cards `{ key, kind, id, objectiveId, side, x, y, w, h, folded? }`;
+ *   links `{ key, kind, id, objectiveId, x1, y1, x2, y2, folded? }`. A "root" link has
  *   no start: it begins at the logo, which stays put while the map scrolls
  *   (see `rootStart`).
  */
-export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, padBottom = 24, grow = 0 }) {
+export function layoutGoalsMap({ objectives = [], width, height, padTop = MAP_PAD, padBottom = MAP_PAD, grow = 0, folded = {} }) {
   if (!(width >= MAP_MIN_WIDTH)) return { mode: "list", width, height, cards: [], links: [] };
 
   const room = height - padTop - padBottom;
@@ -92,6 +98,11 @@ export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, pa
   const compact = !fits(grown(HEIGHTS.comfortable, grow));
   const h = grown(compact ? HEIGHTS.compact : HEIGHTS.comfortable, grow);
   const sides = dealSides(objectives, h);
+  // An objective on its own is there to be read: it goes to the free side, and
+  // with none its goals take the empty inner column, straight from the logo.
+  const alone = objectives.length === 1;
+  if (alone && folded.left && !folded.right) [sides.left, sides.right] = [[], sides.left];
+  const across = alone && Boolean(folded.left && folded.right);
   const cols = mapColumns(width);
   const inside = Math.max(room, sideHeight(sides.left, h), sideHeight(sides.right, h));
 
@@ -103,6 +114,7 @@ export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, pa
     const spare = (inside - sideHeight(list, h)) / Math.max(1, list.length);
     let y = padTop + spare / 2;
     const isLeft = side === "left";
+    const away = Boolean(folded[side]) && !across;
     for (const o of list) {
       const tall = blockHeight(o.goalIds.length, h);
       const middle = y + tall / 2;
@@ -118,16 +130,11 @@ export function layoutGoalsMap({ objectives = [], width, height, padTop = 20, pa
       const n = o.goalIds.length;
       let gy = middle - (n * h.goal + Math.max(0, n - 1) * h.goalGap) / 2;
       for (const id of o.goalIds) {
-        const goal = {
-          key: `g:${id}`, kind: "goal", id, objectiveId: o.id, side,
-          x: cols[side].goal, y: gy, w: cols.goalW, h: h.goal,
-        };
+        const place = across ? { side: "right", x: cols.right.objective, w: cols.objectiveW } : { side, x: cols[side].goal, w: cols.goalW };
+        const goal = { key: `g:${id}`, kind: "goal", id, objectiveId: o.id, ...place, y: gy, h: h.goal, ...(away && { folded: true }) };
         cards.push(goal);
-        links.push({
-          key: `goal:${id}`, kind: "goal", id, objectiveId: o.id, side,
-          x1: outerEdge, y1: middle,
-          x2: isLeft ? goal.x + goal.w : goal.x, y2: gy + h.goal / 2,
-        });
+        const link = { key: `goal:${id}`, id, objectiveId: o.id, side: goal.side, y2: gy + h.goal / 2, ...(away && { folded: true }) };
+        links.push(across ? { ...link, kind: "root", x2: goal.x } : { ...link, kind: "goal", x1: outerEdge, y1: middle, x2: isLeft ? goal.x + goal.w : goal.x });
         gy += h.goal + h.goalGap;
       }
       y += tall + spare + h.blockGap;

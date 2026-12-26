@@ -4,7 +4,7 @@
  * The conversation as sticky notes on the page: down the left side first, then
  * down the right (notes-layout.js), or a strip on top where there is no room
  * beside the page. Home gives them its stage and lays itself out in the room
- * they leave (`onRoom`); the shell hands this component over, because
+ * they leave (`onRoom`), or gives them its own `column`; the shell hands this component over, because
  * goals-flow doesn't know the agent. On the other pages the shell draws them
  * itself (agent-page-notes.jsx), and there they can be put away (`onPutAway`),
  * which leaves only <NotesTab>.
@@ -21,11 +21,11 @@ import { closeTurnNote, pickTurn, useConversation } from "./agent-store";
 import { bringsPage, canPick, openNotes, pressNote, shownExchange, spokenText } from "./conversation";
 import { Note, tintOf } from "./note";
 import { noteTint } from "./note-tint";
-import { NOTE_W, notesLayout } from "./notes-layout";
+import { notesLayout } from "./notes-layout";
 import { showExchange, shownExchangeId, useShownExchangeId } from "./presence-flags";
 import { useAgent } from "./use-agent";
 
-const MOVES = "transition-[left,top] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
+const MOVES = "transition-[left,top,width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
 const count = (n) => `${n} ${n === 1 ? "note" : "notes"}`;
 
 /** The answer that was still coming when the person left Home. */
@@ -50,7 +50,7 @@ function useAnnounced(latest) {
 /** Under the notes when they can be put away. */
 const PUT_AWAY = 40;
 
-export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
+export function AgentNotes({ stage, min, column, onRoom, onPutAway = null }) {
   const conversation = useConversation();
   const { turns, latest, say, answer, again } = useAgent();
   const notes = useMemo(() => openNotes(conversation), [conversation]);
@@ -64,8 +64,8 @@ export function AgentNotes({ stage, min, onRoom, onPutAway = null }) {
 
   const height = stage.height - (onPutAway ? PUT_AWAY : 0);
   const layout = useMemo(
-    () => notesLayout({ ids: notes.map((t) => t.id), heights, picked: shown?.id ?? null, width: stage.width, height, min }),
-    [notes, heights, shown?.id, stage.width, height, min],
+    () => notesLayout({ ids: notes.map((t) => t.id), heights, picked: shown?.id ?? null, width: stage.width, height, min, column }),
+    [notes, heights, shown?.id, stage.width, height, min, column],
   );
   const strip = layout.mode === "strip";
   const listing = strip && listingWanted;
@@ -239,7 +239,7 @@ function Placed({ id, rect, hidden, onHeight, children }) {
     <li
       ref={li}
       className={cn(rect && `pointer-events-auto absolute z-[var(--z)] hover:z-[99] focus-within:z-[99] ${MOVES}`, hidden && "hidden")}
-      style={rect ? { left: rect.x, top: rect.y, width: NOTE_W, "--z": rect.z } : undefined}
+      style={rect ? { left: rect.x, top: rect.y, width: rect.w, "--z": rect.z } : undefined}
     >
       <div data-fly="" className="rounded-[var(--radius-lg)]">
         {children}

@@ -37,9 +37,9 @@ export function AgentHome() {
   }, [latest?.id, asked]);
 
   if (turns.length === 0) {
-    // The logo is centred 30px under the middle of the window; this starts below it.
+    // The logo is in the middle of the window; this starts below it.
     return (
-      <PageContainer key="empty" className="pb-6 pt-[calc(50dvh+28px)]">
+      <PageContainer key="empty" className="pb-6 pt-[calc(50dvh-var(--header-height)+70px)]">
         <div className={COLUMN}>
           <h1 className="mb-5 text-center text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance sm:text-[34px]">
             What do you need?
@@ -57,7 +57,7 @@ export function AgentHome() {
 
   // Its own page, not the empty one with other padding: that would still be moving when the answer is scrolled to.
   return (
-    <PageContainer key="talk" className="pb-[var(--dock-space,var(--page-end))]">
+    <PageContainer key="talk">
       <h1 className="sr-only">Conversation with the agent</h1>
       <div className={COLUMN}>
         <div className="flex flex-col gap-10">

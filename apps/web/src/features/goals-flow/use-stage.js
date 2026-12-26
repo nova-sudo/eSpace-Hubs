@@ -2,9 +2,6 @@
 
 import { useCallback, useLayoutEffect, useState } from "react";
 
-/** The shell draws the logo at the viewport's centre, this far below its middle. */
-const LOGO_DROP = 30;
-
 const same = (a, b) => a && a.width === b.width && a.height === b.height && a.cy === b.cy;
 
 /**
@@ -25,7 +22,7 @@ export function useStage() {
       cx: el.clientWidth / 2,
       // Where the stage sits before any scrolling: a page scrolled away from
       // under the logo sends it to the corner, and it comes back to this spot.
-      cy: Math.round(window.innerHeight / 2 + LOGO_DROP - el.getBoundingClientRect().top - window.scrollY),
+      cy: Math.round(window.innerHeight / 2 - el.getBoundingClientRect().top - window.scrollY),
     };
     setStage((prev) => (same(prev, next) ? prev : next));
   }, [el]);
