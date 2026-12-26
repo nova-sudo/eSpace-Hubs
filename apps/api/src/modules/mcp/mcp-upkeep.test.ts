@@ -168,7 +168,7 @@ test("a file goes with a period that has begun", async () => {
   assert.deepEqual(calls, [["attach", { goalId: "plan", periodKey: period.value, name: "slides.pdf", bytes: "hello" }]]);
   assert.match((await call("attach_file", { goal_id: "plan", period_key: "2027-06", file })).error!, /Pick the period/);
   assert.match((await call("open_file_picker", { goal_id: "plan", period: 5 })).error!, /hasn't started/);
-  assert.match((await call("open_file_picker", { goal_id: "count" })).error!, /no plan/);
+  assert.match((await call("open_file_picker", { goal_id: "count" })).error!, /logged once/);
 });
 
 test("a 1:1 note is private unless the manager shares it", async () => {

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { defectKey } from "@espace-devhub/shared/goal-specs";
 
 import {
   classifyFix,
@@ -120,6 +121,25 @@ test("only fixes merged this quarter count; a clean quarter with merges is a rea
   const out = escapedDefects({ mrs: [pr(1)], fixes: [fix], now: NOW });
   assert.equal(out.rate, 0);
   assert.equal(out.defects.length, 0);
+});
+
+test("a defect the manager agreed wasn't theirs leaves the rate, with every fix of that bug", () => {
+  const origin = { key: mrKey(pr(1)), number: 1 };
+  const url = (n) => `https://github.com/espace/hubs/pull/${n}`;
+  const title = "Fix the broken invoice total";
+  const fixes = [
+    { mr: pr(50, { title, labels: ["bug"], web_url: url(50) }), reason: "label", origin },
+    { mr: pr(51, { title, labels: ["bug"], web_url: url(51) }), reason: "label", origin },
+    { mr: pr(52, { title: "Fix the lost session cookie", labels: ["bug"], web_url: url(52) }), reason: "label", origin },
+  ];
+  const mrs = [pr(1), pr(2), pr(3), pr(4)];
+  const before = escapedDefects({ mrs, fixes, now: NOW });
+  assert.deepEqual([before.defects.length, before.cleared, before.rate], [2, 0, 50]);
+  // The back-merge was the one disputed; its twin must not bring the bug back.
+  for (const n of [50, 51]) {
+    const after = escapedDefects({ mrs, fixes, cleared: new Set([defectKey(url(n))]), now: NOW });
+    assert.deepEqual([after.defects.length, after.cleared, after.rate], [1, 1, 25]);
+  }
 });
 
 test("a dispute can be withdrawn, and the latest entry wins", () => {

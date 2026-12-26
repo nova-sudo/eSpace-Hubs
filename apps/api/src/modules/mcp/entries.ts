@@ -16,8 +16,10 @@
 import {
   buildCycleWindows,
   composedCycleBounds,
+  isSingleRecordWidget,
   recurringPeriodKey,
   resolvePeriodContent,
+  specCadence,
 } from "@espace-devhub/shared/goal-specs";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { RawEntry } from "./data.js";
@@ -208,12 +210,10 @@ function composedOf(spec: Obj): Obj {
 export function planGrid(spec: Obj, entries: RawEntry[], now: number): PlanGrid {
   const composed = composedOf(spec);
   const cadence = str(composed.cadence);
-  const cycle = buildCycleWindows({
-    entries,
-    cadence,
-    now,
-    ...composedCycleBounds(spec),
-  });
+  return gridOf(cadence, buildCycleWindows({ entries, cadence, now, ...composedCycleBounds(spec) }));
+}
+
+function gridOf(cadence: string | null, cycle: ReturnType<typeof buildCycleWindows>): PlanGrid {
   if (!cycle || cycle.mode === "pip") {
     return { cadence, periodic: false, windows: [], currentIndex: -1 };
   }
@@ -221,6 +221,14 @@ export function planGrid(spec: Obj, entries: RawEntry[], now: number): PlanGrid 
     (w, i) => ({ number: i + 1, key: w.key, label: w.label, start: iso(w.start), end: iso(w.end - 1), state: w.state }),
   );
   return { cadence, periodic: true, windows, currentIndex: cycle.currentIndex as number };
+}
+
+/** A tracker's periods, whatever kind it is: a plan's, or the weeks, months or quarters it is logged in. */
+export function periodGrid(spec: Obj, entries: RawEntry[], now: number): PlanGrid {
+  if (spec.widget === "COMPOSED") return planGrid(spec, entries, now);
+  const cadence = isSingleRecordWidget(str(spec.widget)) ? null : (specCadence(spec) as string | null);
+  if (!cadence) return { cadence: "", periodic: false, windows: [], currentIndex: -1 };
+  return gridOf(cadence, buildCycleWindows({ entries, cadence, now, ...composedCycleBounds(spec) }));
 }
 
 /** How the website keys an entry on the management half of a plan. */

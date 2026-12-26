@@ -61,7 +61,7 @@ const detail = (timeline: object, extra: object = {}) => ({
     periods: [period("W46", "2026-11-08", "2026-11-14"), period("W48", "2026-11-22", "2026-11-28")],
     reading: null, automatic: false, delegated: false, ...timeline,
   },
-  submissions: { list: [], earlier: 0 },
+  submissions: { list: [], earlier: 0 }, howToLog: { needs: [], parts: [] }, claims: [],
   ...extra,
 }) as unknown as Parameters<typeof goalText>[0];
 
@@ -72,6 +72,14 @@ Next, Over achieved: At least 6 a week
 Logged 8/12. Missing 2. Still to come 2.
 Missing: W46 (8 to 14 Nov), W48 (22 to 28 Nov)
 Ends 31 Dec 2026. 8 days left.`);
+});
+
+test("goalText names what is missing from the setup and what the manager said", () => {
+  const claim = { status: "declined", subjectLabel: "On-call cover", text: "Covered nights.", decision: { note: "Link the rota." } };
+  const text = goalText(detail({}, { howToLog: { needs: [{ text: "Add the runbook link for Production" }], parts: [{ label: "Demos" }] }, claims: [claim] }));
+  assert.match(text, /^Still needed from you: Add the runbook link for Production\.$/m);
+  assert.match(text, /^Logged by hand: Demos\.$/m);
+  assert.match(text, /^Your manager didn't confirm: On-call cover\. Covered nights\. They said: Link the rota\.$/m);
 });
 
 test("goalText lists the latest submissions", () => {

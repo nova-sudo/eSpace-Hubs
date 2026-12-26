@@ -21,7 +21,7 @@ test("several changes in a row reload once, and a removed listener stays quiet",
 
 test("only the app's own data is loaded again", async () => {
   const { isAgentData } = await load();
-  for (const key of ["/completion-plan", "/assigned-goals?scope=viewing", ["evidence-files", "a,b"], ["my-manager-notes", "u"], "/manager/reports/u/notes"]) assert.ok(isAgentData(key), String(key));
+  for (const key of ["/completion-plan", "/assigned-goals?scope=viewing", ["evidence-files", "a,b"], ["my-manager-notes", "u"], "/manager/reports/u/notes", "/goal-claims"]) assert.ok(isAgentData(key), String(key));
   for (const key of [["gitlab", "merged"], "/integrations/jira/search", null, undefined, ["github-prs"]]) assert.ok(!isAgentData(key), String(key));
 });
 

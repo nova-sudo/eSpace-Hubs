@@ -42,6 +42,7 @@ import {
   parseTicketTypes,
   useJiraIssueTypes,
   useEscapedDefects,
+  useClearedDefects,
   useEnvironmentRuns,
   restoreSummary,
   escapedDefects,
@@ -193,6 +194,7 @@ export function useDataSource(source) {
   // DEFECT_RATE reads everyone's fixes in the repos this person ships to.
   // Waits for the whole merged list: half of it would name half the repos.
   const defects = useEscapedDefects(isDefects && !merged.isLoading ? filteredMerged : null);
+  const { cleared, isLoading: clearedLoading } = useClearedDefects(isDefects);
 
   if (!source || !metric) {
     return {
@@ -466,10 +468,10 @@ export function useDataSource(source) {
 
   if (isDefects) {
     const quarter = quarterOf();
-    const data = defects.data ? escapedDefects({ mrs: filteredMerged, fixes: defects.data }) : null;
+    const data = defects.data ? escapedDefects({ mrs: filteredMerged, fixes: defects.data, cleared }) : null;
     return {
       data: data && { ...data, gaps: defects.gaps, plainFixes: defects.plainFixes, jiraConnected: defects.jiraConnected },
-      isLoading: merged.isLoading || defects.isLoading,
+      isLoading: merged.isLoading || defects.isLoading || clearedLoading,
       error: merged.error || defects.error,
       windowDays: days,
       windowLabel: quarter.label,

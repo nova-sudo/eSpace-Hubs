@@ -102,14 +102,14 @@ export function registerManagerReadTools(
     {
       title: "Waiting on me",
       description:
-        "For managers: everything waiting on you across the team: disputed grades, trackers to approve, review packets you haven't opened, and goals handed to you to judge, longest wait first.",
+        "For managers: everything waiting on you across the team: disputed grades, trackers to approve, review packets you haven't opened, claims to confirm (answer them with list_claims_to_confirm), and goals handed to you to judge, longest wait first.",
       inputSchema: {},
       annotations: READ_ONLY,
       _meta: cardMeta("waiting-on-me"),
     },
     run("waiting_on_me", async () => {
-      const { health, approvals } = await board();
-      return waitingView(health, approvals);
+      const [{ health, approvals }, claims] = await Promise.all([board(), team.claims?.(principal) ?? []]);
+      return waitingView(health, approvals, claims);
     }),
   );
 }

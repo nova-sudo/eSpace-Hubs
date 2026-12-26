@@ -5,6 +5,7 @@
 
 import type { GoalTier } from "../../db/types.js";
 import { TIER_LABEL, TIERS, type ApprovalItem, type DelegatedItem, type DisputedGrade } from "../manager/actions.js";
+import type { TeamClaim } from "../goal-claims/service.js";
 import type { AssignablePerson } from "./manager-actions.js";
 import { trackerPreview } from "./trackers.js";
 
@@ -76,6 +77,28 @@ export function gradingQueueView(queue: DelegatedItem[], disputes: DisputedGrade
   };
 }
 export type GradingQueueData = ReturnType<typeof gradingQueueView>;
+
+export const claimRow = (c: TeamClaim) => ({
+  id: c.id,
+  user: { id: c.user.id, name: c.user.displayName },
+  goal: c.goal,
+  kind: c.kind,
+  about: c.subjectLabel,
+  /** For a defect, the pull request that fixed it. */
+  fix: c.kind === "defect" && /^https?:/.test(c.subject) ? c.subject : null,
+  text: c.text,
+  url: c.url,
+  period: c.period,
+});
+export type ClaimRow = ReturnType<typeof claimRow>;
+
+export function claimsView(claims: TeamClaim[], now: Date) {
+  return {
+    count: claims.length,
+    claims: claims.map((c) => ({ ...claimRow(c), waitingDays: waitingDays(Date.parse(c.createdAt), now) })),
+  };
+}
+export type ClaimsData = ReturnType<typeof claimsView>;
 
 export function assignablePeopleView(people: AssignablePerson[], managerId: string) {
   return people.map((x) => ({

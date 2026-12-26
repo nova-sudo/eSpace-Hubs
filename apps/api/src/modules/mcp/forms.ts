@@ -10,13 +10,14 @@
  * them the way it always does. Pure, unit-tested in mcp-forms.test.ts.
  */
 
-import { weighsWholePlan } from "@espace-devhub/shared/goal-specs";
+import { handLoggedParts, weighsWholePlan } from "@espace-devhub/shared/goal-specs";
 import type { GoalL1 } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { RawEntry } from "./data.js";
 import { checklistState, periodForm, planGrid, pickWindow, type FormField as PeriodField } from "./entries.js";
 import type { FieldControl, FieldOption, FormField, FormModel } from "./form-model.js";
 import { loggingGuide, SEVERITIES, type LoggingGuide } from "./logging.js";
+import { entriesOf, logTarget } from "./parts.js";
 import { isDevelopmentPlan } from "./plan-goal.js";
 import type { RecentWork } from "./recent-work.js";
 
@@ -123,9 +124,21 @@ export interface LogFormInput {
   day?: string;
 }
 
+/** A goal's forms: one, or one for each hand-logged part of a scorecard. */
+export function logForms(input: LogFormInput): FormModel[] {
+  const { goal, spec, entries } = input;
+  const parts = handLoggedParts(spec, goal.id);
+  if (parts.length === 0) return [logForm(input)];
+  return parts.map((p) => {
+    const target = logTarget(spec, goal.id, p.index + 1);
+    const form = logForm({ ...input, goal: { id: goal.id, title: `${goal.title}: ${p.label}` }, spec: target.spec, entries: entriesOf(target, entries), answers: {} });
+    return { ...form, actions: form.actions.map((a) => ({ ...a, args: { ...a.args, part: p.index + 1 } })) };
+  });
+}
+
 /** The form that logs one goal, whatever its tracker, or why it can't be logged. */
 export function logForm({ goal, spec, entries, answers, now, period, day }: LogFormInput): FormModel {
-  const guide = loggingGuide(spec);
+  const guide = loggingGuide(spec, { answers });
   if (!spec || !guide.tracker) {
     return notice(goal.id, goal.title, "This goal has no tracker yet.");
   }

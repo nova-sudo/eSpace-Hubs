@@ -8,6 +8,7 @@ import { WidgetShell, TargetChip } from "../widget-shell";
 import { useDataSource } from "../data-sources/use-data-source";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { useGoalInputs } from "@/features/goal-inputs";
+import { claimWords, useGoalClaims } from "@/features/goal-claims";
 import { useGoalContext } from "@/features/goal-context";
 import { useGradedPrs } from "@/features/grading";
 import { publishGoalLiveReading } from "@/features/goal-tiers";
@@ -114,8 +115,9 @@ export function ScorecardWidget({
   // any component is still loading so half-empty readings don't churn the
   // grading cache key.
   const goalId = goal?.id ?? null;
+  const { claims, isLoading: claimsLoading } = useGoalClaims(goalId);
   const liveJson = useMemo(() => {
-    if (!goalId) return null;
+    if (!goalId || claimsLoading) return null;
     if (rows.some((r) => r?.isLoading || r?.error)) return null;
     // One component that can't be proven would leave the others to speak for
     // it, so the composite waits too.
@@ -134,12 +136,12 @@ export function ScorecardWidget({
     const hasAny = incomplete || score != null || comps.some((c) => c.value != null);
     return JSON.stringify(
       hasAny
-        ? { widget: "SCORECARD", aggregate, score: incomplete ? null : score, ...(incomplete ? { incomplete } : {}), pass, total, components: comps }
+        ? { widget: "SCORECARD", aggregate, score: incomplete ? null : score, ...(incomplete ? { incomplete } : {}), ...(claims.length ? { said: claimWords(claims) } : {}), pass, total, components: comps }
         : null,
     );
     // rows/scoredEntries are rebuilt per render; the JSON string is the
     // stable identity the publish effect keys on.
-  }, [goalId, rows, components, scoredEntries, score, pass, total, aggregate]);
+  }, [goalId, claims, claimsLoading, rows, components, scoredEntries, score, pass, total, aggregate]);
 
   useEffect(() => {
     if (!goalId || liveJson == null) return;

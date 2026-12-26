@@ -22,6 +22,7 @@ const PERSON_ONLY = new Set([
   "decide_approval",
   "set_goal_grade",
   "answer_grade_dispute",
+  "decide_claim",
   "assign_goal",
   "save_tracker",
   "save_completion_plan",

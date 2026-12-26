@@ -17,7 +17,7 @@ import type { GoalL2 } from "../../db/types.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import type { McpData } from "./data.js";
 import type { FormModel } from "./form-model.js";
-import { contextForm, goalForm, logForm, needsContext, owedPeriods, trackerSetupForm } from "./forms.js";
+import { contextForm, goalForm, logForms, needsContext, owedPeriods, trackerSetupForm } from "./forms.js";
 import { cardMeta } from "./cards.js";
 import { canUsePlanDocument } from "./plan-goal.js";
 import { loggingGuide } from "./logging.js";
@@ -71,10 +71,10 @@ export function registerFormTools(
       const form = contextForm(goal, spec, answers, picks ? await work(LABEL_WINDOW_DAYS) : NO_WORK);
       if (form) forms.push(form);
     }
-    const log = (period?: string | number) => logForm({ goal, spec, entries, answers, now: at, period, day: opts.day });
+    const log = (period?: string | number) => logForms({ goal, spec, entries, answers, now: at, period, day: opts.day });
     const owed = opts.owed && opts.period === undefined ? owedPeriods(spec, entries, at).slice(0, MAX_OWED_PER_GOAL) : [];
-    if (owed.length > 0) forms.push(...owed.map((n) => log(n)));
-    else forms.push(log(opts.period));
+    if (owed.length > 0) forms.push(...owed.flatMap((n) => log(n)));
+    else forms.push(...log(opts.period));
     return forms;
   }
 

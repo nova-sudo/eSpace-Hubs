@@ -1,0 +1,76 @@
+[
+  {
+    "title": "Three waiting",
+    "result": {
+      "count": 3,
+      "claims": [
+        {
+          "period": "2026-Q4",
+          "id": "c1",
+          "user": {
+            "id": "u1",
+            "name": "Sam Lee"
+          },
+          "goal": {
+            "id": "g1",
+            "title": "Keep post-delivery defects under 5%"
+          },
+          "kind": "defect",
+          "about": "Fix the login redirect",
+          "fix": "https://github.com/acme/api/pull/412",
+          "text": "This bug came with the framework upgrade, not from my change.",
+          "url": null,
+          "waitingDays": 4
+        },
+        {
+          "period": "2026-Q4",
+          "id": "c2",
+          "user": {
+            "id": "u2",
+            "name": "Kim Ode"
+          },
+          "goal": {
+            "id": "g2",
+            "title": "Restore dev environments within two hours"
+          },
+          "kind": "part",
+          "about": "On-call cover",
+          "fix": null,
+          "text": "I covered weeks 40 to 45, with Sam as backup.",
+          "url": "https://wiki.example.com/rota",
+          "waitingDays": 1
+        },
+        {
+          "period": "2026-Q4",
+          "id": "c3",
+          "user": {
+            "id": "u2",
+            "name": "Kim Ode"
+          },
+          "goal": {
+            "id": "g3",
+            "title": "Raise merged PR throughput"
+          },
+          "kind": "explanation",
+          "about": "Explanation",
+          "fix": null,
+          "text": "November was mostly the data migration, which went out as two large pull requests.",
+          "url": null,
+          "waitingDays": 0
+        }
+      ]
+    },
+    "calls": {
+      "decide_claim": {
+        "saved": true
+      }
+    }
+  },
+  {
+    "title": "Nothing",
+    "result": {
+      "count": 0,
+      "claims": []
+    }
+  }
+]

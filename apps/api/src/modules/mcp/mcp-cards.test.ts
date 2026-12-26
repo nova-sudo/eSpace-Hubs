@@ -38,7 +38,7 @@ async function connect(scopes: McpPrincipal["scopes"], role = "dev") {
     audit: async () => {},
     // The file picker exists only when a file can be saved.
     writes: { attachFile() {} } as unknown as McpWrites,
-    manager: {} as McpManagerActions,
+    manager: { claims() {} } as unknown as McpManagerActions,
   });
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();

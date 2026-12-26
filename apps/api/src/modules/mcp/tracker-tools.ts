@@ -41,7 +41,7 @@ interface OwnGoal {
 }
 
 /** One of the caller's own goals (L2), or a clear error. */
-async function ownGoal(data: McpData, principal: McpPrincipal, goalId: string): Promise<OwnGoal> {
+export async function ownGoal(data: McpData, principal: McpPrincipal, goalId: string): Promise<OwnGoal> {
   if (isAssignedGoalId(goalId)) {
     throw new HttpError(
       403,

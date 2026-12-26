@@ -8,6 +8,8 @@
  * manager's own direct reports, gated by team-access.ts.
  */
 
+import type { ClaimJson } from "../goal-claims/claims.js";
+import { listMyClaims } from "../goal-claims/service.js";
 import { ObjectId } from "mongodb";
 import { isAssignedGoalId, uniqueGoalIds } from "@espace-devhub/shared/goal-specs";
 import {
@@ -169,6 +171,8 @@ export interface McpData {
   listNotifications(p: McpPrincipal, unreadOnly: boolean, limit: number): Promise<NotificationView[]>;
   countUnreadNotifications(p: McpPrincipal): Promise<number>;
   listPastCycles(p: McpPrincipal): Promise<CycleView[]>;
+  /** What the user said about their automatic goals for their manager to confirm, newest first. */
+  claims?(p: DataOwner, goalId?: string): Promise<ClaimJson[]>;
   /** One archived cycle with its tree and report card; the newest when id is null. */
   pastCycle(p: McpPrincipal, id: string | null): Promise<CycleArchiveView | null>;
   /** The user's connected providers. */
@@ -307,6 +311,10 @@ export const mongoMcpData: McpData = {
 
   notificationPrefs(p) {
     return readNotificationPrefs(p.orgId, p.userId);
+  },
+
+  claims(p, goalId) {
+    return listMyClaims(p.orgId, p.userId, goalId);
   },
 
   async guided(p) {

@@ -13,7 +13,7 @@ import { Submissions } from "./submissions.js";
 
 /** A chat reopened from before the timeline or the submissions existed replays a result without them. */
 export type GoalData = Omit<GoalDetail, "entries" | "evidence"> & Partial<Pick<GoalDetail, "entries">> &
-  Partial<Pick<GoalDetailView, "timeline" | "howToLog" | "submissions">>;
+  Partial<Pick<GoalDetailView, "timeline" | "howToLog" | "submissions" | "claims">>;
 type Timeline = GoalDetailView["timeline"];
 
 /** Which period to log on: a plan's own, or a day inside it for a reading. */
@@ -91,6 +91,9 @@ export function GoalBody({ detail: d, onBack }: { detail: GoalData; onBack?: () 
       {untracked && <Message tone="lemon">No tracker yet, so progress isn't measured.</Message>}
       {!grade && delegated && <Message tone="lemon">Someone else judges this goal. It has no grade from them yet.</Message>}
       {d.spec?.untrackable && <Message tone="lemon">{d.spec.untrackable.reason}</Message>}
+      {d.howToLog && d.howToLog.needs.length > 0 && (
+        <Message tone="lemon">Still needed from you: {d.howToLog.needs.map((n) => n.text).join(". ")}.</Message>
+      )}
       {grade && (
         <div>
           {note && <p>{note}</p>}
@@ -100,6 +103,14 @@ export function GoalBody({ detail: d, onBack }: { detail: GoalData; onBack?: () 
       <Level tiers={d.spec?.tiers ?? null} current={(grade?.tier as Tier | undefined) ?? null} />
       {d.timeline && <GoalTimeline d={d} t={d.timeline} />}
       <TargetMeter d={d} />
+      {d.claims && d.claims.length > 0 && (
+        <Section title="Asked your manager to confirm">
+          <Rows items={d.claims} initial={3} render={(c) => (
+            <Row key={c.id} title={c.subjectLabel} sub={c.decision?.note || c.text}
+              badge={<Badge tone={c.status === "confirmed" ? "mint" : c.status === "declined" ? "peach" : "lemon"}>{c.status === "confirmed" ? "Confirmed" : c.status === "declined" ? "Not confirmed" : "Waiting"}</Badge>} />
+          )} />
+        </Section>
+      )}
       {d.submissions && <Submissions data={d.submissions} />}
       {!d.submissions && d.windows && d.windows.length > 0 && (
         <Section title="Logged so far">

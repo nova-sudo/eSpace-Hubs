@@ -38,6 +38,8 @@ const SAMPLES: Record<NotificationKind, { title: string; body: string }> = {
   assigned_goal_overdue: { title: "Overdue: Weekly delivery log · W45", body: 'W45 of "Weekly delivery log" was due Thu 6 Nov. Sara Ahmed can see it\'s missing.' },
   goal_changes_requested: { title: 'Changes requested on "Reduce flaky tests"', body: "Sara Ahmed: \"Tighten tier 3 to a measurable target — 'fewer flakes' is hard to grade.\" Update the tracker and resubmit." },
   verdict_disputed: { title: "Omar Khaled disagrees with a grade", body: 'Omar Khaled disagreed with your "Meets" grade on "Reduce flaky tests".' },
+  claim_submitted: { title: "Omar Khaled asks you to confirm something", body: 'On-call cover on "Restore environments": I was on the rota in weeks 45 and 49.' },
+  claim_decided: { title: "Your manager confirmed it", body: 'Sara Ahmed confirmed "On-call cover" on "Restore environments".' },
   goal_approved: { title: '"Reduce flaky tests" was approved', body: "Sara Ahmed approved your tracker. Entries you log now count toward the goal." },
   manager_graded: { title: "Sara graded Ship review tooling: Exceeds", body: '"Great turnaround on the review bot — let\'s scale it to the mobile team." You can acknowledge the grade or dispute it from the goal.' },
   github_issues_published: { title: 'Omar Khaled published "Weekly delivery log" to GitHub', body: 'Omar Khaled published 12 periods of "Weekly delivery log" as GitHub issues in espace/platform.' },

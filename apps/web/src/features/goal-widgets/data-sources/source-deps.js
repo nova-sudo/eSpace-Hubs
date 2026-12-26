@@ -51,4 +51,5 @@ export {
   buildPassRate,
 } from "@/features/integrations";
 
+export { useClearedDefects } from "@/features/goal-claims";
 export { SOURCE_METRICS } from "@/features/goal-specs";

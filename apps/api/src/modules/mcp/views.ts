@@ -8,11 +8,13 @@ import { GOAL_STATUS, SEVERITY } from "@espace-devhub/shared/goal-specs";
 import type { CompletionPlanGoal, GoalL1, GoalL2 } from "../../db/types.js";
 import type { GoalPeriod } from "../manager/goal-health.js";
 import type { GoalDetail, GoalFile, GoalHealth, GoalTreeView, RawEntry, SnapshotView } from "./data.js";
+import type { ClaimJson } from "../goal-claims/claims.js";
 import { loggingGuide } from "./logging.js";
 import { submissionsOf } from "./submissions.js";
 import {
   dayDiff, latestReading, periodCounts, periodWord, runsOf, savedReadings, visiblePeriods, type PeriodCounts, type Reading,
 } from "./timeline.js";
+import { settingsOf } from "./tracker-settings.js";
 import { targetStanding, type TargetStanding } from "./standing.js";
 
 export interface GoalListItem {
@@ -223,7 +225,7 @@ const TODAY_ONLY: ReadonlySet<string> = new Set(["DATE_LOG", "MILESTONE", "RECUR
 const MAX_BOXES = 53;
 
 /** get_goal: the goal's detail, how to log it, and its timeline. */
-export function goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now }: {
+export function goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now, answers, claims = [] }: {
   detail: GoalDetail;
   spec: Record<string, unknown> | null;
   /** Every saved entry, newest save first. */
@@ -233,13 +235,16 @@ export function goalDetailView({ detail, spec, entries, files, health, tree, sna
   tree: GoalTreeView;
   snapshots: SnapshotView[];
   now: Date;
+  answers?: Record<string, unknown>;
+  /** What the user said about it for their manager to confirm, newest first. */
+  claims?: ClaimJson[];
 }) {
   // `submissions` says what these two hold, without the overwritten saves.
   const { entries: _entries, evidence: _evidence, ...rest } = detail;
   const id = detail.goal.id;
   const row = rowsById(health).get(id);
   const goal = goalsById(tree).get(id);
-  const howToLog = loggingGuide(spec);
+  const howToLog = loggingGuide(spec, { answers });
   const delegated = row ? isDelegated(row) : false;
   const periods = periodsFor(row, goal);
   const long = periods !== null && (periods.length > MAX_BOXES || row?.cadence === "daily");
@@ -254,6 +259,9 @@ export function goalDetailView({ detail, spec, entries, files, health, tree, sna
     ...rest,
     submissions: submissionsOf(spec, entries, now.getTime(), files),
     howToLog,
+    /** What Edit setup changes; null when the tracker has none. */
+    settings: settingsOf(spec),
+    claims,
     timeline: {
       startDate: goal?.startDate || null,
       dueDate: goal?.dueDate || null,
@@ -281,7 +289,7 @@ export type ActionGroup = "plan" | "overdue" | "due_soon" | "other";
 export interface NextAction {
   goalId: string | null;
   goalTitle: string | null;
-  kind: "plan" | "status" | "due" | "notifications";
+  kind: "plan" | "status" | "due" | "setup" | "notifications";
   group: ActionGroup;
   /** Periods that were due with nothing logged. */
   missing?: number;
@@ -357,7 +365,7 @@ function planStanding(plan: LivePlan | null, actions: readonly NextAction[]) {
  * The short list a person should act on: the late and coming actions of their
  * completion plan, then periods that were missed, then goals that end within
  * two weeks with something still open, then goals that need something without
- * a date on it, then unread notifications. Inside a group the worst status
+ * a date on it (their setup is missing a piece), then unread notifications. Inside a group the worst status
  * comes first (the order the Intelligence page uses), then the nearest date.
  * A goal that asks for nothing isn't listed, however soon it ends: every
  * period is logged, or it is measured from connected tools.
@@ -389,15 +397,18 @@ export function whatsNext(args: {
     const missing = r?.logged?.owed ?? 0;
     const flagged = r !== undefined && needsUser(r);
     const untouched = !automatic && (r?.entryCount ?? 0) === 0;
+    const needs = r?.needs ?? [];
     const open = !automatic && (periodsFor(r, goal)?.some((p) => p.state === "current") ?? false);
     const group: ActionGroup | null =
       missing > 0 || (days !== null && days < 0 && untouched) ? "overdue"
       : days !== null && days >= 0 && days <= DUE_SOON_DAYS && (open || untouched || flagged) ? "due_soon"
-      : flagged ? "other"
+      : flagged || needs.length > 0 ? "other"
       : null;
     if (!group) continue;
 
     const byStatus = r !== undefined && (flagged || missing > 0);
+    // Up to date, but its setup is missing something, such as a runbook link.
+    const setup = !byStatus && group === "other";
     const reason = r?.statusReason ?? (missing > 0 ? `${plural(missing, periodWord([r?.cadence ?? null]))} missing` : null);
     const word = periodWord([r?.cadence ?? null]);
     const still = open ? `This ${word === "check-in" ? "period" : word} isn't logged yet. ` : "";
@@ -407,14 +418,14 @@ export function whatsNext(args: {
       action: {
         goalId: id,
         goalTitle: r?.title ?? goal?.title ?? null,
-        kind: byStatus ? "status" : "due",
+        kind: byStatus ? "status" : setup ? "setup" : "due",
         group,
         ...(byStatus ? { status: r.status } : {}),
         ...(missing > 0 ? { missing } : {}),
         ...(automatic ? { automatic: true as const } : {}),
         message: byStatus
           ? reason ? `${r.statusLabel}. ${reason}` : r.statusLabel
-          : `${still}${dueText(days!)}`,
+          : setup ? `${needs.join(". ")}.` : `${still}${dueText(days!)}`,
       },
     });
   }

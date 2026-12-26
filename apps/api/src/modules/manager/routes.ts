@@ -19,6 +19,8 @@
  *   GET    /grading-progress                            graded N of M, per report
  *   GET    /team-trends                                 every report's series
  *   GET    /delegated-queue · /approvals                work queues
+ *   GET    /claims                                      claims waiting for me to confirm
+ *   POST   /reports/:userId/claims/:claimId/decision    confirm / decline one
  *   GET    /tier-policies · /goal-codes                 org-wide criteria
  *   PUT    /tier-policies/:code                         set criteria
  *   DELETE /tier-policies/:code                         clear criteria
@@ -36,11 +38,13 @@ import { CAPABILITIES } from "@espace-devhub/shared/capabilities";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { requireCapability } from "../../middleware/require-capability.js";
 import {
+  decideClaimHandler,
   deleteTierPolicyHandler,
   getReportGoalDetailHandler,
   getReportGoalHealthHandler,
   getTeamSummaryHandler,
   listApprovalsHandler,
+  listClaimsToConfirmHandler,
   listDelegatedQueueHandler,
   listReportReviewPacketsHandler,
   listReportsHandler,
@@ -177,6 +181,8 @@ const gate = [requireAuth(), requireCapability(CAPABILITIES.MANAGER_TEAM_VIEW)];
 
 managerRouter.get("/grading-progress", ...gate, getGradingProgressHandler);
 managerRouter.get("/team-trends", ...gate, getTeamTrendsHandler);
+managerRouter.get("/claims", ...gate, listClaimsToConfirmHandler);
+managerRouter.post("/reports/:userId/claims/:claimId/decision", ...gate, decideClaimHandler);
 managerRouter.get("/reports/:userId/snapshots", ...gate, getReportSnapshotsHandler);
 // A report's GitHub-published periods for one goal (modules/github-links).
 managerRouter.get("/reports/:userId/github-links", ...gate, listReportGithubLinksHandler);

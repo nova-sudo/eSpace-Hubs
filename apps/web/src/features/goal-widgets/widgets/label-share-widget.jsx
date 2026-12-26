@@ -9,6 +9,7 @@ import { ComplianceLine } from "../compliance-line";
 import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { WidgetHeadline } from "../widget-headline";
+import { partWords, useGoalClaims } from "@/features/goal-claims";
 import { useGoalContext } from "@/features/goal-context";
 import { fmtMs, useProviderLinks, githubMergedPrsUrl, gitlabMergedMrsUrl } from "@/features/integrations";
 import { SourceLinks } from "../source-links";
@@ -41,6 +42,7 @@ export function LabelShareWidget({
   assisted = false,
 }) {
   const { answers } = useGoalContext(goal?.id);
+  const { claims } = useGoalClaims(goal?.id);
 
   // A spec that asked the user which labels to watch stores the answer as
   // context, not on the source. Fold it in here so `useDataSource` sees one
@@ -116,7 +118,7 @@ export function LabelShareWidget({
               .map((q) => ` · ${q.label}: ${q.pct == null ? "no merges" : `${q.pct}% (${q.assisted} of ${q.total})`}`)
               .join("") +
             (speedText ? ` · ${speedText}` : "") +
-            (assisted ? " · hours saved: not measured" : ""),
+            (assisted ? ` · ${partWords(claims, "hours_saved", "Hours saved")}` : ""),
           score: headline,
           unit,
           statusTone: meets === true ? "ok" : meets === false ? "warn" : "accent",
@@ -180,10 +182,9 @@ export function LabelShareWidget({
             ))}
           </div>
         ) : null}
-        {assisted && total > 0 ? (
+        {assisted && total > 0 && speedText ? (
           <p className="text-[12.5px] leading-snug text-muted-fg">
-            {speedText ? `${speedText.charAt(0).toUpperCase()}${speedText.slice(1)}. ` : ""}
-            Hours saved: not measured.
+            {`${speedText.charAt(0).toUpperCase()}${speedText.slice(1)}.`}
           </p>
         ) : null}
 

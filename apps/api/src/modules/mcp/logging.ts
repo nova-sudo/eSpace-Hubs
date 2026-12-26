@@ -11,8 +11,11 @@
  * (COMPOSED) through fill_period (entries.ts).
  */
 
-import { SPEC_KIND_META } from "@espace-devhub/shared/goal-specs";
+import {
+  canDisputeDefects, canExplain, claimParts, goalNeeds, handLoggedParts, SPEC_KIND_META, type ClaimPart,
+} from "@espace-devhub/shared/goal-specs";
 import { HttpError } from "../../middleware/error-handler.js";
+import { partSpec } from "./parts.js";
 
 export type ValueShape = "amount" | "scale" | "text" | "before_after" | "date" | "incident";
 
@@ -50,11 +53,20 @@ export interface LoggingGuide {
   note: string;
   /** Why there is nothing to log by hand, in words for the person; null when there is. */
   reason: string | null;
+  /** What is missing from the setup, most important first, and the tool that fixes it. */
+  needs: Array<{ text: string; blocking: boolean; fixWith: "update_tracker_settings" | "answer_goal_context" }>;
+  /** A scorecard's parts that are logged by hand: pass `part` to the tool. */
+  parts: Array<Pick<LoggingGuide, "tracker" | "logWith" | "valueShape" | "prompt" | "unit" | "cadence" | "note"> & { part: number; label: string }>;
+  /** What the user can say with add_claim for their manager to confirm, because no tool shows it. */
+  claims: { parts: ClaimPart[]; explanation: boolean; defects: boolean };
 }
 
 type Spec = Record<string, unknown> | null;
 
-export function loggingGuide(spec: Spec): LoggingGuide {
+const sentence = (texts: string[]) => texts.map((t) => (/[.?!]$/.test(t) ? t : `${t}.`)).join(" ");
+
+/** `answers`: the goal's saved context answers; without them an unanswered question isn't named as missing. */
+export function loggingGuide(spec: Spec, { answers }: { answers?: Record<string, unknown> } = {}): LoggingGuide {
   const widget = typeof spec?.widget === "string" ? spec.widget : null;
   const meta = widget
     ? (SPEC_KIND_META as Record<string, { variant?: string }>)[widget]
@@ -66,18 +78,38 @@ export function loggingGuide(spec: Spec): LoggingGuide {
   const valueShape = widget ? (SHAPES[widget] ?? null) : null;
   const other = widget ? (OTHER_TOOL[widget] ?? null) : null;
   const untrackable = spec?.untrackable != null;
+  const delegated = (spec?.delegated as { delegated?: unknown } | null | undefined)?.delegated === true;
   const loggable = variant !== "auto" && valueShape !== null && !untrackable;
+  const missing = goalNeeds(spec, answers ? { answers } : {});
+  const parts = untrackable ? [] : handLoggedParts(spec, "").map((p) => {
+    const g = loggingGuide(partSpec(p));
+    return {
+      part: p.index + 1, label: p.label, tracker: g.tracker, logWith: g.logWith,
+      valueShape: g.valueShape, prompt: g.prompt, unit: g.unit, cadence: g.cadence, note: g.note,
+    };
+  });
+  const byPart = [...new Set(parts.map((p) => p.logWith).filter((t): t is string => t !== null))];
   const logWith =
-    variant === "auto" || untrackable || !widget ? null : loggable ? "record_reading" : other;
+    byPart.length ? `${byPart.join(" or ")}, with part`
+    : variant === "auto" || untrackable || !widget ? null
+    : loggable ? "record_reading" : other;
 
   let reason: string | null = null;
   if (!widget) reason = "This goal has no tracker yet. Set one up on the Goals page.";
-  else if (variant === "auto") reason = "Tracked automatically from your connected tools. Nothing to log.";
+  else if (parts.length) reason = null;
+  else if (variant === "auto") {
+    reason = missing.length
+      ? `Tracked automatically from your connected tools, but its setup isn't finished. ${sentence(missing.map((n) => n.text))}`
+      : "Tracked automatically from your connected tools. Nothing to log.";
+  }
   else if (untrackable) reason = "This goal can't be tracked with numbers or entries, so there is nothing to log.";
   else if (!other && !valueShape) reason = "Fill this one in on the Goals page.";
 
   let note: string;
-  if (reason) note = reason;
+  if (reason) note = missing.length && variant === "auto" ? `${reason} Ask the user for it, then save it with the tool in needs.` : reason;
+  else if (parts.length) {
+    note = `Part of this goal is logged by hand: ${parts.map((p) => `part ${p.part}, ${p.label}: ${p.note}`).join(" ")} Pass part with each call. The rest is measured from connected tools.`;
+  }
   else if (other) {
     note =
       widget === "COMPOSED"
@@ -112,6 +144,11 @@ export function loggingGuide(spec: Spec): LoggingGuide {
       })),
     note,
     reason,
+    needs: missing.map((n) => ({
+      text: n.text, blocking: n.blocking, fixWith: n.fix === "settings" ? ("update_tracker_settings" as const) : ("answer_goal_context" as const),
+    })),
+    parts,
+    claims: { parts: delegated || untrackable ? [] : claimParts(spec), explanation: canExplain(spec), defects: canDisputeDefects(spec) && !delegated },
   };
 }
 

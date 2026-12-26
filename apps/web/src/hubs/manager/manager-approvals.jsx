@@ -20,6 +20,9 @@
  * have come out of an uploaded document — is the point at which a human is
  * supposed to be able to say no. A template id would make that impossible.
  *
+ * What reports ask you to confirm about measured goals sits above the queue
+ * (manager-claims.jsx).
+ *
  * Data: GET /manager/approvals; POST /manager/reports/:id/goals/:id/approval.
  */
 
@@ -32,6 +35,8 @@ import { cn } from "@/lib/cn";
 import { useApprovalsQueue } from "./use-approvals-queue";
 import { revalidateManagerData } from "./use-fetch-once";
 import { EmptyCard } from "./manager-ui";
+import { ManagerClaims } from "./manager-claims";
+import { useClaimsQueue } from "./use-claims-queue";
 import { daysWaiting, plural, waitedFor } from "./manager-format";
 import { LADDERS, cadenceNoun, initLadders, isBlankLadder, ladderPayload } from "./approval-ladders";
 import { ApprovalLaddersEditor } from "./approval-ladders-editor";
@@ -40,6 +45,7 @@ const keyOf = (item) => `${item.user.id}:${item.goal.id}`;
 
 export function ManagerApprovals() {
   const { loading, items, error, refresh } = useApprovalsQueue();
+  const { items: claims } = useClaimsQueue();
   const [selectedKey, setSelectedKey] = useState(null);
   const [changesFor, setChangesFor] = useState(null); // "userId:goalId"
   const [note, setNote] = useState("");
@@ -101,17 +107,22 @@ export function ManagerApprovals() {
   return (
     <PageContainer>
       <PageHeader
-        crumb="Build-your-own goals · pending your approval"
-        title="Custom trackers, on hold."
-        subtitle="When a report composes their own tracker, it stays inactive until you approve the fields and tiers. Nothing goes live behind your back."
+        crumb="Waiting for your answer"
+        title="Approvals"
+        subtitle="Trackers your reports built themselves stay off until you approve them, and what they say about a measured goal counts once you confirm it."
         right={
           <span className="text-[12.5px] text-muted-fg">
             {loading
               ? "Loading…"
-              : `${plural(items.length, "waiting", "waiting")}${oldest ? ` · oldest ${oldest}` : ""}`}
+              : `${plural(items.length + claims.length, "waiting", "waiting")}${oldest ? ` · oldest ${oldest}` : ""}`}
           </span>
         }
       />
+
+      <ManagerClaims items={claims} />
+      {claims.length > 0 && items.length > 0 ? (
+        <h2 className="mb-3 text-[16px] font-bold tracking-[-0.01em] text-fg">Trackers to approve</h2>
+      ) : null}
 
       {error ? (
         <EmptyCard>
@@ -120,7 +131,7 @@ export function ManagerApprovals() {
         </EmptyCard>
       ) : loading ? (
         <EmptyCard>Loading…</EmptyCard>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 ? claims.length > 0 ? null : (
         <EmptyCard title="Nothing waiting on you">
           When a report builds their own tracker, it shows up here for approval
           before it goes live.

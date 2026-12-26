@@ -33,6 +33,7 @@ import { CadenceStepper } from "./cadence-stepper";
 import { isGoalReady } from "./readiness";
 import { ProvenanceChip } from "./provenance-chip";
 import { isPartial } from "./provenance-text";
+import { GoalAsks } from "./goal-asks";
 import { AssignedStatusChip } from "./assigned-status-chip";
 import { useConfirm } from "./use-confirm";
 import { menuKey } from "./menu-keys";
@@ -83,6 +84,9 @@ export function WidgetShell({
     bare = false,
     // The host draws the cycle and opens the windows itself (the goal page).
     hideStepper = false,
+    // The real goal this tile speaks for. Unset in previews and for a
+    // scorecard's part, where the scorecard itself asks.
+    asksFor = null,
   } = useWidgetControls();
   // Readiness gate for the cadence stepper. The state shells (ContextCollector
   // / Delegated / Untrackable) also render through WidgetShell, so gating the
@@ -177,6 +181,8 @@ export function WidgetShell({
       {provenance ? (
         <DataNote provenance={provenance} source={spec?.source} about={about} links={sourceLinks} />
       ) : null}
+
+      {asksFor ? <GoalAsks spec={spec} goalId={asksFor} onEditSetup={onEditSetup} /> : null}
 
       {(spec?.reasoning || onRetry || onReanalyze || footer || onMarkDelegated || onEditContext || onComposeOwn || onEditSetup || onEditPlan || showPublishGithub) ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

@@ -55,6 +55,7 @@ import { managerRouter } from "./modules/manager/routes.js";
 import { myReportsRouter } from "./modules/my-reports/routes.js";
 import { myManagerNotesRouter } from "./modules/my-manager-notes/routes.js";
 import { notificationsRouter } from "./modules/notifications/routes.js";
+import { goalClaimsRouter } from "./modules/goal-claims/routes.js";
 import { goalVerdictsRouter } from "./modules/goal-verdicts/routes.js";
 import { tierPoliciesRouter } from "./modules/tier-policies/routes.js";
 import { assignedGoalsRouter } from "./modules/assigned-goals/routes.js";
@@ -208,6 +209,8 @@ export function buildApp(): Application {
   app.use("/api/v1/my-manager-notes", myManagerNotesRouter);
   app.use("/api/v1/notifications", notificationsRouter);
   app.use("/api/v1/goal-verdicts", goalVerdictsRouter);
+  // What someone says about an automatic number, for their manager to confirm.
+  app.use("/api/v1/goal-claims", goalClaimsRouter);
   app.use("/api/v1/tier-policies", tierPoliciesRouter);
   app.use("/api/v1/assigned-goals", assignedGoalsRouter);
   app.use("/api/v1/companion", companionRouter);
