@@ -185,6 +185,7 @@ function GoalWidgetBody({
       assigned: goal?.assigned ?? { byName: null, graceHours: 0 },
       bare,
       hideStepper: controlsOverride?.hideStepper ?? false,
+      asksFor: goal?.id ?? null,
     };
     const showGithubAsk =
       publishable && githubRequest && !githubLinksLoading && !githubLinks.some(isActiveLink);
@@ -434,6 +435,7 @@ function GoalWidgetBody({
     onEditPlan: spec.widget === "COMPOSED" ? () => setEditPlanOpen(true) : null,
     ...publishControls,
     bare,
+    asksFor: goal?.id ?? null,
     // Embedder overrides (e.g. sub-component modal disables re-analyze).
     ...(controlsOverride || {}),
   };

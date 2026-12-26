@@ -10,6 +10,7 @@ import { usePublishGoalReading } from "../use-publish-reading";
 import { useSourceLiveStatus } from "../use-source-live-status";
 import { useWidgetControls } from "../widget-controls-context";
 import { WidgetHeadline } from "../widget-headline";
+import { partWords, useGoalClaims } from "@/features/goal-claims";
 import { fmtMs, noDeploysText, runbookState } from "@/features/integrations";
 
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -53,6 +54,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
   const ds = useDataSource(spec.source);
   const { data, isLoading, error, windowLabel, provenance } = ds;
   const { onEditSetup } = useWidgetControls();
+  const { claims } = useGoalClaims(goal?.id);
   const summary = data?.summary ?? null;
   const rows = data?.environments ?? [];
   const target = spec.source?.target;
@@ -76,7 +78,7 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
         down ? `${count(summary.open, "environment")} still down` : null,
         verdict.incomplete ? `not final: ${gaps.join(", ")}` : null,
         ...rows.map((r) => `${r.name}: ${outageText(r, summary)}, ${runbookText(r.runbook)}`),
-        "on-call cover: not measured, a manager has to confirm it",
+        partWords(claims, "on_call_cover", "On-call cover"),
       ]
         .filter(Boolean)
         .join(" · ")
@@ -182,7 +184,6 @@ export function RestoreTimeWidget({ spec, goal, variant = "light", className, on
             </div>
           ) : null}
 
-          <p className="text-[12.5px] leading-snug text-muted-fg">On-call cover: not measured.</p>
           <ComplianceLine goalId={goal?.id} variant={variant} />
         </div>
       )}

@@ -21,6 +21,7 @@ import { livePlan } from "../completion-plan/plan.js";
 import type { McpData } from "./data.js";
 import { cardMeta, registerCards, resultMeta } from "./cards.js";
 import { checkReading, loggingGuide } from "./logging.js";
+import { logTarget, partArg } from "./parts.js";
 import { canReadTeam, managesTeam } from "./team-access.js";
 import type { McpPrincipal } from "./tokens.js";
 import {
@@ -43,8 +44,11 @@ import { registerProcessTools } from "./process-tools.js";
 import { registerLogReadTools, registerLogWriteTools } from "./log-tools.js";
 import { registerReviewReadTools, registerReviewWriteTools } from "./review-tools.js";
 import { registerTrackerTools } from "./tracker-tools.js";
+import { registerClaimReadTools, registerClaimWriteTools } from "./claim-tools.js";
+import { registerLinkTool, registerSetupTools } from "./setup-tools.js";
 import { registerWorkflowPrompts } from "./workflow-prompts.js";
 import { registerManagerActionTools } from "./manager-action-tools.js";
+import { registerManagerPolicyTools } from "./manager-policy-tools.js";
 import { registerManagerNoteTools } from "./manager-note-tools.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import { canWriteTeam } from "./team-access.js";
@@ -70,7 +74,11 @@ Unless a tool says otherwise, data belongs to the signed-in user. With a read-an
 save and remove trackers, log entries (get_goal's howToLog.logWith names the tool: record_reading,
 update_checklist, or get_period then fill_period for plans), star evidence and answer a goal's context questions.
 To undo: list_entries then delete_entry, unstar_evidence, remove_from_plan; read the exact item first, and remove only what the user asked for.
-Files go with a plan's period through open_file_picker. add_snapshot_note writes on a saved week,
+When a goal can't be logged, read get_goal's howToLog: needs names what its setup is missing (a runbook link, an environment, a repo, labels) and
+update_tracker_settings saves it; parts are the scorecard parts logged by hand (pass part); claims is what the user can ask their manager
+to confirm with add_claim (on-call cover, hours saved, preventive actions, an explanation, a defect that wasn't theirs). place_link finds where a pasted
+link belongs. hand_over_goal says someone else judges a goal, or takes it back.
+Files go with a goal's period through open_file_picker. add_snapshot_note writes on a saved week,
 my_manager_notes shows what their manager shared, update_notification_settings mutes kinds or turns emails off.
 import_goals archives the current goals under Past cycles first. my_grades shows the manager's grades;
 acknowledge_grade marks one seen or disputes it. publish_to_github turns a plan's periods into GitHub issues
@@ -80,7 +88,8 @@ For anything with several steps, start with open_process: it opens a guided proc
 connect = connect their tools, goals = add goals and analyze them, evidence = prepare evidence, plan = Goal Completion Plan.
 Omit process when they ask how to start. Never ask for a password, token or key: tools are connected on the website.
 For a manager who connected their team: list_approvals then decide_approval, list_grading_queue then
-set_goal_grade or answer_grade_dispute. To assign a goal, call open_assign_goal with what the user already said;
+set_goal_grade or answer_grade_dispute, list_claims_to_confirm then decide_claim. list_tier_policies and set_tier_policy
+hold the levels for a goal code, for the whole company. To assign a goal, call open_assign_goal with what the user already said;
 without cards, use list_assignable_people, preview_shared_goal, assign_goal.
 Those notify the report at once, so only save a decision the manager made themselves.
 Prefer forms over asking the user to type: open_check_in (log what is owed, or one goal), open_goal_form (add or edit a goal),
@@ -92,7 +101,7 @@ Confirm with the user before writing anything they did not ask for.`;
 const MANAGER_INSTRUCTIONS = `
 This user is a manager. For anything about their team or a person in it, start with team_overview (who needs
 them first, and why), then team_member for one person and team_goal for one goal. waiting_on_me lists what is
-waiting on them: disputed grades, approvals, review packets and goals to judge.
+waiting on them: disputed grades, approvals, claims to confirm, review packets and goals to judge.
 add_report_note keeps a 1:1 note, private unless they say to share it. list_shared_goals then archive_shared_goal
 retires a goal they assigned.
 Team data is about other people: share it only with this user, and don't add it to their own goals.`;
@@ -289,7 +298,7 @@ export function createMcpServer(
     {
       title: "Get goal",
       description:
-        "One goal in depth: its definition and rubric, tracker spec, tier criteria, what was submitted in each period (submissions: values, evidence, notes and files, newest first), the AI and manager verdicts, and howToLog (what a reading looks like and the goal's context questions). Use an id from list_goals or goal_health.",
+        "One goal in depth: its definition and rubric, tracker spec, tier criteria, what was submitted in each period (submissions: values, evidence, notes and files, newest first), the AI and manager verdicts, and howToLog (what a reading looks like, the goal's context questions, needs: what is missing from its setup, parts: a scorecard's hand-logged parts, claims: what the user can have their manager confirm), and claims already made. Use an id from list_goals or goal_health.",
       inputSchema: {
         goal_id: z.string().min(1).max(200).describe("The goal's id."),
       },
@@ -297,7 +306,7 @@ export function createMcpServer(
       _meta: cardMeta("goal"),
     },
     run("get_goal", async ({ goal_id }: { goal_id: string }) => {
-      const [detail, spec, entries, files, health, tree, snapshots] = await Promise.all([
+      const [detail, spec, entries, files, health, tree, snapshots, answers, claims] = await Promise.all([
         data.goalDetail(principal, goal_id),
         data.goalSpec(principal, goal_id),
         data.goalInputs(principal, goal_id, GOAL_ENTRIES),
@@ -305,8 +314,10 @@ export function createMcpServer(
         data.goalHealth(principal),
         data.goalTree(principal),
         readings(),
+        data.goalContextAnswers(principal, goal_id),
+        data.claims?.(principal, goal_id) ?? [],
       ]);
-      return goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now: now() });
+      return goalDetailView({ detail, spec, entries, files, health, tree, snapshots, now: now(), answers, claims });
     }, goalText),
   );
 
@@ -381,6 +392,7 @@ export function createMcpServer(
 
   registerLogReadTools(server, principal, data, run, now);
   registerReviewReadTools(server, principal, data, run);
+  registerClaimReadTools(server, principal, data, run);
   if (data.team) registerManagerReadTools(server, principal, data.team, run);
   const writes = options.writes;
   registerTrackerTools(server, principal, data, run, {
@@ -391,12 +403,16 @@ export function createMcpServer(
   if (writes && canWrite) {
     registerWorkflowPrompts(server);
     registerWriteTools(server, principal, data, writes, run, now);
+    registerLinkTool(server, principal, data, run);
+    registerSetupTools(server, principal, data, writes, run);
+    registerClaimWriteTools(server, principal, data, writes, run);
     registerFormTools(server, principal, data, writes, run, now);
     registerProcessTools(server, principal, data, writes, run, now);
   }
 
   if (options.manager) {
     registerManagerNoteTools(server, principal, run, options.manager);
+    registerManagerPolicyTools(server, principal, run, { actions: options.manager, now });
     registerManagerActionTools(server, principal, run, {
       actions: options.manager,
       agents: options.agents,
@@ -531,9 +547,10 @@ function registerWriteTools(
     {
       title: "Record reading",
       description:
-        "Log a value on a goal's tracker for today or a past date. Call get_goal first: its howToLog says which tool logs the goal and what value it takes (amount to add, a 1-5 score, text, { baseline, current }, a YYYY-MM-DD day for a date log, or an incident object). Checklists use update_checklist and plans use fill_period.",
+        "Log a value on a goal's tracker for today or a past date. Call get_goal first: its howToLog says which tool logs the goal and what value it takes (amount to add, a 1-5 score, text, { baseline, current }, a YYYY-MM-DD day for a date log, or an incident object). Checklists use update_checklist and plans use fill_period. On a scorecard, pass part for the one logged by hand.",
       inputSchema: {
         goal_id: z.string().min(1).max(200),
+        part: partArg,
         value: z.union([
           z.number(),
           z.string().max(8_000),
@@ -547,24 +564,24 @@ function registerWriteTools(
     },
     run(
       "record_reading",
-      async (args: { goal_id: string; value: unknown; note?: string; date?: string }) => {
+      async (args: { goal_id: string; part?: string | number; value: unknown; note?: string; date?: string }) => {
         const tree = await data.goalTree(principal);
         const goal = findGoal([...tree.l1s, ...tree.assigned], args.goal_id);
         if (!goal) throw new HttpError(404, "not_found", "No goal with that id. Use list_goals to find it.");
-        const guide = loggingGuide(await data.goalSpec(principal, args.goal_id));
-        const value = checkReading(guide, args.value);
+        const target = logTarget(await data.goalSpec(principal, args.goal_id), args.goal_id, args.part);
+        const value = checkReading(loggingGuide(target.spec), args.value);
         const at = now();
         const ts = args.date ? new Date(`${args.date}T12:00:00.000Z`) : at;
         if (ts.getTime() > at.getTime() + 24 * 60 * 60 * 1000) {
           throw new HttpError(400, "validation_error", "A reading can't be for a future date.");
         }
         const saved = await writes.appendReading(principal, {
-          goalId: args.goal_id,
+          goalId: target.goalId,
           value,
           note: args.note?.trim() || null,
           ts,
         });
-        return { saved: true, id: saved.id, goal: goal.title, value, for: ts.toISOString() };
+        return { saved: true, id: saved.id, goal: goal.title, ...(target.part ? { part: target.part } : {}), value, for: ts.toISOString() };
       },
     ),
   );

@@ -157,6 +157,7 @@ export function ScorecardComponentModal({
                 onComposeOwn: null,
                 onEditSetup: null,
                 onMarkDelegated: null,
+                asksFor: null,
               }}
             />
           </DraftFlushProvider>

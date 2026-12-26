@@ -59,7 +59,7 @@ export function personData(
   return {
     names: (call) => namesFor(data, manager, principal, call),
     chart: (ask) => chart(data, principal, ask, now()),
-    changeOf: (name, args) => changeOf(data, principal, name, args, now()),
+    changeOf: (name, args) => changeOf(data, principal, name, args, now(), manager),
     undoOf: (goalId, entryId) => undoOf(data, principal, goalId, entryId),
     checkArrangement: async (a: Arrangement) => {
       const [tree, guided, snapshots] = await Promise.all([

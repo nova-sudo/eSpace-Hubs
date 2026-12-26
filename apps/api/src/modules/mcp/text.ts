@@ -126,6 +126,9 @@ function submissionLine(s: GoalDetailView["submissions"]["list"][number]): strin
   return `- ${name ? `${name} (${dates})` : dates}${said ? `: ${said}` : ""}`;
 }
 
+const MAX_CLAIMS = 5;
+const CLAIM_SAYS = { pending: "Waiting for your manager to confirm", confirmed: "Your manager confirmed", declined: "Your manager didn't confirm" } as const;
+
 export function goalText(d: GoalDetailView): string {
   const t = d.timeline;
   const grade = d.manager ?? d.ai;
@@ -145,6 +148,9 @@ export function goalText(d: GoalDetailView): string {
     t.delegated && "Someone else judges this goal.",
     next && takes && `Next, ${tierName(next)}: ${takes}`,
     t.automatic && (t.reading ? `Measured automatically: ${readingOf(t.reading)}.` : "Measured automatically."),
+    d.howToLog.needs.length > 0 && `Still needed from you: ${d.howToLog.needs.map((n) => n.text).join(". ")}.`,
+    d.howToLog.parts.length > 0 && `Logged by hand: ${d.howToLog.parts.map((p) => p.label).join(", ")}.`,
+    ...d.claims.slice(0, MAX_CLAIMS).map((c) => `${CLAIM_SAYS[c.status]}: ${c.subjectLabel}. ${c.text}${c.decision?.note ? ` They said: ${c.decision.note}` : ""}`),
     t.saved?.note,
     t.saved && t.saved.weeks.length > 1 && `By week: ${t.saved.weeks.slice(-MAX_WEEKS).map((w) => `${w.week.split("-")[0]} ${w.text}`).join(", ")}.`,
     t.target?.text,

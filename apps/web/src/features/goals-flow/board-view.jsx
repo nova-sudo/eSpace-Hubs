@@ -16,6 +16,7 @@
 
 import { Badge, Card, PacedBar } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { goalNeeds } from "@espace-devhub/shared/goal-specs";
 import { BOARD_COLUMNS, GOAL_STATUS, STATUS_META } from "./goal-status";
 
 const NOT_MEASURED = "not-measured";
@@ -40,6 +41,7 @@ function columnOf(status) {
 function nothingDue({ spec, status }) {
   if (!spec) return "No tracker yet";
   if (status.missing && !status.missing.partial) return `Connect ${status.missing.label} to measure it`;
+  if (status.auto && goalNeeds(spec).length) return "Setup not finished";
   return status.auto ? "Nothing to log" : "Nothing due yet";
 }
 

@@ -37,6 +37,7 @@ import { trustedDevicesValidator } from "./trusted-devices.schema.js";
 import { assignedGoalsValidator } from "./assigned-goals.schema.js";
 import { notificationPrefsValidator } from "./notification-prefs.schema.js";
 import { managerReportNotesValidator } from "./manager-report-notes.schema.js";
+import { goalClaimsValidator } from "./goal-claims.schema.js";
 import { githubLinksValidator } from "./github-links.schema.js";
 import { guidedProgressValidator } from "./guided-progress.schema.js";
 import type { Document } from "mongodb";
@@ -81,6 +82,7 @@ export const COLLECTION_DEFS: readonly CollectionDef[] = [
   { name: "assigned_goals", validator: assignedGoalsValidator },
   { name: "notification_prefs", validator: notificationPrefsValidator },
   { name: "manager_report_notes", validator: managerReportNotesValidator },
+  { name: "goal_claims", validator: goalClaimsValidator },
   { name: "github_links", validator: githubLinksValidator },
   { name: "trusted_devices", validator: trustedDevicesValidator },
   { name: "guided_progress", validator: guidedProgressValidator },

@@ -13,7 +13,8 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { ObjectId } from "mongodb";
-import { networkMeta, writeAudit } from "../../lib/audit.js";
+import { z } from "zod";
+import { networkMeta } from "../../lib/audit.js";
 import {
   assignedSpecRecordFor,
   effectiveSpecDocs,
@@ -28,6 +29,7 @@ import {
   isReplacedPlanEntry,
   isScorecard,
   isSingleRecordWidget,
+  goalNeeds,
   specCadence,
 } from "@espace-devhub/shared/goal-specs";
 import {
@@ -44,7 +46,6 @@ import {
 } from "../../db/collections.js";
 import type {
   ContextAnswer,
-  TierCriteria,
   User,
   UserRole,
   GoalSpecRecord,
@@ -56,13 +57,6 @@ import {
   getManagerVerdictMap,
   listManagerVerdictHistory,
 } from "../../lib/manager-verdicts.js";
-import {
-  currentCycleKey,
-  deleteTierPolicy,
-  listTierPolicies,
-  upsertTierPolicy,
-} from "../../lib/goal-tier-policies.js";
-import { createNotification } from "../../lib/notifications.js";
 import { primaryRole } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import {
@@ -91,12 +85,8 @@ import {
 import { buildGoalDetail } from "./goal-detail.js";
 import { latestReadingMap } from "../review-packets/packet-access.js";
 import { resolveReportFor } from "./resolve-report.js";
-import {
-  findGovernedGoal,
-  tierPolicyNotificationData,
-  type GovernedGoal,
-  type TierPolicyChange,
-} from "./tier-policy-notify.js";
+import { listGoalCodes, listPolicies, removePolicy, setPolicy } from "./tier-policies.js";
+import { decideClaim, listTeamClaims } from "../goal-claims/service.js";
 
 /**
  * What a manager sees per direct report on the roster. Deliberately thin
@@ -196,6 +186,8 @@ interface GoalRow {
    * has to survive being overridden.
    */
   aiTier: string | null;
+  /** What is missing from its setup, in words. Only when asked for, like `periods`. */
+  needs?: string[];
   /** Only when asked for (computeGoalHealth's `periods`). */
   periods?: GoalPeriod[] | null;
   /** What an automatic goal's saved readings measure; same condition. */
@@ -521,7 +513,7 @@ export async function computeGoalHealth(
           readingAsOf: readingMap.has(l2.id) ? readingAsOf : null,
           tier: tierOut,
           aiTier: aiv ? aiv.verdict.tier : null,
-          ...(periods ? { periods: shared.periods, source: readingSource(spec, variant) } : {}),
+          ...(periods ? { periods: shared.periods, source: readingSource(spec, variant), needs: goalNeeds(spec, { answers }).map((n) => n.text) } : {}),
         };
       }),
     }));
@@ -876,355 +868,59 @@ export async function listReportReviewPacketsHandler(
   }
 }
 
-// ─── tier policies (manager-authored criteria, by Goal Code) ─────────
-//
-// Distinct from the goal verdict above: that grades ONE report's ONE goal.
-// A tier policy sets the CRITERIA TEXT for a Goal Code (L1 or L2), applying
-// to every developer whose goal shares that code — org-wide, not scoped to
-// this manager's own reports. An L2-code policy takes precedence over its
-// parent L1-code policy, per field (see modules/tier-policies/controller.ts
-// for the resolution order). `finalTiers` (whole-goal ladder) and
-// `cadenceTiers` (per-cadence-window ladder) are set/read independently;
-// neither is derived from or compared against the other.
-
-/** Validates a { notAchieved, achieved, overAchieved, roleModel } shape,
- *  each an optional string|null capped at 600 chars. Returns null for an
- *  explicit `null` input (clears the policy field); throws on anything else
- *  malformed. Undefined input means "leave this field untouched". */
-function parseTierCriteria(
-  raw: unknown,
-  fieldName: string,
-): TierCriteria | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new HttpError(400, "invalid_tiers", `${fieldName} must be an object or null.`);
-  }
-  const obj = raw as Record<string, unknown>;
-  const out: TierCriteria = {
-    notAchieved: null,
-    achieved: null,
-    overAchieved: null,
-    roleModel: null,
-  };
-  for (const key of ["notAchieved", "achieved", "overAchieved", "roleModel"] as const) {
-    const v = obj[key];
-    if (v === undefined || v === null) continue;
-    if (typeof v !== "string") {
-      throw new HttpError(400, "invalid_tiers", `${fieldName}.${key} must be a string or null.`);
-    }
-    out[key] = v.slice(0, 600);
-  }
-  return out;
-}
+// ─── tier policies (./tier-policies.ts) ──────────────────────────────
 
 /** List every manager tier policy in the org (authoring screen). */
-export async function listTierPoliciesHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function listTierPoliciesHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const session = req.session;
-    if (!session) {
-      throw new HttpError(401, "unauthenticated", "Login required.");
-    }
-    const rows = await listTierPolicies(session.orgId);
-    res.json({
-      policies: rows.map((p) => ({
-        code: p.code,
-        cycleKey: p.cycleKey ?? null,
-        finalTiers: p.finalTiers,
-        cadenceTiers: p.cadenceTiers,
-        updatedAt: p.updatedAt.toISOString(),
-      })),
-    });
+    res.json({ policies: await listPolicies(actorOf(req).orgId) });
   } catch (err) {
     next(err);
   }
 }
 
-/**
- * F6 — the codes that actually exist, with their blast radius. Powers
- * the authoring picker AND the "affects N goals across M people"
- * preview, replacing the free-text input where a typo governed nobody,
- * silently. Scans every goal tree in the org — bounded (tens of users,
- * hundreds of goals) and manager-gated.
- */
-export async function listGoalCodesHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function listGoalCodesHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const session = req.session;
-    if (!session) {
-      throw new HttpError(401, "unauthenticated", "Login required.");
-    }
-    const goals = await getGoalsCollection();
-    const byCode = new Map<
-      string,
-      { code: string; level: "L1" | "L2"; title: string; goals: number; people: Set<string> }
-    >();
-    const tally = (
-      code: string,
-      level: "L1" | "L2",
-      title: string,
-      userId: string,
-    ) => {
-      const key = code.trim();
-      if (!key) return;
-      let row = byCode.get(key);
-      if (!row) {
-        row = { code: key, level, title, goals: 0, people: new Set() };
-        byCode.set(key, row);
-      }
-      row.goals += 1;
-      row.people.add(userId);
-    };
-    for await (const tree of goals.find({ orgId: session.orgId })) {
-      const uid = String(tree.userId);
-      for (const l1 of tree.l1s || []) {
-        tally(l1.code || "", "L1", l1.title || "", uid);
-        for (const l2 of l1.l2s || []) {
-          tally(l2.code || "", "L2", l2.title || "", uid);
-        }
-      }
-    }
-    // Shared goals: one L2 per assignee, carrying the goal's code.
-    const assigned = await getAssignedGoalsCollection();
-    for await (const g of assigned.find({ orgId: session.orgId, status: "active" })) {
-      for (const uid of g.assigneeIds) tally(g.code || "", "L2", g.title || "", String(uid));
-    }
-    res.json({
-      codes: [...byCode.values()]
-        .sort((a, b) => a.code.localeCompare(b.code))
-        .map((r) => ({
-          code: r.code,
-          level: r.level,
-          title: r.title,
-          goals: r.goals,
-          people: r.people.size,
-        })),
-    });
+    res.json({ codes: await listGoalCodes(actorOf(req).orgId) });
   } catch (err) {
     next(err);
   }
 }
 
-/** The stored policy row for (code, cycle) — the audit's `before`. */
-async function findTierPolicyRow(
-  orgId: ObjectId,
-  code: string,
-  cycleKey: string | null,
-) {
-  const rows = await listTierPolicies(orgId);
-  return (
-    rows.find((p) => p.code === code && (p.cycleKey ?? null) === cycleKey) ??
-    null
-  );
-}
-
-/** Audit projection of a policy row — the criteria text itself. */
-function tierPolicyAuditState(
-  row: { cycleKey?: string | null; finalTiers: TierCriteria | null; cadenceTiers: TierCriteria | null } | null,
-) {
-  if (!row) return null;
-  return {
-    cycleKey: row.cycleKey ?? "legacy",
-    finalTiers: row.finalTiers ?? null,
-    cadenceTiers: row.cadenceTiers ?? null,
-  };
-}
-
-/** Set (or clear) the final and/or cadence tier criteria for a Goal Code. */
-export async function putTierPolicyHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function putTierPolicyHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const session = req.session;
-    if (!session) {
-      throw new HttpError(401, "unauthenticated", "Login required.");
-    }
-    const code = (req.params.code || "").trim();
-    if (!code) {
-      throw new HttpError(400, "invalid_code", "A Goal Code is required.");
-    }
-    const body = (req.body ?? {}) as {
-      finalTiers?: unknown;
-      cadenceTiers?: unknown;
-      cycleKey?: unknown;
-    };
-    const finalTiers = parseTierCriteria(body.finalTiers, "finalTiers");
-    const cadenceTiers = parseTierCriteria(body.cadenceTiers, "cadenceTiers");
-    if (finalTiers === undefined && cadenceTiers === undefined) {
-      throw new HttpError(
-        400,
-        "nothing_to_set",
-        "Provide finalTiers and/or cadenceTiers.",
-      );
-    }
-    // F6 — every new write is cycle-scoped. Omitted → the current year;
-    // an explicit key must look like one so a typo can't mint a policy
-    // no cycle will ever resolve.
-    const cycleKey =
-      body.cycleKey === undefined || body.cycleKey === null
-        ? currentCycleKey()
-        : String(body.cycleKey).trim();
-    if (!/^\d{4}$/.test(cycleKey)) {
-      throw new HttpError(400, "invalid_cycle", 'cycleKey must be "YYYY".');
-    }
-
-    const beforeRow = await findTierPolicyRow(session.orgId, code, cycleKey);
-    const updated = await upsertTierPolicy({
-      orgId: session.orgId,
-      code,
-      cycleKey,
-      finalTiers,
-      cadenceTiers,
-      setBy: session.userId,
-    });
-
-    // Org-wide grading criteria, last-write-wins across managers —
-    // exactly the kind of write the audit page must be able to answer
-    // "who changed this and when, from what to what" for.
-    await writeAudit({
-      orgId: session.orgId,
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: "manager.tier_policy.set",
-      targetType: "tier_policy",
-      targetId: updated.code,
-      before: tierPolicyAuditState(beforeRow),
-      after: tierPolicyAuditState(updated),
-      ...networkMeta(req),
-    });
-
-    // F6 — the governed must hear about it: changed criteria discovered
-    // at grading time is the exact trust failure this feature exists to
-    // close. Best-effort and after the response-critical work.
-    void notifyGovernedEngineers(session.orgId, session.userId, code, cycleKey);
-
-    res.json({
-      policy: {
-        code: updated.code,
-        cycleKey: updated.cycleKey ?? null,
-        finalTiers: updated.finalTiers,
-        cadenceTiers: updated.cadenceTiers,
-        updatedAt: updated.updatedAt.toISOString(),
-      },
-    });
+    res.json({ policy: await setPolicy(actorOf(req), String(req.params.code ?? ""), (req.body ?? {}) as Record<string, unknown>) });
   } catch (err) {
     next(err);
   }
 }
 
-/**
- * Notify every engineer whose tree carries `code` that its grading
- * criteria changed. Fire-and-forget from the policy PUT / DELETE — a
- * notify failure must never fail the save.
- *
- * Each row carries `goalCode` and — per recipient — the `goalId` of THEIR
- * goal with that code, so the bell deep-links to it rather than the bare
- * Goals page (see ./tier-policy-notify.ts for how the goal is picked).
- */
-async function notifyGovernedEngineers(
-  orgId: ObjectId,
-  actorUserId: ObjectId,
-  code: string,
-  cycleKey: string | null,
-  change: TierPolicyChange = "set",
-): Promise<void> {
+export async function deleteTierPolicyHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const goals = await getGoalsCollection();
-    // userId → the goal the policy governs for them (own tree first; a
-    // shared goal with the code only when the tree has no match).
-    const affected = new Map<string, GovernedGoal | null>();
-    for await (const tree of goals.find({ orgId })) {
-      const goal = findGovernedGoal(tree.l1s, code);
-      if (goal) affected.set(String(tree.userId), goal);
-    }
-    const assigned = await getAssignedGoalsCollection();
-    for await (const g of assigned.find({ orgId, status: "active", code })) {
-      const goal: GovernedGoal = {
-        goalId: assignedGoalId(g._id.toHexString()),
-        goalTitle: g.title || null,
-      };
-      for (const uid of g.assigneeIds) {
-        const key = String(uid);
-        if (!affected.get(key)) affected.set(key, goal);
-      }
-    }
-    const scope = cycleKey ? ` for ${cycleKey}` : "";
-    for (const [uid, goal] of affected) {
-      if (uid === String(actorUserId)) continue;
-      const which = goal?.goalTitle ? `"${goal.goalTitle}"` : "Your matching goal";
-      void createNotification({
-        orgId,
-        userId: new ObjectId(uid),
-        kind: "tier_policy_updated",
-        title: (change === "deleted"
-          ? `Grading criteria removed: ${code}`
-          : `Grading criteria updated: ${code}`
-        ).slice(0, 200),
-        body:
-          change === "deleted"
-            ? `Your manager removed the achievement-tier policy for Goal Code ${code}${scope}. ${which} is graded against its own ladder again.`
-            : `Your manager changed the achievement-tier criteria governing Goal Code ${code}${scope}. ${which} is now graded against the new ladder.`,
-        data: tierPolicyNotificationData({ code, cycleKey, change, goal }),
-        createdBy: actorUserId,
-      });
-    }
-  } catch {
-    /* best-effort by design */
+    // ?cycleKey=YYYY is a scoped row; ?cycleKey=legacy (or none) the unscoped one.
+    const raw = String(req.query.cycleKey ?? "legacy").trim();
+    res.json({ ok: true, deleted: await removePolicy(actorOf(req), String(req.params.code ?? ""), /^\d{4}$/.test(raw) ? raw : null) });
+  } catch (err) {
+    next(err);
   }
 }
 
-/** Remove a Goal Code's manager policy entirely — matching goals fall back
- *  to their own AI-extracted / self-authored tiers again. */
-export async function deleteTierPolicyHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+// ─── claims about automatic goals (modules/goal-claims) ──────────────
+
+export async function listClaimsToConfirmHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const session = req.session;
-    if (!session) {
-      throw new HttpError(401, "unauthenticated", "Login required.");
-    }
-    const code = (req.params.code || "").trim();
-    // Row identity: ?cycleKey=YYYY targets a scoped row; ?cycleKey=legacy
-    // (or omitted) targets the unscoped pre-F6 row. Deleting one never
-    // touches the other.
-    const rawCycle = String(req.query.cycleKey ?? "legacy").trim();
-    const cycleKey = /^\d{4}$/.test(rawCycle) ? rawCycle : null;
-    const beforeRow = await findTierPolicyRow(session.orgId, code, cycleKey);
-    const deleted = await deleteTierPolicy(session.orgId, code, cycleKey);
-    if (deleted) {
-      await writeAudit({
-        orgId: session.orgId,
-        actorUserId: session.userId,
-        actorRole: session.role,
-        action: "manager.tier_policy.delete",
-        targetType: "tier_policy",
-        targetId: code,
-        before: tierPolicyAuditState(beforeRow),
-        after: { cycleKey: cycleKey ?? "legacy", deleted: true },
-        ...networkMeta(req),
-      });
-      // The governed goals just lost their manager ladder — same trust
-      // rule as the PUT: they hear about it now, not at grading time.
-      void notifyGovernedEngineers(
-        session.orgId,
-        session.userId,
-        code,
-        cycleKey,
-        "deleted",
-      );
-    }
-    res.json({ ok: true, deleted });
+    res.json({ items: await listTeamClaims(actorOf(req)) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+const claimDecision = z.object({ decision: z.enum(["confirm", "decline"]), note: z.string().max(2_000).default("") }).strict();
+
+export async function decideClaimHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { target } = await resolveReport(req);
+    res.json(await decideClaim(actorOf(req), target, String(req.params.claimId ?? ""), claimDecision.parse(req.body)));
   } catch (err) {
     next(err);
   }

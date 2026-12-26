@@ -35,6 +35,7 @@ export const NOTIFICATION_EMAIL: Record<NotificationKind, KindEmail> = {
   user_pending_approval: { tone: "lemon", cta: "Review sign-up", reason: "You're an admin of your org." },
   review_packet_submitted: { tone: "lemon", cta: "Open packet", reason: "Someone on your team submitted a packet." },
   github_publish_requested: { tone: "lemon", cta: "Open the goal", reason: ASSIGNEE },
+  claim_submitted: { tone: "lemon", cta: "Review claim", reason: "Someone on your team needs you to confirm something." },
   // Deadlines
   goal_due_soon: { tone: "lemon", cta: "Log it", reason: REMINDER },
   assigned_goal_due_soon: { tone: "lemon", cta: "Fill it in", reason: REMINDER },
@@ -50,6 +51,7 @@ export const NOTIFICATION_EMAIL: Record<NotificationKind, KindEmail> = {
   github_issues_published: { tone: "mint", cta: "Open progress", reason: CREATOR },
   github_issue_closed: { tone: "mint", cta: "Open progress", reason: CREATOR },
   // Updates
+  claim_decided: { tone: "sky", cta: "Open the goal", reason: "You asked your manager to confirm this." },
   assigned_goal_assigned: { tone: "sky", cta: "Open the goal", reason: ASSIGNEE },
   assigned_goal_shared: { tone: "sky", cta: "Open progress", reason: "This goal's progress was shared with you." },
   assigned_goal_updated: { tone: "sky", cta: "See what changed", reason: ASSIGNEE },

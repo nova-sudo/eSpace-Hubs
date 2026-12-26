@@ -246,6 +246,14 @@ export const resendVerificationLimiter = [
   }),
 ];
 
+/** /goal-claims writes: each new one notifies the person's manager. */
+export const claimLimiter = buildLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  label: "claim",
+  keyGenerator: userKey,
+});
+
 /**
  * POST /goal-verdicts/mine/:goalId/acknowledge — 20 per 10 minutes per
  * USER. A dispute notifies the report's manager, so a double-clicking

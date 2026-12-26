@@ -45,6 +45,12 @@ test("a goal without a working tracker says so", () => {
   assert.equal(standsLine({ spec: {}, status: setup }, { hint: "Answer the questions." }), "Answer the questions.");
 });
 
+test("an auto-tracked goal with unfinished setup says what is missing, not that there is nothing to do", () => {
+  const status = { status: GOAL_STATUS.AUTO, auto: true };
+  const spec = { widget: "RESTORE_TIME", source: { environments: [{ provider: "github", repo: "acme/api", environment: "Production" }] } };
+  assert.match(standsLine({ spec, status }), /Still needed: Add the runbook link for .*Production/);
+});
+
 test("an auto-tracked goal reads its last snapshot, and never invents a number", () => {
   const status = { status: GOAL_STATUS.AUTO, auto: true };
   const spec = { widget: "FIRST_PASS_RATE", tierScale: { unit: "%" } };

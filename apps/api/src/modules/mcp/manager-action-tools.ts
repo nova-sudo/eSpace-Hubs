@@ -19,7 +19,7 @@ import { checkAssignableSpec } from "../assigned-goals/controller.js";
 import { TIER_LABEL } from "../manager/actions.js";
 import type { AgentBudget, McpAgents } from "./agents.js";
 import { cardMeta } from "./cards.js";
-import { approvalsView, assignablePeopleView, gradingQueueView, LADDER_ROW, sharedGoalPreview } from "./manager-action-views.js";
+import { approvalsView, assignablePeopleView, claimsView, gradingQueueView, LADDER_ROW, sharedGoalPreview } from "./manager-action-views.js";
 import type { McpManagerActions } from "./manager-actions.js";
 import { PLAN_CADENCES, PLAN_FIELD_KINDS, quickPlanSpec, type QuickPlan } from "./shared-goal-plan.js";
 import { canReadTeam, canWriteTeam } from "./team-access.js";
@@ -103,7 +103,46 @@ export function registerManagerActionTools(
     }),
   );
 
+  const claims = actions.claims?.bind(actions);
+  if (claims) {
+    server.registerTool(
+      "list_claims_to_confirm",
+      {
+        title: "Claims waiting for me",
+        description:
+          "What my reports ask me to confirm about goals the app measures by itself, oldest first: a part no tool shows (on-call cover, hours saved, preventive actions), an explanation of a number, or a defect they say wasn't theirs. Until I confirm it, nothing counts. Decide one with decide_claim.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+        _meta: cardMeta("claims"),
+      },
+      run("list_claims_to_confirm", async () => claimsView(await claims(principal), now())),
+    );
+  }
+
   if (!canWriteTeam(principal)) return;
+
+  const decideClaim = actions.decideClaim?.bind(actions);
+  if (decideClaim) {
+    server.registerTool(
+      "decide_claim",
+      {
+        title: "Confirm or decline a claim",
+        description:
+          "Answer one claim from list_claims_to_confirm. A confirmed defect stops counting against the report; declining needs a note saying why. The report is notified at once. Only call this with a decision the user made.",
+        inputSchema: {
+          user_id: reportId,
+          claim_id: z.string().min(1).max(64),
+          decision: z.enum(["confirm", "decline"]),
+          note: z.string().max(2_000).default(""),
+        },
+        annotations: DECIDES,
+      },
+      run("decide_claim", async (a: { user_id: string; claim_id: string; decision: "confirm" | "decline"; note: string }) => {
+        const out = await decideClaim(principal, a.user_id, a.claim_id, { decision: a.decision, note: a.note });
+        return { saved: true, report: out.report, goal: out.goal, about: out.claim.subjectLabel, status: out.claim.status };
+      }),
+    );
+  }
 
   server.registerTool(
     "decide_approval",

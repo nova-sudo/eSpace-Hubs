@@ -74,6 +74,9 @@ export async function namesFor(data: McpData, manager: McpManagerActions, p: Mcp
       ),
     );
   }
+  if (has("claim_id") && data.claims) {
+    lookups.push(look("claim", async () => (await data.claims!(p)).map((c) => [c.id, `${c.subjectLabel}: ${c.text}`] as const)));
+  }
   if (has("user_id") && typeof args.user_id === "string") {
     const userId = args.user_id;
     const report = manager.notes(p, userId);

@@ -16,6 +16,7 @@
  */
 
 import type { ObjectId } from "mongodb";
+import type { ClaimKind, ClaimStatus } from "@espace-devhub/shared/goal-specs";
 
 // ─── orgs ────────────────────────────────────────────────────────────
 
@@ -929,6 +930,10 @@ export type NotificationKind =
   // A report acknowledged a manager grade with "I disagree" — sent to the
   // manager who set the grade (see notifyVerdictDisputed).
   | "verdict_disputed"
+  // Claims about an automatic goal (modules/goal-claims): one waits for the
+  // manager; the manager confirmed or declined it.
+  | "claim_submitted"
+  | "claim_decided"
   // GitHub links (modules/github-links): a manager asked the assignees of
   // a shared goal to publish it as issues; an assignee did; a linked issue
   // was closed on GitHub and logged as the period's reading.
@@ -957,6 +962,8 @@ export const ALL_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   "manager_changed",
   "approval_queue_stale",
   "verdict_disputed",
+  "claim_submitted",
+  "claim_decided",
   "github_publish_requested",
   "github_issues_published",
   "github_issue_closed",
@@ -1715,6 +1722,31 @@ export interface ManagerReportNote {
   managerName: string;
   body: string;
   visibility: ManagerReportNoteVisibility;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ─── claims about an automatic goal ─────────────────────────────────
+
+/**
+ * What a person says about a number the app reads by itself. Counts only once
+ * their manager confirms it. Rules: modules/goal-claims, shared `needs.js`.
+ */
+export interface GoalClaim {
+  _id: ObjectId;
+  orgId: ObjectId;
+  userId: ObjectId;
+  goalId: string;
+  kind: ClaimKind;
+  /** The part's id, or the fix's id for a defect; "" for an explanation. */
+  subject: string;
+  subjectLabel: string;
+  text: string;
+  url: string | null;
+  /** The quarter it was made in, "2026-Q4". */
+  period: string;
+  status: ClaimStatus;
+  decision: { by: ObjectId; byName: string; at: Date; note: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -25,6 +25,7 @@ import {
   ToolView,
   callTool,
   can,
+  openLink,
   tellAssistant,
   useAction,
   useCard,
@@ -101,6 +102,64 @@ export function GradeGoal({ userId, goalId, personName, goalTitle, current, crit
           {tier ? `Save as ${tierLabel(tier)}` : "Pick a grade"}
         </ActionButton>
       </Footer>
+    </>
+  );
+}
+
+// ─── a claim ─────────────────────────────────────────────────────────
+
+const DECLINE_REASONS = [
+  "I can't see this from what you linked. Add something that shows it.",
+  "This needs a date or a number.",
+  "Let's go through it in our next 1:1.",
+] as const;
+
+export interface ClaimToAnswer {
+  id: string;
+  user: { id: string; name: string };
+  goal: { id: string; title: string };
+  kind: "part" | "explanation" | "defect";
+  about: string;
+  fix: string | null;
+  text: string;
+  url: string | null;
+}
+
+/** What someone says about a goal the app measures, and the manager's yes or no. */
+export function AnswerClaim({ claim, onDone }: { claim: ClaimToAnswer; onDone: OnDone }) {
+  const canManage = useCanManage();
+  const [declining, setDeclining] = useState(false);
+  const [note, setNote] = useState("");
+  const { user, goal } = claim;
+  const about = claim.kind === "explanation" ? "explanation" : claim.kind === "defect" ? `defect "${claim.about}"` : claim.about.toLowerCase();
+  const send = (decision: "confirm" | "decline") => async () => {
+    await callTool("decide_claim", { user_id: user.id, claim_id: claim.id, decision, note });
+    report(`${decision === "confirm" ? "Confirmed" : "Didn't confirm"} ${user.name}'s ${about} on "${goal.title}".`, onDone);
+  };
+  const confirm = useAction(send("confirm"));
+  const decline = useAction(send("decline"));
+  const link = (url: string, label: string) =>
+    can.openLinks() ? <button type="button" class="more" onClick={() => void openLink(url)}>{label}</button> : <p class="row-sub">{url}</p>;
+  return (
+    <>
+      <p>{claim.text}</p>
+      {claim.fix && link(claim.fix, "Open the fix")}
+      {claim.url && link(claim.url, "Open their link")}
+      {claim.kind === "defect" && <p class="hint">If you confirm it, this fix stops counting as {user.name}'s defect.</p>}
+      {canManage && (declining ? (
+        <>
+          <ReasonField label="Why not?" reasons={DECLINE_REASONS} value={note} onChange={setNote} hint={`${user.name} gets this note.`} />
+          <Footer>
+            <ActionButton action={decline} disabled={!note.trim()} doneLabel="Sent">Don't confirm</ActionButton>
+            <Button kind="secondary" disabled={decline.busy} onClick={() => setDeclining(false)}>Cancel</Button>
+          </Footer>
+        </>
+      ) : (
+        <Footer>
+          <ActionButton action={confirm} doneLabel="Confirmed">Confirm</ActionButton>
+          <Button kind="secondary" disabled={confirm.busy || confirm.done} onClick={() => setDeclining(true)}>Don't confirm</Button>
+        </Footer>
+      ))}
     </>
   );
 }

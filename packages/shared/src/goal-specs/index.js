@@ -176,3 +176,20 @@ export { uniqueGoalIds } from "./unique-ids.js";
 
 // Goal weights: per objective or across the whole plan, both are right.
 export { goalWeightsOff, sumWeights, weighsWholePlan } from "./weights.js";
+
+// What a goal still needs from its person, and what they may claim about it.
+export {
+  CLAIM_KINDS,
+  CLAIM_STATUSES,
+  CLAIM_TEXT_MAX,
+  canDisputeDefects,
+  canExplain,
+  claimInWords,
+  claimParts,
+  claimPeriod,
+  clearedDefects,
+  goalNeeds,
+  handLoggedParts,
+  isCurrentClaim,
+  defectKey,
+} from "./needs.js";

@@ -70,6 +70,9 @@ const KIND_PATH = {
   manager_changed: (n) => (n?.data?.subjectUserId ? reportPath(n) : null),
   // A report disputed a grade — open that report's board.
   verdict_disputed: reportPath,
+  // Something said about an automatic goal, for a manager to confirm.
+  claim_submitted: "/approvals",
+  claim_decided: goalPath,
 };
 
 /** The unprefixed path a notification opens, or null. */
@@ -90,6 +93,7 @@ export const NOTIFICATION_KIND_GROUPS = [
       { kind: "manager_graded", label: "A manager graded one of your goals" },
       { kind: "goal_approved", label: "A tracker you submitted was approved" },
       { kind: "goal_changes_requested", label: "Changes were requested on a tracker" },
+      { kind: "claim_decided", label: "Your manager answered something you asked them to confirm" },
       { kind: "tier_policy_updated", label: "Grading criteria changed on one of your goals" },
       { kind: "manager_changed", label: "Your reporting line changed" },
     ],
@@ -124,6 +128,7 @@ export const NOTIFICATION_KIND_GROUPS = [
       { kind: "approval_queue_stale", label: "Your approvals queue has items over 3 days old" },
       { kind: "review_packet_submitted", label: "A report submitted a review packet" },
       { kind: "verdict_disputed", label: "A report disagreed with a grade" },
+      { kind: "claim_submitted", label: "A report asks you to confirm something" },
       { kind: "user_pending_approval", label: "Someone is waiting to join the org" },
     ],
   },

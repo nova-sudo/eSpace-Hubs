@@ -48,6 +48,8 @@ import {
 import { primaryRole } from "../../lib/user-roles.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { goalsUpsertSchema } from "../goals/schemas.js";
+import type { ClaimInput, ClaimJson } from "../goal-claims/claims.js";
+import { addClaim, withdrawClaim, type AddedClaim } from "../goal-claims/service.js";
 import { saveGoalSpec } from "../goal-specs/save-spec.js";
 import { testConnection } from "../integrations/proxy.js";
 import type { ToolId } from "./process-model.js";
@@ -139,6 +141,11 @@ export interface McpWrites {
   testIntegration?(p: McpPrincipal, providerId: ToolId): Promise<void>;
   /** Save a tracker through the website's own save path (goal-specs/save-spec). */
   saveTracker(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<SavedTracker>;
+  /** Save an edited tracker of the same kind: the website's Edit setup. Its approval and history stay. */
+  updateTracker?(p: McpPrincipal, goalId: string, spec: Record<string, unknown>): Promise<void>;
+  /** Ask my manager to confirm something about an automatic goal. */
+  addClaim?(p: McpPrincipal, input: ClaimInput): Promise<AddedClaim>;
+  withdrawClaim?(p: McpPrincipal, id: string): Promise<ClaimJson>;
 }
 
 export type IssueLink = ReturnType<typeof toPublic>;
@@ -350,6 +357,18 @@ export const mongoMcpWrites: McpWrites = {
       ),
     );
     await audit(p, "goal_context.upsert", "goal_context", goalId, null, { keys: Object.keys(answers) });
+  },
+
+  async updateTracker(p, goalId, spec) {
+    await saveGoalSpec({ ...scopeOf(p), role: primaryRole(p.user) }, goalId, spec, { auditExtra: { via: "mcp" } });
+  },
+
+  addClaim(p, input) {
+    return addClaim(actorOf(p), input);
+  },
+
+  withdrawClaim(p, id) {
+    return withdrawClaim(actorOf(p), id);
   },
 
   async saveTracker(p, goalId, spec) {

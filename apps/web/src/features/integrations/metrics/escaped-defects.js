@@ -1,3 +1,4 @@
+import { defectKey } from "@espace-devhub/shared/goal-specs";
 import { mergedInQuarter, quarterOf } from "./quarter";
 import { mrRepo } from "./repo-filter";
 
@@ -133,8 +134,8 @@ export function isMajorFix(mr) {
 
 /**
  * Ids of the fixes a person disputes, from their goal inputs; the latest entry
- * for a fix wins. A dispute marks a defect and never removes it from the rate:
- * otherwise anyone could raise their own grade by disputing.
+ * for a fix wins. These date from before a dispute went to the manager: they
+ * mark a defect and never remove it from the rate. Only a confirmed claim does.
  */
 export function disputedFixes(entries) {
   const out = new Set();
@@ -158,16 +159,20 @@ function bugIds(mr) {
 /**
  * One defect per bug. A hotfix and its back-merge, or two PRs for one ticket,
  * repair the same thing: same origin, and the same Bug ticket or title. A
- * shared story ticket is not enough, one story can ship several bugs.
+ * shared story ticket is not enough, one story can ship several bugs. `fixes`
+ * keeps every PR that repaired it.
  */
 function oncePerBug(defects) {
-  const seen = new Set();
-  return defects.filter((d) => {
+  const seen = new Map();
+  const out = [];
+  for (const d of defects) {
     const ids = bugIds(d.mr).map((id) => `${d.origin.key} ${id}`);
-    const repeat = ids.some((id) => seen.has(id));
-    ids.forEach((id) => seen.add(id));
-    return !repeat;
-  });
+    let bug = ids.map((id) => seen.get(id)).find(Boolean);
+    if (bug) bug.fixes.push(d.mr);
+    else out.push((bug = { ...d, fixes: [d.mr] }));
+    ids.forEach((id) => seen.set(id, bug));
+  }
+  return out;
 }
 
 /**
@@ -177,25 +182,31 @@ function oncePerBug(defects) {
  *                recognise older work a fix repairs
  * @param fixes   `{ mr, reason, origin, rootCause }[]`, any author
  *
+ * @param cleared addresses (`defectKey`) of the fixes a manager agreed weren't
+ *                for this person's defects. A bug is cleared with all its fixes.
+ *
  * `rate` is null with nothing delivered: there is no rate to speak of.
  */
-export function escapedDefects({ mrs, fixes, now = Date.now() }) {
+export function escapedDefects({ mrs, fixes, cleared = new Set(), now = Date.now() }) {
   const quarter = quarterOf(now);
   const deliverables = mergedInQuarter(mrs, quarter).length;
   const mine = new Set((Array.isArray(mrs) ? mrs : []).map(mrKey).filter(Boolean));
   const inQuarter = (Array.isArray(fixes) ? fixes : []).filter(
     (f) => mergedInQuarter([f.mr], quarter).length > 0,
   );
-  const defects = oncePerBug(
+  const all = oncePerBug(
     inQuarter
       .filter((f) => f.origin && mine.has(f.origin.key))
       .map((f) => ({ ...f, major: isMajorFix(f.mr) }))
       .sort((a, b) => new Date(b.mr.merged_at) - new Date(a.mr.merged_at)),
   );
+  const isCleared = (d) => d.fixes.some((mr) => cleared.has(defectKey(mr.web_url)));
+  const defects = all.filter((d) => !isCleared(d));
   return {
     quarter,
     deliverables,
     defects,
+    cleared: all.length - defects.length,
     rate: deliverables > 0 ? Math.round((defects.length / deliverables) * 1000) / 10 : null,
     major: defects.filter((d) => d.major).length,
     withRootCause: defects.filter((d) => d.rootCause).length,

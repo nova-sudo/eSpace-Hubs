@@ -72,6 +72,9 @@ function dryManager(real: McpManagerActions, reached: () => void): McpManagerAct
     decide: async () => save(),
     grade: async () => save(),
     assign: async () => save(),
+    decideClaim: async () => save(),
+    setPolicy: async () => save(),
+    removePolicy: async () => save(),
     async saveNote(p, userId, noteId) {
       await findNote(p, userId, noteId);
       return save();

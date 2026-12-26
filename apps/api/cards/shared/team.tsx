@@ -12,7 +12,7 @@ import {
   StatusBadge, TIERS, TierBadge, ToolView, can, openLink, useCard, useDates, useViews,
 } from "../lib/index.js";
 import type { Levels } from "../../src/modules/mcp/manager-action-views.js";
-import { AnswerDispute, GradeGoal, ReviewApproval, useCanManage } from "./manager-actions.js";
+import { AnswerClaim, AnswerDispute, GradeGoal, ReviewApproval, useCanManage } from "./manager-actions.js";
 
 export type Overview = ReturnType<typeof teamOverviewView>;
 export type Member = ReturnType<typeof teamMemberView>;
@@ -339,16 +339,17 @@ const KINDS: Record<Kind, { label: string; badge: string; tone: "peach" | "lemon
   dispute: { label: "Disputes", badge: "Dispute", tone: "peach" },
   approval: { label: "Approvals", badge: "Approve", tone: "lemon" },
   packet: { label: "Packets", badge: "Packet", tone: "sky" },
+  claim: { label: "To confirm", badge: "Confirm", tone: "lemon" },
   judgement: { label: "To judge", badge: "Judge", tone: "lav" },
 };
 
 export function WaitingList({ data, nav }: { data: Waiting; nav: Nav }) {
-  const { appUrl } = useCard();
+  const { appUrl, refresh } = useCard();
   const date = useDates();
   const [filter, setFilter] = useState<Kind | "all">("all");
   if (data.total === 0) return <p class="empty">Nothing is waiting on you.</p>;
-  const { disputes, approvals, packets, judgements } = data.counts;
-  const counts: Record<Kind, number> = { dispute: disputes, approval: approvals, packet: packets, judgement: judgements };
+  const { disputes, approvals, packets, judgements, claims } = data.counts;
+  const counts: Record<Kind, number> = { dispute: disputes, approval: approvals, packet: packets, judgement: judgements, claim: claims };
   const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => counts[k] > 0);
   return (
     <>
@@ -369,6 +370,11 @@ export function WaitingList({ data, nav }: { data: Waiting; nav: Nav }) {
           const badge = <Badge tone={KINDS[i.kind].tone}>{KINDS[i.kind].badge}</Badge>;
           const sub = [goal ? person.name : null, i.kind === "dispute" ? `"${i.detail}"` : i.detail, i.since ? `Since ${date(i.since)}` : null].filter(Boolean).join(" · ");
           const packet = !goal && packetId && appUrl && can.openLinks() ? () => void openLink(packetUrl(appUrl, packetId)) : undefined;
+          if (i.claim) {
+            return (
+              <Row key={i.claim.id} title={goal!.title} sub={sub} badge={badge} detail={<AnswerClaim claim={i.claim} onDone={() => void refresh()} />} />
+            );
+          }
           return (
             <Row
               key={n}

@@ -10,6 +10,10 @@ import { applyChecklistEdit, checklistState, managementPlan, periodForm, pickWin
 import { checkReading, loggingGuide } from "../mcp/logging.js";
 import { counterWindow, isLimit, logged, manualUnit, numericTarget, targetStanding, withUnit } from "../mcp/standing.js";
 import { dated, entryInWords } from "../mcp/submissions.js";
+import type { McpManagerActions } from "../mcp/manager-actions.js";
+import { levelsOf, samePolicy } from "../mcp/manager-policy-tools.js";
+import { entriesOf, logTarget } from "../mcp/parts.js";
+import { changeSettings, type SettingsChange } from "../mcp/tracker-settings.js";
 import type { McpPrincipal } from "../mcp/tokens.js";
 import { findGoal } from "../mcp/tree-edit.js";
 import { words } from "./tools.js";
@@ -58,6 +62,12 @@ export const ACTIONS: Record<string, string> = {
   update_report_note: "Change a 1:1 note",
   delete_report_note: "Delete a 1:1 note",
   archive_shared_goal: "Archive a shared goal",
+  update_tracker_settings: "Change a goal's setup",
+  hand_over_goal: "Hand a goal over",
+  add_claim: "Ask your manager to confirm this",
+  withdraw_claim: "Take back what you asked your manager to confirm",
+  set_tier_policy: "Write the levels for a goal code",
+  remove_tier_policy: "Remove the levels for a goal code",
 };
 
 const ENTRIES = 1000;
@@ -109,7 +119,7 @@ const SHORT = 80;
 /** update_goal's arguments and what the tree calls them. */
 const FIELDS: Record<string, string> = { start_date: "startDate", due_date: "dueDate" };
 
-export async function changeOf(data: McpData, principal: McpPrincipal, name: string, args: Args, now: Date): Promise<Change | null> {
+export async function changeOf(data: McpData, principal: McpPrincipal, name: string, args: Args, now: Date, manager?: McpManagerActions): Promise<Change | null> {
   const title = ACTIONS[name];
   if (!title) return null;
   const goalId = String(args.goal_id ?? "");
@@ -120,7 +130,9 @@ export async function changeOf(data: McpData, principal: McpPrincipal, name: str
   };
   switch (name) {
     case "record_reading": {
-      const [spec, entries, dueDate] = await Promise.all([data.goalSpec(principal, goalId), data.goalInputs(principal, goalId, ENTRIES), dueOf(goalId)]);
+      const [whole, all, dueDate] = await Promise.all([data.goalSpec(principal, goalId), data.goalInputs(principal, goalId, ENTRIES), dueOf(goalId)]);
+      const target = logTarget(whole, goalId, args.part as string | number | undefined);
+      const [spec, entries] = [target.spec, entriesOf(target, all)];
       const value = checkReading(loggingGuide(spec), args.value);
       const ts = typeof args.date === "string" ? Date.parse(`${args.date}T12:00:00.000Z`) : now.getTime();
       const added = { id: "new", ts, value, note: null, source: "mcp" };
@@ -167,9 +179,10 @@ export async function changeOf(data: McpData, principal: McpPrincipal, name: str
     case "acknowledge_grade":
       return { title: args.disagree ? "Dispute your manager's grade" : title, ...(args.disagree ? { effect: "Your manager is told at once" } : {}) };
     case "update_checklist": {
-      const spec = (await data.goalSpec(principal, goalId)) ?? {};
-      const [entries, answers] = await Promise.all([data.goalInputs(principal, goalId, ENTRIES), data.goalContextAnswers(principal, goalId)]);
-      const { items } = checklistState(spec, entries, answers, now.getTime());
+      const target = logTarget(await data.goalSpec(principal, goalId), goalId, args.part as string | number | undefined);
+      const spec = target.spec ?? {};
+      const [all, answers] = await Promise.all([data.goalInputs(principal, goalId, ENTRIES), data.goalContextAnswers(principal, goalId)]);
+      const { items } = checklistState(spec, entriesOf(target, all), target.part ? {} : answers, now.getTime());
       const next = applyChecklistEdit(items, args as ChecklistEdit, (i) => `new-${i}`).items;
       const done = (list: typeof items) => `${list.filter((i) => i.done).length} of ${list.length} done`;
       return { title, effect: `${done(items)} to ${done(next)}` };
@@ -187,10 +200,42 @@ export async function changeOf(data: McpData, principal: McpPrincipal, name: str
       });
       return { title: form.window ? `Fill in ${form.window.label} of your plan` : title, ...(lines.length ? { effect: lines.join("\n") } : {}) };
     }
+    case "update_tracker_settings": {
+      const { goal_id: _, ...change } = args;
+      const { changed } = changeSettings(goalId, (await data.goalSpec(principal, goalId)) as Args | null, change as SettingsChange);
+      return { title, effect: changed.map((c) => `${c.what}: ${c.was} to ${c.now}`).join("\n") };
+    }
+    case "hand_over_goal":
+      return args.to === "me"
+        ? { title: "Take a goal back", effect: "You log and answer for it again" }
+        : { title, effect: "They judge it, and you stop logging it" };
+    case "add_claim":
+      return {
+        title: args.kind === "defect" ? "Dispute a defect" : args.kind === "explanation" ? "Explain a number to your manager" : title,
+        effect: args.kind === "defect" ? "It stops counting only if your manager confirms" : "Your manager is asked to confirm. The number stays as it is",
+      };
+    case "set_tier_policy":
+    case "remove_tier_policy": {
+      if (!manager?.policies) return { title };
+      const { policies, codes } = await manager.policies(principal);
+      const code = String(args.code ?? "");
+      const used = codes.find((c) => c.code.toLowerCase() === code.trim().toLowerCase());
+      const old = policies.find((p) => samePolicy(p, code, String(args.year ?? now.getUTCFullYear())));
+      const lines = name === "set_tier_policy"
+        ? ([["levels", old?.finalTiers], ["levels_per_period", old?.cadenceTiers]] as const).flatMap(([key, ladder]) => {
+            const before = levelsOf(ladder ?? null);
+            return Object.keys((args[key] ?? {}) as Args).map((k) => `${words(k)}${key === "levels" ? "" : ", each period"} was: ${say(before?.[k])}`);
+          })
+        : [];
+      const reach = used ? `Applies to ${count(used.goals, "goal")} of ${count(used.people, "person", "people")}, across the company` : null;
+      return { title, effect: [reach, ...lines].filter(Boolean).join("\n") };
+    }
     default:
       return { title };
   }
 }
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What delete_entry would take back. */
 export interface Undo {

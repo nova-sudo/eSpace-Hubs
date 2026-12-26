@@ -63,6 +63,7 @@ export function revalidateManagerData(userId) {
       (key.startsWith("/manager/grading-progress") ||
         key.startsWith("/manager/delegated-queue") ||
         key.startsWith("/manager/approvals") ||
+        key.startsWith("/manager/claims") ||
         key.startsWith("/manager/team-") ||
         (reportPrefix !== null && key.startsWith(reportPrefix))),
   );

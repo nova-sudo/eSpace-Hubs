@@ -7,7 +7,7 @@
  * place that decides which people a manager reaches.
  */
 
-import type { GoalTier } from "../../db/types.js";
+import type { GoalTier, TierCriteria } from "../../db/types.js";
 import { listManagerVerdictHistory, currentVerdictToJson } from "../../lib/manager-verdicts.js";
 import { primaryRole } from "../../lib/user-roles.js";
 import {
@@ -29,6 +29,9 @@ import {
   type GoalVerdictResult,
   type ManagerActor,
 } from "../manager/actions.js";
+import { listGoalCodes, listPolicies, removePolicy, setPolicy, type GoalCodeRow, type PolicyJson } from "../manager/tier-policies.js";
+import type { ClaimJson } from "../goal-claims/claims.js";
+import { decideClaim, listTeamClaims, type ClaimDecision, type TeamClaim } from "../goal-claims/service.js";
 import type { NoteJson } from "../manager/report-surfaces.js";
 import { loadReportNotes, removeReportNote, saveReportNote } from "../manager/surfaces-controller.js";
 import { assertTeamAccess, resolveTeamReport } from "./team-access.js";
@@ -69,6 +72,13 @@ export interface McpManagerActions {
   sharedGoals(p: McpPrincipal): Promise<SharedGoalRow[]>;
   archiveSharedGoal(p: McpPrincipal, id: string): Promise<{ title: string; people: number }>;
   people(p: McpPrincipal): Promise<AssignablePerson[]>;
+  /** What my reports ask me to confirm about their automatic goals. */
+  claims?(p: McpPrincipal): Promise<TeamClaim[]>;
+  decideClaim?(p: McpPrincipal, userId: string, claimId: string, input: ClaimDecision): Promise<{ claim: ClaimJson; goal: string; report: string }>;
+  /** Levels by Goal Code, and the codes in use across the org. */
+  policies?(p: McpPrincipal): Promise<{ policies: PolicyJson[]; codes: GoalCodeRow[] }>;
+  setPolicy?(p: McpPrincipal, code: string, year: string, tiers: { finalTiers?: TierCriteria | null; cadenceTiers?: TierCriteria | null }): Promise<PolicyJson>;
+  removePolicy?(p: McpPrincipal, code: string, year: string | null): Promise<boolean>;
   assign(p: McpPrincipal, input: Record<string, unknown>): Promise<Awaited<ReturnType<typeof createAssignedGoal>>>;
 }
 
@@ -127,6 +137,27 @@ export const mongoMcpManagerActions: McpManagerActions = {
     assertTeamAccess(p, { write: true });
     const goal = await archiveAssignedGoal(actorOf(p), id);
     return { title: goal.title, people: goal.assigneeIds.length };
+  },
+  async claims(p) {
+    assertTeamAccess(p);
+    return listTeamClaims(p);
+  },
+  async decideClaim(p, userId, claimId, input) {
+    const target = await resolveTeamReport(p, userId, { write: true });
+    return { ...(await decideClaim(actorOf(p), target, claimId, input)), report: target.displayName };
+  },
+  async policies(p) {
+    assertTeamAccess(p);
+    const [policies, codes] = await Promise.all([listPolicies(p.orgId), listGoalCodes(p.orgId)]);
+    return { policies, codes };
+  },
+  async setPolicy(p, code, year, tiers) {
+    assertTeamAccess(p, { write: true });
+    return setPolicy(actorOf(p), code, { ...tiers, cycleKey: year });
+  },
+  async removePolicy(p, code, year) {
+    assertTeamAccess(p, { write: true });
+    return removePolicy(actorOf(p), code, year);
   },
   async people(p) {
     assertTeamAccess(p);

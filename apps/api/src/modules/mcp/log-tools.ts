@@ -19,13 +19,16 @@ import {
   managementPlan,
   mergePeriodFill,
   periodForm,
+  periodGrid,
   pickWindow,
   planGrid,
 } from "./entries.js";
 import { AgentBudget } from "./agents.js";
 import { cardMeta, cardOnlyMeta } from "./cards.js";
 import { attachForm, MAX_CARD_DOCUMENT_BYTES } from "./form-model.js";
+import { loggingGuide } from "./logging.js";
 import { entryInWords } from "./submissions.js";
+import { entriesOf, logTarget, partArg } from "./parts.js";
 import type { McpPrincipal } from "./tokens.js";
 import { findGoal } from "./tree-edit.js";
 import type { McpWrites } from "./writes.js";
@@ -254,7 +257,7 @@ export function registerLogWriteTools(
         if (entry?.source === "github") {
           throw new HttpError(409, "entry_from_github", "That entry came from a closed GitHub issue, so it can't be deleted here.");
         }
-        if (!entry || !(await deleteEntry(principal, goal_id, entry_id))) {
+        if (!entry || !(await deleteEntry(principal, entry.goalId ?? goal_id, entry_id))) {
           throw new HttpError(404, "not_found", "No entry with that id on this goal. Use list_entries to find it.");
         }
         return { deleted: true, goal: goal.title, entry: entryInWords(spec, entry) };
@@ -264,15 +267,18 @@ export function registerLogWriteTools(
 
   const attachFile = writes.attachFile?.bind(writes);
   if (attachFile) {
-    /** A plan's periods that can take a file: those that have begun. */
-    const planPeriods = async (goalId: string) => {
+    /** The periods that can take a file: those that have begun. */
+    const filePeriods = async (goalId: string) => {
       const { goal, spec } = await goalAndSpec(data, principal, goalId);
-      if (spec.widget !== "COMPOSED") {
-        throw new HttpError(400, "validation_error", "Files go with a plan's periods, and this goal has no plan. Put a link in the entry's note instead.");
-      }
       assertLive(spec);
       const entries = await data.goalInputs(principal, goalId, ENTRY_LIMIT);
-      const grid = planGrid(spec, entries, now().getTime());
+      const grid = periodGrid(spec, entries, now().getTime());
+      const automatic = loggingGuide(spec).logWith === null || spec.widget === "SCORECARD";
+      if (spec.widget !== "COMPOSED" && (automatic || !grid.periodic)) {
+        throw new HttpError(400, "validation_error", automatic
+          ? "Files go with what the user logs, and this goal is measured from connected tools. Offer add_claim with a link instead."
+          : "Files go with a goal's weeks, months or quarters, and this goal is logged once. Put a link in the entry's note instead.");
+      }
       return { goal, grid, begun: grid.windows.filter((w) => w.start <= now().toISOString().slice(0, 10)) };
     };
 
@@ -281,13 +287,13 @@ export function registerLogWriteTools(
       {
         title: "Open file picker",
         description:
-          "Open a form to attach a file (a document, sheet, screenshot or zip, up to 4 MB) to one period of a plan as evidence. The user picks the file there; you can't attach one yourself. If the app shows no form, tell them to open the goal on the website and attach it to the period. Larger files, up to 10 MB, go there too.",
+          "Open a form to attach a file (a document, sheet, screenshot or zip, up to 4 MB) as evidence to one period of a goal: a plan's, or the week, month or quarter of a goal that is logged regularly. The user picks the file there; you can't attach one yourself. If the app shows no form, tell them to open the goal on the website and attach it to the period. Larger files, up to 10 MB, go there too.",
         inputSchema: { goal_id: z.string().min(1).max(200), period: periodArg },
         annotations: READ_ONLY,
         _meta: cardMeta("file-picker"),
       },
       run("open_file_picker", async ({ goal_id, period }: { goal_id: string; period?: string | number }) => {
-        const { goal, grid, begun } = await planPeriods(goal_id);
+        const { goal, grid, begun } = await filePeriods(goal_id);
         const picked = grid.periodic ? grid.windows[pickWindow(grid, period)]! : null;
         if (picked && !begun.includes(picked)) throw new HttpError(400, "validation_error", `${picked.label} hasn't started yet.`);
         const form = attachForm(goal, begun.map((w) => ({ value: w.key, label: w.label })), picked?.key ?? null);
@@ -299,7 +305,7 @@ export function registerLogWriteTools(
       "attach_file",
       {
         title: "Attach file",
-        description: "Keep the file the user picked in the open_file_picker form with the plan period.",
+        description: "Keep the file the user picked in the open_file_picker form with the goal's period.",
         inputSchema: {
           goal_id: z.string().min(1).max(200),
           period_key: z.string().min(1).max(200).optional(),
@@ -312,7 +318,7 @@ export function registerLogWriteTools(
         _meta: cardOnlyMeta(),
       },
       run("attach_file", async (args: { goal_id: string; period_key?: string; file: { filename: string; content_base64: string } }) => {
-        const { goal, grid, begun } = await planPeriods(args.goal_id);
+        const { goal, grid, begun } = await filePeriods(args.goal_id);
         const window = begun.find((w) => w.key === args.period_key) ?? null;
         if (grid.periodic && !window) throw new HttpError(400, "validation_error", "Pick the period the file belongs to.");
         uploads.spend(principal.userId.toHexString());
@@ -335,6 +341,7 @@ export function registerLogWriteTools(
         "For a milestone checklist tracker: tick, untick, add or remove items, or attach evidence to an item. Items match by id or label. A recurring checklist edits the current period's list.",
       inputSchema: {
         goal_id: z.string().min(1).max(200),
+        part: partArg,
         check: z.array(z.string().min(1).max(500)).max(50).optional(),
         uncheck: z.array(z.string().min(1).max(500)).max(50).optional(),
         add: z.array(z.string().min(1).max(500)).max(50).optional(),
@@ -347,13 +354,16 @@ export function registerLogWriteTools(
       "update_checklist",
       async (args: {
         goal_id: string;
+        part?: string | number;
         check?: string[];
         uncheck?: string[];
         add?: string[];
         remove?: string[];
         evidence?: Record<string, string>;
       }) => {
-        const { goal, spec } = await goalAndSpec(data, principal, args.goal_id);
+        const { goal, spec: whole } = await goalAndSpec(data, principal, args.goal_id);
+        const target = logTarget(whole, args.goal_id, args.part);
+        const spec = target.spec!;
         if (spec.widget !== "MILESTONE" && spec.widget !== "RECURRING_MILESTONE") {
           throw new HttpError(400, "validation_error", "This goal's tracker isn't a checklist. Check get_goal's howToLog.");
         }
@@ -362,11 +372,11 @@ export function registerLogWriteTools(
           data.goalInputs(principal, args.goal_id, ENTRY_LIMIT),
           data.goalContextAnswers(principal, args.goal_id),
         ]);
-        const state = checklistState(spec, entries, answers, at.getTime());
+        const state = checklistState(spec, entriesOf(target, entries), target.part ? {} : answers, at.getTime());
         const stamp = at.getTime();
         const { items, changed } = applyChecklistEdit(state.items, args, (i) => `m-${stamp + i}`);
         const value = state.periodKey ? { periodKey: state.periodKey, items } : { items };
-        const saved = await writes.appendReading(principal, { goalId: args.goal_id, value, note: null, ts: at });
+        const saved = await writes.appendReading(principal, { goalId: target.goalId, value, note: null, ts: at });
         return {
           saved: true,
           id: saved.id,

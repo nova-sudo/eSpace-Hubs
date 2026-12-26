@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { publishGoalLiveReading } from "@/features/goal-tiers";
 import { isLastKnown } from "@/features/integrations";
+import { explanationWords, useGoalClaims } from "@/features/goal-claims";
 
 /**
  * The part of a provenance record that is worth carrying, and safe to.
@@ -56,7 +57,10 @@ function provenanceDigest(p) {
  *        visit has refreshed it: it is on screen, but not graded.
  */
 export function usePublishGoalReading(goalId, widget, reading, options) {
-  const hold = options?.hold === true || isLastKnown(reading?.provenance?.fetchedAt);
+  // What the person said about the number goes with it, marked as confirmed or not.
+  const { claims, isLoading } = useGoalClaims(goalId);
+  const said = explanationWords(claims);
+  const hold = options?.hold === true || isLoading || isLastKnown(reading?.provenance?.fetchedAt);
   // Serialize so the effect only fires on a real value change, not on each
   // render's fresh object identity.
   const json =
@@ -64,6 +68,7 @@ export function usePublishGoalReading(goalId, widget, reading, options) {
       ? JSON.stringify({
           widget,
           ...reading,
+          ...(said.length ? { value: [reading.value, ...said].join(" · ") } : {}),
           provenance: provenanceDigest(reading.provenance),
         })
       : null;

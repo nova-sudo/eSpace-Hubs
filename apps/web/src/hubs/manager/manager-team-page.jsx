@@ -20,7 +20,8 @@
  * its overview (grading progress, team trend, my goals) there.
  *
  * Data: GET /manager/reports, /manager/team-summary (one call for every
- * report's rollup), /manager/delegated-queue, /manager/approvals.
+ * report's rollup), /manager/delegated-queue, /manager/approvals,
+ * /manager/claims.
  */
 
 import { useMemo, useState } from "react";
@@ -34,6 +35,7 @@ import {
 import { useHubLink } from "@/features/hubs";
 import { useManagerReports } from "./use-manager-reports";
 import { useDelegatedQueue } from "./use-delegated-queue";
+import { useClaimsQueue } from "./use-claims-queue";
 import { useApprovalsQueue } from "./use-approvals-queue";
 import { useTeamGoalSummary } from "./use-team-goal-summary";
 import { useManagerView } from "./use-manager-view";
@@ -90,6 +92,7 @@ export function ManagerTeamPage({ crumb, title, subtitle, lead = null }) {
   const { loading, reports, error } = useManagerReports();
   const { items: delegated, loading: delLoading } = useDelegatedQueue();
   const { items: approvals, loading: apprLoading } = useApprovalsQueue();
+  const { items: claims } = useClaimsQueue();
   const { loading: summaryLoading, totals, perReport } = useTeamGoalSummary(reports);
   const progress = useGradingProgress();
   const [query, setQuery] = useState("");
@@ -184,6 +187,16 @@ export function ManagerTeamPage({ crumb, title, subtitle, lead = null }) {
           href: "/approvals",
         });
       }
+      const said = claims.filter((c) => c.user.id === report.id).length;
+      if (said > 0) {
+        actions.push({
+          key: "confirm",
+          what: "Confirm",
+          tone: "lemon",
+          detail: `${plural(said, "claim", "claims")} about a measured goal`,
+          href: "/approvals",
+        });
+      }
       if (waiting.length > 0) {
         actions.push({
           key: "delegated",
@@ -206,6 +219,7 @@ export function ManagerTeamPage({ crumb, title, subtitle, lead = null }) {
     totals.openDisputes ? plural(totals.openDisputes, "disagreement", "disagreements") : null,
     totals.newPackets ? plural(totals.newPackets, "new packet", "new packets") : null,
     approvals.length ? plural(approvals.length, "approval", "approvals") : null,
+    claims.length ? plural(claims.length, "claim to confirm", "claims to confirm") : null,
     delegatedOpen ? plural(delegatedOpen, "delegated goal", "delegated goals") : null,
   ].filter(Boolean);
 
@@ -263,7 +277,7 @@ export function ManagerTeamPage({ crumb, title, subtitle, lead = null }) {
           link={link}
           toolCounts={{
             delegated: delegatedOpen,
-            approvals: approvals.length,
+            approvals: approvals.length + claims.length,
           }}
         />
       );

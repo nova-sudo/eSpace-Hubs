@@ -49,6 +49,8 @@ export const notificationsValidator: Document = {
           "manager_changed",
           "approval_queue_stale",
           "verdict_disputed",
+          "claim_submitted",
+          "claim_decided",
           "github_publish_requested",
           "github_issues_published",
           "github_issue_closed",

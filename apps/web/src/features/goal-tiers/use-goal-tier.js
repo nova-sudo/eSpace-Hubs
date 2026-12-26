@@ -601,6 +601,7 @@ function liveScorecardToText(live) {
     return parts.join(", ");
   });
   if (lines.length) bits.push(`components — ${lines.join("; ")}`);
+  if (Array.isArray(live.said)) bits.push(...live.said.map((s) => proseLine(s)));
   return bits.length ? `scorecard (live) — ${bits.join("; ")}` : "";
 }
 

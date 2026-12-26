@@ -4,7 +4,7 @@
  * plain data in, strings out, nothing invented when a fact is missing.
  */
 
-import { GOAL_STATUS, SPEC_KIND_META, SPEC_VARIANTS, periodWords } from "@espace-devhub/shared/goal-specs";
+import { GOAL_STATUS, SPEC_KIND_META, SPEC_VARIANTS, goalNeeds, periodWords } from "@espace-devhub/shared/goal-specs";
 import { hasOwnNumber, isScorecard, partlyWords, scorecardMeasured, unitOf } from "@/features/goal-inputs";
 
 export { hasOwnNumber, unitOf };
@@ -89,8 +89,11 @@ export function loggingLine(item, { hint = "", reading = null } = {}) {
       const known = read || status.target;
       return `${read ? `${read} ` : ""}Connect ${missing.label} to ${known ? "keep reading" : "measure"} this goal.`;
     }
-    if (status.target) return "Nothing to log.";
-    return `${read || "Measured from your connected tools."} Nothing to log.`;
+    // "Nothing to log" would hide a runbook link or a repo that is still missing.
+    const needs = goalNeeds(spec);
+    const todo = needs.length ? `Still needed: ${needs[0].text}${needs.length > 1 ? `, and ${needs.length - 1} more` : ""}.` : "Nothing to log.";
+    if (status.target) return todo;
+    return `${read || "Measured from your connected tools."} ${todo}`;
   }
   return status.reason ? `${status.reason}.` : status.description;
 }

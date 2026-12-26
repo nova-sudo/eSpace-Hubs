@@ -6,6 +6,8 @@
 
 import { SEVERITY } from "@espace-devhub/shared/goal-specs";
 import type { User } from "../../db/types.js";
+import type { TeamClaim } from "../goal-claims/service.js";
+import { claimRow, type ClaimRow } from "./manager-action-views.js";
 import type { Grades, PendingApproval, ReportTrend, TeamGoalDetail, TeamGradingProgress, TeamHealth } from "./team-data.js";
 
 type Goal = TeamHealth["groups"][number]["goals"][number];
@@ -155,7 +157,7 @@ export function teamGoalView(user: Pick<User, "_id" | "displayName">, detail: Te
   };
 }
 
-export type WaitingKind = "dispute" | "approval" | "packet" | "judgement";
+export type WaitingKind = "dispute" | "approval" | "packet" | "judgement" | "claim";
 
 export interface WaitingItem {
   kind: WaitingKind;
@@ -165,10 +167,12 @@ export interface WaitingItem {
   since: string | null;
   detail: string;
   packetId?: string;
+  /** For kind "claim": what to answer with decide_claim. */
+  claim?: ClaimRow;
 }
 
 /** Everything waiting on the manager: by kind, then the longest wait first. */
-export function waitingView(health: TeamHealth[], approvals: PendingApproval[]) {
+export function waitingView(health: TeamHealth[], approvals: PendingApproval[], claims: TeamClaim[] = []) {
   const items: WaitingItem[] = [];
   for (const h of health) {
     const person = { id: h.user.id, name: h.user.displayName };
@@ -196,7 +200,17 @@ export function waitingView(health: TeamHealth[], approvals: PendingApproval[]) 
       detail: "New tracker needs your approval",
     });
   }
-  const order: WaitingKind[] = ["dispute", "approval", "packet", "judgement"];
+  for (const c of claims) {
+    items.push({
+      kind: "claim",
+      person: { id: c.user.id, name: c.user.displayName },
+      goal: c.goal,
+      since: c.createdAt,
+      detail: c.subjectLabel,
+      claim: claimRow(c),
+    });
+  }
+  const order: WaitingKind[] = ["dispute", "approval", "claim", "packet", "judgement"];
   items.sort(
     (a, b) =>
       order.indexOf(a.kind) - order.indexOf(b.kind) ||
@@ -206,7 +220,7 @@ export function waitingView(health: TeamHealth[], approvals: PendingApproval[]) 
   const of = (k: WaitingKind) => items.filter((i) => i.kind === k).length;
   return {
     total: items.length,
-    counts: { disputes: of("dispute"), approvals: of("approval"), packets: of("packet"), judgements: of("judgement") },
+    counts: { disputes: of("dispute"), approvals: of("approval"), packets: of("packet"), judgements: of("judgement"), claims: of("claim") },
     items,
   };
 }

@@ -435,24 +435,25 @@ test("with the real MCP server: every write needs approval, and people decisions
     audit: async () => {},
     // These tools exist only when their write does.
     writes: Object.fromEntries(
-      ["acknowledgeGrade", "markNotificationsRead", "publishToGithub", "deleteEntry", "unstarEvidence", "noteSnapshot", "setNotificationPrefs", "unlinkIssue", "republishIssue", "attachFile"].map((w) => [w, () => {}]),
+      ["acknowledgeGrade", "markNotificationsRead", "publishToGithub", "deleteEntry", "unstarEvidence", "noteSnapshot", "setNotificationPrefs", "unlinkIssue", "republishIssue", "attachFile", "updateTracker", "addClaim", "withdrawClaim"].map((w) => [w, () => {}]),
     ) as unknown as McpWrites,
-    manager: {} as McpManagerActions,
+    manager: Object.fromEntries(["claims", "decideClaim", "policies", "setPolicy", "removePolicy"].map((m) => [m, () => {}])) as unknown as McpManagerActions,
   });
   const box = await openToolBox(server, async () => null);
   const names = box.tools.map((t) => t.name);
-  for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "save_tracker", "read_plan_document", "attach_file"]) {
+  for (const n of ["set_goal_grade", "decide_approval", "assign_goal", "answer_grade_dispute", "decide_claim", "save_tracker", "read_plan_document", "attach_file"]) {
     assert.ok(!names.includes(n), n);
   }
   assert.ok(names.includes("team_overview") && names.includes("open_check_in"));
   assert.deepEqual(
     box.tools.filter((t) => t.needsApproval).map((t) => t.name).sort(),
     [
-      "acknowledge_grade", "add_report_note", "add_snapshot_note", "answer_goal_context", "archive_shared_goal", "create_goal",
-      "delete_entry", "delete_goal", "delete_report_note", "draft_completion_plan", "fill_period", "import_goals", "link_evidence",
-      "log_evidence", "mark_notifications_read", "publish_to_github", "record_reading", "remove_from_plan", "remove_tracker",
-      "republish_github_issue", "star_evidence", "tick_plan_action", "unlink_github_issue", "unstar_evidence", "update_checklist",
+      "acknowledge_grade", "add_claim", "add_report_note", "add_snapshot_note", "answer_goal_context", "archive_shared_goal", "create_goal",
+      "delete_entry", "delete_goal", "delete_report_note", "draft_completion_plan", "fill_period", "hand_over_goal", "import_goals", "link_evidence",
+      "log_evidence", "mark_notifications_read", "publish_to_github", "record_reading", "remove_from_plan", "remove_tier_policy", "remove_tracker",
+      "republish_github_issue", "set_tier_policy", "star_evidence", "tick_plan_action", "unlink_github_issue", "unstar_evidence", "update_checklist",
       "update_goal", "update_notification_settings", "update_plan_actions", "update_process", "update_report_note",
+      "update_tracker_settings", "withdraw_claim",
     ],
   );
   for (const t of box.tools.filter((x) => x.needsApproval)) assert.ok(ACTIONS[t.name], `${t.name} needs a title in plain words (changes.ts)`);

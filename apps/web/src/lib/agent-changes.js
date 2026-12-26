@@ -23,6 +23,6 @@ export function onAgentChange(reload) {
 }
 
 /** SWR keys that hold the app's own data; provider data (Jira, GitLab, GitHub, Jenkins) isn't the agent's to change. */
-const OWN = /^(\/completion-plan|\/assigned-goals|\/github-links|evidence-files|goal-evidence-manifest|my-manager-notes|\/notifications|\/manager)/;
+const OWN = /^(\/completion-plan|\/assigned-goals|\/github-links|\/goal-claims|evidence-files|goal-evidence-manifest|my-manager-notes|\/notifications|\/manager)/;
 
 export const isAgentData = (key) => OWN.test(String((Array.isArray(key) ? key[0] : key) ?? "").replace(/^\/api\/v1/, ""));

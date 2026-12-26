@@ -210,3 +210,20 @@ export type { LadderPolicy, ResolvedLadders } from "./ladders.js";
 export { uniqueGoalIds } from "./unique-ids.js";
 
 export { goalWeightsOff, sumWeights, weighsWholePlan } from "./weights.js";
+
+export {
+  CLAIM_KINDS,
+  CLAIM_STATUSES,
+  CLAIM_TEXT_MAX,
+  canDisputeDefects,
+  canExplain,
+  claimInWords,
+  claimParts,
+  claimPeriod,
+  clearedDefects,
+  defectKey,
+  goalNeeds,
+  handLoggedParts,
+  isCurrentClaim,
+} from "./needs.js";
+export type { ClaimFacts, ClaimKind, ClaimPart, ClaimStatus, GoalNeed, GoalNeedKind, HandLoggedPart } from "./needs.js";

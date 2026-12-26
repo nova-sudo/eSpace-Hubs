@@ -28,6 +28,7 @@ import type {
   McpToken,
   EvidenceItem,
   GithubLink,
+  GoalClaim,
   TrustedDevice,
   GoalContextDoc,
   GoalCycleArchive,
@@ -246,6 +247,12 @@ export async function getManagerGoalVerdictEventsCollection(): Promise<
 > {
   const db = await getDb();
   return db.collection<ManagerGoalVerdictEvent>("manager_goal_verdict_events");
+}
+
+/** What people say about their automatic goals, for their manager to confirm. */
+export async function getGoalClaimsCollection(): Promise<Collection<GoalClaim>> {
+  const db = await getDb();
+  return db.collection<GoalClaim>("goal_claims");
 }
 
 export async function getGithubLinksCollection(): Promise<
@@ -843,6 +850,12 @@ async function ensureIndexes(): Promise<void> {
     },
   ]);
 
+  const goalClaims = await getGoalClaimsCollection();
+  await goalClaims.createIndexes([
+    { key: { orgId: 1, userId: 1, createdAt: -1 }, name: "goal_claims_org_user_created" },
+    { key: { orgId: 1, status: 1, userId: 1 }, name: "goal_claims_org_status_user" },
+  ]);
+
   const notificationPrefs = await getNotificationPrefsCollection();
   await notificationPrefs.createIndexes([
     {
@@ -899,7 +912,7 @@ async function ensureIndexes(): Promise<void> {
   ]);
 
   logger.debug(
-    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, mcp_tokens, mcp_oauth_clients, mcp_oauth_grants, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, github_links",
+    "[db] indexes ensured for orgs, users, sessions, audit_log, auth_tokens, goals, goal_specs, goal_context, goal_inputs, snapshots, grading_verdicts, integrations, hub_configs, companion_devices, companion_pairings, mcp_tokens, mcp_oauth_clients, mcp_oauth_grants, notifications, manager_goal_verdicts, manager_goal_verdict_events, goal_tier_policies, assigned_goals, notification_prefs, manager_report_notes, goal_claims, github_links",
   );
 }
 

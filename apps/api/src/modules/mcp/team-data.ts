@@ -8,6 +8,7 @@ import type { User } from "../../db/types.js";
 import { getUsersCollection } from "../../db/collections.js";
 import { currentVerdictToJson, listManagerVerdictHistory } from "../../lib/manager-verdicts.js";
 import { primaryRole } from "../../lib/user-roles.js";
+import { listTeamClaims, type TeamClaim } from "../goal-claims/service.js";
 import { listPendingApprovals } from "../manager/actions.js";
 import { computeGoalDetail, computeGoalHealth, findDirectReports } from "../manager/controller.js";
 import type { FindOrgUser } from "../manager/resolve-report.js";
@@ -42,6 +43,8 @@ export interface TeamData {
   trend(p: McpPrincipal, report: User, weeks: number): Promise<ReportTrend>;
   gradingProgress(p: McpPrincipal): Promise<TeamGradingProgress>;
   pendingApprovals(p: McpPrincipal): Promise<PendingApproval[]>;
+  /** What my reports ask me to confirm. */
+  claims?(p: McpPrincipal): Promise<TeamClaim[]>;
 }
 
 const sessionOf = (p: McpPrincipal) => ({ orgId: p.orgId, userId: p.userId, role: primaryRole(p.user) });
@@ -58,5 +61,6 @@ export const mongoTeamData: TeamData = {
   trend: (p, report, weeks) =>
     loadReportSnapshots(sessionOf(p), report._id.toHexString(), weeks).then((r) => r.series),
   gradingProgress: (p) => loadTeamGradingProgress(sessionOf(p)),
+  claims: (p) => listTeamClaims({ orgId: p.orgId, userId: p.userId }),
   pendingApprovals: (p) => listPendingApprovals({ orgId: p.orgId, userId: p.userId }),
 };
