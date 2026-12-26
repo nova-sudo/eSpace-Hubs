@@ -82,3 +82,27 @@ test("a root link starts on the side and half of the logo it goes to", () => {
   assert.deepEqual(rootStart({ side: "right", y2: 300 }, { x: 100, y: 100 }), { x: 160, y: 114 });
   assert.equal(elbow(0, 0, 10, 20), "M0 0 C 5 0 5 20 10 20");
 });
+
+test("notes fold a side's goals into their objective, and nothing else moves", () => {
+  const o = { objectives: tree(1, 2, 1, 1), width: 1500, height: 856 };
+  const open = layoutGoalsMap(o);
+  const map = layoutGoalsMap({ ...o, folded: { left: true } });
+  const plain = (c) => ({ ...c, folded: undefined });
+  assert.deepEqual(map.cards.map(plain), open.cards.map(plain));
+  for (const c of map.cards) assert.equal(Boolean(c.folded), c.kind === "goal" && c.side === "left", c.key);
+});
+
+test("an objective on its own keeps its goals in sight beside notes", () => {
+  const o = { objectives: tree(3), width: 1500, height: 856 };
+  const goals = (folded) => layoutGoalsMap({ ...o, folded }).cards.filter((c) => c.kind === "goal");
+  assert.ok(goals({ left: true }).every((c) => c.side === "right" && !c.folded));
+  const cols = mapColumns(1500);
+  assert.ok(goals({ left: true, right: true }).every((c) => c.x === cols.right.objective && !c.folded));
+});
+
+test("the rows are as far from the logo above it as below", () => {
+  const { cards, height } = layoutGoalsMap({ objectives: tree(1, 1, 1, 1), width: 1500, height: 856 });
+  const top = Math.min(...cards.map((c) => c.y));
+  const bottom = Math.max(...cards.map((c) => c.y + c.h));
+  assert.ok(Math.abs(top - (height - bottom)) <= 1, `${top} above, ${height - bottom} below`);
+});

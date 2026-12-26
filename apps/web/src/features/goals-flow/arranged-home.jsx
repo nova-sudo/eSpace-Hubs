@@ -22,7 +22,8 @@ import { useTravel } from "./use-travel";
 const DOCK_ROOM = 180;
 const MOVES = "transition-[left,top,width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
 
-export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory }) {
+/** `under`: how much of the top the header, and notes in a strip, lie over. */
+export function ArrangedHome({ treeRows, arrangement, stage, under, room, link, memory }) {
   const [heights, setHeights] = useState({});
   // The goal each piece says it is about. One with nothing to draw says none, and gets no line.
   const [owners, setOwners] = useState({});
@@ -64,7 +65,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, room, link, memory 
 
   return (
     <div ref={root} className="absolute inset-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
-      <div className="pb-[max(0px,calc(var(--dock-space,180px)-180px))]">
+      <div className="pb-[max(0px,calc(var(--dock-space,180px)-180px))]" style={{ paddingTop: under }}>
         <div className="relative" style={{ height: layout.height }}>
           <svg aria-hidden="true" width="100%" height={layout.height} className="pointer-events-none absolute inset-0 animate-[ui-fade_500ms_ease-out_500ms_both] motion-reduce:animate-none">
             {layout.links.map((l) => (

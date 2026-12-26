@@ -33,8 +33,9 @@ function Tag({ tone, title, children }) {
 /**
  * An objective. Pressing it narrows the map to its goals; pressing it again
  * brings the rest back. With no goals under it, it leads to where they are added.
+ * `holds`: its goals are put away in it, one small bar each in the goal's colour.
  */
-export function ObjectiveCard({ row, pressed, onToggle, addHref, roomy = false, style, className, fly = true }) {
+export function ObjectiveCard({ row, pressed, onToggle, addHref, roomy = false, holds = false, style, className, fly = true }) {
   const { l1, l2s, rollup } = row;
   const shared = l1.id === ASSIGNED_ROOT_ID;
   const title = l1.title || "(untitled)";
@@ -61,10 +62,17 @@ export function ObjectiveCard({ row, pressed, onToggle, addHref, roomy = false, 
       </span>
       <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] leading-[1.4] text-muted-fg">
         {shared ? <AssignedBadge names={l2s.map((x) => x.goal?.assigned?.byName)} /> : null}
-        <span className={cn("min-w-0", !roomy && "line-clamp-2")} title={n > 0 ? `${rollup.label}: ${rollup.description}` : undefined}>
+        <span className={cn("min-w-0", !roomy && (holds ? "line-clamp-1" : "line-clamp-2"))} title={n > 0 ? `${rollup.label}: ${rollup.description}` : undefined}>
           {n === 0
             ? "No goals under it yet"
             : `${n} goal${n === 1 ? "" : "s"}${rollup.pct != null ? `, ${rollup.pct}% logged` : ""}${rollup.offTarget > 0 ? `, ${rollup.offTarget} off target` : ""}`}
+        </span>
+      </span>
+      <span aria-hidden="true" className={cn("grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]", holds ? "opacity-100 [grid-template-rows:1fr]" : "opacity-0 [grid-template-rows:0fr]")}>
+        <span className="flex min-h-0 gap-[5px] overflow-hidden">
+          {l2s.slice(0, 7).map(({ goal, status, invalidSpec }) => (
+            <span key={goal.id} className="mt-[7px] h-2 w-[22px] rounded-full" style={{ background: invalidSpec ? "var(--peach-text)" : toneColor(status.tone) }} />
+          ))}
         </span>
       </span>
     </>

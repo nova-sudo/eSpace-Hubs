@@ -100,6 +100,8 @@
 
   /* Shell layout — sticky header height, read by scroll-snap surfaces. */
   --header-height: 72px;
+  /* The dotted ground under every page of a hub with the agent. */
+  --dots: radial-gradient(var(--track) 1.2px, transparent 1.2px) 50% 0 / 24px 24px;
   /* Page width — the ONE content width for every page (PageContainer,
      the header bar, the footer). Gutters sit outside it: 16px on phones,
      40px from sm up. No page sets its own max-width. */
@@ -501,6 +503,39 @@ em.accent {
 }
 
 /* shell */
+/* The ground: dots over the whole window, still while pages change and scroll. Its edges are the
+   same ground once more, over the page: what scrolls is gone before it reaches the name or the bar.
+   Notes beside the page or in a strip on top are never faded. */
+.ground, .ground-edges { position: fixed; inset: 0; pointer-events: none; background: var(--dots) var(--bg); }
+.ground { z-index: 0; }
+.ground-edges { --from: calc(56px + min(16px, var(--notes-top, 0px))); --top: linear-gradient(#000 var(--from), transparent calc(var(--from) + max(0px, 36px - var(--notes-top, 0px))), transparent calc(100% - 124px - var(--lift)), #000 calc(100% - 100px - var(--lift))); z-index: 3; -webkit-mask: var(--top); mask: var(--top); clip-path: inset(0 max(0px, var(--notes-right, 0px) - 14px) 0 max(0px, var(--notes-left, 0px) - 14px)); }
+/* While the box is open, up to the top of the buttons over it. */
+@property --lift { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.ground-edges { transition: --lift 420ms var(--out, ease-out); }
+:root:has(.agent-dock[data-open="true"]:not([data-tucked="true"])) .ground-edges { --lift: 66px; }
+@media (prefers-reduced-motion: reduce) { .ground-edges { transition: none; } }
+/* The hubs (features/hubs/hub-switcher.jsx). The others are behind the current one until it is pointed at. */
+.hub-switch { position: relative; height: 44px; width: max-content; font-size: 13.5px; font-weight: 700; }
+.hub-room { display: block; height: 44px; padding-inline: 18px 44px; visibility: hidden; }
+.hub-pill { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: center; width: max-content; height: 44px; padding: 4px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-card); }
+.hub-pill button { height: 36px; padding-inline: 14px; border-radius: 18px; white-space: nowrap; color: var(--fg); transition: background 200ms; }
+.hub-pill button:hover { background: var(--card-alt); }
+.hub-pill button[aria-current] { background: var(--ink); color: var(--ink-on); }
+.hub-pill button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.hub-pill button[aria-current]:focus-visible { outline-offset: 2px; }
+.hub-more { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms; }
+.hub-more > span { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+.hub-more button:first-child { margin-left: 2px; }
+.hub-hint { display: grid; place-items: center; width: 26px; overflow: hidden; color: var(--muted-fg); transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms; }
+.hub-switch:is([data-open="true"], :has(:focus-visible)) .hub-more { grid-template-columns: 1fr; opacity: 1; }
+.hub-switch:is([data-open="true"], :has(:focus-visible)) .hub-hint { width: 0; opacity: 0; }
+@media (hover: hover) {
+  .hub-switch:hover .hub-more { grid-template-columns: 1fr; opacity: 1; }
+  .hub-switch:hover .hub-hint { width: 0; opacity: 0; }
+}
+.hub-switch[data-spread="true"] { width: auto; height: auto; }
+.hub-switch[data-spread="true"] .hub-room { display: none; }
+.hub-switch[data-spread="true"] .hub-pill { position: static; width: auto; height: auto; flex-wrap: wrap; background: var(--card-alt); box-shadow: none; }
 /* The agent's bar (components/shell/agent-bar.jsx, agent-presence.jsx). One point, 24px over the
    middle of the window's bottom edge, that everything hangs off. What moves are these numbers;
    every size and place in the bar is worked out from them, so nothing can drift apart:
@@ -512,14 +547,14 @@ em.accent {
 @property --nest { syntax: "<length>"; inherits: true; initial-value: 56px; }
 @property --wide { syntax: "<length>"; inherits: true; initial-value: 116px; }
 @property --pages { syntax: "<number>"; inherits: true; initial-value: 1; }
-@property --home-y { syntax: "<length>"; inherits: true; initial-value: 30px; }
+@property --home-y { syntax: "<length>"; inherits: true; initial-value: 0px; }
 :root { --out: cubic-bezier(0.32, 0.72, 0, 1); --soft: cubic-bezier(0.4, 0, 0.3, 1); --drop: cubic-bezier(0.5, 0, 0.12, 1); }
-.agent-stage { --fall: 1; --nest: 56px; --wide: 116px; --pages: 1; --home-y: 30px; --full: 540px; --box: calc(var(--nest) + var(--wide)); position: fixed; z-index: 30; left: 50%; bottom: 24px; width: 0; height: 72px; transition: --fall 520ms var(--drop) 130ms, --nest 360ms var(--soft) 250ms, --wide 360ms var(--out) 600ms, --pages 200ms var(--soft) 240ms, --home-y 500ms var(--out); }
+.agent-stage { --fall: 1; --nest: 56px; --wide: 116px; --pages: 1; --home-y: 0px; --full: 540px; --box: calc(var(--nest) + var(--wide)); position: fixed; z-index: 30; left: 50%; bottom: 24px; width: 0; height: 72px; transition: --fall 520ms var(--drop) 130ms, --nest 360ms var(--soft) 250ms, --wide 360ms var(--out) 600ms, --pages 200ms var(--soft) 240ms, --home-y 500ms var(--out); }
 .agent-stage[data-size="rest"][data-from="open"] { transition: --fall 520ms var(--drop), --nest 360ms var(--soft), --wide 440ms var(--out), --pages 200ms var(--soft) 240ms, --home-y 500ms var(--out); }
 .agent-stage[data-size="open"] { --wide: calc(var(--full) - 56px); transition: --fall 480ms var(--drop), --nest 340ms var(--soft) 120ms, --wide 480ms var(--out) 430ms, --pages 140ms var(--soft), --home-y 500ms var(--out); }
 .agent-stage[data-size="open"][data-from="rest"] { transition: --fall 480ms var(--drop), --nest 340ms var(--soft), --wide 520ms var(--out), --pages 140ms var(--soft), --home-y 500ms var(--out); }
 .agent-stage[data-size="shut"] { --fall: 0; --nest: -20px; --wide: 0px; transition: --fall 560ms var(--drop) 170ms, --nest 340ms var(--soft) 250ms, --wide 240ms var(--out), --pages 200ms var(--soft) 200ms, --home-y 500ms var(--out); }
-.agent-stage[data-raised="true"] { --home-y: -120px; }
+.agent-stage[data-raised="true"] { --home-y: -150px; }
 .agent-bar { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; width: calc(var(--box) + 16px + 216px * var(--pages)); min-height: 72px; padding-block: 8px; translate: -50% 0; border-radius: 36px; background: var(--card); box-shadow: var(--shadow-float), 0 0 0 1px var(--line); }
 /* A page: 44px round, its middle 34px from the box and 48px from the next one. */
 .agent-page { position: absolute; bottom: 14px; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; translate: calc(var(--side) * (var(--box) / 2 + 34px + 48px * var(--step)) - 50%) 0; border-radius: 50%; color: var(--muted-fg); opacity: var(--pages); outline: none; transition: background 300ms, color 300ms; }
@@ -602,4 +637,4 @@ em.accent {
 /* While the agent's notes or pieces are on a page: its end stays clear of the box, and a page that
    fills the window and scrolls inside (a goal's) scrolls as a whole, so nothing is cut off. */
 [data-page-container]:has(> [data-agent-place][data-busy="true"]) { height: auto; overflow: visible; }
-[data-page-container]:has(> [data-agent-place][data-busy="true"])::after { content: ""; display: block; height: max(0px, var(--dock-space, 0px) - var(--bar-space, 0px)); }
+[data-page-container]::after { content: ""; display: block; height: max(0px, var(--dock-space, 0px) - var(--bar-space, 0px)); }

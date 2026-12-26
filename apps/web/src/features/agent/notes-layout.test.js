@@ -23,11 +23,15 @@ test("the middle gets what is left, and the right side is only taken when used",
   assert.deepEqual([0, 3, 4].map((n) => at(n).room), [{ left: 0, right: 0 }, { left: 272, right: 0 }, { left: 272, right: 272 }]);
 });
 
-test("a side is used only if the middle keeps the width it needs", () => {
-  assert.equal(side(at(5, { min: 1100 }), 5), "LLLLL");
+test("both sides are given or none, so the middle stays in the middle", () => {
+  assert.equal(at(1, { min: 1100 }).mode, "strip");
   assert.equal(side(at(5, { min: 1100, width: 1700 }), 5), "LLLRR");
-  assert.equal(at(5, { min: 1100, width: 1300 }).mode, "strip");
   assert.equal(at(5, { width: 1199 }).mode, "strip");
+});
+
+test("a page's own column can take the notes", () => {
+  const { rects } = at(4, { column: { margin: 51, w: 285 } });
+  assert.deepEqual([rects.n1.x, rects.n1.w, rects.n4.x + rects.n4.w], [51, 285, 1440 - 51]);
 });
 
 test("every note stays on the page and the picked one is in front, whole", () => {
@@ -47,16 +51,16 @@ test("notes that fit don't overlap, whichever is picked", () => {
 });
 
 test("whichever note is picked, every other one still shows enough to point at", () => {
-  for (const n of [8, 12, 20]) for (const height of [628, 828]) for (const min of [640, 1100]) for (const picked of ids(n)) {
+  for (const n of [8, 12, 20]) for (const height of [628, 828]) for (const picked of ids(n)) {
     const tall = Math.round(height * 0.4);
-    const l = at(n, { height, min, picked, heights: { [picked]: tall } });
+    const l = at(n, { height, picked, heights: { [picked]: tall } });
     const box = (id) => ({ ...l.rects[id], h: id === picked ? tall : NOTE_H });
     for (const id of ids(n)) {
       const me = box(id);
       let seen = 0;
       const over = ids(n).map(box).filter((b) => b.x === me.x && b.z > me.z);
       for (let y = Math.ceil(me.y); y < me.y + me.h; y++) if (!over.some((b) => y >= b.y && y < b.y + b.h)) seen++;
-      assert.ok(seen >= 8, `${id} shows ${seen}px with ${picked} of ${n} picked at ${height}, ${min}`);
+      assert.ok(seen >= 8, `${id} shows ${seen}px with ${picked} of ${n} picked at ${height}`);
     }
   }
 });

@@ -30,6 +30,7 @@ function planItem(action, today) {
     tone: n < 0 ? LATE : SOON,
     title: action.title,
     detail: `In your plan, ${when}`,
+    short: when,
     to: { plan: true },
   };
 }
@@ -54,7 +55,7 @@ function goalItem(item, now) {
   const { goal, spec, status, invalidSpec, setup } = item;
   const base = { key: `goal:${goal.id}`, title: goalTitle(item), to: { goalId: goal.id } };
   if (setup === SETUP.REJECTED) {
-    return { ...base, rank: 0, order: 0, tone: LATE, detail: "Your manager sent the tracker back" };
+    return { ...base, rank: 0, order: 0, tone: LATE, detail: "Your manager sent the tracker back", short: "sent back" };
   }
   if (invalidSpec || !spec || status.status === GOAL_STATUS.NEEDS_SETUP || status.auto) return null;
   const cyc = status.cyc;
@@ -64,7 +65,7 @@ function goalItem(item, now) {
   const n = owed.length || (status.logged?.owed ?? 0);
   if (n > 0) {
     const missed = owed.length === 0 ? `${plural(n, "check-in", "check-ins")} with nothing logged` : n === 1 ? `${owed[0].label} has nothing logged` : `${plural(owed.length, one, many)} with nothing logged, since ${owed[0].label}`;
-    return { ...base, rank: 2, order: -n, tone: LATE, detail: missed };
+    return { ...base, rank: 2, order: -n, tone: LATE, detail: missed, short: "nothing logged" };
   }
   const open = closing(status, now);
   if (!open) return null;
@@ -75,6 +76,7 @@ function goalItem(item, now) {
     order: open.left,
     tone: SOON,
     detail: `This ${one}: ${what}, ${plural(open.left, "day", "days")} left`,
+    short: `${plural(open.left, "day", "days")} left`,
     log: open.part ? null : oneTap(item),
   };
 }
@@ -101,8 +103,9 @@ function together(items, rank, one, many, detail, to) {
  * @param {number} [o.proposals]  trackers waiting for a review
  * @param {string} o.today     YYYY-MM-DD, the user's own day
  * @param {number} o.now       ms
- * @returns {Array<{ key, tone, title, detail, to, dated, log? }>} `to` is one of
+ * @returns {Array<{ key, tone, title, detail, short?, to, dated, log? }>} `to` is one of
  *   `{ goalId }`, `{ plan }`, `{ proposals }`, `{ classify }`; `log` is `{ goalId, unit, keeps }`;
+ *   `short` is `detail` in two or three words, where the title is enough of the rest;
  *   `dated` says it is about a day, not about setting something up.
  */
 export function thisWeek({ items, plan = [], proposals = 0, today, now }) {

@@ -303,7 +303,7 @@ export const setPieceRenderer = (Component) => {
 };
 export const getPieceRenderer = () => renderer;
 
-/** The component that draws the notes: `<Notes stage min onRoom />`, set by the shell for the same reason. */
+/** The component that draws the notes: `<Notes stage min column onRoom />`, set by the shell for the same reason. */
 let notesRenderer = null;
 export const setNotesRenderer = (Component) => {
   notesRenderer = Component;
