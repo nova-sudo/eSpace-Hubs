@@ -174,7 +174,7 @@ async function checkPeople(
     throw new HttpError(
       400,
       "validation_error",
-      "Some assignees have no Goals page to fill this in — add them as viewers instead.",
+      "Some assignees have no goals of their own to fill this in — add them as viewers instead.",
       { cantFill },
     );
   }
@@ -414,7 +414,7 @@ export async function createAssignedGoal(actor: AssignedGoalActor, input: unknow
   notifyMany(actor.orgId, actor.userId, assignees, () => ({
     kind: "assigned_goal_assigned",
     title: `New shared goal: ${doc.title}`.slice(0, 200),
-    body: `${doc.createdByName} shared "${doc.title}" with you. It's on your Goals page under "Assigned to you".`,
+    body: `${doc.createdByName} shared "${doc.title}" with you. It's in your goals under "Assigned to you".`,
     data: { assignedGoalId: id, goalId: assignedGoalId(id) },
   }));
   notifyMany(actor.orgId, actor.userId, viewers, () => ({
@@ -623,7 +623,7 @@ export async function patchAssignedGoalHandler(req: Request, res: Response, next
     notifyMany(session.orgId, session.userId, added, () => ({
       kind: "assigned_goal_assigned",
       title: `New shared goal: ${updated.title}`.slice(0, 200),
-      body: `${updated.createdByName} shared "${updated.title}" with you. It's on your Goals page under "Assigned to you".`,
+      body: `${updated.createdByName} shared "${updated.title}" with you. It's in your goals under "Assigned to you".`,
       data: { assignedGoalId: id, goalId: assignedGoalId(id) },
     }));
     notifyMany(session.orgId, session.userId, addedViewers, () => ({
@@ -696,7 +696,7 @@ export async function requestGithubPublishHandler(req: Request, res: Response, n
     notifyMany(session.orgId, session.userId, recipients, () => ({
       kind: "github_publish_requested",
       title: `Publish «${updated.title}» to GitHub`.slice(0, 200),
-      body: `${updated.createdByName} asked you to publish "${updated.title}" as GitHub issues ${where}, one per period. Open it on your Goals page and choose Publish.`.slice(
+      body: `${updated.createdByName} asked you to publish "${updated.title}" as GitHub issues ${where}, one per period. Open it in your goals and choose Publish.`.slice(
         0,
         2_000,
       ),

@@ -15,9 +15,7 @@
  * laid across it) or Board (four status columns). The choice persists per
  * device in localStorage and is broadcast, so a second tab follows along.
  *
- * `mapView` ("timeline" | "board") is how hubs with the goals map mount this
- * page: the view comes from the URL, "Map" replaces Focus and goes home, and
- * picking a goal opens its own page.
+ * Only hubs without the goals map have this page (QA).
  *
  * All three views are projections of ONE derived list (`goal-status.js`), so
  * a goal can't read "behind" in one and "up to date" in another. The page owns
@@ -56,8 +54,7 @@ import { GoalsSummary, ObjectiveTiles } from "./goals-overview";
 import { FocusView } from "./focus-view";
 import { TimelineView } from "./timeline-view";
 import { BoardView } from "./board-view";
-import { GoalsViewSwitch } from "./goals-view-switch";
-import { goalPath, useGoalRows } from "./use-goal-rows";
+import { useGoalRows } from "./use-goal-rows";
 import { useGoalsView } from "./use-goals-view";
 
 const DENSITY_OPTIONS = [
@@ -76,7 +73,7 @@ function showDetail() {
   document.getElementById("goal-detail")?.scrollIntoView({ block: "start" });
 }
 
-export function GoalsFlowPage({ mapView = null }) {
+export function GoalsFlowPage() {
   const { rows, summary, owedCount, totalGoals, ghostCount, hasGoals, hasL2s, ready, loadError, retryLoad } =
     useGoalRows();
   const { weighted, logged, unmeasured, counts } = summary;
@@ -91,8 +88,7 @@ export function GoalsFlowPage({ mapView = null }) {
   const fromCheckin = searchParams?.get("from") === "checkin";
   const router = useRouter();
   const pathname = usePathname();
-  const [storedView, setView] = useGoalsView();
-  const view = mapView ?? storedView;
+  const [view, setView] = useGoalsView();
   const [owedOnly, setOwedOnly] = useState(false);
   const [density, setDensity] = useState("comfortable");
   const [collapsedL1Ids, setCollapsedL1Ids] = useState(() => new Set());
@@ -160,7 +156,7 @@ export function GoalsFlowPage({ mapView = null }) {
   // (no filter is on yet), so a goal that isn't in it simply isn't ours.
   const deepLinkApplied = useRef(false);
   useEffect(() => {
-    if (mapView || deepLinkApplied.current || !ready) return;
+    if (deepLinkApplied.current || !ready) return;
     // No link on arrival: done. Later `?goal=` writes come from our own
     // selection (selectGoal), which must not re-trigger the scroll.
     if (!deepLinkedId) {
@@ -177,11 +173,11 @@ export function GoalsFlowPage({ mapView = null }) {
       showDetail();
       el?.focus?.({ preventScroll: true });
     });
-  }, [deepLinkedId, mapView, ready, rowIds, setView]);
+  }, [deepLinkedId, ready, rowIds, setView]);
 
   const checkinApplied = useRef(false);
   useEffect(() => {
-    if (mapView || checkinApplied.current || !fromCheckin || !ready) return;
+    if (checkinApplied.current || !fromCheckin || !ready) return;
     checkinApplied.current = true;
     const target = visibleGoals.find((x) => x.status.owed) || visibleGoals[0] || null;
     if (target) {
@@ -195,7 +191,7 @@ export function GoalsFlowPage({ mapView = null }) {
     params.delete("from");
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [fromCheckin, mapView, ready, visibleGoals, searchParams, pathname, router, setView]);
+  }, [fromCheckin, ready, visibleGoals, searchParams, pathname, router, setView]);
 
   function goalTitleOf(id) {
     const hit = visibleGoals.find((x) => x.goal.id === id);
@@ -213,10 +209,6 @@ export function GoalsFlowPage({ mapView = null }) {
   }
 
   function selectGoal(goalId) {
-    if (mapView) {
-      router.push(link(goalPath(goalId)));
-      return;
-    }
     setSelectedId(goalId);
     setFocusedId(goalId);
     writeGoalParam(goalId);
@@ -318,8 +310,7 @@ export function GoalsFlowPage({ mapView = null }) {
   }
 
   return (
-    // The agent's logo keeps the bottom-left corner on hubs that have one.
-    <PageContainer className={mapView ? "pb-[130px]" : undefined}>
+    <PageContainer>
       <span aria-live="polite" className="sr-only">
         {announcement}
       </span>
@@ -414,7 +405,6 @@ export function GoalsFlowPage({ mapView = null }) {
           </Card>
         ) : (
           <div className="flex flex-col gap-4">
-            {mapView ? <GoalsViewSwitch view={view} className="self-start" /> : null}
             <div>
               <GoalsSummary weighted={weighted} logged={logged} unmeasured={unmeasured} counts={counts} />
             </div>
@@ -432,9 +422,7 @@ export function GoalsFlowPage({ mapView = null }) {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  {mapView ? null : (
-                    <SegmentedControl ariaLabel="Goals view" options={VIEW_OPTIONS} value={view} onChange={changeView} size="sm" />
-                  )}
+                  <SegmentedControl ariaLabel="Goals view" options={VIEW_OPTIONS} value={view} onChange={changeView} size="sm" />
                   {activeObjectiveId ? (
                     <Button
                       variant="soft"
@@ -455,7 +443,7 @@ export function GoalsFlowPage({ mapView = null }) {
                 {view === "timeline" ? (
                   <TimelineView
                     rows={viewRows}
-                    selectedId={mapView ? null : selected?.goal.id || null}
+                    selectedId={selected?.goal.id || null}
                     onSelect={selectGoal}
                     collapsedIds={collapsedL1Ids}
                     onToggleGroup={toggleL1}
@@ -466,7 +454,7 @@ export function GoalsFlowPage({ mapView = null }) {
                 ) : view === "board" ? (
                   <BoardView
                     items={visibleGoals}
-                    selectedId={mapView ? null : selected?.goal.id || null}
+                    selectedId={selected?.goal.id || null}
                     onSelect={selectGoal}
                     focusedId={activeRowId}
                     registerRow={registerRow}

@@ -12,11 +12,12 @@ import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { AppTool, ChartAsk } from "./app-tools.js";
+import { isLive, type AppTool, type ChartAsk, type LiveAsk, type ViewBlock } from "./app-tools.js";
 import { whatIsShown, type Arrangement } from "./arrange.js";
 import type { Change, Undo } from "./changes.js";
 import type { ChartBlock } from "./charts.js";
 import type { AgentEvent, Emit, Interrupt } from "./events.js";
+import type { LiveBlock } from "./live-blocks.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
 import { describeCall, reasonForPerson, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
 
@@ -36,6 +37,12 @@ export interface Chart {
   title: string;
   blocks: ChartBlock[];
   /** The numbers, for the agent. */
+  words: string;
+}
+
+/** What a part the app fills in became: usually one block, a chart can be one per goal. */
+export interface FilledPart {
+  blocks: Array<LiveBlock | ChartBlock>;
   words: string;
 }
 
@@ -65,6 +72,8 @@ export interface RunDeps {
   checkArrangement(a: Arrangement): Promise<string | null>;
   /** A chart filled from the person's own data, with its numbers in words, or why there is none. */
   chart(ask: ChartAsk): Promise<Chart | string>;
+  /** A view's parts filled from the person's own data, in order; a string says why one has nothing to show. */
+  fill(asks: LiveAsk[]): Promise<Array<FilledPart | string>>;
   /**
    * A server-only signature of a call. It is part of the approval's id, so
    * what runs after "yes" is exactly the call the person was shown.
@@ -79,7 +88,7 @@ const DECLINED = "The user said no. Nothing was changed.";
 const ANSWERED =
   "The user already answered this exact change in this turn and it was not made. They were not asked again. Say what happened, and don't repeat the call.";
 const CARD_SHOWN =
-  "Not shown. A ready-made card is already in front of the user in this answer, and a second view beside it says the same twice. Add what it doesn't say in one or two sentences.";
+  "Not shown. A ready-made card is already in front of the user in this answer, and a second view beside it says the same twice. To show both, put the card inside the view with a card part. For now add what it doesn't say in one or two sentences.";
 
 const SECOND_CARD = "[Not shown as a card: the user already has one in this answer. This is for you: say only what it adds to that card.]\n";
 
@@ -146,6 +155,50 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
   const settled = new Set<string>();
   const sameCall = (call: PendingCall) => JSON.stringify([call.name, call.args]);
 
+  /**
+   * A view with its parts filled in: the live ones from the person's data, a
+   * card by calling its tool. A part with nothing to show is left out, and the
+   * agent hears why. Returns a sentence when nothing is left.
+   */
+  const composed = async (blocks: ViewBlock[]): Promise<{ blocks: unknown[]; words: string } | string> => {
+    const live = blocks.filter(isLive);
+    const filled = live.length ? await deps.fill(live).catch(() => live.map(() => BROKEN)) : [];
+    const said: string[] = [];
+    const parts = await Promise.all(
+      blocks.map(async (b): Promise<unknown[]> => {
+        const at = `${b.type}${"title" in b && b.title ? ` "${b.title}"` : ""}`;
+        if (isLive(b)) {
+          const part = filled[live.indexOf(b)]!;
+          if (typeof part === "string") {
+            said.push(`Left out ${at}: ${part}`);
+            return [];
+          }
+          said.push(`${at} shows:\n${part.words}`);
+          return part.blocks.map((x) => ({ ...("title" in b && b.title ? { title: b.title } : {}), ...x, ...(b.width ? { width: b.width } : {}) }));
+        }
+        if (b.type !== "card") return [b];
+        const tool = byName.get(b.tool);
+        if (!tool?.cardUri || tool.needsApproval) {
+          said.push(`Left out ${at}: "${b.tool}" has no card to put in a view.`);
+          return [];
+        }
+        const { args } = splitShow(b.args ?? {});
+        const result = await toolBox.call(tool.name, args).catch(() => null);
+        if (!result || result.isError) {
+          said.push(`Left out ${at}: ${result ? resultText(result) : BROKEN}`);
+          return [];
+        }
+        cardsUp.add(tool.name);
+        if (!tool.name.startsWith("open_")) answerCard ??= tool.name;
+        said.push(`${at} (${tool.name}) shows:\n${resultText(result)}`);
+        return [{ type: "card", width: b.width, title: b.title, content: { resourceUri: tool.cardUri, title: tool.title, toolInput: args, result } }];
+      }),
+    );
+    const out = parts.flat();
+    if (out.some((b) => (b as { type: string }).type === "review_waits")) said.push("review_waits fills in on the user's screen. You don't know its numbers, so don't state any.");
+    return out.length ? { blocks: out, words: said.join("\n") } : said.join(" ");
+  };
+
   const runAppTool = async (tool: AppTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {
     const parsed = tool.schema.safeParse(call.args);
     if (!parsed.success) return answer(call, `Not shown. ${z.prettifyError(parsed.error)}`, true);
@@ -169,6 +222,13 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       if (typeof chart === "string") return answer(call, `Not shown. ${chart}`, true);
       content = { title: chart.title, blocks: chart.blocks };
       numbers = ` ${chart.words}`;
+    }
+    const blocks = tool.source === "view" ? (content as unknown as { blocks: ViewBlock[] }).blocks : [];
+    if (blocks.some((b) => isLive(b) || b.type === "card" || b.type === "review_waits")) {
+      const view = await composed(blocks);
+      if (typeof view === "string") return answer(call, `Not shown. ${view}`, true);
+      content = { ...content, blocks: view.blocks };
+      if (view.words) numbers = `\n${view.words}`;
     }
     emit({ type: "ACTIVITY_SNAPSHOT", messageId: randomUUID(), activityType: tool.activity, content, replace: true });
     return answer(call, saidShown(tool, content) + numbers);

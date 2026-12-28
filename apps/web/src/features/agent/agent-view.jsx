@@ -8,14 +8,16 @@
 import { ChevronRight } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { GoalBoard } from "./blocks/goal-board";
+import { GoalWeights } from "./blocks/goal-weights";
+import { GoalYear } from "./blocks/goal-year";
+import { ReviewWaits } from "./blocks/review-waits";
+import { TeamGrid } from "./blocks/team-grid";
+import { TONES } from "./blocks/tones";
+import { Board, Callout, Grid, Timeline } from "./blocks/written";
+import { CardFrame } from "./card-frame";
+import { isLaidOut, spans } from "./view-layout";
 import { ownTitle } from "./view-titles";
-
-const TONES = {
-  good: { badge: "mint", text: "text-mint-text", word: "Up to date" },
-  info: { badge: "sky", text: "text-sky-text", word: "Note" },
-  waiting: { badge: "lemon", text: "text-lemon-text", word: "Waiting" },
-  behind: { badge: "peach", text: "text-peach-text", word: "Behind" },
-};
 
 function Metrics({ items }) {
   return (
@@ -199,15 +201,72 @@ function List({ items, onSay, disabled }) {
   );
 }
 
-const BLOCKS = { metrics: Metrics, chart: Chart, table: Table, facts: Facts, list: List };
+/** Parts that go on a card of the view's. */
+const ON_CARD = { metrics: Metrics, chart: Chart, table: Table, facts: Facts, list: List, grid: Grid, timeline: Timeline };
+/** Parts that are cards themselves, or several. */
+const OWN_CARD = { callout: Callout, board: Board, goal_board: GoalBoard, goal_year: GoalYear, goal_weights: GoalWeights, review_waits: ReviewWaits, team_grid: TeamGrid };
 
-export function AgentView({ content, onSay, disabled }) {
+const SPANS = { 2: "@min-[820px]:col-span-2", 3: "@min-[820px]:col-span-3", 4: "@min-[820px]:col-span-4", 6: "@min-[820px]:col-span-6" };
+
+/** One part of a laid-out view, with its own card. */
+function Part({ block, id, viewTitle, onSay, disabled }) {
+  const title = ownTitle(block.title, viewTitle);
+  const Own = OWN_CARD[block.type];
+  if (Own) {
+    return (
+      <>
+        {/* The callout's title is what it says. */}
+        {title && block.type !== "callout" ? <h3 className="mb-2.5 w-fit rounded-[8px] bg-bg text-[15px] font-bold">{title}</h3> : null}
+        <Own {...block} id={id} onSay={onSay} disabled={disabled} />
+      </>
+    );
+  }
+  if (block.type === "card") {
+    return (
+      <>
+        {title ? <h3 className="mb-2.5 w-fit rounded-[8px] bg-bg text-[15px] font-bold">{title}</h3> : null}
+        <CardFrame id={id} content={block.content} onSay={onSay} />
+      </>
+    );
+  }
+  const Inner = ON_CARD[block.type];
+  return Inner ? (
+    <Card padding={24}>
+      {title ? <h3 className="mb-3.5 text-[15px] font-bold">{title}</h3> : null}
+      <Inner {...block} onSay={onSay} disabled={disabled} />
+    </Card>
+  ) : null;
+}
+
+/** Side by side on the page itself, under a headline that says what it shows. */
+function LaidOut({ id, content, onSay, disabled }) {
+  const columns = spans(content.blocks);
+  return (
+    <section aria-label={content.title} className="@container">
+      <header className="mb-4 w-fit max-w-full rounded-[var(--radius-md)] bg-bg pr-3">
+        <h2 className="text-balance text-[24px] font-extrabold leading-[1.2] tracking-[-0.02em] sm:text-[28px]">{content.title}</h2>
+        {content.lead ? <p className="mt-1.5 max-w-[68ch] text-[14.5px] leading-[1.5] text-muted-fg">{content.lead}</p> : null}
+      </header>
+      <div className="grid grid-cols-1 items-start gap-4 @min-[820px]:grid-cols-6">
+        {content.blocks.map((b, i) => (
+          <div key={i} className={cn("min-w-0", SPANS[columns[i]])}>
+            <Part block={b} id={`${id}:${i}`} viewTitle={content.title} onSay={onSay} disabled={disabled} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function AgentView({ id, content, onSay, disabled }) {
+  if (isLaidOut(content.blocks)) return <LaidOut id={id} content={content} onSay={onSay} disabled={disabled} />;
   return (
     <Card padding={24}>
       <h2 className="text-[18px] font-bold tracking-[-0.01em]">{content.title}</h2>
+      {content.lead ? <p className="mt-1 max-w-[68ch] text-[13.5px] leading-[1.5] text-muted-fg">{content.lead}</p> : null}
       <div className="mt-4 flex flex-col gap-6">
         {content.blocks.map((b, i) => {
-          const Block = BLOCKS[b.type];
+          const Block = ON_CARD[b.type];
           const title = ownTitle(b.title, content.title);
           return Block ? (
             <section key={i}>

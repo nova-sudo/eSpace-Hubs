@@ -119,7 +119,7 @@ export function gapToNextTier(
       hasLadder: false,
       nextTier: null,
       message:
-        "This goal has no tier criteria yet. Set up its tracker on the Goals page so each tier says what it takes.",
+        "This goal has no tier criteria yet. Set up its tracker so each tier says what it takes.",
     };
   }
 
@@ -298,7 +298,7 @@ export function checkGoalPlan(args: { tree: GoalTreeView; health: GoalHealth; no
       if (s && (s.status === GOAL_STATUS.UNCLASSIFIED || s.status === GOAL_STATUS.NEEDS_SETUP)) {
         at(
           s.status === GOAL_STATUS.UNCLASSIFIED
-            ? "No tracker yet, so progress isn't measured. Set one up on the Goals page."
+            ? "No tracker yet, so progress isn't measured. Set one up on the goal's page."
             : `Tracker needs setup${s.reason ? `: ${s.reason}` : "."}`,
           "fix",
           "tracker",

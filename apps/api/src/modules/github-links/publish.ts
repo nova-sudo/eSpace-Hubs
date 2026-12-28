@@ -166,7 +166,7 @@ export function hubGoalsUrl(): string | null {
   const raw =
     process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || "";
   if (!/^https:\/\//.test(raw)) return null;
-  return `${raw.replace(/\/$/, "")}/dev/goals`;
+  return `${raw.replace(/\/$/, "")}/dev`;
 }
 
 function windowsToPublish(

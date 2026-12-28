@@ -103,6 +103,13 @@ export function piecesElsewhere({ turnId, actions, pieces }) {
   return [...pieces.filter((p) => p.kind !== "card"), ...more, ...pieces.filter((p) => p.kind === "card")];
 }
 
+/** Parts of a composed view that need the page's whole width to be read. */
+const WIDE = new Set(["board", "grid", "goal_board", "goal_year", "goal_weights", "review_waits", "team_grid"]);
+
+/** A view laid out side by side, or with such a part, takes the width the page has. */
+export const isWide = (piece) =>
+  Boolean(piece.part?.kind === "view" && piece.part.content?.blocks?.some((b) => WIDE.has(b.type) || (b.width && b.width !== "full")));
+
 /** The key of the first piece the newest answer brought: what the page scrolls to. Null when it brought none. */
 export const firstOfAnswer = (state) => piecesElsewhere(state).find((p) => p.turnId === state.turnId)?.key ?? null;
 
@@ -275,6 +282,20 @@ export function subscribeDrawsNotes(listener) {
   notesListeners.add(listener);
   return () => notesListeners.delete(listener);
 }
+
+/**
+ * The person put the notes away to see the page. A page that draws them itself
+ * (Home) leaves them out; elsewhere the shell shows a tab instead.
+ */
+let notesAway = true;
+
+export function setNotesAway(on) {
+  if (on === notesAway) return;
+  notesAway = on;
+  notesListeners.forEach((l) => l());
+}
+
+export const getNotesAway = () => notesAway;
 
 /** Why the page can't have a move saved right now, as a line for the person, or null. */
 let keepBlocked = null;

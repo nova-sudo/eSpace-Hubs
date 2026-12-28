@@ -91,7 +91,7 @@ function MyGoalsCard() {
             Your own goals, evidence and grades live in the {hubName(dev.label)} —
             the same place your team tracks theirs.
           </p>
-          <Button as={Link} href={`/${dev.id}/goals`} size="sm" className="mt-3" arrow>
+          <Button as={Link} href={`/${dev.id}`} size="sm" className="mt-3" arrow>
             Open my goals
           </Button>
         </>

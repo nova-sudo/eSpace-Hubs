@@ -38,14 +38,15 @@ export async function callTool(name, args) {
   return r.ok ? r.data : { isError: true, content: [{ type: "text", text: r.error.message }] };
 }
 
-export function CardFrame({ id, content, onSay }) {
+/** `onCalled(name, ok)`: the person's press in the card ran a tool. */
+export function CardFrame({ id, content, onSay, onCalled }) {
   const name = /([a-z-]+)\.html$/.exec(content.resourceUri ?? "")?.[1] ?? "";
   const router = useRouter();
   const frame = useRef(null);
   const [html, setHtml] = useState(undefined);
   const [height, setHeight] = useState(120);
   const latest = useRef(null);
-  latest.current = { content, onSay, router };
+  latest.current = { content, onSay, onCalled, router };
 
   useEffect(() => {
     let live = true;
@@ -64,7 +65,11 @@ export function CardFrame({ id, content, onSay }) {
         post,
         content: latest.current.content,
         context: hostContext,
-        callTool,
+        callTool: async (tool, args) => {
+          const result = await callTool(tool, args);
+          latest.current.onCalled?.(tool, !result.isError);
+          return result;
+        },
         say: (text) => latest.current.onSay(text),
         note: (text) => noteFromCard(id, text),
         openLink: (url) => {

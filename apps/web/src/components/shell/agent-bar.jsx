@@ -13,14 +13,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlignLeft, BadgeCheck, ChartNoAxesColumn, Clock, FileText, Send, Share2, Star, Target, Users, Workflow } from "lucide-react";
+import { AlignLeft, BadgeCheck, ChartNoAxesColumn, Clock, FileText, Send, Share2, Star, Target, Users } from "lucide-react";
 import { useActiveHub } from "@/features/hubs";
 import { agentNavFor } from "./agent-nav";
 import { useGoing, useLeavePage } from "./leave-page";
 import { searchPagesFor } from "./nav-items";
 
 const ICONS = {
-  goals: Workflow,
   plan: AlignLeft,
   evidence: Star,
   snapshots: Clock,

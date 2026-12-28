@@ -11,7 +11,9 @@ export const HUB_HIDDEN_NAV_SLOTS = Object.freeze({
   // Engineers rarely view someone else's shared goal; the notification that
   // shares one deep-links to /shared-goals, and the home tab's sub-nav
   // lists it, so no permanent nav pill on the busiest hubs.
-  dev: ["sharedgoals"],
+  // The map at the hub's root is the page of goals; /goals only forwards to it,
+  // and the slot stays for /goals/<id>.
+  dev: ["sharedgoals", "goals"],
   qa: ["sharedgoals"],
   // The manager's "Team" tab (dashboard) and "Employees" render the same
   // roster page, so two pills for one page read as two places. Team stays;

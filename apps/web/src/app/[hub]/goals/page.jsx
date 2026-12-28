@@ -2,8 +2,8 @@
 
 /**
  * /[hub]/goals — on the dev hub the goals map is the hub's home, so this
- * address serves its timeline and board views and forwards older links
- * (`?goal=`, `?from=checkin`). The QA hub keeps the Goals page here.
+ * address only forwards older links (`?goal=`, `?from=checkin`, else home).
+ * The QA hub has the Goals page here.
  *
  * Only hubs whose registry exposes a `goals` slot (dev, qa) render this —
  * without the gate, /manager/goals and /admin/goals served the Dev surface

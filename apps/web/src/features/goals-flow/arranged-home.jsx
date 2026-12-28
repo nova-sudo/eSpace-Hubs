@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { firstOfAnswer, getPieceRenderer, piecesElsewhere } from "@/lib/arrangement";
+import { firstOfAnswer, getPieceRenderer, isWide, piecesElsewhere } from "@/lib/arrangement";
 import { flyParts } from "@/lib/fly-out";
 import { arrangedGoals, layoutArrangement } from "./arrange-layout";
 import { GoalFocusCard, GoneGoal } from "./focus-card";
@@ -36,7 +36,7 @@ export function ArrangedHome({ treeRows, arrangement, stage, under, room, link, 
         width: stage.width,
         height: stage.height,
         focus: focus.map((f) => f.id),
-        pieces: pieces.map((p) => ({ key: p.key, goalId: owners[p.key] ?? null })),
+        pieces: pieces.map((p) => ({ key: p.key, goalId: owners[p.key] ?? null, wide: isWide(p) })),
         heights,
         padBottom: DOCK_ROOM,
         room,

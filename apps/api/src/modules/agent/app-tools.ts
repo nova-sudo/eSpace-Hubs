@@ -2,10 +2,11 @@
  * The agent's own tools: they read and change nothing, they only decide what
  * the person sees. Everything about goals comes from the MCP tools (tools.ts).
  *
- * `show_view` is described by meaning (metrics, a table, facts), never by
- * markup or styling: the website draws it with the design system. It has no
- * chart: `show_chart` takes only goals and a measure, and the numbers come
- * from the person's own entries and saved weeks (charts.ts).
+ * `show_view` is described by meaning (a board, a callout, facts), never by
+ * markup or styling: the website draws it with the design system. The model
+ * lays it out from parts. In some it writes the values; the others it only
+ * names, and the app fills them from the person's own data (live-blocks.ts,
+ * charts.ts), so a chart's numbers are never typed by the model.
  */
 
 import { z } from "zod";
@@ -20,53 +21,137 @@ const tone = z
   .optional()
   .describe("What the value means: good = up to date or reached, waiting = needs someone, behind = late or missed. Omit when neutral.");
 
-const block = z.discriminatedUnion("type", [
+const width = z
+  .enum(["full", "two_thirds", "half", "third"])
+  .optional()
+  .describe("How wide it is on a wide screen; parts that fit side by side share a row. Default full. Use it: a wide part with a narrow one beside it reads better than a stack.");
+const title = text(120).optional();
+const ask = text(300).optional().describe("Makes it clickable: what the user would say to continue with it.");
+const goalIds = z.array(z.string().min(1).max(200)).min(1).max(14).optional().describe("Only these goals. Omit for all of them.");
+
+const OF_GOALS = ["progress", "per_period"] as const;
+const measure = z.enum([...OF_GOALS, ...(Object.keys(DELIVERY) as DeliveryMeasure[])]).describe(
+  "progress: a goal's number as it is judged, against its target. per_period: what was logged in each period. " +
+  "The others are the delivery numbers of the saved weeks and take no goal_ids.",
+);
+const fitsMeasure = (c: { measure: string; goal_ids?: string[] }) => (OF_GOALS as readonly string[]).includes(c.measure) === Boolean(c.goal_ids);
+const MEASURE_NEEDS = "progress and per_period need goal_ids; the other measures take none.";
+
+/** Parts whose content the model writes, from what tools told it. */
+const written = [
   z.object({
     type: z.literal("metrics"),
+    width,
     items: z.array(z.object({ label: text(80), value: text(40), note: text(120).optional(), tone })).min(1).max(6),
   }),
   z.object({
     type: z.literal("table"),
-    title: text(120).optional(),
+    width,
+    title,
     columns: z.array(text(60)).min(1).max(6),
     rows: z.array(z.array(z.string().max(300)).max(6)).min(1).max(40),
   }),
   z.object({
     type: z.literal("facts"),
-    title: text(120).optional(),
+    width,
+    title,
     items: z.array(z.object({ label: text(80), value: text(400) })).min(1).max(12),
   }),
   z.object({
     type: z.literal("list"),
-    title: text(120).optional(),
-    items: z
+    width,
+    title,
+    items: z.array(z.object({ title: text(200), detail: text(400).optional(), tone, ask })).min(1).max(12),
+  }),
+  z.object({
+    type: z.literal("callout").describe("The one thing that matters most, large, with what to do about it."),
+    width,
+    title: text(120),
+    detail: text(400).optional(),
+    tone,
+    when: text(40).optional().describe("A date or deadline, like \"Due Thursday\"."),
+    actions: z.array(z.object({ label: text(40), ask: text(300) })).max(3).optional(),
+  }),
+  z.object({
+    type: z.literal("board").describe("Things sorted into groups, side by side."),
+    width,
+    title,
+    columns: z
       .array(
         z.object({
-          title: text(200),
-          detail: text(400).optional(),
-          tone,
-          ask: text(300).optional().describe("Makes the row clickable: what the user would say to continue with it."),
+          title: text(60),
+          note: text(120).optional(),
+          items: z.array(z.object({ title: text(160), value: text(40).optional(), detail: text(300).optional(), tone, ask })).max(10),
         }),
       )
-      .min(1)
-      .max(12),
+      .min(2)
+      .max(4),
   }),
-]);
+  z.object({
+    type: z.literal("grid").describe("Rows against columns, each cell coloured by what it means: people by week, repos by month."),
+    width,
+    title,
+    columns: z.array(text(24)).min(1).max(12),
+    rows: z
+      .array(z.object({ label: text(120), cells: z.array(z.object({ text: z.string().trim().max(12), tone, detail: text(200).optional() })).max(12) }))
+      .min(1)
+      .max(14),
+  }),
+  z.object({
+    type: z.literal("timeline").describe("Dated things in order, past and coming."),
+    width,
+    title,
+    items: z.array(z.object({ when: text(40), title: text(200), detail: text(300).optional(), tone, ask })).min(1).max(12),
+  }),
+] as const;
 
-const viewSchema = z.object({ title: text(120), blocks: z.array(block).min(1).max(6) });
+/** Parts the app fills in (live-blocks.ts, charts.ts), so the model names them and types no values. */
+const filled = [
+  z.object({ type: z.literal("goal_board").describe("Goals sorted by what each needs: log it, set it up, improve it, leave it. Logging opens on the spot."), width, title, goal_ids: goalIds }),
+  z.object({ type: z.literal("goal_year").describe("Goals by the months of the year: what was logged, missed or measured. A cell opens its detail."), width, title, goal_ids: goalIds }),
+  z.object({ type: z.literal("goal_weights").describe("How much of the whole plan each goal is worth, as one bar, coloured by where it stands."), width, title }),
+  z.object({ type: z.literal("chart").describe("What show_chart draws, as a part of a view."), width, measure, goal_ids: z.array(z.string().min(1).max(200)).min(1).max(3).optional() }).refine(fitsMeasure, MEASURE_NEEDS),
+] as const;
+const reviewWaits = z.object({
+  type: z.literal("review_waits").describe("How long each recent merged pull request waited for a reviewer, as bars on one scale. Filled in on the user's screen: you are not told the numbers."),
+  width,
+  title,
+});
+const teamGrid = z.object({ type: z.literal("team_grid").describe("Each report's goals as blocks sized by weight and coloured by grade, with what waits on the manager."), width, title });
+const card = z.object({
+  type: z.literal("card").describe("A ready-made card or form inside the view, such as open_check_in to log on the spot. The person's clicks save as usual."),
+  width,
+  title,
+  tool: text(100).describe("A tool that has a show argument."),
+  args: z.record(z.string(), z.unknown()).optional().describe("That tool's arguments, without show."),
+});
 
-const OF_GOALS = ["progress", "per_period"] as const;
+function viewSchema(hub: string | undefined) {
+  const block = z.discriminatedUnion("type", [
+    ...written,
+    ...filled,
+    card,
+    ...(pagesFor(hub).includes("reviews") ? [reviewWaits] : []),
+    ...(hub === "manager" ? [teamGrid] : []),
+  ]);
+  return z.object({
+    title: text(120).describe("What the view says, as a short headline: \"Two things before Thursday\", not \"Overview\"."),
+    lead: text(300).optional().describe("One sentence under the headline, only when it adds something."),
+    blocks: z.array(block).min(1).max(8),
+  });
+}
+export type ViewBlock = z.infer<(typeof written)[number]> | z.infer<(typeof filled)[number]> | z.infer<typeof reviewWaits> | z.infer<typeof teamGrid> | z.infer<typeof card>;
+/** A part the server fills in before the view is shown. */
+export type LiveAsk = Extract<ViewBlock, { type: "goal_board" | "goal_year" | "goal_weights" | "chart" | "team_grid" }>;
+const LIVE = new Set(["goal_board", "goal_year", "goal_weights", "chart", "team_grid"]);
+export const isLive = (b: ViewBlock): b is LiveAsk => LIVE.has(b.type);
+
 const chartSchema = z
   .object({
-    measure: z.enum([...OF_GOALS, ...(Object.keys(DELIVERY) as DeliveryMeasure[])]).describe(
-      "progress: a goal's number as it is judged, against its target. per_period: what was logged in each period. " +
-      "The others are the delivery numbers of the saved weeks and take no goal_ids.",
-    ),
+    measure,
     goal_ids: z.array(z.string().min(1).max(200)).min(1).max(3).optional().describe("One chart per goal, for progress and per_period."),
   })
-  .refine((c) => (OF_GOALS as readonly string[]).includes(c.measure) === Boolean(c.goal_ids), {
-    message: "progress and per_period need goal_ids; the other measures take none.",
-  });
+  .refine(fitsMeasure, { message: MEASURE_NEEDS });
 export type ChartAsk = z.infer<typeof chartSchema>;
 
 const choicesSchema = z.object({
@@ -80,7 +165,7 @@ const choicesSchema = z.object({
 /** Pages worth offering, by hub page slot. The website maps a slot to its path. */
 const PAGES: Record<string, string> = {
   dashboard: "the overview: every goal's health, or the team list for a manager",
-  goals: "the goal map",
+  goals: "the map of every goal, which is the home page",
   plan: "the Goal Completion Plan",
   evidence: "starred evidence and its export",
   reviews: "the pull request reviews log",
@@ -109,7 +194,7 @@ export interface AppTool {
   /** Checked against the person's own data before it is shown (run.ts). */
   check?: "arrange";
   /** Its content is worked out from the person's own data, not written by the model (run.ts). */
-  source?: "chart";
+  source?: "chart" | "view";
 }
 
 export function appTools(hub: string | undefined): AppTool[] {
@@ -119,11 +204,13 @@ export function appTools(hub: string | undefined): AppTool[] {
       name: "show_view",
       title: "Putting it together",
       description:
-        "Show the user a small view you compose, when no card fits: a few numbers, a filtered table, a short list. It can't draw a chart: use show_chart. " +
-        "Every value must come from a tool result or from the user. Prefer a tool's own card when one shows the same thing: " +
-        "a view is not shown beside a ready-made card in the same answer.",
-      schema: viewSchema,
+        "Build the screen the user needs for this question, out of parts laid out side by side. Use it when the answer needs more than one thing, or a shape no single card has. " +
+        `Parts the app fills in with the user's real data: goal_board, goal_year, goal_weights, chart${pages.includes("reviews") ? ", review_waits" : ""}${hub === "manager" ? ", team_grid" : ""}. You name them and are told what they show, so you don't need to read the goals first. ` +
+        "Parts you write: callout, metrics, board, grid, timeline, list, table, facts. Every value in them must come from a tool result or from the user. " +
+        "card puts a ready-made card or form inside. A view is not shown beside a card that is already up in the same answer: put the card in it.",
+      schema: viewSchema(hub),
       activity: "view",
+      source: "view",
     },
     {
       name: "show_chart",

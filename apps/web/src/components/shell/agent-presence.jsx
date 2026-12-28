@@ -25,7 +25,7 @@ import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
-import { LivingLogo, useAnswerPlace, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
+import { LivingLogo, useAnswerPlace, useArrangement, useCanRearrange, useDrawsNotes, useKeepBlocked, useNotesAway, useReportedLogoRaised, useReportedPageStatus } from "@/components/ui";
 import {
   AgentDock,
   exchangeAfterLeaving,
@@ -37,15 +37,15 @@ import {
   useConversationOnPage,
   useSpokenAnswers,
 } from "@/features/agent";
-import { hasAgentHome, useActiveHub } from "@/features/hubs";
-import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPieces, isShowing, setSuggestion, subscribeDrop, subscribeReveal } from "@/lib/arrangement";
+import { hasAgentHome, hasGoalsMap, useActiveHub } from "@/features/hubs";
+import { arriveOnPage, clearArrangement, getArrangement, getKeepBlocked, hasPieces, isShowing, revealPage, setNotesAway, setSuggestion, subscribeDrop, subscribeReveal } from "@/lib/arrangement";
 import { isAgentData, onAgentChange } from "@/lib/agent-changes";
 import { shortDate } from "@/lib/date";
 import { PageNotes } from "./agent-page-notes";
 import { PieceList, TopPieces } from "./agent-pieces";
-import { boxSize, dockHas, dockMoment, escapeStep, foldsByItself, isTucked, keepState, logoPlace, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
+import { boxSize, dockHas, dockMoment, escapeStep, foldsByItself, isTucked, keepState, logoPlace, logoPress, logoState, piecesPlace, scrolledByHand, stillTucked, writing } from "./agent-place";
 import { AgentBar } from "./agent-bar";
-import { useArrival, useGoing } from "./leave-page";
+import { useArrival, useGoing, useLeavePage } from "./leave-page";
 import { useLogoPath } from "./logo-path";
 import { subscribeMessageBox } from "./message-box";
 
@@ -64,7 +64,7 @@ const drafting = (dock) => Boolean(dock?.querySelector("[data-agent-input]")?.va
 
 export function AgentPresence() {
   const hub = useActiveHub();
-  return hasAgentHome(hub?.id) ? <Presence key={hub.id} home={`/${hub.id}`} /> : null;
+  return hasAgentHome(hub?.id) ? <Presence key={hub.id} home={`/${hub.id}`} hasMap={hasGoalsMap(hub.id)} /> : null;
 }
 
 /** What SWR holds is loaded again after the agent changes something; the stores do it themselves. */
@@ -189,7 +189,7 @@ function useMakeWay(on, dock, stage, arrangement, onUse) {
   }, [on, dock, stage, onUse]);
 }
 
-function Presence({ home }) {
+function Presence({ home, hasMap }) {
   useFreshAfterAgent();
   const pathname = usePathname();
   const going = useGoing();
@@ -200,6 +200,10 @@ function Presence({ home }) {
   const conversation = useConversation();
   const { turns } = conversation;
   const latest = turns.at(-1);
+  const last = useRef(latest);
+  last.current = latest;
+  const said = useRef(conversation);
+  said.current = conversation;
   const arrangement = useArrangement();
   const canRearrange = useCanRearrange();
   const [wanted, setOpen] = useState(false);
@@ -213,9 +217,9 @@ function Presence({ home }) {
   const showing = isShowing(arrangement) && !onPage;
   const drawsNotes = useDrawsNotes();
   const answerPlace = useAnswerPlace();
-  // Every new page opens at its full width, with the notes put away.
-  const [away, setAway] = useState(true);
-  const notes = drawsNotes && !(answerPlace && away) && openNotes(conversation).length > 0;
+  // Every new page opens as itself, with the notes put away.
+  const away = useNotesAway();
+  const notes = drawsNotes && !away && openNotes(conversation).length > 0;
   const stays = dockHas({ showing, notes });
   // The page is a conversation that has begun: the box is its input.
   const talks = onPage && turns.length > 0;
@@ -234,9 +238,11 @@ function Presence({ home }) {
   useEffect(() => setTuckedAt((at) => (stays ? stillTucked(at, now) : null)), [stays, now]);
   // Coming back to notes that are already there, nobody asked for the dock.
   const moment = useRef(null);
+  const asked = useRef(false);
   moment.current = latest?.status === "running" ? null : now;
   useLayoutEffect(() => {
-    if (notes && !dock.current?.contains(document.activeElement)) setTuckedAt(moment.current);
+    if (notes && !asked.current && !dock.current?.contains(document.activeElement)) setTuckedAt(moment.current);
+    asked.current = false;
   }, [notes]);
   // The last note went: cleared, the dock is ready for a new start; closed, it goes too.
   const had = useRef(false);
@@ -250,8 +256,14 @@ function Presence({ home }) {
   }, [notes, drawsNotes, turns.length]);
   // A question, or an answer that needs the person, brings them out.
   useLayoutEffect(() => {
-    if (exchangeAfterLeaving(latest)) setAway(false);
-  }, [latest]);
+    if (exchangeAfterLeaving(last.current)) setNotesAway(false);
+    // Once each: put away while the answer is still coming, they stay away.
+  }, [latest?.id, latest?.status]);
+  // What an answer puts on the page comes with its words.
+  const brought = hasPieces(arrangement) ? arrangement.turnId : null;
+  useLayoutEffect(() => {
+    if (brought) setNotesAway(false);
+  }, [brought]);
   // The page's end stays clear of the dock (globals.css).
   const busy = notes || where === "top";
   useLayoutEffect(() => {
@@ -289,14 +301,12 @@ function Presence({ home }) {
   useEffect(() => setLine(null), [latest?.id]);
 
   // Before the new page is painted, so it never shows the last one's pieces.
-  const last = useRef(latest);
-  last.current = latest;
   useLayoutEffect(() => {
     sayDropped(arriveOnPage(pathname), "The user left the page");
     showExchange(exchangeAfterLeaving(last.current));
     setLine(null);
     setOpen(false);
-    setAway(!exchangeAfterLeaving(last.current));
+    setNotesAway(!exchangeAfterLeaving(last.current));
   }, [pathname]);
 
   // The person asked for what is underneath, so nothing stays in front of it.
@@ -428,8 +438,15 @@ function Presence({ home }) {
     if (onPage) focusInput(talks ? dock.current : document.querySelector("main"));
     else if (tucked) untuck();
     else if (open) focusInput(dock.current);
-    else setOpen(true);
-  }, [onPage, talks, open, tucked, untuck]);
+    else {
+      // The chat comes back with its notes. Another page keeps them behind their tab.
+      if (pathname === home) {
+        asked.current = openNotes(said.current).length > 0;
+        setNotesAway(false);
+      }
+      setOpen(true);
+    }
+  }, [onPage, talks, open, tucked, untuck, pathname, home]);
   useEffect(() => subscribeMessageBox(toMessageBox), [toMessageBox]);
 
   // "/" talks to the agent from anywhere.
@@ -444,12 +461,26 @@ function Presence({ home }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [toMessageBox]);
 
+  const leave = useLeavePage();
+  /** The map as it is without the agent. What was said comes back with the next press. */
+  const toMap = (e) => {
+    if (pathname !== home) {
+      setOpen(false);
+      leave(e, home);
+      return;
+    }
+    setNotesAway(true);
+    revealPage();
+  };
+  const press = logoPress({ open, tucked, stays, onPage, hasMap });
+  const label = press === "map" ? "Back to the map" : press === "close" ? "Close the message box" : "Ask the agent";
+
   const slot = (name) => (onPage ? null : answerPlace?.querySelector(`[data-${name}-slot]`));
 
   return (
     <div className="no-print">
       <div aria-hidden="true" className="ground" />
-      {slot("notes") ? createPortal(<PageNotes away={away} onAway={setAway} />, slot("notes")) : null}
+      {slot("notes") ? createPortal(<PageNotes away={away} onAway={setNotesAway} />, slot("notes")) : null}
       {slot("pieces") ? createPortal(<TopPieces arrangement={arrangement} showing={where === "top"} />, slot("pieces")) : null}
       <p aria-live="polite" className="sr-only">
         {where ? showingLine(arrangement) : ""}
@@ -477,10 +508,11 @@ function Presence({ home }) {
           ref={logo}
           type="button"
           data-agent-logo=""
-          aria-label="Ask the agent"
+          aria-label={label}
+          title={label}
           aria-expanded={onPage ? undefined : open && !tucked}
           aria-controls={onPage ? undefined : DOCK_ID}
-          onClick={() => (open && !tucked && !stays && !onPage ? close() : toMessageBox())}
+          onClick={(e) => (press === "map" ? toMap(e) : press === "close" ? close() : toMessageBox())}
           className="agent-logo"
         >
           <LivingLogo size={96} state={state} glow={page === "loading"} />

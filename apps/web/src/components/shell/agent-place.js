@@ -28,6 +28,18 @@ export function piecesPlace({ pieces, onPage, canRearrange, hasPlace }) {
   return hasPlace ? "top" : "dock";
 }
 
+/**
+ * What a press on the logo does. It is a switch between the chat and the map
+ * on a hub that has one: "talk" opens the box with its notes, "map" puts both
+ * away and goes Home from another page. A box at rest is opened first. Where
+ * there is no map it closes a box that has nothing to show.
+ */
+export function logoPress({ open, tucked, stays, onPage, hasMap }) {
+  if (!open || tucked || onPage) return "talk";
+  if (hasMap) return "map";
+  return stays ? "talk" : "close";
+}
+
 /** Whether the dock stays open: something is on the page, or the notes are. */
 export const dockHas = ({ showing, notes }) => showing || notes;
 

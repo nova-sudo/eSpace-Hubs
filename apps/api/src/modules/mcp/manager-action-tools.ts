@@ -395,7 +395,7 @@ export function registerManagerActionTools(
     {
       title: "Assign a shared goal",
       description:
-        "Create a shared goal and assign it. Each assignee gets it on their Goals page and is notified at once; viewers only see the progress. Takes ids from list_assignable_people and the spec from preview_shared_goal. Confirm the people and the plan with the user first.",
+        "Create a shared goal and assign it. Each assignee gets it among their goals and is notified at once; viewers only see the progress. Takes ids from list_assignable_people and the spec from preview_shared_goal. Confirm the people and the plan with the user first.",
       inputSchema: {
         title: z.string().trim().min(1).max(300),
         spec: z.record(z.string(), z.unknown()),

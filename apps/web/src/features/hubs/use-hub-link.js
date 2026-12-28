@@ -4,7 +4,7 @@
  * Returns a function that constructs hub-aware URLs.
  *
  *   const link = useHubLink();
- *   link("/goals")             → "/dev/goals"   (or "/qa/goals" under QA)
+ *   link("/goals")             → "/qa/goals", or "/dev", whose home is the goals map
  *   link("")                   → "/dev"         (the hub's home)
  *   link("/evidence?print=1")  → "/dev/evidence?print=1"
  *
@@ -15,6 +15,7 @@
  */
 
 import { useCallback } from "react";
+import { hasGoalsMap } from "./agent-home";
 import { useActiveHub } from "./hub-context";
 
 export function useHubLink() {
@@ -25,7 +26,7 @@ export function useHubLink() {
       if (!hub) return s || "/";
       // Strip a leading slash so we always compose with exactly one.
       const trimmed = s.startsWith("/") ? s.slice(1) : s;
-      if (trimmed.length === 0) return `/${hub.id}`;
+      if (trimmed.length === 0 || (trimmed === "goals" && hasGoalsMap(hub.id))) return `/${hub.id}`;
       return `/${hub.id}/${trimmed}`;
     },
     [hub],
