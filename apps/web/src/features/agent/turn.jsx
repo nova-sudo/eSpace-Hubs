@@ -76,7 +76,7 @@ export function Part({ part, latest, running, small, onSay }) {
     case "mcp-apps":
       return <CardFrame id={part.id} content={part.content} onSay={onSay} />;
     case "view":
-      return <AgentView content={part.content} onSay={onSay} disabled={running} />;
+      return <AgentView id={part.id} content={part.content} onSay={onSay} disabled={running} />;
     case "choices":
       return <Choices content={part.content} onSay={onSay} disabled={!latest || running} small={small} />;
     case "step":

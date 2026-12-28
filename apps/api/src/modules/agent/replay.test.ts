@@ -448,3 +448,15 @@ test("the agent is told what it already said before a call", async () => {
   await p.ask("How is CI?", [["Your CI goal is on the line.", call("get_goal", { goal_id: "ci" })], "It needs one more point."]);
   assert.match(JSON.stringify(p.requests.at(-1)!.at(-1)), /already reads this from you.*Your CI goal is on the line/);
 });
+
+test("which goals need work?, built from their real data", async () => {
+  const p = person();
+  const r = await p.ask("which goals need work?", [
+    call("show_view", { title: "One goal is short of its target", blocks: [{ type: "goal_board", width: "two_thirds" }, { type: "chart", measure: "progress", goal_ids: ["sharing"], width: "third" }, { type: "goal_year" }] }),
+    "Sessions first.",
+  ]);
+  assert.deepEqual(r.sees, ["view"]);
+  const blocks = r.content[0]!.blocks as Array<{ type: string; width?: string }>;
+  assert.deepEqual(blocks.map((b) => [b.type, b.width]), [["goal_board", "two_thirds"], ["chart", "third"], ["goal_year", undefined]]);
+  assert.match(r.results[0]!, /Deliver 6 knowledge-sharing sessions \(4 of 6/);
+});

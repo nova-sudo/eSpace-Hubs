@@ -10,6 +10,7 @@ import {
   getCanRearrange,
   getDrawsNotes,
   getKeepBlocked,
+  getNotesAway,
   revealPage,
   setCanRearrange,
   setDrawsNotes,
@@ -36,6 +37,9 @@ export function useOffersArrangement(on = true) {
 
 /** Does the page on screen draw the questions and replies as notes? */
 export const useDrawsNotes = () => useSyncExternalStore(subscribeDrawsNotes, getDrawsNotes, () => false);
+
+/** Has the person put the notes away? */
+export const useNotesAway = () => useSyncExternalStore(subscribeDrawsNotes, getNotesAway, () => true);
 
 /** Where the shell draws the notes and pieces on a page that doesn't itself: an element, or null. */
 export const useAnswerPlace = () => useSyncExternalStore(subscribeDrawsNotes, getAnswerPlace, () => null);

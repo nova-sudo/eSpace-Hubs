@@ -3,19 +3,18 @@
 /**
  * What `/[hub]/goals` is, per hub.
  *
- * On a hub whose home is the goals map, the map lives at the hub's root, so
- * this address keeps the two views the map can't draw (`?view=timeline`,
- * `?view=board`, the one it opens on) and forwards everything older links point at:
+ * On a hub whose home is the goals map there is no Goals page: this address
+ * only forwards the links that point at it:
  *   ?goal=<id>      → that goal's page
  *   ?from=checkin   → the first goal that owes a period
- *   ?view=map       → home
- * Any other hub (QA) keeps the Goals page as it was.
+ *   anything else   → home
+ * Any other hub (QA) has the Goals page.
  */
 
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageContainer, PageLoading } from "@/components/ui";
-import { hasAgentHome, useActiveHub, useHubLink } from "@/features/hubs";
+import { hasGoalsMap, useActiveHub, useHubLink } from "@/features/hubs";
 import { GoalsFlowPage } from "./goals-flow-page";
 import { goalsRouteTarget } from "./goals-route-target";
 import { goalPath, useGoalRows } from "./use-goal-rows";
@@ -23,10 +22,8 @@ import { goalPath, useGoalRows } from "./use-goal-rows";
 export function GoalsRoute() {
   const hub = useActiveHub();
   const params = useSearchParams();
-  if (!hasAgentHome(hub?.id)) return <GoalsFlowPage />;
-  const target = goalsRouteTarget(params);
-  if (target.view) return <GoalsFlowPage mapView={target.view} />;
-  return <Forward target={target} />;
+  if (!hasGoalsMap(hub?.id)) return <GoalsFlowPage />;
+  return <Forward target={goalsRouteTarget(params)} />;
 }
 
 function Forward({ target }) {

@@ -6,7 +6,7 @@
  */
 
 const BAR = {
-  dev: ["goals", "plan", "evidence", "snapshots"],
+  dev: ["dashboard", "plan", "evidence", "snapshots"],
   manager: ["dashboard", "approvals", "delegated", "tierpolicies"],
 };
 const LEFT_OUT = { dev: ["reviews"] };

@@ -26,7 +26,7 @@ import { useIsContextComplete } from "@/features/goal-context";
 import { isInlineFillable } from "@/features/goal-editors";
 import { partlyWords, readGoalEntries } from "@/features/goal-inputs";
 import { specCadence } from "@/features/goal-specs";
-import { hasAgentHome, useActiveHub, useHubLink } from "@/features/hubs";
+import { hasGoalsMap, useActiveHub, useHubLink } from "@/features/hubs";
 import { GoalPicker } from "./focus-view";
 import { goalTitle } from "./goal-copy";
 import { goalStatusFor } from "./goal-status";
@@ -48,7 +48,7 @@ export function GoalPage({ goalId }) {
   const failed = !ready && Boolean(loadError);
   usePageStatus(ready ? "rest" : failed ? "error" : "loading");
   const link = useHubLink();
-  const home = hasAgentHome(useActiveHub()?.id);
+  const home = hasGoalsMap(useActiveHub()?.id);
   const back = link(home ? "" : "/goals");
   const backLabel = home ? "Back to the map" : "Back to goals";
 

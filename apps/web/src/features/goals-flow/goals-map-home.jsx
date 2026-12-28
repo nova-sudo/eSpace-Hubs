@@ -20,7 +20,7 @@
  * into their objectives: neither the map nor the logo moves.
  *
  * Every card opens something: an objective narrows the map to itself, a goal
- * opens its own page (`/goals/<id>`). Board and Timeline are at `/goals`.
+ * opens its own page (`/goals/<id>`). This is the hub's only page of goals.
  *
  * Keyboard: every card is a Tab stop; on a goal, ↑ ↓ Home End move between
  * goals, → opens it and ← goes to its objective.
@@ -32,7 +32,7 @@ import { useRouter } from "next/navigation";
 // First on purpose: goal-widgets and analyst import each other, and loading
 // analyst first leaves goal-widgets reading a constant that isn't set yet.
 import "@/features/goal-widgets";
-import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useOffersArrangement, useOffersNotes, usePageStatus } from "@/components/ui";
+import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useNotesAway, useOffersArrangement, useOffersNotes, usePageStatus } from "@/components/ui";
 import { LOGO_RAISE } from "@/lib/agent-presence";
 import { getNotesRenderer, hasPieces } from "@/lib/arrangement";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
@@ -219,7 +219,8 @@ function GoalsMap({ data }) {
   const rearranges = Boolean(map) && hasL2s;
   useOffersArrangement(rearranges);
   useOffersNotes(rearranges);
-  const Notes = getNotesRenderer();
+  const away = useNotesAway();
+  const Notes = away ? null : getNotesRenderer();
   const onRoom = useCallback((r) => setRoom((old) => (sameRoom(old, r) ? old : sameRoom(NO_ROOM, r) ? NO_ROOM : r)), []);
   const arranged = rearranges && hasPieces(arrangement);
   const under = HEADER + room.top;

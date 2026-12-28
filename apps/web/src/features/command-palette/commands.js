@@ -20,7 +20,7 @@ import { leaveThen } from "@/lib/leave-guard";
 
 /** Other words people type for a page. Its name is the navigation's (shell/page-names.js). */
 const PAGE_KEYWORDS = {
-  home: ["home", "main", "map"],
+  home: ["home", "main", "map", "goals", "objectives", "tracking"],
   dashboard: ["dashboard", "metrics", "performance"],
   goals: ["objectives", "tracking", "map", "board", "timeline"],
   plan: ["completion", "actions", "tier", "target", "todo", "next"],
@@ -111,7 +111,7 @@ export function buildCommands(ctx) {
   //    pathname is now hub-prefixed (e.g. /dev or /dev/goals); compare
   //    against the resolved link() targets.
   const dashboardPath = link ? link(overview) : "/";
-  const goalsPath = link ? link("/goals") : "/goals";
+  const goalsPath = `${link ? link("") : ""}/goals`;
   if (pathname === dashboardPath || pathname?.startsWith(goalsPath)) {
     const sections = listSections();
     sections.forEach((s, i) => {

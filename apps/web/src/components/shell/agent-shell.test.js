@@ -2,19 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agentNavFor } from "./agent-nav.js";
 import { pageName, titled } from "./page-names.js";
-import { dockHas, dockMoment, escapeStep, boxSize, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoState, piecesPlace } from "./agent-place.js";
+import { dockHas, dockMoment, escapeStep, boxSize, foldsByItself, isTucked, scrolledByHand, writing, stillTucked, keepState, logoPlace, logoPress, logoState, piecesPlace } from "./agent-place.js";
 
 const pages = (hub, slots, active) => slots.map((slot) => ({ slot, label: slot, href: `/${hub}/${slot}`, active: slot === active }));
-const DEV = ["home", "dashboard", "goals", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
+const DEV = ["home", "dashboard", "plan", "evidence", "reviews", "snapshots", "sharedgoals", "settings"];
 const MANAGER = ["home", "dashboard", "delegated", "approvals", "tierpolicies", "sharedgoals", "settings"];
 const slots = (list) => list.map((p) => p.slot);
 
 test("the dev bar has four everyday pages, two on each side of the box; every other page but Reviews is in the menu", () => {
   const { bar, menu } = agentNavFor(pages("dev", DEV, "plan"), "dev");
-  assert.deepEqual(slots(bar), ["goals", "plan", "evidence", "snapshots"]);
+  assert.deepEqual(slots(bar), ["dashboard", "plan", "evidence", "snapshots"]);
   // Counted from the box outwards.
   assert.deepEqual(bar.map((p) => [p.side, p.step]), [[-1, 1], [-1, 0], [1, 0], [1, 1]]);
-  assert.deepEqual(slots(menu), ["dashboard", "sharedgoals", "settings"]);
+  assert.deepEqual(slots(menu), ["sharedgoals", "settings"]);
   assert.deepEqual(slots(bar.filter((p) => p.active)), ["plan"]);
 });
 
@@ -40,6 +40,17 @@ test("the logo is on the map until it is asked something or the map scrolls away
   assert.equal(logoPlace({ onHome: true, scrolled: true }), "bar");
   assert.equal(logoPlace({ onHome: true, open: true }), "bar");
   assert.equal(logoPlace({ onHome: true, reading: true }), "bar");
+});
+
+test("the logo is a switch between the chat and the map, where there is one", () => {
+  const at = (o) => logoPress({ open: false, tucked: false, stays: false, onPage: false, hasMap: true, ...o });
+  assert.equal(at({}), "talk");
+  assert.equal(at({ open: true }), "map");
+  assert.equal(at({ open: true, stays: true }), "map", "notes and pieces go too");
+  assert.equal(at({ open: true, stays: true, tucked: true }), "talk", "a box at rest opens first");
+  assert.equal(at({ open: true, hasMap: false }), "close");
+  assert.equal(at({ open: true, stays: true, hasMap: false }), "talk");
+  assert.equal(at({ open: true, onPage: true, hasMap: false }), "talk", "the page is the conversation");
 });
 
 test("the box is shut on the map, small on a page, and open while it is used", () => {

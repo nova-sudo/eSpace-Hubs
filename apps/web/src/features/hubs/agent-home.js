@@ -16,5 +16,13 @@ const AGENT_HOME_HUBS = new Set(["dev", "manager"]);
 
 export const hasAgentHome = (hubId) => AGENT_HOME_HUBS.has(hubId);
 
+/**
+ * Hubs whose home is the map of the person's goals. They have no Goals page:
+ * `/goals` leads to the map, `/goals/<id>` is still one goal's page.
+ */
+const MAP_HOME_HUBS = new Set(["dev"]);
+
+export const hasGoalsMap = (hubId) => MAP_HOME_HUBS.has(hubId);
+
 /** Path of the hub's dashboard, without the hub prefix. */
 export const overviewPath = (hubId) => (hasAgentHome(hubId) ? "/overview" : "");

@@ -37,7 +37,7 @@ const CHORD_TIMEOUT_MS = 1200;
 const CHORD_NAV = {
   // Top-level tabs first (mirrors the header order).
   p: "",          // Home — bare hub root
-  g: "/goals",    // Goals — `g g` (double tap) goes to Goals
+  g: "/goals",    // Goals — `g g`, the map where that is the home
   e: "/evidence",
   t: "/settings",
   // Utility / drill-down routes.
@@ -107,7 +107,7 @@ export function useGlobalShortcuts() {
       // Section jumps + j/k only meaningful on routes that own a
       // scroll-shell — Overview and Goals (/goals). Other routes
       // don't have data-section-id targets to jump between.
-      if (pathname === link(overview) || pathname?.startsWith(link("/goals"))) {
+      if (pathname === link(overview) || pathname?.startsWith(`${link("")}/goals`)) {
         if (/^[1-9]$/.test(e.key)) {
           const idx = Number(e.key) - 1;
           const sections = document.querySelectorAll("[data-section-id]");

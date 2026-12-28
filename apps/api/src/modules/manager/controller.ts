@@ -148,6 +148,8 @@ interface GoalRow {
   code: string;
   title: string;
   category: string;
+  /** 0 to 100, as written in the tree (shared/goal-specs/weights.js). */
+  weightage: number;
   /** The shared status key (goal-status.js) — same word the dev sees. */
   status: GoalStatusKey;
   statusLabel: string;
@@ -495,6 +497,7 @@ export async function computeGoalHealth(
           code: l2.code,
           title: l2.title,
           category: l2.category,
+          weightage: l2.weightage,
           status,
           statusLabel: shared.label,
           statusTone: shared.tone,

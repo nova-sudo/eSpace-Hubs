@@ -95,7 +95,7 @@ export function loggingGuide(spec: Spec, { answers }: { answers?: Record<string,
     : loggable ? "record_reading" : other;
 
   let reason: string | null = null;
-  if (!widget) reason = "This goal has no tracker yet. Set one up on the Goals page.";
+  if (!widget) reason = "This goal has no tracker yet. Set one up on the goal's page.";
   else if (parts.length) reason = null;
   else if (variant === "auto") {
     reason = missing.length
@@ -103,7 +103,7 @@ export function loggingGuide(spec: Spec, { answers }: { answers?: Record<string,
       : "Tracked automatically from your connected tools. Nothing to log.";
   }
   else if (untrackable) reason = "This goal can't be tracked with numbers or entries, so there is nothing to log.";
-  else if (!other && !valueShape) reason = "Fill this one in on the Goals page.";
+  else if (!other && !valueShape) reason = "Fill this one in on the goal's page.";
 
   let note: string;
   if (reason) note = missing.length && variant === "auto" ? `${reason} Ask the user for it, then save it with the tool in needs.` : reason;

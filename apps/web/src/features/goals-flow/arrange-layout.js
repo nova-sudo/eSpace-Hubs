@@ -6,7 +6,7 @@
  *
  * Two goals and no piece stand side by side. With a piece, goals take the
  * left column and pieces the wider right one. Pieces without a goal in focus
- * are centred. When it is taller than the window it scrolls. The sticky notes'
+ * are centred, a wide view over the whole width. When it is taller than the window it scrolls. The sticky notes'
  * room at the sides stays free; what is left may be too narrow for two columns.
  */
 
@@ -16,6 +16,8 @@ import { MAP_MIN_WIDTH } from "./map-layout";
 const GOAL_H = 190;
 const PIECE_H = 280;
 const MAX_WIDTH = 1120;
+/** A view the agent laid out side by side may use more of a big window. */
+const MAX_WIDE = 1280;
 const MARGIN = 24;
 const GAP = 24;
 const COLUMN_GAP = 64;
@@ -44,7 +46,7 @@ function stack(rects, entries, { x, y, w }) {
 /**
  * @param {object} o
  * @param {string[]} o.focus
- * @param {Array<{key:string, goalId:string|null}>} o.pieces
+ * @param {Array<{key:string, goalId:string|null, wide?:boolean}>} o.pieces
  * @param {Record<string, number>} o.heights  measured height per rectangle: `g:<goal id>` or a piece's key
  * @param {number} o.padBottom  room for the agent's dock
  * @param {{left:number, right:number}} [o.room]  what the notes take at the sides
@@ -90,8 +92,10 @@ export function layoutArrangement({ width, height, focus, pieces, heights, padBo
     });
     y += Math.max(...goals.map(([, h]) => h)) + GAP;
   } else {
-    const pieceW = Math.min(w, 760);
-    y = stack(rects, boxes, { x: mid - pieceW / 2, y, w: pieceW });
+    for (const [i, box] of boxes.entries()) {
+      const pieceW = pieces[i].wide ? Math.min(MAX_WIDE, free - 2 * MARGIN) : Math.min(w, 760);
+      y = stack(rects, [box], { x: mid - pieceW / 2, y, w: pieceW });
+    }
   }
 
   // What the window has to spare goes above and below.

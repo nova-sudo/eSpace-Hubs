@@ -84,6 +84,7 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null, 
       names: async () => ({ goal: new Map([["g1", "Ship the API"]]), ...(actions ? { action: actions } : {}) }),
       checkArrangement: async () => refuse,
       chart: async ({ goal_ids }) => (goal_ids?.[0] === "g1" ? { title: "Ship the API", blocks: [CHART], words: chartWords(CHART) } : "Nothing is logged for that goal yet."),
+      fill: async (asks) => asks.map((a) => (a.type === "goal_weights" ? { blocks: [{ type: "goal_weights", objectives: [], total: 100, problem: null }], words: "Ship the API: 100%" } : "The user has no goals yet.")),
       changeOf: async (name) => (name === "record_reading" ? { title: "Add 3", effect: "1 to 4" } : null),
       undoOf: async (goalId, entryId) => (entryId === "e1" ? { goalId, entryId, what: "Today: 3", goal: "Ship the API" } : null),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
@@ -608,4 +609,36 @@ test("a view is shown after all when the card beside it could not be", async () 
     { type: "tool_use", id: "c", name: "goal_health", input: { show: true, fail: true } },
   ]]);
   assert.deepEqual(of(await h.run({ messages: [user("x")] }), "ACTIVITY_SNAPSHOT").map((e) => e.activityType), ["view"]);
+});
+
+test("a composed view is filled in by the app, a card stands inside it, and what can't be shown is left out", async () => {
+  const show = (...blocks: object[]) => ({ type: "tool_use" as const, id: "v", name: "show_view", input: { title: "Your year", blocks } });
+  const h = harness([[show(
+    { type: "goal_weights", width: "two_thirds" },
+    { type: "card", tool: "goal_health", args: { x: 1, show: true }, width: "third" },
+    { type: "goal_board" },
+    { type: "card", tool: "record_reading" },
+    { type: "review_waits" },
+  )]]);
+  const events = await h.run({ messages: [user("how is my year?")] });
+  const [shown] = of(events, "ACTIVITY_SNAPSHOT");
+  const blocks = (shown!.content as { blocks: Array<Record<string, unknown>> }).blocks;
+  assert.deepEqual(blocks.map((b) => [b.type, b.width]), [["goal_weights", "two_thirds"], ["card", "third"], ["review_waits", undefined]]);
+  assert.equal(blocks[0]!.total, 100);
+  assert.equal((blocks[1]!.content as { resourceUri: string }).resourceUri, "ui://espace-hubs/goal-health.html");
+  assert.deepEqual(h.calls, [{ name: "goal_health", args: { x: 1 } }], "nothing that saves is called from a view");
+  const said = of(events, "TOOL_CALL_RESULT")[0]!.content;
+  assert.match(said, /Ship the API: 100%/);
+  assert.match(said, /Left out goal_board: The user has no goals yet/);
+  assert.match(said, /"record_reading" has no card/);
+  assert.match(said, /don't state any/);
+
+  const none = await harness([[show({ type: "goal_board" })]]).run({ messages: [user("x")] });
+  assert.equal(of(none, "ACTIVITY_SNAPSHOT").length, 0);
+  assert.match(of(none, "TOOL_CALL_RESULT")[0]!.content, /^Not shown\./);
+});
+
+test("the parts of a view follow the hub", () => {
+  const takes = (hub: string, type: string) => appTools(hub).find((t) => t.name === "show_view")!.schema.safeParse({ title: "T", blocks: [{ type }] }).success;
+  assert.deepEqual([takes("manager", "team_grid"), takes("dev", "team_grid"), takes("dev", "review_waits")], [true, false, true]);
 });

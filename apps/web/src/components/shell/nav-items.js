@@ -12,7 +12,7 @@
  * name in page-names.js.
  */
 
-import { hasAgentHome, overviewPath } from "@/features/hubs";
+import { hasAgentHome, hasGoalsMap, overviewPath } from "@/features/hubs";
 import { DRILL_DOWNS, drillDownsFor } from "./drill-down-nav";
 import { isNavHidden, TAB_ALIASES } from "./nav-visibility";
 import { pageName } from "./page-names";
@@ -28,8 +28,7 @@ const NAV_ITEMS = [
   { slot: "approvals", subpath: "/approvals" },
   { slot: "tierpolicies", subpath: "/tier-policies" },
   { slot: "sharedgoals", subpath: "/shared-goals" },
-  // "checkin" retired — filling now lives on the Goals page via the per-widget
-  // cadence stepper. The /checkin routes redirect to Goals for old bookmarks.
+  // Not on a hub whose home is the goals map (nav-visibility.js).
   { slot: "goals", subpath: "/goals" },
   { slot: "plan", subpath: "/plan" },
   { slot: "evidence", subpath: "/evidence" },
@@ -104,5 +103,7 @@ export function searchPagesFor(hub, pathname) {
 export function pageFor(hub, slot) {
   if (!hub) return null;
   if (slot === "notifications") return inbox(hub, null);
-  return navItemsFor(hub, null).find((i) => i.slot === slot) ?? null;
+  // The home is the page of goals there.
+  const wanted = slot === "goals" && hasGoalsMap(hub.id) ? "home" : slot;
+  return navItemsFor(hub, null).find((i) => i.slot === wanted) ?? null;
 }

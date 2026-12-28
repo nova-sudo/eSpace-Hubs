@@ -632,7 +632,7 @@ function GradeBlock({ pr, details }) {
           <div className="mt-2 text-[11.5px] text-muted-fg">
             Rubric: {QUICK_RUBRIC.length} built-in criteria. For grades that count
             toward a goal, set your own criteria on the goal&apos;s code-quality
-            tracker on the Goals page.
+            tracker, on the goal&apos;s page.
           </div>
         </div>
       ) : (

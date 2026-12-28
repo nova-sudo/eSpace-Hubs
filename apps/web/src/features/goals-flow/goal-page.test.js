@@ -146,10 +146,10 @@ test("old links to /goals still say where to go", () => {
   const at = (qs) => goalsRouteTarget(new URLSearchParams(qs));
   assert.deepEqual(at("goal=abc&view=board"), { goalId: "abc" });
   assert.deepEqual(at("from=checkin"), { owed: true });
-  assert.deepEqual(at("view=timeline"), { view: "timeline" });
+  assert.deepEqual(at("view=timeline"), { home: true });
   assert.deepEqual(at("view=map"), { home: true });
   assert.deepEqual(at("view=focus"), { home: true });
-  assert.deepEqual(at(""), { view: "board" });
+  assert.deepEqual(at(""), { home: true });
 });
 
 test("a share is a percentage even when its tracker names no unit, a count is not", () => {
