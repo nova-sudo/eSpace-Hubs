@@ -14,8 +14,14 @@ const DAY = 86_400_000;
 /** More than this can't be read as a chart; the newest stay. */
 const MAX_POINTS = 60;
 
+/** How the points can be drawn. The agent picks one; the points are the same in all of them. */
+export const CHART_FORMS = ["line", "area", "columns", "rows"] as const;
+export type ChartForm = (typeof CHART_FORMS)[number];
+
 export interface ChartBlock {
   type: "chart";
+  /** Without one it is drawn as columns. */
+  form?: ChartForm;
   /** What the numbers count. */
   title: string;
   /** Oldest first. Null: nothing was saved then, which isn't a zero. */
@@ -175,8 +181,10 @@ export function goalChart({ spec, entries, files = [], saved, now, measure }: {
   return chart(reads ? title : running ? `${title}, added up${days ? ` over the last ${days} days` : ""}` : `${title} ${per}`, points, unit, line, note ? { note } : {}) ?? ONE;
 }
 
+const FORM_WORDS: Record<ChartForm, string> = { line: "a line", area: "a filled line", columns: "columns", rows: "horizontal bars" };
+
 /** The chart in words, for the agent. */
 export function chartWords(c: ChartBlock): string {
-  return `${c.title}, oldest first: ${c.points.map((p) => `${p.label}: ${p.value ?? "nothing saved"}`).join(", ")}. Latest: ${c.current.text} in ${c.current.at}. ` +
+  return `${c.title}, drawn as ${FORM_WORDS[c.form ?? "columns"]}, oldest first: ${c.points.map((p) => `${p.label}: ${p.value ?? "nothing saved"}`).join(", ")}. Latest: ${c.current.text} in ${c.current.at}. ` +
     `${c.target ? `The line on it: ${c.target.text}.` : "It has no target line."}${c.note ? ` ${c.note}` : ""}`;
 }

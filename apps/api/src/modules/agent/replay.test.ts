@@ -345,6 +345,18 @@ test("chart this, on a goal's page", async () => {
   assert.match(r.results[0]!, /Latest: 4 sessions in Dec\. The line on it: Target 6 sessions\./);
 });
 
+test("a line chart instead: the same points, drawn the way they asked", async () => {
+  const p = person();
+  const ask = { measure: "per_period", goal_ids: ["sharing"] };
+  type Shown = { blocks: Array<{ form?: string; points: unknown }> };
+  const first = await p.ask("chart what I logged", [call("show_chart", ask), "There."], { goalId: "sharing" });
+  const again = await p.ask("I don't like bars, do a line chart instead", [call("show_chart", { ...ask, form: "line" }), "Now a line."], { goalId: "sharing" });
+  const [a, b] = [first, again].map((r) => (r.content[0] as unknown as Shown).blocks[0]!);
+  assert.deepEqual([a!.form, b!.form], [undefined, "line"]);
+  assert.deepEqual(b!.points, a!.points);
+  assert.match(again.results[0]!, /drawn as a line/);
+});
+
 test("am I on track here?", async () => {
   const p = person();
   const r = await p.ask("am I on track here?", [call("arrange_page", { focus: ["ci"] }), call("get_goal", { goal_id: "ci", show: true }), "At 90%, right on the line."], { goalId: "ci" });

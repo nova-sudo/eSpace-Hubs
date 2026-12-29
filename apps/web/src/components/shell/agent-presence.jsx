@@ -33,6 +33,7 @@ import {
   openNotes,
   showExchange,
   useAgentListening,
+  useOpening,
   useConversation,
   useConversationOnPage,
   useSpokenAnswers,
@@ -64,7 +65,7 @@ const drafting = (dock) => Boolean(dock?.querySelector("[data-agent-input]")?.va
 
 export function AgentPresence() {
   const hub = useActiveHub();
-  return hasAgentHome(hub?.id) ? <Presence key={hub.id} home={`/${hub.id}`} hasMap={hasGoalsMap(hub.id)} /> : null;
+  return hasAgentHome(hub?.id) ? <Presence key={hub.id} hubId={hub.id} home={`/${hub.id}`} hasMap={hasGoalsMap(hub.id)} /> : null;
 }
 
 /** What SWR holds is loaded again after the agent changes something; the stores do it themselves. */
@@ -189,7 +190,7 @@ function useMakeWay(on, dock, stage, arrangement, onUse) {
   }, [on, dock, stage, onUse]);
 }
 
-function Presence({ home, hasMap }) {
+function Presence({ hubId, home, hasMap }) {
   useFreshAfterAgent();
   const pathname = usePathname();
   const going = useGoing();
@@ -232,6 +233,7 @@ function Presence({ home, hasMap }) {
   const kept = keepState(suggestion, useKeepBlocked());
 
   useSpokenAnswers();
+  useOpening(hubId, hasMap && canRearrange && pathname === home && turns.length === 0 && !showing && !wanted);
   useArrival();
   useDockSpace(dock, { open, tucked });
   useMakeWay(stays && !tucked && !onPage, dock, stage, arrangement, useCallback(() => setTuckedAt(now), [now]));

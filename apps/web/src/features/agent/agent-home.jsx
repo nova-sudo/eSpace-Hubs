@@ -11,6 +11,7 @@
 
 import { useEffect, useRef } from "react";
 import { PageContainer } from "@/components/ui";
+import { OpeningBelow, OpeningLine, useOpeningView } from "./opening";
 import { setConversationOnPage } from "./presence-flags";
 import { PromptBar } from "./prompt-bar";
 import { Turn } from "./turn";
@@ -20,6 +21,7 @@ const COLUMN = "mx-auto w-full max-w-[720px]";
 
 export function AgentHome() {
   const { hub, turns, latest, busy, asked, say, answer, again, stop } = useAgent();
+  const [news, setNews] = useOpeningView(hub);
   const latestRef = useRef(null);
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function AgentHome() {
           <h1 className="mb-5 text-center text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance sm:text-[34px]">
             What do you need?
           </h1>
+          <OpeningLine view={news} />
           <div
             className="rounded-[24px] border border-field-line bg-card p-3 transition-colors focus-within:border-ink"
             style={{ boxShadow: "var(--shadow-card)" }}
@@ -51,6 +54,7 @@ export function AgentHome() {
             <PromptBar hub={hub} onSend={say} onStop={stop} busy={busy} autoFocus starters />
           </div>
         </div>
+        <OpeningBelow view={news} setView={setNews} onSay={say} />
       </PageContainer>
     );
   }

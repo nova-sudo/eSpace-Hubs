@@ -42,6 +42,11 @@ export const runInputSchema = z.object({
       /** The page the person has open, and the goal on it. Read by the model, so both are kept to plain names. */
       page: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
       goalId: z.string().regex(/^[\w:.-]{1,200}$/).optional(),
+      /** The views on the page as they were asked for, newest first, so one can be changed. Its parts are checked when it is (app-tools.ts). */
+      views: z
+        .array(z.object({ id, title: z.string().min(1).max(200), lead: z.string().max(400).optional(), blocks: z.array(z.record(z.string(), z.unknown())).min(1).max(8) }))
+        .max(3)
+        .optional(),
     })
     .default({}),
   resume: z

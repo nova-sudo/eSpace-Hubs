@@ -3,6 +3,10 @@
  *
  *   POST /run          one run, streamed as AG-UI events (SSE)
  *   POST /tools/call   a card's button calling one of our tools
+ *   POST /fill         a view's parts filled again, without the model: a filter was changed, or a pinned view opens
+ *   GET  /opening      what Home opens with, when something changed
+ *   GET, PUT /profile  what is remembered, the pinned views, and whether Home opens with news
+ *   DELETE /memory(/:id) · POST /views · DELETE /views/:id
  *   GET  /cards/:name  a card's HTML, for the sandboxed frame that shows it
  */
 
@@ -27,10 +31,12 @@ import { createMcpServer } from "../mcp/server.js";
 import { managesTeam } from "../mcp/team-access.js";
 import { isUserAllowed, scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
 import { mongoMcpWrites } from "../mcp/writes.js";
-import { appTools } from "./app-tools.js";
+import { appTools, viewSchema, type ViewBlock } from "./app-tools.js";
+import { compose } from "./compose.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
-import { personData } from "./person-data.js";
+import { openingFor, personData } from "./person-data.js";
+import { forgetAll, mongoMemory, pinView, readProfile, setOpening, unpinView } from "./profile.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent } from "./run.js";
 import { openToolBox, type ToolBox } from "./tools.js";
@@ -80,7 +86,8 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
   try {
     const input = runInputSchema.parse(req.body);
     const principal = await sessionPrincipal(req);
-    toolBox = await toolBoxFor(principal, req);
+    const [box, memory] = await Promise.all([toolBoxFor(principal, req), mongoMemory(principal).list()]);
+    toolBox = box;
 
     const abort = new AbortController();
     res.on("close", () => abort.abort());
@@ -101,7 +108,7 @@ async function runHandler(req: Request, res: Response, next: NextFunction): Prom
         toolBox,
         appTools: appTools(input.forwardedProps.hub),
         system: systemPrompt(managesTeam(principal.user)),
-        note: contextNote(input, new Date()),
+        note: contextNote(input, new Date(), memory),
         sign: (call) =>
           createHmac("sha256", env.SESSION_SECRET)
             .update(JSON.stringify(["agent-approval", principal.userId, input.threadId, call.id, call.name, call.args]))
@@ -140,6 +147,68 @@ async function callHandler(req: Request, res: Response, next: NextFunction): Pro
   }
 }
 
+const hubSchema = z.string().min(1).max(40);
+const fillSchema = z.object({ hub: hubSchema, timeZone: z.string().max(80).optional(), blocks: z.array(z.record(z.string(), z.unknown())).min(1).max(8) });
+
+type Shown = { blocks: Array<Record<string, unknown>>; problem?: string };
+
+/** Each part as the page draws it. One that no longer fits, or has nothing to show, says why. */
+async function filledParts(req: Request, principal: McpPrincipal, hub: string, timeZone: string | undefined, blocks: unknown[]): Promise<Shown[]> {
+  const toolBox = await toolBoxFor(principal, req);
+  try {
+    const one = viewSchema(hub).shape.blocks.element;
+    const parts = blocks.map((b) => one.safeParse(b));
+    const good = parts.flatMap((p) => (p.success ? [p.data as ViewBlock] : []));
+    const { fill } = personData(mongoMcpData, mongoMcpManagerActions, principal, { hub, timeZone });
+    const done = await compose(good, { fill, toolBox });
+    let next = 0;
+    return parts.map((p, from): Shown => {
+      if (!p.success) return { blocks: [], problem: "This part can't be shown any more." };
+      const { blocks: made, words } = done[next++]!;
+      return made.length ? { blocks: made.map((b) => ({ ...b, from })) } : { blocks: [], problem: (words ?? "").replace(/^Left out [^:]*: /, "") };
+    });
+  } finally {
+    await toolBox.close().catch(() => {});
+  }
+}
+
+const fillHandler = async (req: Request, res: Response) => {
+  const { hub, timeZone, blocks } = fillSchema.parse(req.body);
+  res.json({ parts: await filledParts(req, await sessionPrincipal(req), hub, timeZone, blocks) });
+};
+
+const openingHandler = async (req: Request, res: Response) => {
+  const hub = hubSchema.parse(req.query.hub);
+  const principal = await sessionPrincipal(req);
+  const { opening } = await readProfile(principal);
+  const request = opening ? await openingFor(mongoMcpData, principal, hub, new Date()) : null;
+  if (!request) return void res.json({ view: null });
+  const parts = await filledParts(req, principal, hub, undefined, request.blocks);
+  const kept = request.blocks.map((b, i) => ({ b, made: parts[i]!.blocks })).filter((p) => p.made.length > 0);
+  const { title, lead } = request;
+  res.json({ view: { title, lead, blocks: kept.flatMap((p, from) => p.made.map((x) => ({ ...x, from }))), request: { title, lead, blocks: kept.map((p) => p.b) } } });
+};
+
+const profileHandler = async (req: Request, res: Response) => res.json(await readProfile(req.session!));
+
+const pinSchema = z.object({ hub: hubSchema, place: z.enum(["home", "overview"]), view: z.unknown() });
+/** A pinned view is small: the parts as they were asked for. */
+const MAX_PINNED = 40_000;
+
+const pinHandler = async (req: Request, res: Response) => {
+  const { hub, place, view } = pinSchema.parse(req.body);
+  const { title, lead, blocks } = viewSchema(hub).parse(view);
+  if (JSON.stringify(blocks).length > MAX_PINNED) throw new HttpError(413, "view_too_large", "This view is too large to pin.");
+  res.status(201).json({ view: await pinView(req.session!, { hub, place, title, ...(lead ? { lead } : {}), blocks }) });
+};
+
+const done = (work: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
+  await work(req);
+  res.json({ ok: true });
+};
+const idOf = (req: Request) => z.string().min(1).max(64).parse(req.params.id);
+const route = (handler: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => void handler(req, res).catch(next);
+
 function cardHandler(req: Request, res: Response, next: NextFunction): void {
   const name = String(req.params.name ?? "");
   if (!Object.hasOwn(CARD_HTML, name)) return next(new HttpError(404, "not_found", "No such card."));
@@ -157,3 +226,17 @@ agentRouter.use(requireAuth());
 agentRouter.post("/run", runLimiter, body, (req, res, next) => void runHandler(req, res, next));
 agentRouter.post("/tools/call", callLimiter, body, (req, res, next) => void callHandler(req, res, next));
 agentRouter.get("/cards/:name", cardHandler);
+agentRouter.post("/fill", callLimiter, body, route(fillHandler));
+agentRouter.get("/opening", callLimiter, route(openingHandler));
+agentRouter.get("/profile", route(profileHandler));
+agentRouter.put("/profile", callLimiter, body, route(done((req) => setOpening(req.session!, z.object({ opening: z.boolean() }).parse(req.body).opening))));
+agentRouter.delete("/memory", callLimiter, route(done((req) => forgetAll(req.session!))));
+agentRouter.delete("/memory/:id", callLimiter, route(done((req) => mongoMemory(req.session!).remove(idOf(req)))));
+agentRouter.post("/memory", callLimiter, body, route(async (req, res) => {
+  // Undo of a line that was just forgotten.
+  const kept = await mongoMemory(req.session!).add(z.object({ text: z.string().trim().min(1).max(200) }).parse(req.body).text);
+  if (typeof kept === "string") throw new HttpError(409, "memory_full", kept);
+  res.status(201).json({ memory: kept });
+}));
+agentRouter.post("/views", callLimiter, body, route(pinHandler));
+agentRouter.delete("/views/:id", callLimiter, route(done((req) => unpinView(req.session!, idOf(req)))));

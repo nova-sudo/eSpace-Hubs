@@ -193,3 +193,5 @@ export {
   isCurrentClaim,
   defectKey,
 } from "./needs.js";
+
+export { PACE_DAYS, landsAt, levelReached, paceNeeded, paceSoFar, pacesLeft } from "./what-if.js";

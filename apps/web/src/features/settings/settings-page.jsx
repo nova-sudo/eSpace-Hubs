@@ -8,6 +8,7 @@ import { Button, PageContainer, PageHeader, SegmentedControl } from "@/component
 import { useSession } from "@/features/auth";
 import { hasAgentHome, useActiveHub, useHubLink } from "@/features/hubs";
 import { NotificationPreferences } from "@/features/notifications";
+import { AgentMemoryPanel } from "@/features/agent";
 import { AiAssistantsPanel } from "@/features/ai-assistants";
 import {
   AccountTab,
@@ -18,6 +19,17 @@ import {
   QaConfigTab,
   SnapshotsPrefsTab,
 } from "./tabs";
+
+/** Other assistants' way in, after what the app's own one keeps on hubs that have it. */
+function AssistantsTab() {
+  const hub = useActiveHub();
+  return (
+    <>
+      {hasAgentHome(hub?.id) ? <AgentMemoryPanel /> : null}
+      <AiAssistantsPanel />
+    </>
+  );
+}
 
 // `hubFilter` makes a tab hub-scoped — only shown when the active
 // hub's id matches. `engagementFilter` is analogous: a tab opt-in for
@@ -62,7 +74,7 @@ const ALL_TABS = [
   {
     id: "ai-assistants",
     label: "AI assistants",
-    Component: AiAssistantsPanel,
+    Component: AssistantsTab,
     // The MCP tools read goals, and a manager's team: hubs with either get it.
     hubVisible: (h) => Boolean(h?.pages?.goals || h?.pages?.employees),
   },

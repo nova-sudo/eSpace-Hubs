@@ -127,7 +127,7 @@ const WHOLE_TURNS = 3;
 const GIST_CHARS = 1500;
 
 /** The AG-UI `RunAgentInput` for the next run. `showing` says what the agent has on the page now. */
-export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showing }) {
+export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showing, views = [] }) {
   const recent = new Set(c.turns.slice(-WHOLE_TURNS).map((t) => t.id));
   const intent = lastTurn(c)?.intent;
   const notes = (lastTurn(c)?.did ?? []).map((value) => ({ description: "The user did this in the app just before this message", value }));
@@ -149,7 +149,7 @@ export function runInput(c, { runId, hub, timeZone, resume, page, goalId, showin
     tools: [],
     state: {},
     context,
-    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false, ...(page ? { page } : {}), ...(goalId ? { goalId } : {}) },
+    forwardedProps: { hub, timeZone, voice: lastTurn(c)?.voice ?? false, ...(page ? { page } : {}), ...(goalId ? { goalId } : {}), ...(views.length ? { views } : {}) },
     ...(resume ? { resume } : {}),
   };
 }
@@ -232,6 +232,12 @@ export const closeNote = (c, id) =>
 export const markUndone = (c, partId) => ({
   ...c,
   turns: c.turns.map((t) => ({ ...t, parts: t.parts.map((p) => (p.id === partId && p.undo ? { ...p, undo: { ...p.undo, done: true } } : p)) })),
+});
+
+/** The person changed a view themselves: whichever turn holds it now holds the new one. */
+export const editContent = (c, old, next) => ({
+  ...c,
+  turns: c.turns.map((t) => (t.parts.some((p) => p.content === old) ? { ...t, parts: t.parts.map((p) => (p.content === old ? { ...p, content: next } : p)) } : t)),
 });
 
 /** It put something on the page. */

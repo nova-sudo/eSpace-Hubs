@@ -34,7 +34,7 @@ const tierRank = (t: string | null | undefined): number =>
 const SCALE_KEYS: Partial<Record<GoalTier, string>> = { achieved: "achieved", over_achieved: "overAchieved", role_model: "roleModel" };
 
 /** The number a tier starts at, when the tracker keeps one. The target is the first level's. */
-function tierNumber(spec: Record<string, unknown> | null, tier: GoalTier): number | null {
+export function tierNumber(spec: Record<string, unknown> | null, tier: GoalTier): number | null {
   const at = Number((spec?.tierScale as Record<string, unknown> | null | undefined)?.[SCALE_KEYS[tier] ?? ""] ?? NaN);
   if (Number.isFinite(at)) return at;
   return tier === "achieved" ? (numericTarget(spec)?.value ?? null) : null;

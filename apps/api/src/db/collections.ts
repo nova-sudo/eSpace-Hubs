@@ -22,6 +22,7 @@ import type {
   AuthToken,
   CompanionDevice,
   CompanionPairing,
+  AgentProfile,
   GuidedProgress,
   McpOAuthClient,
   McpOAuthGrant,
@@ -196,6 +197,12 @@ export async function getMcpOAuthClientsCollection(): Promise<Collection<McpOAut
 export async function getMcpOAuthGrantsCollection(): Promise<Collection<McpOAuthGrant>> {
   const db = await getDb();
   return db.collection<McpOAuthGrant>("mcp_oauth_grants");
+}
+
+/** What the agent remembers for a person, and the views they pinned. */
+export async function getAgentProfilesCollection(): Promise<Collection<AgentProfile>> {
+  const db = await getDb();
+  return db.collection<AgentProfile>("agent_profiles");
 }
 
 /** Step-by-step processes in chat: choices, skips and the completion plan. */
@@ -875,6 +882,11 @@ async function ensureIndexes(): Promise<void> {
   const guidedProgress = await getGuidedProgressCollection();
   await guidedProgress.createIndexes([
     { key: { orgId: 1, userId: 1 }, unique: true, name: "guided_progress_org_user_uniq" },
+  ]);
+
+  const agentProfiles = await getAgentProfilesCollection();
+  await agentProfiles.createIndexes([
+    { key: { orgId: 1, userId: 1 }, unique: true, name: "agent_profiles_org_user_uniq" },
   ]);
 
   const githubLinks = await getGithubLinksCollection();

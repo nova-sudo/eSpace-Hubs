@@ -600,6 +600,42 @@ export async function testConnection(
   }
 }
 
+// ─── a read by the server itself ─────────────────────────────────────
+
+const READ_TIMEOUT_MS = 12_000;
+
+/**
+ * One JSON read with the user's stored credentials, for code on the server
+ * (the agent's charts). Same addresses, sign-in and SSRF guard as the proxy.
+ * Returns null when the provider isn't connected; throws when it can't be
+ * read, without anything the provider answered. `json` makes it a POST and is
+ * only allowed where the proxy allows one.
+ */
+export async function readProvider(
+  who: { orgId: ObjectId; userId: ObjectId; engagement?: Engagement | null },
+  providerId: "github" | "gitlab" | "jira",
+  path: string,
+  { search = "", json }: { search?: string; json?: unknown } = {},
+): Promise<{ body: unknown } | null> {
+  const { ctx } = PROBES[providerId];
+  const tokens = await loadDecryptedTokens({ orgId: who.orgId, userId: who.userId, providerId });
+  if (!tokens) return null;
+  const engagement = who.engagement ?? DEFAULT_ENGAGEMENT;
+  if (ctx.validate(tokens, engagement)) throw new Error("misconfigured");
+  if (json !== undefined && !ctx.allowPost?.(path)) throw new Error("read-only");
+  const url = ctx.buildUrl({ restPath: path, search, endpointUrl: tokens.endpointUrl, engagement });
+  await assertUpstreamAllowed(url, providerId);
+  const res = await fetch(url, {
+    method: json === undefined ? "GET" : "POST",
+    headers: { ...ctx.buildHeaders(tokens), ...(json === undefined ? {} : { "Content-Type": "application/json" }) },
+    ...(json === undefined ? {} : { body: JSON.stringify(json) }),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    redirect: "error",
+  });
+  if (!res.ok) throw new Error(`upstream ${res.status}`);
+  return { body: await res.json() };
+}
+
 // ─── helpers ─────────────────────────────────────────────────────────
 
 /**

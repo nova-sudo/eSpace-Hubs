@@ -167,7 +167,7 @@ function quarterSpan(now: number) {
 }
 
 /** An automatic goal's newest saved week, unless it belongs to a quarter that is over. */
-function measured(spec: Spec, reading: SavedReadings["weeks"][number], now: number): Fact | null {
+export function measured(spec: Spec, reading: SavedReadings["weeks"][number], now: number): Fact | null {
   const source = spec.source as Obj;
   const quarter = quarterSpan(now);
   if (QUARTERLY.has(String(spec.widget)) && (weekStart(reading.week) ?? 0) + 6 * DAY < quarter.start) return null;

@@ -227,3 +227,5 @@ export {
   isCurrentClaim,
 } from "./needs.js";
 export type { ClaimFacts, ClaimKind, ClaimPart, ClaimStatus, GoalNeed, GoalNeedKind, HandLoggedPart } from "./needs.js";
+
+export * from "./what-if.js";

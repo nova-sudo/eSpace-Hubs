@@ -85,6 +85,8 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null, 
       checkArrangement: async () => refuse,
       chart: async ({ goal_ids }) => (goal_ids?.[0] === "g1" ? { title: "Ship the API", blocks: [CHART], words: chartWords(CHART) } : "Nothing is logged for that goal yet."),
       fill: async (asks) => asks.map((a) => (a.type === "goal_weights" ? { blocks: [{ type: "goal_weights", objectives: [], total: 100, problem: null }], words: "Ship the API: 100%" } : "The user has no goals yet.")),
+      look: async ({ of: kind }) => `rows of ${kind}`,
+      memory: { list: async () => [{ id: "m1", text: "Prefers tables", at: new Date(0) }], add: async (text) => (text === "full" ? "20 things are remembered already." : { id: "m2", text, at: new Date(0) }), remove: async () => {} },
       changeOf: async (name) => (name === "record_reading" ? { title: "Add 3", effect: "1 to 4" } : null),
       undoOf: async (goalId, entryId) => (entryId === "e1" ? { goalId, entryId, what: "Today: 3", goal: "Ship the API" } : null),
       sign: (c) => JSON.stringify([c.id, c.name, c.args]),
@@ -579,7 +581,11 @@ test("a goal's chart is drawn from the person's entries, and the agent reads the
   const events = await harness([[chart("g1")]]).run({ messages: [user("chart it")] });
   const [shown] = of(events, "ACTIVITY_SNAPSHOT");
   assert.equal(shown!.activityType, "view");
-  assert.deepEqual(shown!.content, { title: "Ship the API", blocks: [CHART] });
+  assert.deepEqual(shown!.content, {
+    title: "Ship the API", blocks: [{ ...CHART, from: 0 }],
+    // What it was asked as, so it can be changed, filled again or pinned.
+    request: { title: "Ship the API", blocks: [{ type: "chart", measure: "progress", goal_ids: ["g1"] }] },
+  });
   assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, /Entries logged.*W44: 2, W45: nothing saved, W46: 1.*Latest: 1 in W46.*Target 3/s);
 
   const none = await harness([[chart("g2")]]).run({ messages: [user("chart it")] });
@@ -590,9 +596,10 @@ test("a goal's chart is drawn from the person's entries, and the agent reads the
 test("the agent is told what is on the page, not only that something is", async () => {
   const view = { title: "PRs", blocks: [{ type: "table", columns: ["Month"], rows: [["Jan"]] }] };
   const h = harness([[{ type: "tool_use", id: "v", name: "show_view", input: view }, arranges({ focus: ["g1"], pieces: [{ kind: "weekly_trend", goal_id: "g1" }] })]]);
-  const said = of(await h.run({ messages: [user("show me")] }), "TOOL_CALL_RESULT").map((e) => e.content);
-  assert.match(said[0]!, /PRs.*table/i);
-  assert.match(said[1]!, /1 goal in focus.*a weekly trend/i);
+  const said = of(await h.run({ messages: [user("show me")] }), "TOOL_CALL_RESULT");
+  const about = (id: string) => said.find((e) => e.toolCallId === id)!.content;
+  assert.match(about("v"), /PRs.*table.*view_id/is);
+  assert.match(said.find((e) => e.toolCallId !== "v")!.content, /1 goal in focus.*a weekly trend/i);
 });
 
 test("the instructions forbid filler and showing the same thing twice", () => {
@@ -641,4 +648,49 @@ test("a composed view is filled in by the app, a card stands inside it, and what
 test("the parts of a view follow the hub", () => {
   const takes = (hub: string, type: string) => appTools(hub).find((t) => t.name === "show_view")!.schema.safeParse({ title: "T", blocks: [{ type }] }).success;
   assert.deepEqual([takes("manager", "team_grid"), takes("dev", "team_grid"), takes("dev", "review_waits")], [true, false, true]);
+});
+
+const shownViews = (events: AgentEvent[]) => of(events, "ACTIVITY_SNAPSHOT").filter((e) => e.activityType === "view");
+const facts = { type: "facts", items: [{ label: "Repo", value: "api" }] };
+const table = { type: "table", columns: ["Week"], rows: [["W1"]] };
+
+test("a view on the page is changed in place, part by part", async () => {
+  const views = [{ id: "v1", title: "My week", blocks: [facts, table] }];
+  const h = harness([[{ type: "tool_use", id: "c1", name: "change_view", input: { view_id: "v1", parts: [{ keep: 1, set: { width: "half" } }, { type: "list", items: [{ title: "New" }], width: "half" }] } }]] as never);
+  const [shown] = shownViews(await h.run({ messages: [user("drop the table")], forwardedProps: { views } }));
+  assert.equal(shown!.messageId, "v1", "the same view, so the page replaces it");
+  const blocks = shown!.content.blocks as Array<Record<string, unknown>>;
+  assert.deepEqual(blocks.map((b) => [b.type, b.width, b.from]), [["facts", "half", 0], ["list", "half", 1]]);
+  assert.equal((shown!.content.request as { title: string }).title, "My week");
+});
+
+test("a change that can't be made shows nothing and says why", async () => {
+  const views = [{ id: "v1", title: "My week", blocks: [facts] }];
+  for (const [input, why] of [
+    [{ view_id: "gone", parts: [{ keep: 1 }] }, /No view with the id/],
+    [{ view_id: "v1", parts: [{ keep: 3 }] }, /no part 3/],
+    [{ view_id: "v1", parts: [{ keep: 1, set: { items: [] } }] }, /Not shown/],
+  ] as const) {
+    const h = harness([[{ type: "tool_use", id: "c1", name: "change_view", input }]] as never);
+    const events = await h.run({ messages: [user("change it")], forwardedProps: { views } });
+    assert.equal(shownViews(events).length, 0);
+    assert.match(of(events, "TOOL_CALL_RESULT")[0]!.content, why);
+  }
+});
+
+test("a preference is remembered in sight of the person, work is read without showing anything", async () => {
+  const h = harness([[
+    { type: "tool_use", id: "c1", name: "remember", input: { text: "Prefers line charts" } },
+    { type: "tool_use", id: "c2", name: "look_at_work", input: { of: "builds" } },
+    { type: "tool_use", id: "c3", name: "forget", input: { id: "m1" } },
+    { type: "tool_use", id: "c4", name: "forget", input: { id: "nope" } },
+  ]] as never);
+  const events = await h.run({ messages: [user("I prefer lines")] });
+  assert.deepEqual(of(events, "ACTIVITY_SNAPSHOT").map((e) => [e.activityType, e.content]), [
+    ["memory", { id: "m2", text: "Prefers line charts", forgotten: false }],
+    ["memory", { id: "m1", text: "Prefers tables", forgotten: true }],
+  ]);
+  const said = of(events, "TOOL_CALL_RESULT").map((e) => e.content);
+  assert.ok(said.includes("rows of builds"));
+  assert.ok(said.some((x) => /Nothing is remembered/.test(x)));
 });

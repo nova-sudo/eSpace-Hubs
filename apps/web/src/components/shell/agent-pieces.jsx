@@ -9,8 +9,8 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Flown, Loader, PieceCard, PieceNote } from "@/components/ui";
-import { AgentNotes, CardPiece } from "@/features/agent";
-import { firstOfAnswer, piecesElsewhere, setNotesRenderer, setPieceRenderer } from "@/lib/arrangement";
+import { AgentNotes, CardPiece, HomePins } from "@/features/agent";
+import { firstOfAnswer, piecesElsewhere, setNotesRenderer, setPieceRenderer, setPinsRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 
 const loading = (source) =>
@@ -43,6 +43,7 @@ export function AgentPiece({ piece, onGoal }) {
 
 setPieceRenderer(AgentPiece);
 setNotesRenderer(AgentNotes);
+setPinsRenderer(HomePins);
 
 /** Goals in focus, then the pieces, for a page that can't give them a place of its own. */
 export function PieceList({ arrangement }) {
