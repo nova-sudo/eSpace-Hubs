@@ -1,0 +1,39 @@
+# Records Coolify's deploys as GitHub deployments (coolify-web, coolify-api),
+# so a restore-time goal can read them. It only reads from Coolify; it never
+# starts a deploy. Setup: docs/deployment-coolify.md.
+#
+# On a timer, not on push, so deploys started by hand in Coolify are recorded
+# too. Their real times are kept, so a late run doesn't change the numbers.
+name: coolify-deploys
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: coolify-deploys
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A fork has no Coolify to read.
+    if: github.repository == 'nova-sudo/eSpace-Hubs'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/coolify-deploys.mjs
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_WEB_UUID: ${{ secrets.COOLIFY_WEB_UUID }}
+          COOLIFY_API_UUID: ${{ secrets.COOLIFY_API_UUID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_BRANCH: ${{ github.event.repository.default_branch || 'main' }}

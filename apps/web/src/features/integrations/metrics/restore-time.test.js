@@ -168,6 +168,15 @@ test("a deployment repaired in place still shows its failure", () => {
   assert.equal(restorations(events, NOW)[0].minutes, 50);
 });
 
+test("a deploy copied from Coolify counts from when it really ran", () => {
+  const copy = (id, from, to) => ({ ...deployment(id, 300), payload: { coolify: `c${id}`, startedAt: at(from), finishedAt: at(to) } });
+  const events = [...deploymentEvents(copy(1, 0, 4), [{ state: "failure", created_at: at(301) }]), ...deploymentEvents(copy(2, 30, 36), [{ state: "success", created_at: at(301) }])];
+  assert.equal(restorations(events, NOW)[0].minutes, 36);
+  // Times that can't be right are left alone.
+  const odd = deploymentEvents(copy(3, 400, 500), [{ state: "success", created_at: at(301) }]);
+  assert.equal(odd[0].durationMs, MIN);
+});
+
 test("a deployment with no result yet proves nothing", () => {
   for (const statuses of [[], undefined, [{ state: "queued", created_at: at(1) }], [{ state: "inactive", created_at: at(1) }]]) {
     assert.deepEqual(deploymentEvents(deployment(1, 0), statuses).map((e) => e.status), ["running"]);
