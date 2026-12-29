@@ -12,14 +12,18 @@ import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { isLive, type AppTool, type ChartAsk, type LiveAsk, type ViewBlock } from "./app-tools.js";
+import { changedView, type AppTool, type ChangeAsk, type ChartAsk, type LiveAsk, type LookAsk, type ViewBlock, type ViewRequest } from "./app-tools.js";
 import { whatIsShown, type Arrangement } from "./arrange.js";
 import type { Change, Undo } from "./changes.js";
 import type { ChartBlock } from "./charts.js";
+import { compose } from "./compose.js";
 import type { AgentEvent, Emit, Interrupt } from "./events.js";
+import type { ExploreBlock } from "./explore.js";
 import type { LiveBlock } from "./live-blocks.js";
+import type { MemoryStore } from "./profile.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
 import { describeCall, reasonForPerson, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
+import type { WhatIfBlock } from "./what-if.js";
 
 /** Model calls in one run. Far above a normal question; stops a loop. */
 const MAX_STEPS = 12;
@@ -42,7 +46,7 @@ export interface Chart {
 
 /** What a part the app fills in became: usually one block, a chart can be one per goal. */
 export interface FilledPart {
-  blocks: Array<LiveBlock | ChartBlock>;
+  blocks: Array<LiveBlock | ChartBlock | ExploreBlock | WhatIfBlock>;
   words: string;
 }
 
@@ -72,6 +76,10 @@ export interface RunDeps {
   checkArrangement(a: Arrangement): Promise<string | null>;
   /** A chart filled from the person's own data, with its numbers in words, or why there is none. */
   chart(ask: ChartAsk): Promise<Chart | string>;
+  /** Rows of the person's real work, in words for the agent (explore.ts). */
+  look(ask: LookAsk): Promise<string>;
+  /** What is remembered about how they like things (profile.ts). */
+  memory: MemoryStore;
   /** A view's parts filled from the person's own data, in order; a string says why one has nothing to show. */
   fill(asks: LiveAsk[]): Promise<Array<FilledPart | string>>;
   /**
@@ -155,53 +163,43 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
   const settled = new Set<string>();
   const sameCall = (call: PendingCall) => JSON.stringify([call.name, call.args]);
 
-  /**
-   * A view with its parts filled in: the live ones from the person's data, a
-   * card by calling its tool. A part with nothing to show is left out, and the
-   * agent hears why. Returns a sentence when nothing is left.
-   */
-  const composed = async (blocks: ViewBlock[]): Promise<{ blocks: unknown[]; words: string } | string> => {
-    const live = blocks.filter(isLive);
-    const filled = live.length ? await deps.fill(live).catch(() => live.map(() => BROKEN)) : [];
-    const said: string[] = [];
-    const parts = await Promise.all(
-      blocks.map(async (b): Promise<unknown[]> => {
-        const at = `${b.type}${"title" in b && b.title ? ` "${b.title}"` : ""}`;
-        if (isLive(b)) {
-          const part = filled[live.indexOf(b)]!;
-          if (typeof part === "string") {
-            said.push(`Left out ${at}: ${part}`);
-            return [];
-          }
-          said.push(`${at} shows:\n${part.words}`);
-          return part.blocks.map((x) => ({ ...("title" in b && b.title ? { title: b.title } : {}), ...x, ...(b.width ? { width: b.width } : {}) }));
-        }
-        if (b.type !== "card") return [b];
-        const tool = byName.get(b.tool);
-        if (!tool?.cardUri || tool.needsApproval) {
-          said.push(`Left out ${at}: "${b.tool}" has no card to put in a view.`);
-          return [];
-        }
-        const { args } = splitShow(b.args ?? {});
-        const result = await toolBox.call(tool.name, args).catch(() => null);
-        if (!result || result.isError) {
-          said.push(`Left out ${at}: ${result ? resultText(result) : BROKEN}`);
-          return [];
-        }
-        cardsUp.add(tool.name);
-        if (!tool.name.startsWith("open_")) answerCard ??= tool.name;
-        said.push(`${at} (${tool.name}) shows:\n${resultText(result)}`);
-        return [{ type: "card", width: b.width, title: b.title, content: { resourceUri: tool.cardUri, title: tool.title, toolInput: args, result } }];
-      }),
-    );
-    const out = parts.flat();
-    if (out.some((b) => (b as { type: string }).type === "review_waits")) said.push("review_waits fills in on the user's screen. You don't know its numbers, so don't state any.");
-    return out.length ? { blocks: out, words: said.join("\n") } : said.join(" ");
+  /** The views the person has in front of them, as they were asked for. */
+  const views = new Map<string, ViewRequest>((input.forwardedProps.views ?? []).map(({ id, ...v }) => [id, v]));
+
+  /** A view with its parts filled in, or a sentence when nothing is left of it. */
+  const composed = async (parts: ViewBlock[]): Promise<{ blocks: unknown[]; request: ViewBlock[]; words: string } | string> => {
+    const done = await compose(parts, { fill: deps.fill, toolBox });
+    for (const { card } of done) {
+      if (!card) continue;
+      cardsUp.add(card);
+      if (!card.startsWith("open_")) answerCard ??= card;
+    }
+    const said = done.flatMap((p) => p.words ?? []);
+    // `from` counts the parts that are there, as the agent and the page do.
+    const kept = done.map((p, i) => ({ ...p, part: parts[i]! })).filter((p) => p.blocks.length > 0);
+    const blocks = kept.flatMap((p, from) => p.blocks.map((b) => ({ ...b, from })));
+    if (blocks.some((b) => (b as { type?: unknown }).type === "review_waits")) said.push("review_waits fills in on the user's screen. You don't know its numbers, so don't state any.");
+    return blocks.length ? { blocks, request: kept.map((p) => p.part), words: said.join("\n") } : said.join(" ");
+  };
+
+  /** Tools that show nothing on the page: what they read or keep goes back to the agent. */
+  const runQuietTool = async (tool: AppTool, call: PendingCall, args: Record<string, unknown>): Promise<Anthropic.ToolResultBlockParam> => {
+    try {
+      if (tool.source === "look") return answer(call, await deps.look(args as unknown as LookAsk));
+      const kept = tool.source === "remember" ? await deps.memory.add(String(args.text)) : (await deps.memory.list()).find((m) => m.id === args.id);
+      if (typeof kept === "string" || !kept) return answer(call, kept ?? "Nothing is remembered under that id.", true);
+      if (tool.source === "forget") await deps.memory.remove(kept.id);
+      emit({ type: "ACTIVITY_SNAPSHOT", messageId: randomUUID(), activityType: "memory", content: { id: kept.id, text: kept.text, forgotten: tool.source === "forget" }, replace: true });
+      return answer(call, `${tool.source === "forget" ? "Forgotten" : "Remembered"}: ${kept.text}. The user sees that and can undo it.`);
+    } catch {
+      return answer(call, BROKEN, true);
+    }
   };
 
   const runAppTool = async (tool: AppTool, call: PendingCall): Promise<Anthropic.ToolResultBlockParam> => {
     const parsed = tool.schema.safeParse(call.args);
     if (!parsed.success) return answer(call, `Not shown. ${z.prettifyError(parsed.error)}`, true);
+    if (!tool.activity || tool.activity === "memory") return runQuietTool(tool, call, parsed.data as Record<string, unknown>);
     if (tool.name === "show_view") {
       await cardsIn;
       if (cardsUp.size > 0) return answer(call, CARD_SHOWN, true);
@@ -217,20 +215,39 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
     }
     let content = parsed.data as Record<string, unknown>;
     let numbers = "";
+    let messageId: string = randomUUID();
+    let request: ViewRequest | null = null;
+    if (tool.source === "change") {
+      const change = parsed.data as ChangeAsk;
+      const old = views.get(change.view_id);
+      if (!old) return answer(call, `Not shown. No view with the id "${change.view_id}" is on the page. Build it with show_view.`, true);
+      const next = changedView(old, change);
+      if (typeof next === "string") return answer(call, `Not shown. ${next}`, true);
+      const checked = appByName.get("show_view")!.schema.safeParse(next);
+      if (!checked.success) return answer(call, `Not shown. ${z.prettifyError(checked.error)}`, true);
+      content = checked.data as Record<string, unknown>;
+      messageId = change.view_id;
+    }
     if (tool.source === "chart") {
       const chart = await deps.chart(content as unknown as ChartAsk).catch(() => BROKEN);
       if (typeof chart === "string") return answer(call, `Not shown. ${chart}`, true);
-      content = { title: chart.title, blocks: chart.blocks };
+      content = { title: chart.title, blocks: chart.blocks.map((x) => ({ ...x, from: 0 })) };
+      request = { title: chart.title, blocks: [{ type: "chart", ...(parsed.data as Record<string, unknown>) }] };
       numbers = ` ${chart.words}`;
-    }
-    const blocks = tool.source === "view" ? (content as unknown as { blocks: ViewBlock[] }).blocks : [];
-    if (blocks.some((b) => isLive(b) || b.type === "card" || b.type === "review_waits")) {
-      const view = await composed(blocks);
+    } else if (tool.activity === "view") {
+      const view = await composed((content as unknown as { blocks: ViewBlock[] }).blocks);
       if (typeof view === "string") return answer(call, `Not shown. ${view}`, true);
+      const { title, lead } = content as { title: string; lead?: string };
       content = { ...content, blocks: view.blocks };
+      request = { title, ...(lead ? { lead } : {}), blocks: view.request };
       if (view.words) numbers = `\n${view.words}`;
     }
-    emit({ type: "ACTIVITY_SNAPSHOT", messageId: randomUUID(), activityType: tool.activity, content, replace: true });
+    if (request) {
+      views.set(messageId, request);
+      content = { ...content, request };
+      numbers += `\nIts view_id is ${messageId}.`;
+    }
+    emit({ type: "ACTIVITY_SNAPSHOT", messageId, activityType: tool.activity, content, replace: true });
     return answer(call, saidShown(tool, content) + numbers);
   };
 

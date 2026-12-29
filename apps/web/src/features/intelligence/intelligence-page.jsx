@@ -39,7 +39,8 @@ import {
 import { SummaryStrip } from "./summary-strip";
 import { useGoalHealth } from "./use-goal-health";
 
-export function IntelligencePage() {
+/** `pinned`: the views the person pinned here, from the route. */
+export function IntelligencePage({ pinned = null }) {
   const {
     groupedItems,
     hasGoals,
@@ -99,6 +100,7 @@ export function IntelligencePage() {
       {/* Overview · Reviews log · Snapshots (· Shared with me) — the home
           tab's drill-downs. Self-hides on hubs without any. */}
       <DrillDownNav />
+      {pinned}
 
       {loadError ? (
         // A failed /goals, /goal-specs or /goal-inputs fetch settles once (no

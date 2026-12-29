@@ -34,7 +34,7 @@ import { useRouter } from "next/navigation";
 import "@/features/goal-widgets";
 import { Badge, Button, Card, PageLoading, useArrangement, useFlyIn, useLogoRaised, useNotesAway, useOffersArrangement, useOffersNotes, usePageStatus } from "@/components/ui";
 import { LOGO_RAISE } from "@/lib/agent-presence";
-import { getNotesRenderer, hasPieces } from "@/lib/arrangement";
+import { getNotesRenderer, getPinsRenderer, hasPieces } from "@/lib/arrangement";
 import { ANALYST_MODES, useAnalystOptional } from "@/features/analyst";
 import { CONNECT_PATH } from "@/features/goal-inputs";
 import { useHubLink } from "@/features/hubs";
@@ -221,6 +221,7 @@ function GoalsMap({ data }) {
   useOffersNotes(rearranges);
   const away = useNotesAway();
   const Notes = away ? null : getNotesRenderer();
+  const Pins = getPinsRenderer();
   const onRoom = useCallback((r) => setRoom((old) => (sameRoom(old, r) ? old : sameRoom(NO_ROOM, r) ? NO_ROOM : r)), []);
   const arranged = rearranges && hasPieces(arrangement);
   const under = HEADER + room.top;
@@ -339,6 +340,7 @@ function GoalsMap({ data }) {
             <>
               <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] mx-auto flex h-[var(--header-height)] max-w-[calc(100vw-548px)] items-center justify-center gap-2 [&>*]:pointer-events-auto">
                 {hasWeek ? <WeekPill items={week} ready={todo.ready} planFailed={todo.planFailed} /> : null}
+                {Pins ? <Pins /> : null}
                 {toolbar}
               </div>
               {steps ? <div ref={topRef} className="absolute inset-x-6 top-[var(--header-height)] z-[3] mx-auto max-w-[1100px]">{steps}</div> : null}
@@ -363,7 +365,7 @@ function GoalsMap({ data }) {
               toolbar={toolbar}
               toolbarRef={topRef}
               raise={raise}
-              top={steps || hasWeek ? <>{steps}{hasWeek ? <ThisWeekStrip items={week} ready={todo.ready} planFailed={todo.planFailed} few={3} /> : null}</> : null}
+              top={steps || hasWeek || Pins ? <>{Pins ? <div className="empty:hidden"><Pins /></div> : null}{steps}{hasWeek ? <ThisWeekStrip items={week} ready={todo.ready} planFailed={todo.planFailed} few={3} /> : null}</> : null}
               note={note}
               hasNotes={hasNotes}
             />

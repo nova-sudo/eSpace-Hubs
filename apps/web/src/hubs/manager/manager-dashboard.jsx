@@ -17,12 +17,18 @@ import { ManagerOverview } from "./manager-overview";
 import { useManagerView } from "./use-manager-view";
 import { TEAM_VIEW_KEY, TEAM_VIEWS } from "./manager-view-store";
 
-export function ManagerDashboard() {
+/** `pinned`: the views the person pinned here, from the route. */
+export function ManagerDashboard({ pinned = null }) {
   const hub = useActiveHubStrict();
   const [, setView] = useManagerView(TEAM_VIEW_KEY, TEAM_VIEWS, "table");
   return (
     <ManagerTeamPage
-      lead={<ManagerOverview onCalibrate={() => setView("calibration")} />}
+      lead={
+        <>
+          {pinned}
+          <ManagerOverview onCalibrate={() => setView("calibration")} />
+        </>
+      }
       crumb={`${hub.label} · team`}
       title="Your team, at a glance."
       subtitle="Your direct reports and where they stand — goal tracking, delegated goals, and grading, all in one view."

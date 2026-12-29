@@ -10,12 +10,15 @@ import { cn } from "@/lib/cn";
 import { Button, Loader } from "@/components/ui";
 import { pageFor } from "@/components/shell/nav-items";
 import { useActiveHub } from "@/features/hubs";
+import { editView } from "./agent-store";
 import { AgentText } from "./agent-text";
 import { takeArrival } from "./arrivals";
 import { AgentView } from "./agent-view";
 import { Approval } from "./approval";
 import { CardFrame } from "./card-frame";
 import { currentStep, shownParts } from "./conversation";
+import { OPENING, OpeningOff } from "./opening";
+import { Remembered } from "./remembered";
 import { SavedEntry } from "./saved-entry";
 
 const CHOICE =
@@ -76,11 +79,13 @@ export function Part({ part, latest, running, small, onSay }) {
     case "mcp-apps":
       return <CardFrame id={part.id} content={part.content} onSay={onSay} />;
     case "view":
-      return <AgentView id={part.id} content={part.content} onSay={onSay} disabled={running} />;
+      return <AgentView id={part.id} content={part.content} onSay={onSay} disabled={running} onEdit={editView} {...(part.id === OPENING ? { actions: <OpeningOff /> } : {})} />;
     case "choices":
       return <Choices content={part.content} onSay={onSay} disabled={!latest || running} small={small} />;
     case "step":
       return part.failed ? <NotSaved part={part} small={small} /> : <SavedEntry part={part} small={small} />;
+    case "memory":
+      return <Remembered content={part.content} small={small} />;
     case "page":
       return <PageLink id={part.id} content={part.content} small={small} />;
     default:

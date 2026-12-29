@@ -81,6 +81,8 @@ const USER_SCOPED_KEYS = Object.freeze([
   "espace-devhub:tracker-proposals",
   // Which goals' readings were refreshed in the background today, and for whom.
   "espace-devhub:tracker-refresh",
+  // The day Home last opened with news.
+  "espace-devhub:agent-opening",
 ]);
 
 /**

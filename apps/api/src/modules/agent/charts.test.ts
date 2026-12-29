@@ -57,6 +57,17 @@ test("too little to draw is said in words", () => {
   assert.match(goalChart({ spec: null, entries: [], saved: null, now: NOW, measure: "progress" }) as string, /no tracker/);
 });
 
+test("the agent picks how a chart is drawn, from the forms there are", () => {
+  const tools = new Map(appTools("dev").map((t) => [t.name, t]));
+  const ask = (form: string) => tools.get("show_chart")!.schema.safeParse({ measure: "merged_prs", form }).success;
+  assert.deepEqual(["line", "area", "columns", "rows", "pie"].map(ask), [true, true, true, true, false]);
+  const part = tools.get("show_view")!.schema.safeParse({ title: "T", blocks: [{ type: "chart", measure: "merged_prs", form: "line" }] });
+  assert.equal((part.data as { blocks: Array<{ form: string }> }).blocks[0]!.form, "line");
+  const c = block(draw({ widget: "COUNTER", manual: {} }, [at("2026-12-03", 2), at("2026-11-03", 1)]));
+  assert.match(chartWords({ ...c, form: "line" }), /drawn as a line/);
+  assert.match(chartWords(c), /drawn as columns/);
+});
+
 test("the model can't type a chart's numbers", () => {
   const tools = new Map(appTools("dev").map((t) => [t.name, t]));
   const view = (b: object) => tools.get("show_view")!.schema.safeParse({ title: "T", blocks: [b] }).success;

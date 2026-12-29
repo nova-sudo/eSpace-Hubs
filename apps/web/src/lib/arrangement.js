@@ -86,6 +86,12 @@ export function addCard(before, { turnId, part }) {
   };
 }
 
+/** A card's content was changed on the page itself, and it stays where it is. */
+export const editPiece = (state, old, next) =>
+  state.pieces.some((p) => p.part?.content === old)
+    ? { ...state, pieces: state.pieces.map((p) => (p.part?.content === old ? { ...p, part: { ...p.part, content: next } } : p)) }
+    : state;
+
 export const hasPieces = (state) => state.focus.length > 0 || state.actions.length > 0 || state.pieces.length > 0;
 export const isShowing = (state) => hasPieces(state) || Boolean(state.suggestion);
 
@@ -330,3 +336,10 @@ export const setNotesRenderer = (Component) => {
   notesRenderer = Component;
 };
 export const getNotesRenderer = () => notesRenderer;
+
+/** What opens the views pinned to Home: `<Pins />`, or null while there are none. Also the shell's to give. */
+let pinsRenderer = null;
+export const setPinsRenderer = (Component) => {
+  pinsRenderer = Component;
+};
+export const getPinsRenderer = () => pinsRenderer;

@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
+import { PinnedViews } from "@/features/agent";
 import { hasAgentHome, useActiveHubStrict } from "@/features/hubs";
 import { getDashboardComponent } from "@/hubs/dashboard-registry";
 
@@ -23,7 +24,7 @@ export default function HubOverviewRoute() {
   const Dashboard = getDashboardComponent(hub.id);
   return (
     <AppShell hideFooter>
-      <Dashboard />
+      <Dashboard pinned={<PinnedViews />} />
     </AppShell>
   );
 }

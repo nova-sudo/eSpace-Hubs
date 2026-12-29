@@ -3,8 +3,9 @@
 /** How the cycle stands, in one line under the logo: "72% of what was due is logged". Opens the whole summary. */
 
 import { useState } from "react";
+import { useDismiss } from "@/components/ui";
 import { GoalsSummary } from "./goals-overview";
-import { useDismiss } from "./use-dismiss";
+
 
 export function LoggedLine({ summary }) {
   const [open, setOpen] = useState(false);

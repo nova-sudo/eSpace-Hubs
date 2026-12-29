@@ -9,6 +9,9 @@
 export { AgentHome } from "./agent-home";
 export { AgentDock } from "./agent-dock";
 export { CardPiece } from "./card-piece";
+export { AgentMemoryPanel } from "./memory-panel";
+export { useOpening } from "./opening";
+export { HomePins, PinnedViews } from "./pinned-views";
 export { AgentNotes, NotesTab } from "./agent-notes";
 export { openNotes, shownExchange } from "./conversation";
 export { noteFromPage, useConversation } from "./agent-store";

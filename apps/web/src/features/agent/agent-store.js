@@ -9,12 +9,13 @@
 import { useSyncExternalStore } from "react";
 import { apiPost } from "@/lib/api-client";
 import { announceAgentChange } from "@/lib/agent-changes";
-import { afterWords, applyArrangement, clearArrangement, clearNotice, describeShowing, getArrangement, getDrawsNotes } from "@/lib/arrangement";
+import { afterWords, applyArrangement, clearArrangement, clearNotice, describeShowing, editPiece, getArrangement, getDrawsNotes } from "@/lib/arrangement";
 import {
   applyEvent,
   arrangeFromEvent,
   closeNote,
   continueTurn,
+  editContent,
   emptyConversation,
   onlyWords,
   replayTurn,
@@ -27,6 +28,7 @@ import {
 import { noteArrival } from "./arrivals";
 import { pageContext } from "./page-context";
 import { readEventStream } from "./event-stream";
+import { viewsFor } from "./view-edits";
 import { conversationOnPage, showExchange, shownExchangeId } from "./presence-flags";
 
 const KEY = "espace-devhub:agent";
@@ -126,9 +128,10 @@ async function run(hub, resume) {
   const mine = () => running === controller;
   const turnId = get().turns.at(-1).id;
   const showing = describeShowing(getArrangement());
+  const views = viewsFor(getArrangement().pieces, get().turns);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {
-    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume, showing, ...pageContext(window.location.pathname, window.location.search) }), {
+    const res = await apiPost("/agent/run", runInput(get(), { runId: newId(), hub, timeZone, resume, showing, views, ...pageContext(window.location.pathname, window.location.search) }), {
       signal: controller.signal,
       headers: { Accept: "text/event-stream" },
       stream: true,
@@ -227,6 +230,13 @@ export function retry({ hub }) {
 export function noteFromCard(partId, text) {
   const { [partId]: _old, ...others } = get().notes;
   set({ ...get(), notes: { ...others, [partId]: text } });
+  save();
+}
+
+/** A filter, form or pace the person changed in a view: the page and the conversation both hold it. */
+export function editView(old, next) {
+  applyArrangement((s) => editPiece(s, old, next));
+  set(editContent(get(), old, next));
   save();
 }
 

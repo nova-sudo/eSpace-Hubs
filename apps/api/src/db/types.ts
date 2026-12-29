@@ -1380,6 +1380,38 @@ export interface GuidedProgress {
   updatedAt: Date;
 }
 
+// ─── agent_profiles (what the agent keeps for a person) ─────────────
+
+export interface AgentMemory {
+  id: string;
+  /** In the person's own sense: "Prefers line charts". */
+  text: string;
+  at: Date;
+}
+
+export interface PinnedView {
+  id: string;
+  hub: string;
+  place: "home" | "overview";
+  title: string;
+  lead?: string;
+  /** The parts as they were asked for, never the numbers: those are filled in each time it opens. */
+  blocks: Array<Record<string, unknown>>;
+  createdAt: Date;
+}
+
+/** One row per (orgId, userId). */
+export interface AgentProfile {
+  _id: ObjectId;
+  orgId: ObjectId;
+  userId: ObjectId;
+  memory?: AgentMemory[];
+  views?: PinnedView[];
+  /** False: Home never opens with what changed. */
+  opening?: boolean;
+  updatedAt: Date;
+}
+
 // ─── integrations (per-user provider tokens) ────────────────────────
 
 /**

@@ -12,11 +12,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Card, Loader } from "@/components/ui";
+import { Button, Card, Loader, useDismiss } from "@/components/ui";
 import { useSaveEntry } from "@/features/goal-editors";
 import { removeEntry } from "@/features/goal-inputs";
 import { cn } from "@/lib/cn";
-import { useDismiss } from "./use-dismiss";
 import { useTodoTarget } from "./use-home-todo";
 
 const DOT = { peach: "bg-peach-text", lemon: "bg-lemon-text", lav: "bg-lav-text" };
