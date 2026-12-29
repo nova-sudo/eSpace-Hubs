@@ -137,6 +137,16 @@ export function normalizeGitlabRun(run) {
 const DEPLOYMENT_RESULT = { success: "success", failure: "failure", error: "failure" };
 
 /**
+ * When a deploy copied to GitHub afterwards really ran
+ * (scripts/coolify-deploys.mjs), or null. GitHub's own times are the copy's.
+ */
+function copiedTimes({ payload, created_at }) {
+  const start = Date.parse(payload?.startedAt);
+  const end = Date.parse(payload?.finishedAt);
+  return payload?.coolify && start <= end && end <= Date.parse(created_at) ? { start, end } : null;
+}
+
+/**
  * One GitHub deployment as deploy events: one per change of result, so a
  * deployment that failed and was then repaired shows both. "inactive" only
  * says a newer deploy replaced it, and is skipped.
@@ -144,8 +154,10 @@ const DEPLOYMENT_RESULT = { success: "success", failure: "failure", error: "fail
  * @param statuses the deployment's `{ state, created_at, log_url }[]`, any order
  */
 export function deploymentEvents(deployment, statuses) {
-  const ts = Date.parse(deployment?.created_at);
-  if (!Number.isFinite(ts)) return [];
+  const created = Date.parse(deployment?.created_at);
+  if (!Number.isFinite(created)) return [];
+  const copied = copiedTimes(deployment);
+  const ts = copied?.start ?? created;
   const base = { ref: deployment.ref || "—", name: deployment.environment || `#${deployment.id}` };
   const results = (Array.isArray(statuses) ? statuses : [])
     .map((s) => ({ at: Date.parse(s?.created_at), status: DEPLOYMENT_RESULT[s?.state], url: s?.log_url || undefined }))
@@ -153,6 +165,7 @@ export function deploymentEvents(deployment, statuses) {
     .sort((a, b) => a.at - b.at)
     .filter((r, i, all) => i === 0 || r.status !== all[i - 1].status);
   if (results.length === 0) return [{ ...base, id: `gh_deploy:${deployment.id}`, ts, status: "running", durationMs: 0 }];
+  if (copied) results[0].at = copied.end;
   return results.map((r, i) => {
     const start = i === 0 ? ts : r.at;
     return {

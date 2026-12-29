@@ -122,6 +122,40 @@ Update the GitHub OAuth app's **Authorization callback URL** to the new domain:
 5. Point production DNS at Coolify.
 6. Decommission the Vercel project.
 
+## Deploying on push
+
+GitHub calls Coolify's manual webhook once per app. Each app only accepts the
+call signed with **its own** secret, so the web app and the api app each need a
+webhook in GitHub (Settings → Webhooks) whose secret is the one on that app's
+**Webhooks** page in Coolify.
+
+If an app doesn't deploy on push, open its webhook in GitHub → Recent
+deliveries → Response. "No matching application or invalid signature" for a push
+to `main` means no app accepted it: compare the secret first, then the app's
+repository and branch. GitHub still marks such a delivery as successful.
+
+A push to any other branch is always answered this way.
+
+## Deploys as GitHub deployments
+
+`.github/workflows/coolify-deploys.yml` reads both apps' finished deploys from
+Coolify twice an hour and records them on GitHub as `coolify-web` and
+`coolify-api`, including the ones started by hand. A restore-time goal can then
+track both environments. It goes back about four months on the first runs.
+
+Repository **secrets** it needs (the repo is public, so keep all four secret):
+
+| Secret | Value |
+|---|---|
+| `COOLIFY_URL` | the address you open Coolify at |
+| `COOLIFY_TOKEN` | Coolify → Keys & Tokens → API tokens, **read** permission only |
+| `COOLIFY_WEB_UUID` | the web app's UUID |
+| `COOLIFY_API_UUID` | the api app's UUID |
+
+The API must be on in Coolify's settings. Then run the workflow once from the
+Actions tab. It records a failed deploy, not an app that stops between deploys.
+GitHub turns a timer off after 60 days without a commit; turn it on again there.
+
 ## Local parity test (before pushing to Coolify)
 
 The repo's compose file has a profile-gated `web` service that builds the same image
