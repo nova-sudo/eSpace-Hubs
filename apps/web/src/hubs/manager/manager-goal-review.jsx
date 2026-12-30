@@ -24,7 +24,9 @@
  * `verdicts`). Rendered inside ManagerGradeDrawer.
  */
 
-import { Badge, Label } from "@/components/ui";
+import Link from "next/link";
+import { Badge, Button, Label } from "@/components/ui";
+import { useHubLink } from "@/features/hubs";
 import { TIER_LABELS } from "@/features/goal-tiers";
 import {
   GithubIssueChip,
@@ -454,6 +456,7 @@ export function ManagerGoalReview({
   userId = null,
   goalId = null,
 }) {
+  const link = useHubLink();
   if (loading) {
     return <PanelNote>Loading the goal…</PanelNote>;
   }
@@ -546,6 +549,18 @@ export function ManagerGoalReview({
     <div className="grid gap-5">
       <section>
         <SectionLabel count={evidence?.length || 0}>Evidence</SectionLabel>
+        {userId && goalId ? (
+          <Button
+            as={Link}
+            href={link(`/employees/${encodeURIComponent(userId)}/goals/${encodeURIComponent(goalId)}`)}
+            target="_blank"
+            size="sm"
+            variant="soft"
+            className="mb-2.5 bg-card"
+          >
+            Open the files {firstName} handed in
+          </Button>
+        ) : null}
         <EvidenceSection evidence={evidence} />
       </section>
 

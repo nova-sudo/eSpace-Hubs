@@ -9,14 +9,17 @@ import { getUsersCollection } from "../../db/collections.js";
 import { currentVerdictToJson, listManagerVerdictHistory } from "../../lib/manager-verdicts.js";
 import { primaryRole } from "../../lib/user-roles.js";
 import { listTeamClaims, type TeamClaim } from "../goal-claims/service.js";
+import { readEvidenceFile } from "../goal-evidence/files.js";
 import { listPendingApprovals } from "../manager/actions.js";
 import { computeGoalDetail, computeGoalHealth, findDirectReports } from "../manager/controller.js";
+import { computeDeliverables, type GoalDeliverables } from "../manager/deliverables-data.js";
 import type { FindOrgUser } from "../manager/resolve-report.js";
 import { loadReportSnapshots, loadTeamGradingProgress } from "../manager/surfaces-controller.js";
 import type { McpPrincipal } from "./tokens.js";
 
 export type TeamHealth = Awaited<ReturnType<typeof computeGoalHealth>>;
 export type TeamGoalDetail = Awaited<ReturnType<typeof computeGoalDetail>>;
+export type EvidenceFileBytes = NonNullable<Awaited<ReturnType<typeof readEvidenceFile>>>;
 export type TeamGradingProgress = Awaited<ReturnType<typeof loadTeamGradingProgress>>;
 export type ReportTrend = Awaited<ReturnType<typeof loadReportSnapshots>>["series"];
 
@@ -39,6 +42,10 @@ export interface TeamData {
   reports(p: McpPrincipal): Promise<User[]>;
   health(p: McpPrincipal, report: User): Promise<TeamHealth>;
   goalDetail(p: McpPrincipal, report: User, goalId: string): Promise<TeamGoalDetail>;
+  /** What they handed in for a goal, period by period. */
+  deliverables(p: McpPrincipal, report: User, goalId: string): Promise<GoalDeliverables>;
+  /** One of their files with its bytes; null when they have no such file. */
+  file(p: McpPrincipal, report: User, fileId: string): Promise<EvidenceFileBytes | null>;
   gradeHistory(p: McpPrincipal, report: User, goalId: string): Promise<Grades>;
   trend(p: McpPrincipal, report: User, weeks: number): Promise<ReportTrend>;
   gradingProgress(p: McpPrincipal): Promise<TeamGradingProgress>;
@@ -54,6 +61,8 @@ export const mongoTeamData: TeamData = {
   reports: (p) => findDirectReports(p.orgId, p.userId),
   health: (p, report) => computeGoalHealth(p.orgId, report, p.userId),
   goalDetail: (p, report, goalId) => computeGoalDetail(p.orgId, report, goalId),
+  deliverables: (p, report, goalId) => computeDeliverables(p.orgId, report, goalId),
+  file: (p, report, fileId) => readEvidenceFile(p.orgId, report._id, fileId),
   async gradeHistory(p, report, goalId) {
     const { current, history } = await listManagerVerdictHistory(p.orgId, report._id, goalId);
     return { current: currentVerdictToJson(current), history };

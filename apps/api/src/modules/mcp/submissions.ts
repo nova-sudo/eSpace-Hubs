@@ -41,6 +41,8 @@ export interface Submission {
   title: string | null;
   /** What the plan asked for. */
   due: string | null;
+  /** The day the plan sets for it, when it sets one. */
+  dueOn?: string;
   /** Whether it is finished, when the tracker says. */
   done: boolean | null;
   /** A counter's sum. */
@@ -153,6 +155,7 @@ function planPeriod(w: Window, form: PeriodForm, own: RawEntry[], rest: RawEntry
     ...EMPTY,
     ...w,
     title: clip(form.title),
+    ...(form.dueAt && /^\d{4}-\d{2}-\d{2}/.test(form.dueAt) ? { dueOn: form.dueAt.slice(0, 10) } : {}),
     due: clip(deliverables.map((d) => clip(d?.label)).filter(Boolean).join(", ")) ?? clip(form.prompt),
     done: own.length > 0 && required.length > 0 ? required.every((f) => form.values[f.id] === true) : null,
     fields: form.fields.flatMap((f) => {
@@ -194,18 +197,30 @@ function summaryOf(s: Submission): string | null {
   return clip(said ?? s.fields.find((f) => f.evidence)?.evidence ?? item ?? s.note ?? s.files.join(", "), MAX_SUMMARY);
 }
 
-function allSubmissions(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[]) {
+/** `gaps`: also the periods that have begun with nothing in them. */
+function allSubmissions(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[], gaps = false) {
   const widget = typeof spec?.widget === "string" ? spec.widget : "";
-  if (!spec || entries.length + files.length === 0) return { widget, cadence: null, live: [], list: [] as Submission[] };
+  if (!spec || (!gaps && entries.length + files.length === 0)) return { widget, cadence: null, live: [], list: [] as Submission[] };
   const cadence: string | null = isSingleRecordWidget(widget) ? null : specCadence(spec);
   const live = entries.filter((e) => Number.isFinite(e.ts) && !isReplacedPlanEntry(e, cadence));
-  return { widget, cadence, live, list: widget === "COMPOSED" ? fromPlan(spec, live, now, files) : fromReadings(spec, widget, cadence, live, now) };
+  return { widget, cadence, live, list: widget === "COMPOSED" ? fromPlan(spec, live, now, files, gaps) : fromReadings(spec, widget, cadence, live, now, gaps) };
 }
+
+/**
+ * Every submission, newest period first, however many there are. `gaps` adds the
+ * periods that have begun with nothing in them; those before the tracker existed never count.
+ */
+export function everySubmission(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[], gaps = false): Submission[] {
+  const list = isScorecard(spec) ? fromScorecard(spec!, entries, now) : allSubmissions(spec, entries, now, files, gaps).list;
+  return list.map((s) => ({ ...s, summary: summaryOf(s) }));
+}
+
+/** The period a saved key belongs to: a nested period's or the team half's goes with the week around it. */
+export const rootPeriod = (key: string | null | undefined): string | null => key?.replace(/^mgmt::/, "").split("::")[0] || null;
 
 /** `entries` newest save first. `files` are the ones attached on the website. */
 export function submissionsOf(spec: Obj | null, entries: RawEntry[], now: number, files: GoalFile[] = []): Submissions {
-  const list = isScorecard(spec) ? fromScorecard(spec!, entries, now) : allSubmissions(spec, entries, now, files).list;
-  return withinSize(list.map((s) => ({ ...s, summary: summaryOf(s) })));
+  return withinSize(everySubmission(spec, entries, now, files));
 }
 
 /** A scorecard's parts are trackers of their own: each one's periods, titled with the part's name. */
@@ -220,11 +235,10 @@ function fromScorecard(spec: Obj, entries: RawEntry[], now: number): Submission[
     .sort((a, b) => b.start.localeCompare(a.start));
 }
 
-function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]): Submission[] {
+function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[], gaps: boolean): Submission[] {
   const grid = planGrid(spec, entries, now);
   const keyOf = (e: RawEntry) => asObj(e.value)?.periodKey ?? null;
-  // A nested period's or the team half's file belongs to the week around it.
-  const filesOf = (key: string) => files.filter((f) => f.periodKey?.replace(/^mgmt::/, "").split("::")[0] === key).map((f) => f.name);
+  const filesOf = (key: string) => files.filter((f) => rootPeriod(f.periodKey) === key).map((f) => f.name);
   if (!grid.periodic) {
     const newest = entries[0];
     if (!newest) return [];
@@ -237,11 +251,13 @@ function fromPlan(spec: Obj, entries: RawEntry[], now: number, files: GoalFile[]
     const own = entries.filter((e) => keyOf(e) === w.key);
     const rest = entries.filter((e) => !keys.has(keyOf(e)) && day(e.ts) >= w.start && day(e.ts) <= w.end);
     const attached = filesOf(w.key);
-    if (own.length + rest.length + attached.length === 0) return [];
+    if (own.length + rest.length + attached.length === 0 && !(gaps && isGap(w, now))) return [];
     const { key, label, start, end } = w;
     return [planPeriod({ key, label, start, end }, periodForm(spec, grid, i, entries), own, rest, attached)];
   }).reverse();
 }
+
+const isGap = (w: { start: string; state: string }, now: number) => w.state !== "before" && w.start <= day(now);
 
 /** The tracker's own periods, or null when it has none. */
 export function readingWindows(spec: Obj, cadence: string | null, entries: RawEntry[], now: number) {
@@ -254,13 +270,14 @@ export function readingWindows(spec: Obj, cadence: string | null, entries: RawEn
   return cycle.windows.map((w) => ({ key: w.key, label: w.label, start: day(w.start), end: day(w.end - 1), state: w.state, from: w.start, to: w.end }));
 }
 
-function fromReadings(spec: Obj, widget: string, cadence: string | null, entries: RawEntry[], now: number): Submission[] {
+function fromReadings(spec: Obj, widget: string, cadence: string | null, entries: RawEntry[], now: number, gaps: boolean): Submission[] {
   const unitText = clip(asObj(spec.manual)?.unit);
   const windows = readingWindows(spec, cadence, entries, now);
   if (windows) {
-    return windows.flatMap(({ key, label, start, end, from, to }) => {
+    return windows.flatMap(({ key, label, start, end, state, from, to }) => {
       const inside = entries.filter((e) => e.ts >= from && e.ts < to);
-      return inside.length === 0 ? [] : [period({ key, label, start, end }, widget, unitText, inside)];
+      if (inside.length === 0) return gaps && isGap({ start, state }, now) ? [{ ...EMPTY, key, label, start, end }] : [];
+      return [period({ key, label, start, end }, widget, unitText, inside)];
     }).reverse();
   }
   const single = (e: RawEntry, group: RawEntry[]) =>

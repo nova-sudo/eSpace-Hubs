@@ -5,6 +5,7 @@
  * except which tools the model may call by itself.
  */
 
+import type Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -117,6 +118,15 @@ export function resultText(result: CallToolResult): string {
   const text = result.content.map((c) => (c.type === "text" ? c.text : "")).filter(Boolean).join("\n");
   if (text.length <= MAX_RESULT_CHARS) return text || "(empty)";
   return `${text.slice(0, MAX_RESULT_CHARS)}\n[Cut here: ${text.length - MAX_RESULT_CHARS} more characters. Ask for less at a time to see the rest.]`;
+}
+
+/** The pictures in a result, for the model. The conversation in the browser keeps only the words. */
+export function resultPictures(result: CallToolResult): Anthropic.ImageBlockParam[] {
+  return result.content.flatMap((c) =>
+    c.type === "image"
+      ? [{ type: "image" as const, source: { type: "base64" as const, media_type: c.mimeType as "image/png", data: c.data } }]
+      : [],
+  );
 }
 
 /** A tool's error for the person: without the sentences that tell the assistant which tool to use next. */

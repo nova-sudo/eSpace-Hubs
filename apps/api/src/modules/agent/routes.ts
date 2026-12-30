@@ -37,6 +37,7 @@ import type { AgentEvent } from "./events.js";
 import { runInputSchema } from "./input.js";
 import { openingFor, personData } from "./person-data.js";
 import { forgetAll, mongoMemory, pinView, readProfile, setOpening, unpinView } from "./profile.js";
+import { MODEL_IMAGE_BYTES } from "../mcp/open-file.js";
 import { contextNote, systemPrompt } from "./prompt.js";
 import { runAgent } from "./run.js";
 import { openToolBox, type ToolBox } from "./tools.js";
@@ -64,6 +65,7 @@ function toolBoxFor(principal: McpPrincipal, req: Request): Promise<ToolBox> {
       writes: mongoMcpWrites,
       agents: appMcpAgents,
       manager: mongoMcpManagerActions,
+      maxImageBytes: MODEL_IMAGE_BYTES,
     }),
     (name, args) => rehearse({ principal, data: mongoMcpData, writes: mongoMcpWrites, manager: mongoMcpManagerActions }, name, args),
   );

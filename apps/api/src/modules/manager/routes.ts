@@ -5,6 +5,8 @@
  *   GET    /team-summary                                every report's rollup
  *   GET    /reports/:userId/goal-health                 one report's board
  *   GET    /reports/:userId/goals/:goalId/detail        one goal, read-only
+ *   GET    /reports/:userId/goals/:goalId/deliverables  what they handed in, per period, with its files
+ *   GET    /reports/:userId/files/:fileId/text          the words in one of their files
  *   GET    /reports/:userId/goals/:goalId/verdicts      grade history + ack
  *   PUT    /reports/:userId/goals/:goalId/verdict       grade (append-only)
  *   POST   /reports/:userId/goals/:goalId/approval      approve / request changes
@@ -40,6 +42,8 @@ import { requireCapability } from "../../middleware/require-capability.js";
 import {
   decideClaimHandler,
   deleteTierPolicyHandler,
+  getReportDeliverablesHandler,
+  getReportFileTextHandler,
   getReportGoalDetailHandler,
   getReportGoalHealthHandler,
   getTeamSummaryHandler,
@@ -98,6 +102,20 @@ managerRouter.get(
   requireAuth(),
   requireCapability(CAPABILITIES.MANAGER_TEAM_VIEW),
   getReportGoalDetailHandler,
+);
+
+managerRouter.get(
+  "/reports/:userId/goals/:goalId/deliverables",
+  requireAuth(),
+  requireCapability(CAPABILITIES.MANAGER_TEAM_VIEW),
+  getReportDeliverablesHandler,
+);
+
+managerRouter.get(
+  "/reports/:userId/files/:fileId/text",
+  requireAuth(),
+  requireCapability(CAPABILITIES.MANAGER_TEAM_VIEW),
+  getReportFileTextHandler,
 );
 
 managerRouter.get(

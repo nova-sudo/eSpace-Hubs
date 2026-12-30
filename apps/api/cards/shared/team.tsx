@@ -6,7 +6,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import type { teamGoalView, teamMemberView, teamOverviewView, waitingView } from "../../src/modules/mcp/team-views.js";
+import type { teamDeliverablesView, teamGoalView, teamMemberView, teamOverviewView, waitingView } from "../../src/modules/mcp/team-views.js";
 import {
   Badge, Button, Card, Filters, Footer, Header, Message, Meter, Row, Rows, Saved, Section, Sparkline, Stat, Stats,
   StatusBadge, TIERS, TierBadge, ToolView, can, openLink, useCard, useDates, useViews,
@@ -16,15 +16,18 @@ import { AnswerClaim, AnswerDispute, GradeGoal, ReviewApproval, useCanManage } f
 
 export type Overview = ReturnType<typeof teamOverviewView>;
 export type Member = ReturnType<typeof teamMemberView>;
+export type Delivered = ReturnType<typeof teamDeliverablesView>;
 export type Goal = ReturnType<typeof teamGoalView>;
 export type Waiting = ReturnType<typeof waitingView>;
 
 type Person = { id: string; name: string };
+type GoalRef = { id: string; title: string };
 type View =
   | { at: "home" }
   | { at: "waiting" }
   | { at: "person"; person: Person }
-  | { at: "goal"; person: Person; goal: { id: string; title: string } };
+  | { at: "goal"; person: Person; goal: GoalRef }
+  | { at: "deliverables"; person: Person; goal: GoalRef };
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -49,10 +52,11 @@ export function TeamCard({ home }: { home: (nav: Nav, decision: Decision) => Com
       setSaved(null);
       views.open({ at: "goal", person, goal });
     },
+    deliverables: (person, goal) => views.open({ at: "deliverables", person, goal }),
   };
   return (
     <Card>
-      {v.at === "home" && home(nav, { saved, onDone: decided })}
+      {v.at === "home" && home(nav, { saved, onDone: decided, nav })}
       {v.at === "waiting" && (
         <>
           <Header title="Waiting on you" onBack={views.back} />
@@ -71,7 +75,15 @@ export function TeamCard({ home }: { home: (nav: Nav, decision: Decision) => Com
         <>
           <Header title={v.goal.title} sub={v.person.name} onBack={views.back} />
           <ToolView<Goal> tool="team_goal" args={{ user_id: v.person.id, goal_id: v.goal.id }}>
-            {(data, reload) => <TeamGoal data={data} saved={saved} onDone={(s) => decided(s, reload)} />}
+            {(data, reload) => <TeamGoal data={data} saved={saved} nav={nav} onDone={(s) => decided(s, reload)} />}
+          </ToolView>
+        </>
+      )}
+      {v.at === "deliverables" && (
+        <>
+          <Header title={`What ${v.person.name} delivered`} sub={v.goal.title} onBack={views.back} />
+          <ToolView<Delivered> tool="team_deliverables" args={{ user_id: v.person.id, goal_id: v.goal.id }}>
+            {(data) => <TeamDeliverables data={data} />}
           </ToolView>
         </>
       )}
@@ -81,13 +93,15 @@ export function TeamCard({ home }: { home: (nav: Nav, decision: Decision) => Com
 
 export interface Decision {
   saved: string | null;
+  nav: Nav;
   onDone(summary: string): void;
 }
 
 export interface Nav {
   waiting(): void;
   person(person: Person): void;
-  goal(person: Person, goal: { id: string; title: string }): void;
+  goal(person: Person, goal: GoalRef): void;
+  deliverables(person: Person, goal: GoalRef): void;
 }
 
 /** Rows that open another screen, or plain rows where the chat app can't load one. */
@@ -231,7 +245,7 @@ function goalLine(g: Member["objectives"][number]["goals"][number]): string {
 // ─── one goal ────────────────────────────────────────────────────────
 
 /** `saved` is what the last decision did; `onDone` stores it and reloads the goal. */
-export function TeamGoal({ data, saved, onDone }: { data: Goal; saved: string | null; onDone: (summary: string) => void }) {
+export function TeamGoal({ data, saved, nav, onDone }: { data: Goal } & Decision) {
   const date = useDates();
   const { person, goal, spec, ai, manager, evidence, gradeHistory } = data;
   const windows = data.windows ?? [];
@@ -252,6 +266,11 @@ export function TeamGoal({ data, saved, onDone }: { data: Goal; saved: string | 
         <Section title="They disagreed">
           <AnswerDispute {...about} current={manager} dispute={manager.ack?.note || null} gradeId={data.gradeId} />
         </Section>
+      )}
+      {can.callTools() && (
+        <ul class="rows">
+          <Row title="What they delivered" sub="Files, notes and what is missing" onOpen={() => nav.deliverables(person, goal)} />
+        </ul>
       )}
       <Section title="Grades">
         <ul class="rows">
@@ -328,6 +347,86 @@ export function TeamGoal({ data, saved, onDone }: { data: Goal; saved: string | 
         )
       )}
     </>
+  );
+}
+
+// ─── what they delivered ─────────────────────────────────────────────
+
+type Period = Delivered["periods"][number];
+type FileRef = Period["files"][number];
+
+function PeriodBadge({ p }: { p: Period }) {
+  if (p.state === "missing") return <Badge tone="peach">Missing</Badge>;
+  if (p.late) return <Badge tone="peach">Late</Badge>;
+  if (p.state === "started") return <Badge tone="lemon">Not finished</Badge>;
+  if (p.state === "open") return <Badge tone="neutral">Due</Badge>;
+  return <Badge tone="mint">Delivered</Badge>;
+}
+
+function FileRow({ file }: { file: FileRef }) {
+  const date = useDates();
+  return (
+    <Row title={file.name} sub={`Added ${date(file.uploadedAt)}`} onOpen={can.openLinks() ? () => void openLink(file.link) : undefined} />
+  );
+}
+
+export function TeamDeliverables({ data }: { data: Delivered }) {
+  const date = useDates();
+  const { counts, periods, otherFiles, earlier } = data;
+  if (periods.length === 0 && otherFiles.length === 0) return <p class="empty">Nothing handed in for this goal yet.</p>;
+  return (
+    <>
+      <Stats>
+        <Stat label="Delivered" value={counts.delivered} />
+        <Stat label="Files" value={counts.files} />
+        <Stat label="Late" value={counts.late} />
+        <Stat label="Missing" value={counts.missing} />
+      </Stats>
+      <Rows
+        items={periods}
+        initial={6}
+        render={(p) => (
+          <Row
+            key={p.key}
+            title={p.title ?? p.label ?? date(p.start)}
+            sub={[p.title && p.label, p.handedInAt ? `Handed in ${date(p.handedInAt)}` : `Due ${date(p.dueOn)}`].filter(Boolean).join(", ")}
+            preview={p.summary}
+            badge={<PeriodBadge p={p} />}
+            detail={
+              <>
+                {p.files.length > 0 && <ul class="rows">{p.files.map((f) => <FileRow key={f.id} file={f} />)}</ul>}
+                <dl class="submitted">
+                  {p.askedFor && <Said label="The plan asked for" text={p.askedFor} />}
+                  {p.wrote.filter((w) => w.text).map((w, i) => <Said key={i} label={w.label} text={w.text} />)}
+                  {p.items.map((i, n) => <Said key={n} label={i.date ? date(i.date) : "Item"} text={[i.text, i.note].filter(Boolean).join(": ")} />)}
+                  {p.note && <Said label="Note" text={p.note} />}
+                </dl>
+              </>
+            }
+          />
+        )}
+      />
+      {otherFiles.length > 0 && (
+        <Section title="Other files">
+          <Rows items={otherFiles} render={(f) => <FileRow key={f.id} file={f} />} />
+        </Section>
+      )}
+      {earlier > 0 && <p class="hint">{count(earlier, "older period is", "older periods are")} on the website.</p>}
+      {can.openLinks() && (
+        <Footer>
+          <Button kind="secondary" onClick={() => void openLink(data.link)}>See everything on the website</Button>
+        </Footer>
+      )}
+    </>
+  );
+}
+
+function Said({ label, text }: { label: string; text: string }) {
+  return (
+    <div>
+      <dt class="sub">{label}</dt>
+      <dd class="said">{text}</dd>
+    </div>
   );
 }
 

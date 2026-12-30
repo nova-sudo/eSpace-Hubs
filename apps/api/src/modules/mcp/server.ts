@@ -38,6 +38,7 @@ import {
 import { targetStandings } from "./standing.js";
 import { goalText, goalsText, healthText, nextText } from "./text.js";
 import { goalDetailView, goalHealthView, goalListView, whatsNext } from "./views.js";
+import { pictureOf } from "./open-file.js";
 import { registerManagerReadTools } from "./manager-read-tools.js";
 import { registerFormTools } from "./form-tools.js";
 import { registerProcessTools } from "./process-tools.js";
@@ -102,6 +103,9 @@ const MANAGER_INSTRUCTIONS = `
 This user is a manager. For anything about their team or a person in it, start with team_overview (who needs
 them first, and why), then team_member for one person and team_goal for one goal. waiting_on_me lists what is
 waiting on them: disputed grades, approvals, claims to confirm, review packets and goals to judge.
+For what someone actually delivered, use team_deliverables (each period with its files, notes and what is missing),
+then team_open_file to read a file: answer from what it says, and give its link so the manager can see it too.
+Never tell the manager to look for a file themselves before you have tried to open it.
 add_report_note keeps a 1:1 note, private unless they say to share it. list_shared_goals then archive_shared_goal
 retires a goal they assigned.
 Team data is about other people: share it only with this user, and don't add it to their own goals.`;
@@ -132,6 +136,8 @@ export interface McpServerOptions {
   agents?: McpAgents;
   /** Manager actions; their tools need them AND team access (team-access.ts). */
   manager?: McpManagerActions;
+  /** The biggest picture a result may carry (default: what chat apps accept). */
+  maxImageBytes?: number;
   /** Per-token meter for agent calls (a shared default when omitted). */
   agentBudget?: AgentBudget;
 }
@@ -149,7 +155,14 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 const priority = z.enum(["", "low", "medium", "high"]);
 
 function json(value: unknown, meta: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }], _meta: meta };
+  const picture = pictureOf(value);
+  return {
+    content: [
+      { type: "text", text: JSON.stringify(value, null, 2) },
+      ...(picture ? [{ type: "image" as const, ...picture }] : []),
+    ],
+    _meta: meta,
+  };
 }
 
 /**
@@ -393,7 +406,7 @@ export function createMcpServer(
   registerLogReadTools(server, principal, data, run, now);
   registerReviewReadTools(server, principal, data, run);
   registerClaimReadTools(server, principal, data, run);
-  if (data.team) registerManagerReadTools(server, principal, data.team, run);
+  if (data.team) registerManagerReadTools(server, principal, data.team, run, options.maxImageBytes);
   const writes = options.writes;
   registerTrackerTools(server, principal, data, run, {
     agents: options.agents,
