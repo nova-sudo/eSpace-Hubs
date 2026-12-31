@@ -10,13 +10,14 @@ import { savedReadings } from "../mcp/timeline.js";
 import type { McpPrincipal } from "../mcp/tokens.js";
 import { HttpError } from "../../middleware/error-handler.js";
 import { targetStandings } from "../mcp/standing.js";
-import { canReadTeam } from "../mcp/team-access.js";
+import { canReadTeam, resolveTeamReport } from "../mcp/team-access.js";
 import type { ChartAsk, LiveAsk, LookAsk } from "./app-tools.js";
 import { arrangeFacts, checkArrangement, dayIn, type Arrangement } from "./arrange.js";
 import { changeOf, undoOf } from "./changes.js";
 import { chartWords, deliveryChart, goalChart, type ChartBlock, type DeliveryMeasure } from "./charts.js";
 import { explore, exploreProblem, exploreSchema, readFrom, spanOf, workWords, type ExploreAsk, type ExploreData, type ExploreGoal } from "./explore.js";
 import type { RunInput } from "./input.js";
+import { deliveredWork } from "./delivered-work.js";
 import { goalBoard, goalWeights, goalYear, teamGrid, type Filled, type GoalFacts } from "./live-blocks.js";
 import { goalTitles, namesFor } from "./names.js";
 import { goalOpening, teamOpening, type OpeningView } from "./opening.js";
@@ -75,6 +76,16 @@ async function team(data: McpData, principal: McpPrincipal) {
   const reports = await data.team.reports(principal);
   const [health, approvals] = await Promise.all([Promise.all(reports.map((r) => data.team!.health(principal, r))), data.team.pendingApprovals(principal)]);
   return teamGrid(health, approvals);
+}
+
+/** What a report handed in, for one goal or for every goal with something in it. */
+async function delivered(data: McpData, principal: McpPrincipal, ask: { user_id: string; goal_id?: string }) {
+  if (!data.team || !canReadTeam(principal)) return "Only managers can see team data.";
+  const team = data.team;
+  const report = await resolveTeamReport(principal, ask.user_id, { findUser: team.findUser });
+  const ids = ask.goal_id ? [ask.goal_id] : (await team.health(principal, report)).groups.flatMap((g) => g.goals.map((x) => x.id));
+  const goals = await Promise.all(ids.map((id) => team.deliverables(principal, report, id)));
+  return deliveredWork(report, goals);
 }
 
 /** Reads the person's real work; replay.test.ts gives a made-up one. */
@@ -152,6 +163,7 @@ function fill(data: McpData, principal: McpPrincipal, work: WorkReader, asks: Li
         }
         case "goal_weights": return one(goalWeights(await read()));
         case "team_grid": return one(await team(data, principal));
+        case "deliverables": return await delivered(data, principal, ask);
         case "chart": return await chart(data, principal, ask, now);
         case "explore": return await explored(data, principal, work, exploreSchema.parse(ask), now);
         case "what_if": return await projected(data, principal, ask, now);

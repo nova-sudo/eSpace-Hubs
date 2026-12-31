@@ -7,6 +7,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
+import { getPieceRenderer } from "@/lib/arrangement";
 import { cn } from "@/lib/cn";
 import { Chart } from "./blocks/chart";
 import { Explore } from "./blocks/explore";
@@ -90,10 +91,16 @@ function List({ items, onSay, disabled }) {
   );
 }
 
+/** Drawn by the manager hub's own component, which only the shell may know. */
+function Deliverables({ userId, goalId, goalTitle }) {
+  const Piece = getPieceRenderer();
+  return Piece ? <Piece piece={{ kind: "deliverables", userId, goalId, goalTitle }} /> : null;
+}
+
 /** Parts that go on a card of the view's. */
 const ON_CARD = { metrics: Metrics, chart: Chart, explore: Explore, what_if: WhatIf, table: Table, facts: Facts, list: List, grid: Grid, timeline: Timeline };
 /** Parts that are cards themselves, or several. */
-const OWN_CARD = { callout: Callout, board: Board, goal_board: GoalBoard, goal_year: GoalYear, goal_weights: GoalWeights, review_waits: ReviewWaits, team_grid: TeamGrid };
+const OWN_CARD = { callout: Callout, board: Board, goal_board: GoalBoard, goal_year: GoalYear, goal_weights: GoalWeights, review_waits: ReviewWaits, team_grid: TeamGrid, deliverables: Deliverables };
 
 const SPANS = { 2: "@min-[820px]:col-span-2", 3: "@min-[820px]:col-span-3", 4: "@min-[820px]:col-span-4", 6: "@min-[820px]:col-span-6" };
 

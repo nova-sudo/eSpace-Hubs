@@ -95,6 +95,14 @@ export function openFrom(periods, params) {
   return { period, file: period.files.find((f) => f.id === fileId) ?? coverFile(period.files) };
 }
 
+/** Where the API has what a report handed in for a goal. */
+export const deliverablesPath = (userId, goalId) =>
+  `/manager/reports/${encodeURIComponent(userId)}/goals/${encodeURIComponent(goalId)}/deliverables`;
+
+/** The address of one period, and one file in it, on the page `here`. */
+export const hrefIn = (here, period, file) =>
+  `${here}?period=${encodeURIComponent(period.key)}${file ? `&file=${encodeURIComponent(file.id)}` : ""}`;
+
 /** Text with its web addresses apart: [{ text, href? }]. */
 export function withLinks(text) {
   return String(text)

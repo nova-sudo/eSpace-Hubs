@@ -12,12 +12,13 @@ import { randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { changedView, type AppTool, type ChangeAsk, type ChartAsk, type LiveAsk, type LookAsk, type ViewBlock, type ViewRequest } from "./app-tools.js";
+import { changedView, onlyNamesFiles, type AppTool, type ChangeAsk, type ChartAsk, type LiveAsk, type LookAsk, type ViewBlock, type ViewRequest } from "./app-tools.js";
 import { whatIsShown, type Arrangement } from "./arrange.js";
 import type { Change, Undo } from "./changes.js";
 import type { ChartBlock } from "./charts.js";
 import { compose } from "./compose.js";
 import type { AgentEvent, Emit, Interrupt } from "./events.js";
+import type { DeliveredBlock } from "./delivered-work.js";
 import type { ExploreBlock } from "./explore.js";
 import type { LiveBlock } from "./live-blocks.js";
 import type { MemoryStore } from "./profile.js";
@@ -46,7 +47,7 @@ export interface Chart {
 
 /** What a part the app fills in became: usually one block, a chart can be one per goal. */
 export interface FilledPart {
-  blocks: Array<LiveBlock | ChartBlock | ExploreBlock | WhatIfBlock>;
+  blocks: Array<LiveBlock | ChartBlock | ExploreBlock | WhatIfBlock | DeliveredBlock>;
   words: string;
 }
 
@@ -97,6 +98,9 @@ const ANSWERED =
   "The user already answered this exact change in this turn and it was not made. They were not asked again. Say what happened, and don't repeat the call.";
 const CARD_SHOWN =
   "Not shown. A ready-made card is already in front of the user in this answer, and a second view beside it says the same twice. To show both, put the card inside the view with a card part. For now add what it doesn't say in one or two sentences.";
+
+const FILES_AS_WORDS =
+  "Not shown. File names typed into a view can't be opened. Show the files with a deliverables part (user_id, and goal_id for one goal); beside it, write only what the files don't say by themselves.";
 
 const SECOND_CARD = "[Not shown as a card: the user already has one in this answer. This is for you: say only what it adds to that card.]\n";
 
@@ -235,7 +239,9 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       request = { title: chart.title, blocks: [{ type: "chart", ...(parsed.data as Record<string, unknown>) }] };
       numbers = ` ${chart.words}`;
     } else if (tool.activity === "view") {
-      const view = await composed((content as unknown as { blocks: ViewBlock[] }).blocks);
+      const { blocks } = content as unknown as { blocks: ViewBlock[] };
+      if (input.forwardedProps.hub === "manager" && onlyNamesFiles(blocks)) return answer(call, FILES_AS_WORDS, true);
+      const view = await composed(blocks);
       if (typeof view === "string") return answer(call, `Not shown. ${view}`, true);
       const { title, lead } = content as { title: string; lead?: string };
       content = { ...content, blocks: view.blocks };

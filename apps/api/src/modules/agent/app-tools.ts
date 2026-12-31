@@ -132,6 +132,12 @@ const reviewWaits = z.object({
   title,
 });
 const teamGrid = z.object({ type: z.literal("team_grid").describe("Each report's goals as blocks sized by weight and coloured by grade, with what waits on the manager."), width, title });
+const deliverables = z.object({
+  type: z.literal("deliverables").describe("The work a report handed in: a preview of every file, which opens with one press, with what is late or missing. The only way to show someone's files."),
+  width,
+  user_id: z.string().min(1).max(64).describe("The report's id, from team_overview."),
+  goal_id: z.string().min(1).max(200).optional().describe("Only this goal. Omit for every goal they handed something in for."),
+});
 const card = z.object({
   type: z.literal("card").describe("A ready-made card or form inside the view, such as open_check_in to log on the spot. The person's clicks save as usual."),
   width,
@@ -146,7 +152,7 @@ export function viewSchema(hub: string | undefined) {
     ...filled,
     card,
     ...(pagesFor(hub).includes("reviews") ? [reviewWaits] : []),
-    ...(hub === "manager" ? [teamGrid] : []),
+    ...(hub === "manager" ? [teamGrid, deliverables] : []),
   ]);
   return z.object({
     title: text(120).describe("What the view says, as a short headline: \"Two things before Thursday\", not \"Overview\"."),
@@ -154,11 +160,20 @@ export function viewSchema(hub: string | undefined) {
     blocks: z.array(block).min(1).max(8),
   });
 }
-export type ViewBlock = z.infer<(typeof written)[number]> | z.infer<(typeof filled)[number]> | z.infer<typeof reviewWaits> | z.infer<typeof teamGrid> | z.infer<typeof card>;
+export type ViewBlock = z.infer<(typeof written)[number]> | z.infer<(typeof filled)[number]> | z.infer<typeof reviewWaits> | z.infer<typeof teamGrid> | z.infer<typeof deliverables> | z.infer<typeof card>;
 /** A part the server fills in before the view is shown. */
-export type LiveAsk = Extract<ViewBlock, { type: "goal_board" | "goal_year" | "goal_weights" | "chart" | "explore" | "what_if" | "team_grid" }>;
-const LIVE = new Set(["goal_board", "goal_year", "goal_weights", "chart", "explore", "what_if", "team_grid"]);
+export type LiveAsk = Extract<ViewBlock, { type: "goal_board" | "goal_year" | "goal_weights" | "chart" | "explore" | "what_if" | "team_grid" | "deliverables" }>;
+const LIVE = new Set(["goal_board", "goal_year", "goal_weights", "chart", "explore", "what_if", "team_grid", "deliverables"]);
 export const isLive = (b: ViewBlock): b is LiveAsk => LIVE.has(b.type);
+
+const FILE_NAME = /[^\s/\\;,"]+\.(?:pdf|docx?|xlsx?|pptx?|csv|md|txt|html?|png|jpe?g|gif|webp|svg)\b/gi;
+
+/** Whether a view lists files as words, which nobody can open, and doesn't show the files themselves. */
+export function onlyNamesFiles(blocks: ViewBlock[]): boolean {
+  if (blocks.some((b) => b.type === "deliverables" || (b.type === "card" && b.tool === "team_deliverables"))) return false;
+  const words = JSON.stringify(blocks.filter((b) => !isLive(b) && b.type !== "card"));
+  return new Set(words.toLowerCase().match(FILE_NAME)).size > 1;
+}
 
 const chartSchema = z
   .object({
@@ -267,7 +282,7 @@ export function appTools(hub: string | undefined): AppTool[] {
       title: "Putting it together",
       description:
         "Build the screen the user needs for this question, out of parts laid out side by side. Use it when the answer needs more than one thing, or a shape no single card has. " +
-        `Parts the app fills in with the user's real data: goal_board, goal_year, goal_weights, chart, explore, what_if${pages.includes("reviews") ? ", review_waits" : ""}${hub === "manager" ? ", team_grid" : ""}. You name them and are told what they show, so you don't need to read the goals first. ` +
+        `Parts the app fills in with the user's real data: goal_board, goal_year, goal_weights, chart, explore, what_if${pages.includes("reviews") ? ", review_waits" : ""}${hub === "manager" ? ", team_grid, deliverables" : ""}. You name them and are told what they show, so you don't need to read the goals first. ` +
         "Parts you write: callout, metrics, board, grid, timeline, list, table, facts. Every value in them must come from a tool result or from the user. " +
         "card puts a ready-made card or form inside. A view is not shown beside a card that is already up in the same answer: put the card in it.",
       schema: viewSchema(hub),

@@ -28,12 +28,17 @@ const PlanActionPiece = dynamic(() => import("@/features/completion-plan").then(
 const WeeklyTrendPiece = dynamic(() => import("@/features/snapshots").then((m) => m.WeeklyTrendPiece), { loading: loading("From your snapshots") });
 const GoalFocusById = dynamic(() => import("@/features/goals-flow").then((m) => m.GoalFocusById), { loading: loading("Your goal") });
 
+// The file itself, not the hub's barrel, which brings every manager page along.
+const DeliveredWork = dynamic(() => import("@/hubs/manager/deliverables/delivered-work").then((m) => m.DeliveredWork), { loading: loading("Their work") });
+
 export function AgentPiece({ piece, onGoal }) {
   switch (piece.kind) {
     case "plan_action":
       return <PlanActionPiece actionId={piece.actionId} onGoal={onGoal} />;
     case "weekly_trend":
       return <WeeklyTrendPiece goalId={piece.goalId} markWeek={piece.markWeek} onGoal={onGoal} />;
+    case "deliverables":
+      return <DeliveredWork userId={piece.userId} goalId={piece.goalId} goalTitle={piece.goalTitle} />;
     case "card":
       return <CardPiece piece={piece} />;
     default:
