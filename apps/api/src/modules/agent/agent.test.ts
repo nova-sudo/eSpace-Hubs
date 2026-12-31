@@ -14,7 +14,7 @@ import type { McpManagerActions } from "../mcp/manager-actions.js";
 import { createMcpServer } from "../mcp/server.js";
 import { scopesForAccess, type McpPrincipal } from "../mcp/tokens.js";
 import type { McpWrites } from "../mcp/writes.js";
-import { appTools, pagesFor } from "./app-tools.js";
+import { appTools, onlyNamesFiles, pagesFor, type ViewBlock } from "./app-tools.js";
 import { arrangeFacts, arrangeSchema, checkArrangement, dayIn, type ArrangeFacts } from "./arrange.js";
 import type { AgentEvent } from "./events.js";
 import { runInputSchema, toClaude, type RunInput } from "./input.js";
@@ -49,7 +49,7 @@ const CHART: ChartBlock = {
   current: { text: "1", at: "W46" }, target: { value: 3, text: "Target 3" },
 };
 
-function harness(turns: Block[][], stop?: string, refuse: string | null = null, actions = new Map<string, string>(), tools = TOOLS) {
+function harness(turns: Block[][], stop?: string, refuse: string | null = null, actions = new Map<string, string>(), tools = TOOLS, hub = "dev") {
   const events: AgentEvent[] = [];
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const seen: Anthropic.MessageParam[][] = [];
@@ -78,13 +78,13 @@ function harness(turns: Block[][], stop?: string, refuse: string | null = null, 
     await runAgent(runInputSchema.parse({ threadId: "t", runId: "r", ...input }), {
       model,
       toolBox,
-      appTools: appTools("dev"),
+      appTools: appTools(hub),
       system: "s",
       note: "NOTE",
       names: async () => ({ goal: new Map([["g1", "Ship the API"]]), ...(actions ? { action: actions } : {}) }),
       checkArrangement: async () => refuse,
       chart: async ({ goal_ids }) => (goal_ids?.[0] === "g1" ? { title: "Ship the API", blocks: [CHART], words: chartWords(CHART) } : "Nothing is logged for that goal yet."),
-      fill: async (asks) => asks.map((a) => (a.type === "goal_weights" ? { blocks: [{ type: "goal_weights", objectives: [], total: 100, problem: null }], words: "Ship the API: 100%" } : "The user has no goals yet.")),
+      fill: async (asks) => asks.map((a) => (a.type === "goal_weights" ? { blocks: [{ type: "goal_weights", objectives: [], total: 100, problem: null }], words: "Ship the API: 100%" } : a.type === "deliverables" ? { blocks: [{ type: "deliverables", userId: a.user_id, goalId: "g1", goalTitle: "Ship the API" }], words: "Report.pdf (file f1)" } : "The user has no goals yet.")),
       look: async ({ of: kind }) => `rows of ${kind}`,
       memory: { list: async () => [{ id: "m1", text: "Prefers tables", at: new Date(0) }], add: async (text) => (text === "full" ? "20 things are remembered already." : { id: "m2", text, at: new Date(0) }), remove: async () => {} },
       changeOf: async (name) => (name === "record_reading" ? { title: "Add 3", effect: "1 to 4" } : null),
@@ -648,6 +648,7 @@ test("a composed view is filled in by the app, a card stands inside it, and what
 test("the parts of a view follow the hub", () => {
   const takes = (hub: string, type: string) => appTools(hub).find((t) => t.name === "show_view")!.schema.safeParse({ title: "T", blocks: [{ type }] }).success;
   assert.deepEqual([takes("manager", "team_grid"), takes("dev", "team_grid"), takes("dev", "review_waits")], [true, false, true]);
+  assert.equal(takes("dev", "deliverables"), false);
 });
 
 const shownViews = (events: AgentEvent[]) => of(events, "ACTIVITY_SNAPSHOT").filter((e) => e.activityType === "view");
@@ -693,4 +694,21 @@ test("a preference is remembered in sight of the person, work is read without sh
   const said = of(events, "TOOL_CALL_RESULT").map((e) => e.content);
   assert.ok(said.includes("rows of builds"));
   assert.ok(said.some((x) => /Nothing is remembered/.test(x)));
+});
+
+test("files a report handed in are shown as files, never typed as words", async () => {
+  const typed = { type: "timeline", items: [{ when: "W23", title: "Metrics", detail: "Report.pdf (3 pages); Trial log.xlsx" }] };
+  const real = { type: "deliverables", user_id: "u1" };
+  assert.equal(onlyNamesFiles([typed] as ViewBlock[]), true);
+  assert.equal(onlyNamesFiles([typed, real] as ViewBlock[]), false, "beside the files themselves, names are fine");
+  assert.equal(onlyNamesFiles([{ type: "callout", title: "Sign-off.pdf isn't signed" }] as ViewBlock[]), false, "one name is a remark, not a list");
+
+  const h = harness([
+    [{ type: "tool_use", id: "a", name: "show_view", input: { title: "Handed in", blocks: [typed] } }],
+    [{ type: "tool_use", id: "b", name: "show_view", input: { title: "Handed in", blocks: [real] } }],
+  ], undefined, null, undefined, undefined, "manager");
+  const events = await h.run({ messages: [user("what files did he hand in?")], forwardedProps: { hub: "manager" } } as Partial<RunInput>);
+  const results = of(events, "TOOL_CALL_RESULT").map((e) => e.content);
+  assert.match(results[0]!, /can't be opened.*deliverables part/);
+  assert.deepEqual(of(events, "ACTIVITY_SNAPSHOT").map((e) => (e.content as { blocks: Array<{ type: string }> }).blocks[0]!.type), ["deliverables"]);
 });

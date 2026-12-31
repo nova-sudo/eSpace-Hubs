@@ -110,7 +110,7 @@ export function piecesElsewhere({ turnId, actions, pieces }) {
 }
 
 /** Parts of a composed view that need the page's whole width to be read. */
-const WIDE = new Set(["board", "grid", "goal_board", "goal_year", "goal_weights", "review_waits", "team_grid"]);
+const WIDE = new Set(["board", "grid", "goal_board", "goal_year", "goal_weights", "review_waits", "team_grid", "deliverables"]);
 
 /** A view laid out side by side, or with such a part, takes the width the page has. */
 export const isWide = (piece) =>

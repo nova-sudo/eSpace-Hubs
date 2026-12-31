@@ -7,7 +7,7 @@
 const SPAN = { full: 6, two_thirds: 4, half: 3, third: 2 };
 const COLUMNS = 6;
 /** These can't be read in a third or a half. */
-const DENSE = new Set(["goal_board", "goal_year", "board", "team_grid"]);
+const DENSE = new Set(["goal_board", "goal_year", "board", "team_grid", "deliverables"]);
 
 const spanOf = (b) => Math.max(SPAN[b.width] ?? COLUMNS, DENSE.has(b.type) ? 4 : 0);
 
@@ -35,5 +35,5 @@ export function spans(blocks) {
 }
 
 /** Whether a view is more than one plain card: laid out side by side, or made of parts that bring their own. */
-const OWN_CARDS = new Set(["board", "goal_board", "goal_year", "goal_weights", "review_waits", "team_grid", "callout", "card"]);
+const OWN_CARDS = new Set(["board", "goal_board", "goal_year", "goal_weights", "review_waits", "team_grid", "deliverables", "callout", "card"]);
 export const isLaidOut = (blocks) => blocks.some((b) => OWN_CARDS.has(b.type) || (b.width && b.width !== "full"));

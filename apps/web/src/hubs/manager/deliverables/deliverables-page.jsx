@@ -17,53 +17,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Badge, Button, Card, PageContainer, PageHeader, SegmentedControl } from "@/components/ui";
+import { Button, Card, PageContainer, PageHeader, SegmentedControl } from "@/components/ui";
 import { useHubLink } from "@/features/hubs";
-import { cn } from "@/lib/cn";
 import { EmptyCard } from "../manager-ui";
 import { useFetchOnce } from "../use-fetch-once";
 import { DeliverableReader } from "./deliverable-reader";
-import { FileCover } from "./file-view";
+import { Cover, Tile } from "./deliverable-tile";
 import {
-  byMonth, countLine, coverFile, day, latestOf, needsAttention, openFrom, periodBadge, periodMeta, readable, saidIn, titleOf,
+  byMonth, countLine, day, deliverablesPath, hrefIn, latestOf, needsAttention, openFrom, readable, saidIn, titleOf,
 } from "./model";
-
-function Cover({ period, userId, className }) {
-  const file = coverFile(period.files);
-  const said = saidIn(period);
-  const empty = period.state === "missing" || period.state === "open";
-  return (
-    <span
-      className={cn(
-        "flex overflow-hidden rounded-[var(--radius-lg)]",
-        period.state === "missing" ? "bg-peach text-peach-ink" : period.state === "started" ? "bg-lemon text-lemon-ink" : empty ? "bg-card-alt text-muted-fg" : "bg-sky text-sky-ink",
-        className,
-      )}
-    >
-      {file ? (
-        <FileCover file={file} userId={userId} />
-      ) : (
-        <span className={cn("m-auto line-clamp-5 px-5 text-[13px] leading-[1.5]", empty ? "text-center font-bold" : "font-semibold")}>
-          {period.state === "missing" ? "Nothing handed in" : period.state === "open" ? "Not handed in yet" : (said ?? "Marked as done")}
-        </span>
-      )}
-    </span>
-  );
-}
-
-function Tile({ period, userId, href }) {
-  const badge = periodBadge(period);
-  return (
-    <Link href={href} scroll className="group flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-xl)] bg-card p-2.5 pb-3.5" style={{ boxShadow: "var(--shadow-card)" }}>
-      <Cover period={period} userId={userId} className="aspect-[4/3] transition-opacity group-hover:opacity-90" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1 px-1.5">
-        <span className="line-clamp-2 text-[14px] font-bold leading-[1.35] text-fg">{titleOf(period)}</span>
-        <span className="text-[12px] text-muted-fg">{periodMeta(period)}</span>
-        {badge ? <Badge tone={badge.tone} className="mt-1 self-start">{badge.label}</Badge> : null}
-      </span>
-    </Link>
-  );
-}
 
 function Lead({ period, userId, href, firstName }) {
   const said = saidIn(period);
@@ -87,7 +49,7 @@ export function ManagerDeliverables({ userId, goalId }) {
   const params = useSearchParams();
   const [show, setShow] = useState("all");
   const { loading, data, error } = useFetchOnce(
-    userId && goalId ? `/manager/reports/${encodeURIComponent(userId)}/goals/${encodeURIComponent(goalId)}/deliverables` : null,
+    userId && goalId ? deliverablesPath(userId, goalId) : null,
   );
   const board = link(`/employees/${encodeURIComponent(userId)}`);
   const here = `${board}/goals/${encodeURIComponent(goalId)}`;
@@ -114,8 +76,7 @@ export function ManagerDeliverables({ userId, goalId }) {
   const firstName = user.displayName.split(" ")[0];
   const all = readable(data);
   const open = openFrom(all, params);
-  const hrefOf = (period, file) =>
-    `${here}?period=${encodeURIComponent(period.key)}${file ? `&file=${encodeURIComponent(file.id)}` : ""}`;
+  const hrefOf = (period, file) => hrefIn(here, period, file);
 
   if (open) {
     return (
