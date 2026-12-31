@@ -124,6 +124,19 @@ export function specKindLabel(spec: Spec | null): string | null {
   return meta?.label ?? spec.widget;
 }
 
+/**
+ * When a tracker started counting: the day it was made, or its first entry when
+ * a re-save gave it a newer date, but never before its approval. Periods that
+ * ended earlier are nobody's to fill.
+ */
+export function trackerStartedAt(created: Date, firstEntry: Date | null, spec: Spec | null | undefined): Date {
+  const start = firstEntry && firstEntry < created ? firstEntry : created;
+  const approval = asObj(spec?.approval ?? null);
+  const at = approval?.reviewedAt;
+  const reviewed = typeof at === "number" ? at : typeof at === "string" ? Date.parse(at) : NaN;
+  return approval?.status === "approved" && reviewed > start.getTime() ? new Date(reviewed) : start;
+}
+
 /** The delegated judge ("manager" | "senior" | "peer") or null. */
 export function delegatedJudge(spec: Spec | null): string | null {
   const d = asObj(spec?.delegated ?? null);

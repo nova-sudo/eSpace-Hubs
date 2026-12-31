@@ -22,7 +22,7 @@ import type { ExploreBlock } from "./explore.js";
 import type { LiveBlock } from "./live-blocks.js";
 import type { MemoryStore } from "./profile.js";
 import { toClaude, type PendingCall, type RunInput } from "./input.js";
-import { describeCall, reasonForPerson, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
+import { describeCall, reasonForPerson, resultPictures, resultText, splitShow, type AgentTool, type Names, type ToolBox } from "./tools.js";
 import type { WhatIfBlock } from "./what-if.js";
 
 /** Model calls in one run. Far above a normal question; stops a loop. */
@@ -282,7 +282,9 @@ export async function runAgent(input: RunInput, deps: RunDeps): Promise<void> {
       const undo = allowed && !result.isError && SAVES_ENTRY.has(tool.name) ? await undoFor(args.goal_id, result) : null;
       const metadata = allowed && result.isError ? { failed: reasonForPerson(text) } : undo ? { undo } : undefined;
       const told = shown ? "[The user sees this as a card. Add one or two sentences, and don't list it again.]\n" : second && !result.isError ? SECOND_CARD : "";
-      return answer(call, told + text, result.isError === true, metadata);
+      const said = answer(call, told + text, result.isError === true, metadata);
+      const pictures = result.isError ? [] : resultPictures(result);
+      return pictures.length > 0 ? { ...said, content: [{ type: "text", text: told + text }, ...pictures] } : said;
     } catch {
       return answer(call, BROKEN, true, allowed ? { failed: "Something went wrong on our side." } : undefined);
     }

@@ -69,11 +69,15 @@ import {
   specKindLabel,
   readingSource,
   scorecardPartIds,
+  trackerStartedAt,
   sharedGoalStatus,
   type GoalPeriod,
   specVariant,
   type GoalStatusKey,
 } from "./goal-health.js";
+import { readEvidenceFile } from "../goal-evidence/files.js";
+import { openFile } from "../mcp/open-file.js";
+import { computeDeliverables } from "./deliverables-data.js";
 import {
   decideApproval,
   listDelegatedQueue,
@@ -318,34 +322,15 @@ export async function computeGoalHealth(
       ),
     ]);
     const locksByGoal = locksByGoalId(lockDoc?.keys ?? []);
+    const firstEntry = new Map(activity.map((x) => [x._id, x.firstId?.getTimestamp() ?? null]));
     const trackerStart = new Map<string, Date>();
-    const earliest = (id: string, at: Date) => {
-      const cur = trackerStart.get(id);
-      if (!cur || at.getTime() < cur.getTime()) trackerStart.set(id, at);
-    };
-    for (const r of rawSpecRows) earliest(r.goalId, r._id.getTimestamp());
-    for (const d of assignedDocs) {
-      earliest(
-        assignedGoalId(d._id.toHexString()),
-        d.createdAt instanceof Date ? d.createdAt : d._id.getTimestamp(),
-      );
-    }
-    for (const a of activity) {
-      if (trackerStart.has(a._id) && a.firstId) earliest(a._id, a.firstId.getTimestamp());
-    }
     for (const r of rawSpecRows) {
-      const approval = (r.spec as { approval?: { status?: unknown; reviewedAt?: unknown } } | undefined)
-        ?.approval;
-      const ms =
-        typeof approval?.reviewedAt === "number"
-          ? approval.reviewedAt
-          : typeof approval?.reviewedAt === "string"
-            ? Date.parse(approval.reviewedAt)
-            : NaN;
-      if (approval?.status === "approved" && Number.isFinite(ms) && ms > 0) {
-        const cur = trackerStart.get(r.goalId);
-        if (!cur || ms > cur.getTime()) trackerStart.set(r.goalId, new Date(ms));
-      }
+      trackerStart.set(r.goalId, trackerStartedAt(r._id.getTimestamp(), firstEntry.get(r.goalId) ?? null, r.spec));
+    }
+    for (const d of assignedDocs) {
+      const id = assignedGoalId(d._id.toHexString());
+      const created = d.createdAt instanceof Date ? d.createdAt : d._id.getTimestamp();
+      trackerStart.set(id, trackerStartedAt(created, firstEntry.get(id) ?? null, null));
     }
     const hireDate = target.hireDate instanceof Date ? target.hireDate : null;
     const now = Date.now();
@@ -613,6 +598,42 @@ export async function getReportGoalDetailHandler(
     const { session, target } = await resolveReport(req);
     const detail = await computeGoalDetail(session.orgId, target, String(req.params.goalId));
     res.json({ user: toReportCard(target), ...detail });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /manager/reports/:userId/goals/:goalId/deliverables — what they handed in, period by period. */
+export async function getReportDeliverablesHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { session, target } = await resolveReport(req);
+    const result = await computeDeliverables(session.orgId, target, String(req.params.goalId));
+    res.json({ user: toReportCard(target), ...result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /manager/reports/:userId/files/:fileId/text — the words in a Word or Excel
+ * file, which a browser can't show. It stays between the server and the manager: no AI reads it here.
+ */
+export async function getReportFileTextHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { session, target } = await resolveReport(req);
+    const found = await readEvidenceFile(session.orgId, target._id, String(req.params.fileId));
+    if (!found) throw new HttpError(404, "not_found", "That file doesn't exist.");
+    const { text = null } = await openFile(found.file, found.bytes);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ text });
   } catch (err) {
     next(err);
   }

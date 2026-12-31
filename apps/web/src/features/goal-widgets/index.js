@@ -44,6 +44,7 @@ export {
   EVIDENCE_MAX_BYTES,
   deleteEvidenceFile,
   evidenceFileUrl,
+  formatBytes,
   listEvidenceFiles,
   uploadEvidenceFile,
 } from "./evidence-files";

@@ -50,6 +50,10 @@ const approvals: PendingApproval[] = [
   { user: { id: hex(ana), displayName: "Ana" }, goal: { id: "a1", title: "Goal a1" }, submittedAt: Date.UTC(2026, 11, 5) },
 ];
 
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+const FILE = { id: "f1", name: "board.png", contentType: "image/png", size: 28, periodKey: "W0", uploadedAt: "2026-12-11T00:00:00.000Z" };
+let periods = 1;
+
 async function connect(scopes: McpScope[] = ["goals:read", "team:read"], roles = ["manager"]) {
   const reads: string[] = [];
   const team: TeamData = {
@@ -61,6 +65,23 @@ async function connect(scopes: McpScope[] = ["goals:read", "team:read"], roles =
     trend: async () => [],
     gradingProgress: async () => ({ periodKey: "2026", totals: { total: 5, graded: 1 }, reports: [{ id: hex(cy), graded: 1 }] }) as never,
     pendingApprovals: async () => approvals,
+    async deliverables(_p, u, goalId) {
+      reads.push(hex(u));
+      return {
+        goal: { id: goalId, code: "", title: "Grow", objective: "O" },
+        counts: { delivered: 1, started: 0, missing: 0, late: 0, files: 1 },
+        periods: Array.from({ length: periods }, (_, i) => ({
+          key: `W${i}`, label: `W${i}`, title: "Report", start: "2026-12-06", end: "2026-12-12", due: "A report", dueOn: "2026-12-12", done: true,
+          total: null, unit: null, fields: [{ label: "Proof", kind: "text", value: "x".repeat(900), evidence: null }], items: [], note: null, updates: 0,
+          summary: "x", state: "delivered" as const, late: false, handedInAt: "2026-12-11T00:00:00.000Z", files: [FILE],
+        })),
+        otherFiles: [],
+      };
+    },
+    file: async (_p, u, id) => {
+      reads.push(hex(u));
+      return id === FILE.id && u === ana ? { file: { ...FILE, goalId: "a1" }, bytes: PNG } : null;
+    },
   };
   const principal: McpPrincipal = {
     userId: me, orgId, tokenId: new ObjectId(), scopes,
@@ -77,7 +98,7 @@ async function connect(scopes: McpScope[] = ["goals:read", "team:read"], roles =
   return { client, call, reads, principal, close: () => Promise.all([client.close(), server.close()]) };
 }
 
-const TOOLS = ["team_overview", "team_member", "team_goal", "waiting_on_me"];
+const TOOLS = ["team_overview", "team_member", "team_goal", "waiting_on_me", "team_deliverables", "team_open_file"];
 
 test("a goal says when its tracker still waits for approval", async () => {
   const c = await connect();
@@ -129,7 +150,7 @@ test("team_member lists the weakest goals first and flags what waits on the mana
 
 test("someone else's report is not found, and nothing of theirs is read", async () => {
   const c = await connect();
-  for (const [name, args] of [["team_member", {}], ["team_goal", { goal_id: "x" }]] as const) {
+  for (const [name, args] of [["team_member", {}], ["team_goal", { goal_id: "x" }], ["team_deliverables", { goal_id: "x" }], ["team_open_file", { file_id: "f1" }]] as const) {
     const r = await c.call(name, { user_id: hex(stranger), ...args });
     assert.equal(r.isError, true);
     assert.match(r.body, /isn't on your team/);
@@ -164,5 +185,43 @@ test("waiting_on_me lists disputes, approvals, packets, then goals to judge", as
   ]);
   assert.equal(body.items[0].detail, "I shipped it");
   assert.equal(body.items[1].since, "2026-12-05T00:00:00.000Z");
+  await c.close();
+});
+
+test("team_deliverables gives each file an id and a link to the page that shows it", async () => {
+  const c = await connect();
+  const { body } = await c.call("team_deliverables", { user_id: hex(ana), goal_id: "a1" });
+  assert.deepEqual([body.person.name, body.periods[0].askedFor, body.periods[0].files[0].id], ["Ana", "A report", "f1"]);
+  assert.match(body.periods[0].files[0].link, new RegExp(`/manager/employees/${hex(ana)}/goals/a1\\?file=f1$`));
+  periods = 60;
+  const long = await c.call("team_deliverables", { user_id: hex(ana), goal_id: "a1" });
+  periods = 1;
+  assert.ok(long.body.earlier > 0);
+  assert.equal(long.body.periods.length + long.body.earlier, 60);
+  await c.close();
+});
+
+test("team_open_file hands over the picture, only for that person's own file", async () => {
+  const c = await connect();
+  const r = (await c.client.callTool({ name: "team_open_file", arguments: { user_id: hex(ana), file_id: "f1" } })) as { content: Array<{ type: string; mimeType?: string }> };
+  assert.deepEqual(r.content.map((x) => x.mimeType ?? x.type), ["text", "image/png"]);
+  assert.match((await c.call("team_open_file", { user_id: hex(bo), file_id: "f1" })).body, /No such file/);
+  await c.close();
+});
+
+test("a file from an engagement whose documents can't go to an AI isn't opened", async () => {
+  const c = await connect();
+  const before = process.env.AI_DOCUMENT_UPLOAD_ENGAGEMENTS;
+  process.env.AI_DOCUMENT_UPLOAD_ENGAGEMENTS = "none";
+  try {
+    const r = (await c.client.callTool({ name: "team_open_file", arguments: { user_id: hex(ana), file_id: "f1" } })) as { content: Array<{ type: string; text?: string }> };
+    assert.equal(r.content.length, 1);
+    const body = JSON.parse(r.content[0]!.text!);
+    assert.equal(body.readable, false);
+    assert.match(body.link, /file=f1$/);
+  } finally {
+    if (before === undefined) delete process.env.AI_DOCUMENT_UPLOAD_ENGAGEMENTS;
+    else process.env.AI_DOCUMENT_UPLOAD_ENGAGEMENTS = before;
+  }
   await c.close();
 });

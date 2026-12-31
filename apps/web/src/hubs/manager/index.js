@@ -6,6 +6,7 @@
 export { ManagerDashboard } from "./manager-dashboard.jsx";
 export { ManagerEmployees } from "./manager-employees.jsx";
 export { ManagerEmployeeBoard } from "./manager-employee-board.jsx";
+export { ManagerDeliverables } from "./deliverables/deliverables-page.jsx";
 export { ManagerDelegated } from "./manager-delegated.jsx";
 export { ManagerApprovals } from "./manager-approvals.jsx";
 export { ManagerTierPolicies } from "./manager-tier-policies.jsx";

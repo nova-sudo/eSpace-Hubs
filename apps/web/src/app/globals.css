@@ -68,6 +68,11 @@
   /* Text and buttons ON a spark (the agent's box). */
   --spark-ink: #18181b;
 
+  /* A sheet of someone's document. Paper is white in both themes, as the pages
+     of a PDF drawn on it are. */
+  --paper: #ffffff;
+  --paper-ink: #18181b;
+
   /* Tints — surface + ink pairs. Identical in dark. The *-ink colour is
      ONLY for text/icons ON its own tint surface. */
   --mint: #dcf5e6;
@@ -220,6 +225,10 @@
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-ink-on: var(--ink-on);
+
+  --color-paper: var(--paper);
+
+  --color-paper-ink: var(--paper-ink);
 
   --color-mint: var(--mint);
   --color-mint-ink: var(--mint-ink);

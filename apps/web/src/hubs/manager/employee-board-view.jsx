@@ -11,7 +11,9 @@
  * crushed by three chips and a button on one flex line.
  */
 
+import Link from "next/link";
 import { Badge, Button, Card, Label } from "@/components/ui";
+import { useHubLink } from "@/features/hubs";
 import { readinessLabel } from "@/features/goal-widgets";
 import { ago, goalStatusMeta, statusLine } from "./manager-format";
 import {
@@ -25,6 +27,7 @@ import { ReviewPacketCard } from "./review-packet-card";
 import { ReportTrendCard } from "./report-trend-card";
 
 export function EmployeeBoardView({ user, summary, groups, userId, onGrade }) {
+  const link = useHubLink();
   const hasGoals = summary.total > 0;
 
   return (
@@ -133,6 +136,15 @@ export function EmployeeBoardView({ user, summary, groups, userId, onGrade }) {
                           {status.label}
                         </Badge>
                       )}
+                      <Button
+                        as={Link}
+                        href={link(`/employees/${encodeURIComponent(userId)}/goals/${encodeURIComponent(goal.id)}`)}
+                        variant="soft"
+                        size="sm"
+                        aria-label={`See the work for ${goal.title}`}
+                      >
+                        See the work
+                      </Button>
                       <Button
                         type="button"
                         variant="soft"

@@ -6,7 +6,10 @@
 
 import { SEVERITY } from "@espace-devhub/shared/goal-specs";
 import type { User } from "../../db/types.js";
+import { appOrigin } from "../../lib/app-url.js";
+import type { PublicEvidenceFile } from "../goal-evidence/files.js";
 import type { TeamClaim } from "../goal-claims/service.js";
+import type { GoalDeliverables } from "../manager/deliverables-data.js";
 import { claimRow, type ClaimRow } from "./manager-action-views.js";
 import type { Grades, PendingApproval, ReportTrend, TeamGoalDetail, TeamGradingProgress, TeamHealth } from "./team-data.js";
 
@@ -222,5 +225,42 @@ export function waitingView(health: TeamHealth[], approvals: PendingApproval[], 
     total: items.length,
     counts: { disputes: of("dispute"), approvals: of("approval"), packets: of("packet"), judgements: of("judgement"), claims: of("claim") },
     items,
+  };
+}
+
+/** Older periods are dropped past this, so the assistant always gets a whole answer. */
+const MAX_DELIVERABLES_CHARS = 32_000;
+
+/** The page on the website that shows a goal's deliverables; with a file, that file is open. */
+export function deliverablesUrl(userId: string, goalId: string, fileId?: string): string {
+  const page = `${appOrigin()}/manager/employees/${encodeURIComponent(userId)}/goals/${encodeURIComponent(goalId)}`;
+  return fileId ? `${page}?file=${encodeURIComponent(fileId)}` : page;
+}
+
+/** What someone handed in for a goal, with an id and a link for every file. */
+export function teamDeliverablesView(user: Pick<User, "_id" | "displayName">, data: GoalDeliverables) {
+  const id = user._id.toHexString();
+  const fileOf = (f: PublicEvidenceFile) => ({
+    id: f.id, name: f.name, size: f.size, uploadedAt: f.uploadedAt, link: deliverablesUrl(id, data.goal.id, f.id),
+  });
+  const periods = data.periods.map((p) => ({
+    key: p.key, label: p.label, title: p.title, start: p.start, end: p.end, state: p.state, late: p.late,
+    askedFor: p.due, dueOn: p.dueOn, handedInAt: p.handedInAt, summary: p.summary,
+    total: p.total, unit: p.unit,
+    wrote: p.fields.map((f) => ({ label: f.label, text: [f.value, f.evidence].filter(Boolean).join(" ") })),
+    items: p.items, note: p.note,
+    files: p.files.map(fileOf),
+  }));
+  let chars = 0;
+  const kept = periods.filter((p, i) => (chars += JSON.stringify(p).length) <= MAX_DELIVERABLES_CHARS || i === 0);
+  return {
+    person: { id, name: user.displayName },
+    goal: data.goal,
+    link: deliverablesUrl(id, data.goal.id),
+    counts: data.counts,
+    periods: kept,
+    /** Older periods left out here; they are on the page. */
+    earlier: periods.length - kept.length,
+    otherFiles: data.otherFiles.map(fileOf),
   };
 }

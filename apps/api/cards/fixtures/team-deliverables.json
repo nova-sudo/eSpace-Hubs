@@ -1,0 +1,178 @@
+[
+  {
+    "title": "Files, late and missing",
+    "result": {
+      "person": {
+        "id": "u1",
+        "name": "Mona Adel"
+      },
+      "goal": {
+        "id": "g2",
+        "code": "E-2",
+        "title": "Grow into technical leadership",
+        "objective": "Engineering excellence"
+      },
+      "link": "http://localhost:3000/manager/employees/u1/goals/g2",
+      "counts": {
+        "delivered": 2,
+        "started": 1,
+        "missing": 1,
+        "late": 1,
+        "files": 3
+      },
+      "earlier": 2,
+      "periods": [
+        {
+          "key": "W4",
+          "label": "W4",
+          "title": "Team workshop",
+          "start": "2026-12-06",
+          "end": "2026-12-12",
+          "state": "open",
+          "late": false,
+          "askedFor": "Slides and a sign-up sheet",
+          "dueOn": "2027-01-02",
+          "handedInAt": null,
+          "summary": null,
+          "total": null,
+          "unit": null,
+          "wrote": [],
+          "items": [],
+          "note": null,
+          "files": []
+        },
+        {
+          "key": "W3",
+          "label": "W3",
+          "title": "Mentoring plan",
+          "start": "2026-12-06",
+          "end": "2026-12-12",
+          "state": "missing",
+          "late": false,
+          "askedFor": "One page plan",
+          "dueOn": "2026-12-12",
+          "handedInAt": null,
+          "summary": null,
+          "total": null,
+          "unit": null,
+          "wrote": [],
+          "items": [],
+          "note": null,
+          "files": []
+        },
+        {
+          "key": "W2",
+          "label": "W2",
+          "title": "Retrospective report",
+          "start": "2026-12-06",
+          "end": "2026-12-12",
+          "state": "delivered",
+          "late": true,
+          "askedFor": "A report",
+          "dueOn": "2026-12-12",
+          "handedInAt": "2026-12-15T10:00:00.000Z",
+          "summary": "We cut review time by a third.",
+          "total": null,
+          "unit": null,
+          "wrote": [
+            {
+              "label": "What changed",
+              "text": "We cut review time by a third."
+            }
+          ],
+          "items": [],
+          "note": null,
+          "files": [
+            {
+              "id": "f1",
+              "name": "retrospective-report.pdf",
+              "size": 240000,
+              "uploadedAt": "2026-12-15T09:00:00.000Z",
+              "link": "http://localhost:3000/manager/employees/u1/goals/g2?file=f1"
+            },
+            {
+              "id": "f2",
+              "name": "board.png",
+              "size": 240000,
+              "uploadedAt": "2026-12-15T09:00:00.000Z",
+              "link": "http://localhost:3000/manager/employees/u1/goals/g2?file=f2"
+            }
+          ]
+        },
+        {
+          "key": "W1",
+          "label": "W1",
+          "title": "Trial",
+          "start": "2026-12-06",
+          "end": "2026-12-12",
+          "state": "delivered",
+          "late": false,
+          "askedFor": null,
+          "dueOn": "2026-12-12",
+          "handedInAt": "2026-12-04T10:00:00.000Z",
+          "summary": "trial-notes.docx",
+          "total": null,
+          "unit": null,
+          "wrote": [],
+          "items": [],
+          "note": null,
+          "files": [
+            {
+              "id": "f3",
+              "name": "trial-notes.docx",
+              "size": 240000,
+              "uploadedAt": "2026-12-04T09:00:00.000Z",
+              "link": "http://localhost:3000/manager/employees/u1/goals/g2?file=f3"
+            }
+          ]
+        },
+        {
+          "key": "W0",
+          "label": "W0",
+          "title": "Reading list",
+          "start": "2026-12-06",
+          "end": "2026-12-12",
+          "state": "started",
+          "late": false,
+          "askedFor": null,
+          "dueOn": "2026-12-12",
+          "handedInAt": "2026-11-27T10:00:00.000Z",
+          "summary": null,
+          "total": null,
+          "unit": null,
+          "wrote": [],
+          "items": [],
+          "note": "Still two books to go",
+          "files": []
+        }
+      ],
+      "otherFiles": []
+    }
+  },
+  {
+    "title": "Nothing yet",
+    "result": {
+      "person": {
+        "id": "u1",
+        "name": "Mona Adel"
+      },
+      "goal": {
+        "id": "g2",
+        "code": "E-2",
+        "title": "Grow into technical leadership",
+        "objective": "Engineering excellence"
+      },
+      "link": "http://localhost:3000/manager/employees/u1/goals/g2",
+      "counts": {
+        "delivered": 0,
+        "started": 0,
+        "missing": 0,
+        "late": 0,
+        "files": 0
+      },
+      "earlier": 0,
+      "periods": [],
+      "otherFiles": []
+    }
+  }
+]
